@@ -109,7 +109,24 @@ export function openGame(opts) {
   if (!inGameHistory) {
     try { history.pushState({ fl: 'game' }, ''); inGameHistory = true; } catch (e) { /* ignore */ }
   }
-  showGame(opts);
+  try { showGame(opts); } catch (e) { cantOpen(e); }
+}
+
+/**
+ * The game screen failed to open: say so on the menu instead of quietly showing it again
+ * (a Host tap used to land straight back on the menu with no word why). The small line helps us find the cause.
+ */
+function cantOpen(e) {
+  console.error('game screen', e);
+  const say = () => {
+    let d;
+    d = dialog(el('div', { class: 'col' },
+      text("That didn't open", { size: 22, bold: true }),
+      text('Something went wrong. Try again in a moment.', { size: 16, color: 'inkSoft' }),
+      text(String((e && (e.stack || e.message)) || e).split('\n').slice(0, 2).join(' '), { size: 12, color: 'inkSoft', cls: 'errline' }),
+      el('div', { class: 'gap14' }, button('OK', () => d.close(), { size: 17 }))));
+  };
+  if (screen && screen.name === 'game') { leaveGame(); setTimeout(say, 250); } else say();
 }
 
 export function leaveGame() {

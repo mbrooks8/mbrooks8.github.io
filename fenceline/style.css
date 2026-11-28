@@ -378,3 +378,4 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .pingstage.live > span { animation: pingbob 2.1s ease-in-out infinite; }
 @keyframes pingbob { 0%, 30%, 100% { transform: none; } 15% { transform: translateY(-6px) scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .pingstage.live > span { animation: none; } }
+.errline { overflow-wrap: anywhere; opacity: .8; }
