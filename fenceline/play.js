@@ -342,7 +342,9 @@ export function createPlay(ctx) {
       if (!hosts.length) kids.push(text('Ask a friend to tap Host.', { size: 15, color: 'inkSoft' }));
       for (const h of hosts) kids.push(button(h.title, () => { lobbyStatus = 'Asking to join…'; fillLobby(); link.join(h.id); }, { size: 16, kind: 'outline' }));
     } else if (!r || (!r.isHost && r.me < 0)) {
-      kids.push(text(opts.role === 'host' && !r ? (nearby ? 'Starting Nearby…' : 'Making a room…') : nearby ? 'Looking for games…' : 'Joining…', { size: 24, bold: true }));
+      const head = opts.role === 'host' && !r ? (nearby ? 'Starting Nearby…' : 'Making a room…') : nearby ? 'Looking for games…' : 'Joining…';
+      kids.push(text(head, { size: 24, bold: true }));
+      if (lobbyStatus === head) lobbyStatus = ''; // don't say it twice
       if (roomCode && !nearby) kids.push(text(`Room ${roomCode.toUpperCase()}`, { size: 15, color: 'inkSoft' }));
     } else {
       // Co-op can start with just the host (friends join later, with the host's OK). A race needs two.

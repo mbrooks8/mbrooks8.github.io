@@ -26,11 +26,13 @@ let peerjsLoad = null;
 export function loadPeerJS() {
   if (window.Peer) return Promise.resolve(window.Peer);
   if (!peerjsLoad) {
-    peerjsLoad = new Promise((resolve, reject) => {
+    const load = peerjsLoad = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = PEERJS_URL; s.async = true;
       s.onload = () => (window.Peer ? resolve(window.Peer) : reject(new Error('PeerJS did not load')));
-      s.onerror = () => { peerjsLoad = null; reject(new Error("Couldn't reach the play-together service. Check your connection.")); };
+      const fail = () => { if (peerjsLoad !== load) return; peerjsLoad = null; s.remove(); reject(new Error("Couldn't reach the play-together service. Check your connection.")); };
+      s.onerror = fail;
+      setTimeout(() => { if (!window.Peer) fail(); }, openWaitMs()); // a download that hangs
       document.head.appendChild(s);
     });
   }
@@ -43,12 +45,18 @@ const hostId = (room, term) => `${PREFIX}${room}-${term}`;
 /** Options for new Peer(): window.FENCELINE_PEER (e.g. a local test server) wins over the public cloud. */
 function peerOptions() { return Object.assign({ debug: 0 }, window.FENCELINE_PEER || {}); }
 
+/** How long to wait for the signalling server before saying so (it can hang without an error). Tests may shorten it. */
+const openWaitMs = () => (typeof window !== 'undefined' && window.FENCELINE_PEER_WAIT) || 15000;
+
 function openPeer(Peer, id) {
   return new Promise((resolve, reject) => {
-    const p = id ? new Peer(id, peerOptions()) : new Peer(peerOptions());
+    let p;
+    try { p = id ? new Peer(id, peerOptions()) : new Peer(peerOptions()); } catch (e) { reject(e); return; }
     const fail = (e) => { cleanup(); try { p.destroy(); } catch (_) {} reject(e); };
     const ok = () => { cleanup(); resolve(p); };
-    const cleanup = () => { p.off('open', ok); p.off('error', fail); };
+    // A server that never answers would leave "Making a room…" up forever with no code to share.
+    const timer = setTimeout(() => fail({ type: 'network', message: 'timed out' }), openWaitMs());
+    const cleanup = () => { clearTimeout(timer); p.off('open', ok); p.off('error', fail); };
     p.on('open', ok); p.on('error', fail);
   });
 }
