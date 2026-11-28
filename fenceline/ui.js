@@ -1,5 +1,5 @@
 // Small helpers for the hand-drawn UI: themed palette, sketchy boxes, buttons, chips and dialogs.
-import { DAY, NIGHT, setPaper, pencilColor, paperTexture, drawBox, rgba, drawRing, drawShaded, drawWash, drawUnderline, inkOn } from './sketch.js';
+import { DAY, NIGHT, setPaper, pencilColor, paperTexture, drawBox, rgba, drawRing, drawShaded, drawWash, drawUnderline, inkOn, pencilStyle } from './sketch.js';
 import { icon } from './icons.js';
 import { store } from './store.js';
 import { backgroundById } from './cosmetics.js';
@@ -7,6 +7,8 @@ import { motifTile, motifCorner, motifMotion, tileSize } from './stationery.js';
 import { play as playSound, applyVolumes } from './sound.js';
 
 export const theme = { night: false, pal: DAY, accent: pencilColor(0, false) };
+/** Your own pencil and paper right now, for drawing things in your line (ping-art.js). */
+export const myLook = () => ({ color: theme.accent, style: pencilStyle(store.pencil), paper: theme.pal.paper });
 /** In a co-op room the host's paper is used by everyone (an id from cosmetics.js, or '' for your own). */
 let roomPaper = '';
 export function setRoomPaper(id) { const v = id || ''; if (v === roomPaper) return false; roomPaper = v; applyTheme(); onThemeChange.forEach(f => f()); return true; }

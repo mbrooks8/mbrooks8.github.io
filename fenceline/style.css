@@ -301,7 +301,9 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   display: flex; gap: 2px; padding: 6px 8px; background: var(--paperShade); border: 1.6px solid var(--inkSoft); border-radius: 12px;
   box-shadow: 0 3px 10px rgba(60,40,20,.25); animation: fade .14s ease-out;
 }
+.pingpicker { flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(352px, calc(100vw - 24px)); }
 .pingpicker[hidden] { display: none; }
+.pingart { display: block; flex: none; }
 .pingpicker .pick { background: none; border: 0; cursor: pointer; min-width: 44px; min-height: 44px; padding: 0; color: var(--ink); display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 .pingpicker .pick.sel { outline: 2px dashed var(--accent); outline-offset: -3px; }
 .glyph { font-size: 26px; line-height: 1; font-family: system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
@@ -329,7 +331,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .good .gprice { font-size: 14px; color: var(--inkSoft); }
 .good:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
 .paperprev { display: block; width: 44px; height: 30px; border: 1.5px solid var(--inkSoft); border-radius: 3px; }
-.glyphs { font-size: 17px; white-space: nowrap; font-family: system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.glyphs { display: inline-flex; align-items: center; gap: 2px; font-size: 17px; white-space: nowrap; font-family: system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .scribbles.wrap { flex-wrap: wrap; gap: 2px; }
 /* Lobby: the card has Cancel, and nothing behind it does anything yet, so the bars step back. */
 .game.inlobby .topbar, .game.inlobby .bottombar { visibility: hidden; }

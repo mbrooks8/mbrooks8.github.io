@@ -1,14 +1,20 @@
 // The little feelings a co-op player can send with a ping (the list is in cosmetics.js). Only the key goes over the wire;
-// each phone draws its own glyph, and an unknown key (a newer app) shows as a plain ping.
+// each phone draws its own: an emoji (Feelings) or a pencil drawing (ping-art.js). An unknown key (a newer app) shows as a plain ping.
 import { PING_PACKS } from './cosmetics.js';
 
 /** Every feeling there is (the packs are bought in the store); each phone shows any of them when it arrives. */
 export const PING_KINDS = PING_PACKS.flatMap(p => p.kinds);
 
-/** The glyph for a key, or '' for a plain ping or anything unknown. */
+/** The emoji for a key, or '' for a plain ping, a drawn one or anything unknown. */
 export function pingGlyph(key) {
   const k = PING_KINDS.find(p => p.key === key);
-  return k ? k.glyph : '';
+  return (k && k.glyph) || '';
+}
+
+/** The word for a key ("Meow"), or '' for a plain ping or anything unknown. */
+export function pingWord(key) {
+  const k = PING_KINDS.find(p => p.key === key);
+  return k ? k.word : '';
 }
 
 /**

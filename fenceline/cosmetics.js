@@ -1,4 +1,4 @@
-// The store's goods: paper (backgrounds), ping emoji and pencils, and what they cost in points.
+// The store's goods: paper (backgrounds), ping feelings and pencils, and what they cost in points.
 // Pure data and small functions, no screens. Points are earned by playing (or bought in the Play Store app, purchases.js).
 import { EXTRA_PENCILS } from './pencils.js';
 
@@ -110,60 +110,34 @@ export const BACKGROUNDS = priced([
     night: { paper: '#241E1C', paperShade: '#2E2623', card: '#342B27', ruling: 'rgba(232,160,112,0.11)' } },
 ]);
 
-/** Every ping feeling the game can show. Only the key goes over the wire, so a friend sees yours even without the pack. */
+/** Every ping feeling the game can show. Only the key goes over the wire, so a friend sees yours even without the pack.
+ *  Feelings are emoji; the animal packs are pencil drawings (ping-doodles.js) drawn in each player's own pencil. */
 export const PING_PACKS = priced([
   { id: 'basic', name: 'Feelings', rarity: '', kinds: [
     { key: 'heart', glyph: '❤️', word: 'Love it' }, { key: 'thumbs', glyph: '👍', word: 'Good' },
     { key: 'question', glyph: '❓', word: 'Huh?' }, { key: 'cheer', glyph: '🎉', word: 'Yay' },
     { key: 'think', glyph: '🤔', word: 'Hmm' }, { key: 'oops', glyph: '😅', word: 'Oops' }] },
   { id: 'garden', name: 'Garden', rarity: 'uncommon', kinds: [
-    { key: 'flower', glyph: '🌸', word: 'Pretty' }, { key: 'bee', glyph: '🐝', word: 'Busy bee' },
-    { key: 'butterfly', glyph: '🦋', word: 'Flutter' }, { key: 'sunflower', glyph: '🌻', word: 'Sunny' },
-    { key: 'mushroom', glyph: '🍄', word: 'Look closer' }, { key: 'ladybug', glyph: '🐞', word: 'Lucky' }] },
-  { id: 'treats', name: 'Treats', rarity: 'uncommon', kinds: [
-    { key: 'cookie', glyph: '🍪', word: 'Sweet' }, { key: 'berry', glyph: '🍓', word: 'Yum' },
-    { key: 'cupcake', glyph: '🧁', word: 'Treat' }, { key: 'tea', glyph: '☕', word: 'Take a break' },
-    { key: 'honey', glyph: '🍯', word: 'Nice one' }, { key: 'pie', glyph: '🥧', word: 'Easy as pie' }] },
-  { id: 'sky', name: 'Sky', rarity: 'common', kinds: [
-    { key: 'star', glyph: '⭐', word: 'Star' }, { key: 'moon', glyph: '🌙', word: 'Quiet one' },
-    { key: 'sun', glyph: '☀️', word: 'Bright' }, { key: 'rainbow', glyph: '🌈', word: 'Rainbow' },
-    { key: 'cloud', glyph: '☁️', word: 'Drifting' }, { key: 'spark', glyph: '✨', word: 'Sparkle' }] },
+    { key: 'flower', word: 'Pretty' }, { key: 'bee', word: 'Busy bee' },
+    { key: 'butterfly', word: 'Flutter' }, { key: 'sunflower', word: 'Sunny' },
+    { key: 'mushroom', word: 'Look closer' }, { key: 'ladybug', word: 'Lucky' }] },
   { id: 'critters', name: 'Critters', rarity: 'rare', kinds: [
-    { key: 'cat', glyph: '🐱', word: 'Meow' }, { key: 'dog', glyph: '🐶', word: 'Woof' },
-    { key: 'fox', glyph: '🦊', word: 'Clever' }, { key: 'owl', glyph: '🦉', word: 'Wise' },
-    { key: 'frog', glyph: '🐸', word: 'Hop' }, { key: 'sheep', glyph: '🐑', word: 'Fence it in' }] },
+    { key: 'cat', word: 'Meow' }, { key: 'dog', word: 'Woof' },
+    { key: 'fox', word: 'Clever' }, { key: 'owl', word: 'Wise' },
+    { key: 'frog', word: 'Hop' }, { key: 'sheep', word: 'Fence it in' }] },
   { id: 'sea', name: 'Sea', rarity: 'uncommon', kinds: [
-    { key: 'octopus', glyph: '🐙', word: 'Tangled' }, { key: 'whale', glyph: '🐳', word: 'Big one' },
-    { key: 'fish', glyph: '🐠', word: 'Swim on' }, { key: 'crab', glyph: '🦀', word: 'Sideways' },
-    { key: 'shell', glyph: '🐚', word: 'Listen' }, { key: 'wave', glyph: '🌊', word: 'Flow' }] },
-  { id: 'space', name: 'Space', rarity: 'rare', kinds: [
-    { key: 'rocket', glyph: '🚀', word: 'Go go' }, { key: 'planet', glyph: '🪐', word: 'Far out' },
-    { key: 'alien', glyph: '👽', word: 'Hello' }, { key: 'ufo', glyph: '🛸', word: 'Look up' },
-    { key: 'comet', glyph: '☄️', word: 'Whoosh' }, { key: 'globe', glyph: '🌍', word: 'Whole board' }] },
-  { id: 'party', name: 'Party', rarity: 'rare', kinds: [
-    { key: 'party', glyph: '🥳', word: 'Party' }, { key: 'balloon', glyph: '🎈', word: 'Up up' },
-    { key: 'gift', glyph: '🎁', word: 'For you' }, { key: 'disco', glyph: '🪩', word: 'Groove' },
-    { key: 'confetti', glyph: '🎊', word: 'Hooray' }, { key: 'cake', glyph: '🎂', word: 'Cake time' }] },
-  { id: 'magic', name: 'Magic', rarity: 'epic', kinds: [
-    { key: 'crystal', glyph: '🔮', word: 'I see it' }, { key: 'wand', glyph: '🪄', word: 'Abracadabra' },
-    { key: 'wizard', glyph: '🧙', word: 'Wizard' }, { key: 'dragon', glyph: '🐉', word: 'Dragon' },
-    { key: 'unicorn', glyph: '🦄', word: 'Magical' }, { key: 'fairy', glyph: '🧚', word: 'Sprinkle' }] },
-  { id: 'kitties', name: 'Kitties', rarity: 'rare', kinds: [{ key: 'catlove', glyph: '😻', word: 'Adore it' }, { key: 'catlol', glyph: '😹', word: 'Ha!' }, { key: 'catgasp', glyph: '🙀', word: 'Whoa' }, { key: 'catsad', glyph: '😿', word: 'Aww' }, { key: 'catsmug', glyph: '😼', word: 'Got it' }, { key: 'paws', glyph: '🐾', word: 'Pawsome' }] },
-  { id: 'weather', name: 'Weather', rarity: 'common', kinds: [{ key: 'rain', glyph: '🌧️', word: 'Drizzle' }, { key: 'snow', glyph: '❄️', word: 'Chilly' }, { key: 'wind', glyph: '🌬️', word: 'Breezy' }, { key: 'umbrella', glyph: '☂️', word: 'Covered' }, { key: 'storm', glyph: '⛈️', word: 'Stormy' }, { key: 'clearing', glyph: '🌤️', word: 'Clearing up' }] },
-  { id: 'bakery', name: 'Bakery', rarity: 'uncommon', kinds: [{ key: 'croissant', glyph: '🥐', word: 'Flaky' }, { key: 'bread', glyph: '🍞', word: 'Fresh' }, { key: 'donut', glyph: '🍩', word: 'Sweet' }, { key: 'pancake', glyph: '🥞', word: 'Stack it' }, { key: 'pudding', glyph: '🍮', word: 'Wobbly' }, { key: 'pretzel', glyph: '🥨', word: 'Twisty' }] },
-  { id: 'cozy', name: 'Cozy', rarity: 'uncommon', kinds: [{ key: 'candle', glyph: '🕯️', word: 'Calm' }, { key: 'scarf', glyph: '🧣', word: 'Snug' }, { key: 'books', glyph: '📚', word: 'Studying' }, { key: 'teddy', glyph: '🧸', word: 'Cuddle' }, { key: 'couch', glyph: '🛋️', word: 'Comfy' }, { key: 'plant', glyph: '🪴', word: 'Growing' }] },
-  { id: 'pond', name: 'Pond', rarity: 'uncommon', kinds: [{ key: 'duck', glyph: '🦆', word: 'Quack' }, { key: 'turtle', glyph: '🐢', word: 'Slow and steady' }, { key: 'lotus', glyph: '🪷', word: 'Bloom' }, { key: 'minnow', glyph: '🐟', word: 'Swim' }, { key: 'snail', glyph: '🐌', word: 'Take your time' }, { key: 'swan', glyph: '🦢', word: 'Graceful' }] },
-  { id: 'moods', name: 'Moods', rarity: 'common', kinds: [{ key: 'sleepy', glyph: '😴', word: 'Sleepy' }, { key: 'cool', glyph: '😎', word: 'Cool' }, { key: 'shy', glyph: '😳', word: 'Eep' }, { key: 'wow', glyph: '🤩', word: 'Wow' }, { key: 'cozy', glyph: '🥰', word: 'Cozy' }, { key: 'determined', glyph: '😤', word: 'Got this' }] },
-  { id: 'christmas', name: 'Christmas', rarity: 'rare', kinds: [{ key: 'xmastree', glyph: '🎄', word: 'Merry' }, { key: 'santa', glyph: '🎅', word: 'Ho ho ho' }, { key: 'snowman', glyph: '⛄', word: 'Frosty' }, { key: 'reindeer', glyph: '🦌', word: 'Dash away' }, { key: 'bell', glyph: '🔔', word: 'Jingle' }, { key: 'stocking', glyph: '🧦', word: 'Stuffed' }] },
-  { id: 'royal', name: 'Fancy', rarity: 'rare', kinds: [
-    { key: 'crown', glyph: '👑', word: 'Royal' }, { key: 'gem', glyph: '💎', word: 'Shiny' },
-    { key: 'tophat', glyph: '🎩', word: 'Fancy' }, { key: 'peacock', glyph: '🦚', word: 'Show-off' },
-    { key: 'rose', glyph: '🌹', word: 'For you' }, { key: 'trophy', glyph: '🏆', word: 'Champion' }] },
-  { id: 'seasons', name: 'Seasons', rarity: 'rare', kinds: [
-    { key: 'tulip', glyph: '🌷', word: 'Spring' }, { key: 'melon', glyph: '🍉', word: 'Summer' },
-    { key: 'fallleaf', glyph: '🍂', word: 'Autumn' }, { key: 'skate', glyph: '⛸️', word: 'Glide' },
-    { key: 'pumpkin', glyph: '🎃', word: 'Boo' }, { key: 'fireworks', glyph: '🎆', word: 'New year' }] },
+    { key: 'octopus', word: 'Tangled' }, { key: 'whale', word: 'Big one' },
+    { key: 'fish', word: 'Swim on' }, { key: 'crab', word: 'Sideways' },
+    { key: 'shell', word: 'Listen' }, { key: 'wave', word: 'Flow' }] },
+  { id: 'kitties', name: 'Kitties', rarity: 'rare', kinds: [{ key: 'catlove', word: 'Adore it' }, { key: 'catlol', word: 'Ha!' }, { key: 'catgasp', word: 'Whoa' }, { key: 'catsad', word: 'Aww' }, { key: 'catsmug', word: 'Got it' }, { key: 'paws', word: 'Pawsome' }] },
+  { id: 'pond', name: 'Pond', rarity: 'uncommon', kinds: [{ key: 'duck', word: 'Quack' }, { key: 'turtle', word: 'Slow and steady' }, { key: 'lotus', word: 'Bloom' }, { key: 'minnow', word: 'Swim' }, { key: 'snail', word: 'Take your time' }, { key: 'swan', word: 'Graceful' }] },
 ]);
+
+/** Ping packs that were sold once and are gone (plain emoji): what each cost, given back to players who bought one. */
+export const RETIRED = { 'pings-treats': 75, 'pings-sky': 30, 'pings-space': 180, 'pings-party': 180, 'pings-magic': 450, 'pings-weather': 30,
+  'pings-bakery': 75, 'pings-cozy': 75, 'pings-moods': 30, 'pings-christmas': 180, 'pings-royal': 180, 'pings-seasons': 180 };
+/** Points to give back for the retired goods in a saved list ("a,b,c"). */
+export const retiredRefund = s => [...new Set(String(s || '').split(','))].reduce((n, id) => n + (RETIRED[id] || 0), 0);
 
 /** Pencils: the number is what Play together sends (see room.js EXTRA_PENCIL_BASE). */
 export const PENCIL_GOODS = priced(EXTRA_PENCILS.map((p, i) => ({ id: 'pencil-' + p.name.toLowerCase().replace(/ /g, '-'), pencil: 100 + i, name: p.name, rarity: p.rarity })));

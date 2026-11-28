@@ -4,7 +4,7 @@
 // The room logic itself (seats, protocol) is room.js; transports are net.js (online) and nearby.js (Android).
 import { Shape, Edge, Game, PuzzleCode, Boards } from './core.js';
 import { RematchClock } from './rematch.js';
-import { PingLimiter, pingGlyph } from './pings.js';
+import { PingLimiter, pingGlyph, pingWord } from './pings.js';
 import { store, formatTime } from './store.js';
 import { theme, el, text, button, dialog, setRoomPaper } from './ui.js';
 import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
@@ -108,7 +108,7 @@ export function createPlay(ctx) {
           round = msg.round;
           startRound(p, same);
         } break;
-        case 'PING': if (!(pingIn[msg.player] ||= new PingLimiter(0.7)).allow(performance.now())) break; board.showPing(msg.vertex, colorOf(msg.player), msg.x, msg.y, msg.kind); play('ping'); setNote(`${nameOf(msg.player)} says: ${pingGlyph(msg.kind) ? pingGlyph(msg.kind) : 'look here!'}`); break;
+        case 'PING': if (!(pingIn[msg.player] ||= new PingLimiter(0.7)).allow(performance.now())) break; board.showPing(msg.vertex, colorOf(msg.player), msg.x, msg.y, msg.kind, styleOf(msg.player)); play('ping'); setNote(`${nameOf(msg.player)} says: ${pingGlyph(msg.kind) || pingWord(msg.kind) || 'look here!'}`); break;
         case 'PROG': if (msg.player !== r.me) { progress.set(msg.player, msg.fraction); updatePlayers(); fillResults(); watch.relabel(); } break;
         case 'LOOK': if (mpMode === Mode.VERSUS && msg.player !== r.me && !finished.has(msg.player)) watch.set(msg.player, msg.lines); break;
         case 'DONE': {
@@ -434,7 +434,7 @@ export function createPlay(ctx) {
       const send = g.onLocalChange;
       g.onLocalChange = (e, v, h) => { lastLocalEdit = performance.now(); if (send) send(e, v, h); };
       board.ownerColors = Array.from({ length: SEATS }, (_, i) => colorOf(i)); board.ownerStyles = Array.from({ length: SEATS }, (_, i) => styleOf(i)); setFx();
-      board.onPing = (v, x, y, kind) => { board.showPing(v, colorOf(r.me), x, y, kind); if (room) room.broadcast({ t: 'PING', player: room.me, vertex: v, x, y, ...(kind ? { kind } : {}) }); };
+      board.onPing = (v, x, y, kind) => { board.showPing(v, colorOf(r.me), x, y, kind, styleOf(r.me)); if (room) room.broadcast({ t: 'PING', player: room.me, vertex: v, x, y, ...(kind ? { kind } : {}) }); };
     } else {
       board.ownerColors = null; board.ownerStyles = null; board.ownerFx = null; board.ownerAccents = null;
       board.onPing = null;

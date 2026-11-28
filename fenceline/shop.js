@@ -1,9 +1,9 @@
 // The Me card (the Me icon on the home row): your numbers on top (solved, streak, points), then tabs:
 // History (history.js), Pencils, and Paper and pings. The shelves are the store and the wardrobe in one:
-// spend points on paper, ping emoji and pencils, and tap one you own to use it. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
+// spend points on paper, ping feelings and pencils, and tap one you own to use it. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
 // In the Play Store app only, a Buy tab sells points packs and Remove ads through Google Play (purchases.js).
 // Everywhere else (web, iPhone, testers) it doesn't show.
-import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange, setPreviewPaper } from './ui.js';
+import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange, setPreviewPaper, myLook } from './ui.js';
 import { icon } from './icons.js';
 import { historyRows } from './history.js';
 import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
@@ -12,6 +12,7 @@ import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
 import { drawFx, isAnimated } from './linefx.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById } from './cosmetics.js';
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
+import { pingMark } from './ping-art.js';
 import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
 
 const num = n => n.toLocaleString('en-US');
@@ -125,9 +126,9 @@ export function meDialog(onDone, tab = 'history') {
       { inUse: () => store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); }, trial: { paper: b.id }, seed: 300 + k })));
   };
   const pingShelf = () => {
-    // Ping sets have no names on show: the emoji say it. The one in use is the set you bring to a game.
+    // Ping sets have no names on show: the pictures say it. The one in use is the set you bring to a game.
     return el('div', { class: 'shelf pings' }, ...PING_PACKS.map((p, k) => good(p.price ? 'pings-' + p.id : '',
-      el('span', { class: 'glyphs', 'aria-hidden': 'true', text: p.kinds.map(x => x.glyph).join(' ') }), p.name,
+      el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 28))), p.name,
       { inUse: () => store.pingPack === p.id, onUse: () => { store.pingPack = p.id; }, trial: { pings: p }, seed: 500 + k, showName: false })));
   };
 
@@ -180,7 +181,7 @@ export function meDialog(onDone, tab = 'history') {
       if (!glyphs) { glyphs = el('div', { class: 'stage pingstage live', 'aria-hidden': 'true' }); if (stage) stage.live(false); stageBox.replaceChildren(glyphs); stage = null; }
       if (glyphs.dataset.pack !== pack.id) {
         glyphs.dataset.pack = pack.id;
-        glyphs.replaceChildren(...pack.kinds.map((k, n) => el('span', { text: k.glyph, style: { animationDelay: n * 0.35 + 's' } })));
+        glyphs.replaceChildren(...pack.kinds.map((k, n) => el('span', { style: { animationDelay: n * 0.35 + 's' } }, pingMark(k.key, myLook(), 34))));
       }
       return;
     }

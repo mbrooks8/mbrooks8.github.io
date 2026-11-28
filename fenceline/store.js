@@ -1,7 +1,7 @@
 // Settings, stats, history and the saved game, kept in localStorage.
 // Every access is guarded: private windows and blocked storage just behave like a fresh install.
 import { Shape, Boards } from './core.js';
-import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse } from './cosmetics.js';
+import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
 
 const P = 'fenceline.';
 const mem = {};
@@ -131,7 +131,13 @@ export const store = {
     return true;
   },
   /** Ids of the goods bought, in the order bought. */
-  get owned() { return parseOwned(get('owned', '')); },
+  get owned() {
+    const raw = get('owned', '');
+    // A pack the store no longer sells (the old emoji pings): its points go back to the player, once.
+    const back = retiredRefund(raw);
+    if (back) { set('spent', Math.max(0, this.spent - back)); set('owned', parseOwned(raw).join(',')); }
+    return parseOwned(raw);
+  },
   /** Buys a good with points. Returns true when bought. */
   buy(id) {
     const owned = this.owned;

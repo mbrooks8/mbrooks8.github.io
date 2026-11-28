@@ -3,12 +3,13 @@
 import { isApp } from './native.js';
 import { Edge, Shape, Boards, dailySeed, PuzzleCode, Tutorial, Game } from './core.js';
 import { store, formatTime } from './store.js';
-import { el, onThemeChange, dialog, theme, text, button, sk } from './ui.js';
+import { el, onThemeChange, dialog, theme, text, button, sk, myLook } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
 import { Mode } from './room.js';
 import { play } from './sound.js';
-import { PING_KINDS, pingGlyph } from './pings.js';
+import { pingWord } from './pings.js';
+import { pingMark, hasPingArt } from './ping-art.js';
 import { pingPackInUse } from './cosmetics.js';
 import { isTodaysDaily, SHARE_BASE, shareText, diffLabel, factory, isAndroid, keepAwake } from './common.js';
 import { createPlay } from './play.js';
@@ -94,19 +95,18 @@ export function showGame(opts) {
   const picker = el('div', { class: 'pingpicker', hidden: true });
   const setKind = key => {
     board.pingKind = key; store.pingKind = key;
-    const g = pingGlyph(key), ring = pingBtn.querySelector('.ring');
-    const old = ring.querySelector('svg, .glyph');
-    old.replaceWith(g ? el('span', { class: 'glyph', text: g }) : icon('ping', 28));
-    pingBtn.setAttribute('aria-label', g ? 'Ping ' + (PING_KINDS.find(k => k.key === key).word) : 'Ping');
+    const ring = pingBtn.querySelector('.ring');
+    ring.querySelector('svg, .glyph, .pingart').replaceWith(pingMark(key, myLook(), 28));
+    pingBtn.setAttribute('aria-label', key ? 'Ping ' + pingWord(key) : 'Ping');
   };
   const closePicker = () => { pickerOpen = false; picker.hidden = true; };
   if (store.pingKind) setKind(store.pingKind); // the one sent last time, from the set picked in the store
-  const pickBtn = (key, glyph, word) => el('button', {
+  const pickBtn = (key, word) => el('button', {
     type: 'button', class: 'pick' + (board.pingKind === key ? ' sel' : ''), 'aria-label': word,
     onclick: () => { setKind(key); closePicker(); board.pingArmed = true; refresh(); setNote('Tap anywhere to show everyone.'); },
-  }, glyph ? el('span', { class: 'glyph', text: glyph }) : icon('ping', 26));
+  }, pingMark(key, myLook(), 28));
   const openPicker = () => {
-    picker.replaceChildren(pickBtn('', '', 'Plain ping'), ...pingPackInUse(store.owned, store.pingPack).kinds.map(k => pickBtn(k.key, k.glyph, k.word)));
+    picker.replaceChildren(pickBtn('', 'Plain ping'), ...pingPackInUse(store.owned, store.pingPack).kinds.map(k => pickBtn(k.key, k.word)));
     picker.hidden = false; pickerOpen = true;
   };
   pingBtn.addEventListener('pointerdown', () => { held = false; clearTimeout(holdTimer); holdTimer = setTimeout(() => { held = true; openPicker(); }, 450); });
@@ -131,6 +131,7 @@ export function showGame(opts) {
     board.palette = theme.pal;
     board.pencilColor = theme.accent;
     board.pencilFx = pencilFx(store.pencil); board.pencilAccent = pencilAccent(store.pencil); board.night = theme.night;
+    if (hasPingArt(board.pingKind)) setKind(board.pingKind); // the drawn ping on the button follows your pencil and the paper
     board.showErrors = store.showErrors;
     board.haptics = store.haptics;
     board.plainNumbers = store.plainNumbers;
