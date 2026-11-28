@@ -16,7 +16,7 @@ import { shapeChip } from './shapes.js';
 import { thumb } from './thumb.js';
 import { shopDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
-import { leaderboardsOn, showLeaderboards, watchGamesStatus } from './leaderboards.js';
+import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
 import { openGame } from './app.js';
 import { replayDialog } from './replay.js';
 import { timelapseIds } from './timelapse.js';
@@ -150,10 +150,15 @@ export function statsDialog() {
     Object.assign(stat(store.points.toLocaleString('en-US'), 'points', `${store.balance.toLocaleString('en-US')} to spend`), { className: 'wide' }));
   const kids = [el('div', { class: 'stat3' }, ...cells)];
   // Leaderboards (Google Play Games, Android app only).
+  // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.
   if (leaderboardsOn()) {
-    const lbNote = text('', { size: 15, color: 'inkSoft', cls: 'center' });
-    watchGamesStatus(m => { lbNote.textContent = m; lbNote.style.display = m ? '' : 'none'; });
-    kids.push(el('div', { class: 'gap8' }, button('Leaderboards', () => showLeaderboards(), { size: 20, kind: 'outline', icon: 'chart' })), lbNote);
+    const lb = el('div', { class: 'gap8' });
+    watchGamesAuth((on, asking) => {
+      lb.replaceChildren(on
+        ? button('Leaderboards', () => showLeaderboards(), { size: 20, kind: 'outline', icon: 'chart' })
+        : button(asking ? 'Signing in…' : 'Sign in to Play Games', () => { if (!asking) signInToGames(); }, { size: 17, kind: 'link' }));
+    });
+    kids.push(lb);
   }
   kids.push(el('hr', { class: 'divider gap8' }));
 

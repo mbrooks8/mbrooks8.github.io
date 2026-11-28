@@ -90,7 +90,11 @@ export async function keepScreenOn(on) {
 export function gamesOn() { return isApp && call('gamesOn') === true; }
 /** Sends a score to one board (key from points.js). Fire and forget; Play keeps the best. */
 export function gamesSubmit(key, score) { if (gamesOn()) call('gamesSubmit', String(key), String(Math.round(score))); }
-/** Opens Play's own board screen: one board, or all of them when key is empty. Asks the player to sign in first if needed. */
+/** Signed in to Play Games right now (Play tries by itself when the app starts). Changes come as 'games-auth'. */
+export function gamesSignedIn() { return gamesOn() && call('gamesSignedIn') === true; }
+/** The player opts back in: Play shows its sign-in. The answer comes as 'games-auth' {signedIn}. */
+export function gamesSignIn() { call('gamesSignIn'); }
+/** Opens Play's own board screen: one board, or all of them when key is empty. Only when signed in. */
 export function gamesShow(key = '') { call('gamesShow', String(key)); }
 
 export function deviceName() { return isApp ? String(call('deviceName') || '').slice(0, 20) : ''; }
