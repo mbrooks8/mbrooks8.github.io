@@ -3,7 +3,7 @@
 import { isApp } from './native.js';
 import { Edge, Shape, Boards, dailySeed, PuzzleCode, Tutorial, Game } from './core.js';
 import { store, formatTime } from './store.js';
-import { el, onThemeChange, dialog, theme, text, button, sk, volumeSlider } from './ui.js';
+import { el, onThemeChange, dialog, theme, text, button, sk } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
 import { Mode } from './room.js';
@@ -372,8 +372,6 @@ export function showGame(opts) {
       if (p) newPuzzle(p.width, p.height, p.difficulty || 'EASY', null, p.shape);
     });
     if (multi) item('leave', 'Leave game', () => leaveGame());
-    // Volume, shared with Settings (hidden while Sound is off).
-    if (store.sound) col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }), volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume'));
     d = dialog(col, { place: 'note' });
   };
 
@@ -509,7 +507,7 @@ export function showGame(opts) {
     if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle)) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
     links.push(button('Menu', () => { d.close(); leaveGame(); }, { size: 17, kind: 'link' }));
     const tlr = timelapseRow(tlEntry);
-    if (tlr) kids.push(tlr);
+    if (tlr) kids.unshift(tlr); // watch / save / share the timelapse sit at the top of the card
     kids.push(el('div', { class: 'links' }, ...links));
     const unshrink = () => { root.classList.remove('won'); root.style.removeProperty('--wonPad'); };
     d = dialog(el('div', { class: 'col wincard', style: 'gap:6px' }, ...kids), { place: 'bottom', closeX: false, onClose: unshrink });

@@ -81,10 +81,8 @@ export function showGoal() {
   const mini = el('canvas', { class: 'mini' });
   const col = el('div', { class: 'col' },
     text('The goal', { size: 26, bold: true }),
-    text('Join the dots into one closed fence. Each number tells how many of its 4 sides are fence.', { size: 16 }),
+    text('Draw one closed fence. Each number says how many of its sides are fence.', { size: 17 }),
     mini,
-    text('Once a fence goes all the way around and every number is satisfied, a puzzle is finished.', { size: 15, color: 'inkSoft' }),
-    text('Tap the gap between two dots to draw a fence. Press and hold a gap to mark it X.', { size: 16, cls: 'gap10' }),
     el('div', { class: 'gap14' }, button('Show me how', () => d.close(), { size: 18, accent: 'accent' })),
   );
   let mb = null;

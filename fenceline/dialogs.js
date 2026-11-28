@@ -16,7 +16,6 @@ import { shapeChip } from './shapes.js';
 import { thumb } from './thumb.js';
 import { shopDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
-import { wardrobeDialog } from './wardrobe.js';
 import { leaderboardsOn, showLeaderboards, watchGamesStatus } from './leaderboards.js';
 import { openGame } from './app.js';
 import { replayDialog } from './replay.js';
@@ -83,7 +82,6 @@ export function settingsDialog(onDone) {
       el('hr', { class: 'divider' }),
       el('div', { class: 'picks around gap16' }, ...[['system', 'Auto'], ['day', 'Day'], ['night', 'Night']].map(([k, label]) =>
         pick(label, store.theme === k, () => { store.theme = k; applyTheme(); onThemeChange.forEach(f => f()); build(); }))),
-      el('div', { class: 'gap12 center' }, button('Wardrobe', () => wardrobeDialog(build), { size: 17, kind: 'link' }), button('Store', () => shopDialog(build), { size: 17, kind: 'link' })),
       // EU/UK players can change their ad consent (production app only; Google says when it's needed).
       ...(privacyChoicesNeeded() ? [el('div', { class: 'gap12 center' }, button('Privacy choices', () => { d.close(); privacyChoices(); }, { size: 17, kind: 'link' }))] : []),
       // Play Store app only, once Play sells it: opens the store's Buy tab.
@@ -152,7 +150,6 @@ export function statsDialog() {
     Object.assign(stat(store.points.toLocaleString('en-US'), 'points', `${store.balance.toLocaleString('en-US')} to spend`), { className: 'wide' }));
   const kids = [el('div', { class: 'stat3' }, ...cells)];
   // Leaderboards (Google Play Games, Android app only).
-  kids.push(el('div', { class: 'gap8 row gap6' }, button('Wardrobe', () => wardrobeDialog(), { size: 20, kind: 'outline' }), button('Store', () => shopDialog(), { size: 20, kind: 'outline' })));
   if (leaderboardsOn()) {
     const lbNote = text('', { size: 15, color: 'inkSoft', cls: 'center' });
     watchGamesStatus(m => { lbNote.textContent = m; lbNote.style.display = m ? '' : 'none'; });
