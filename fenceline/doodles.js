@@ -159,7 +159,7 @@ export const CORNER = {
     `<circle cx="44.5" cy="26" r="1.1" fill="${s}"/><circle cx="51.5" cy="26" r="1.1" fill="${s}"/><path d="M48 29 L56 30.5 L48 31.5 Z" fill="${s}"/>` +
     `<path d="M39 36 Q48 40 57 36 M54 38 L58 46 M40 18 L56 18 M43 18 L43 8 L53 8 L53 18 M34 46 L22 38 M62 46 L74 38" stroke="${s}" fill="none"/>` +
     `<circle cx="48" cy="46" r="1.2" fill="${s}"/><circle cx="48" cy="53" r="1.2" fill="${s}"/>`,
-  // Premium papers (gems). A teapot with a cup beside it.
+  // A teapot with a cup beside it.
   tea: (s, f) => `<path d="M26 60 Q22 36 44 34 Q66 36 62 60 Z" fill="${f}" stroke="${s}"/><path d="M33 34 Q44 26 55 34" fill="${f}" stroke="${s}"/>` +
     `<circle cx="44" cy="26" r="2.6" fill="${f}" stroke="${s}"/><path d="M27 46 Q16 42 12 30 Q20 34 28 40" fill="${f}" stroke="${s}"/>` +
     `<path d="M61 40 Q72 42 68 52 Q66 56 61 56 M18 62 L70 62 M44 20 Q41 15 44 10 Q47 6 44 2" stroke="${s}" fill="none"/>` + place([['teacup', 68, 40, 1, 0]], s, f),

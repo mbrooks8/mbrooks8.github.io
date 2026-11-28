@@ -143,7 +143,7 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       for (let k = 0; k < 3; k++) { const [x, y] = at(0.2 + 0.3 * k, (k % 2 ? 1 : -1) * w * 0.75); dot(ctx, x, y, w * 0.3, CONFETTI[(k + step) % 5]); }
       return undefined;
     }
-    // Premium looks (gems): little hearts that beat, petals drifting off, a comet running along, pearly colours.
+    // Little hearts that beat, petals drifting off, a comet running along, pearly colours.
     case 'heartbeat': {
       pencilLine(ctx, ax, ay, bx, by, col, w * 0.85, seed);
       for (let k = 0; k < 2; k++) {

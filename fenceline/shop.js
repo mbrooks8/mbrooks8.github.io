@@ -1,6 +1,6 @@
 // The store: spend points on paper, ping emoji and pencils. Reached from the home row, Stats and Settings.
-// In the Play Store app only, a Gems tab sells gem packs and Remove ads through Google Play (gems.js), and a few
-// premium goods cost gems. Everywhere else (web, iPhone, testers) none of that shows.
+// In the Play Store app only, a Buy tab sells points packs and Remove ads through Google Play (purchases.js).
+// Everywhere else (web, iPhone, testers) it doesn't show.
 import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange } from './ui.js';
 import { store } from './store.js';
 import { wardrobeDialog } from './wardrobe.js';
@@ -8,7 +8,7 @@ import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
 import { drawFx, isAnimated } from './linefx.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById } from './cosmetics.js';
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
-import { GEM_PACKS, REMOVE_ADS, gemsOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onGemsChange } from './gems.js';
+import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
 
 const num = n => n.toLocaleString('en-US');
 
@@ -43,24 +43,21 @@ export const paperSample = bg => {
   return el('span', { class: 'paperprev', 'aria-hidden': 'true', style: { background: `${doodle}repeating-linear-gradient(transparent 0 7px, ${pal.ruling} 7px 8px), ${pal.paper}` } });
 };
 
-/** [tab]: 'pencils' (default), 'paper', 'pings' or 'gems'. */
+/** [tab]: 'pencils' (default), 'paper', 'pings' or 'buy' (Play Store app only). */
 export function shopDialog(onDone, tab = 'pencils') {
   let d, selected = '', busy = false;
   const col = el('div', { class: 'col' });
   const refreshTheme = () => { applyTheme(); onThemeChange.forEach(f => f()); };
-  const gemsHere = gemsOn();
-  if (tab === 'gems' && !gemsHere) tab = 'pencils';
-  /** Premium goods show only where gems can be bought (or once owned). */
-  const shown = id => { const g = goodById(id); return !g || !g.premium || gemsHere || store.owned.includes(id); };
+  const canBuyPoints = buyOn();
+  if (tab === 'buy' && !canBuyPoints) tab = 'pencils';
 
   /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). */
   const good = (id, picture, name, { inUse = false, onUse = null } = {}) => {
     const g = goodById(id);
     const owned = !g || store.owned.includes(id);
-    const gemPrice = g && g.currency === 'gems';
     const b = el('button', { type: 'button', class: 'good' + (inUse ? ' sel' : ''), 'aria-pressed': inUse || (id && id === selected) ? 'true' : 'false',
-      'aria-label': `${name}, ${owned ? 'yours' : g.price + (gemPrice ? ' gems' : ' points')}` },
-      picture, el('span', { class: 'gname', text: name }), el('span', { class: 'gprice', text: owned ? (inUse ? 'in use' : 'yours') : (gemPrice ? '💎 ' : '') + g.price }));
+      'aria-label': `${name}, ${owned ? 'yours' : g.price + ' points'}` },
+      picture, el('span', { class: 'gname', text: name }), el('span', { class: 'gprice', text: owned ? (inUse ? 'in use' : 'yours') : String(g.price) }));
     b.addEventListener('click', () => {
       if (owned) { if (onUse) onUse(); selected = ''; } else selected = id === selected ? '' : id;
       build();
@@ -73,29 +70,29 @@ export function shopDialog(onDone, tab = 'pencils') {
       const plain = [0, 1, 2, 3, 4];
       return el('div', { class: 'shelf' },
         ...plain.map(i => good('', scribble(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { inUse: store.pencil === i, onUse: () => { store.pencil = i; refreshTheme(); } })),
-        ...PENCIL_GOODS.filter(p => shown(p.id)).map(p => good(p.id, scribble(p.pencil), p.name, { inUse: store.pencil === p.pencil, onUse: () => { store.pencil = p.pencil; refreshTheme(); } })));
+        ...PENCIL_GOODS.map(p => good(p.id, scribble(p.pencil), p.name, { inUse: store.pencil === p.pencil, onUse: () => { store.pencil = p.pencil; refreshTheme(); } })));
     }
     if (tab === 'paper') {
-      return el('div', { class: 'shelf' }, ...BACKGROUNDS.filter(b => shown('bg-' + b.id)).map(b => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
+      return el('div', { class: 'shelf' }, ...BACKGROUNDS.map(b => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
         { inUse: store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); } })));
     }
-    if (tab === 'gems') return gemShelf();
-    return el('div', { class: 'shelf pings' }, ...PING_PACKS.filter(p => shown('pings-' + p.id)).map(p => good(p.price ? 'pings-' + p.id : '',
+    if (tab === 'buy') return packShelf();
+    return el('div', { class: 'shelf pings' }, ...PING_PACKS.map(p => good(p.price ? 'pings-' + p.id : '',
       el('span', { class: 'glyphs', 'aria-hidden': 'true', text: p.kinds.map(k => k.glyph).join(' ') }), p.name)));
   };
 
-  /** Gems tab: the five packs (prices from Play), Remove ads, and a way to ask Play again. */
-  const gemShelf = () => {
+  /** Buy tab: the five points packs (prices from Play), Remove ads, and a way to ask Play again. */
+  const packShelf = () => {
     const price = prices();
-    return el('div', { class: 'shelf' }, ...GEM_PACKS.filter(p => price[p.id]).map(p => {
-      const b = el('button', { type: 'button', class: 'good', 'aria-pressed': p.id === selected ? 'true' : 'false', 'aria-label': `${num(p.gems)} gems, ${price[p.id]}` },
-        el('span', { class: 'glyphs', 'aria-hidden': 'true', text: '💎' }), el('span', { class: 'gname', text: num(p.gems) }), el('span', { class: 'gprice', text: price[p.id] }));
+    return el('div', { class: 'shelf' }, ...POINT_PACKS.filter(p => price[p.id]).map(p => {
+      const b = el('button', { type: 'button', class: 'good', 'aria-pressed': p.id === selected ? 'true' : 'false', 'aria-label': `${num(p.points)} points, ${price[p.id]}` },
+        el('span', { class: 'gname', text: num(p.points) }), el('span', { class: 'gprice', text: 'points' }), el('span', { class: 'gname', text: price[p.id] }));
       b.addEventListener('click', () => { selected = p.id === selected ? '' : p.id; build(); });
       return p.id === selected ? sk(b, { kind: 'ring', stroke: 'accent' }) : b;
     }));
   };
 
-  /** Play's sheet for a pack or Remove ads. The gems arrive by themselves (gems.js), then the store redraws. */
+  /** Play's sheet for a pack or Remove ads. The points arrive by themselves (purchases.js), then the store redraws. */
   const fromPlay = async id => {
     if (busy) return;
     busy = true; build();
@@ -108,8 +105,8 @@ export function shopDialog(onDone, tab = 'pencils') {
   let note = '';
 
   const build = () => {
-    const tabs = [['pencils', 'Pencils'], ['paper', 'Paper'], ['pings', 'Pings'], ...(gemsHere ? [['gems', 'Gems']] : [])];
-    const head = tab === 'gems' ? `${num(store.gems)} gems` : `${num(store.balance)} point${store.balance === 1 ? '' : 's'} to spend` + (gemsHere ? ` · ${num(store.gems)} 💎` : '');
+    const tabs = [['pencils', 'Pencils'], ['paper', 'Paper'], ['pings', 'Pings'], ...(canBuyPoints ? [['buy', 'Buy']] : [])];
+    const head = `${num(store.balance)} point${store.balance === 1 ? '' : 's'} to spend`;
     const kids = [
       el('div', { class: 'center' }, text(head, { size: 18, color: 'inkSoft' })),
       el('div', { class: 'row gap6' }, ...tabs.map(([k, label]) =>
@@ -117,10 +114,10 @@ export function shopDialog(onDone, tab = 'pencils') {
       shelf(),
     ];
     const g = selected ? goodById(selected) : null;
-    if (tab === 'gems') {
-      const pack = GEM_PACKS.find(p => p.id === selected);
+    if (tab === 'buy') {
+      const pack = POINT_PACKS.find(p => p.id === selected);
       if (pack) {
-        const b = button(`Buy ${num(pack.gems)} gems · ${prices()[pack.id] || ''}`, () => fromPlay(pack.id), { size: 19, kind: 'primary' });
+        const b = button(`Buy ${num(pack.points)} points · ${prices()[pack.id] || ''}`, () => fromPlay(pack.id), { size: 19, kind: 'primary' });
         b.classList.toggle('dim', busy);
         kids.push(el('div', { class: 'gap8' }, b));
         if (pack.extra) kids.push(text(`Includes ${num(pack.extra)} extra.`, { size: 15, color: 'inkSoft', cls: 'center' }));
@@ -129,15 +126,13 @@ export function shopDialog(onDone, tab = 'pencils') {
       else if (adsRemoved()) kids.push(text('No ads. Thank you!', { size: 15, color: 'inkSoft', cls: 'center' }));
       if (note) kids.push(text(note, { size: 15, color: 'inkSoft', cls: 'center' }));
       kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => { restore(); note = 'Asked Google Play again.'; build(); }, { size: 15, kind: 'link' })));
-      kids.push(text('Gems stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
+      kids.push(text('Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
     } else if (g) {
-      const gemPrice = g.currency === 'gems';
-      const can = canBuy(g.id, gemPrice ? store.gems : store.balance, store.owned);
-      const buy = button(`Buy ${g.name} · ${gemPrice ? '💎 ' : ''}${g.price}`, () => { if (store.buy(g.id)) { selected = ''; if (g.kind === 'pencil') store.pencil = PENCIL_GOODS.find(p => p.id === g.id).pencil; if (g.kind === 'background') store.background = g.id.slice(3); refreshTheme(); build(); } }, { size: 19, kind: 'primary' });
+      const can = canBuy(g.id, store.balance, store.owned);
+      const buy = button(`Buy ${g.name} · ${g.price}`, () => { if (store.buy(g.id)) { selected = ''; if (g.kind === 'pencil') store.pencil = PENCIL_GOODS.find(p => p.id === g.id).pencil; if (g.kind === 'background') store.background = g.id.slice(3); refreshTheme(); build(); } }, { size: 19, kind: 'primary' });
       buy.classList.toggle('dim', !can.ok);
       kids.push(el('div', { class: 'gap8' }, buy));
-      if (!can.ok && can.why === 'short' && !gemPrice) kids.push(text(`${can.need} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
-      if (!can.ok && can.why === 'short' && gemPrice) kids.push(el('div', { class: 'gap8 center' }, button(`${num(can.need)} more gems`, () => { tab = 'gems'; selected = ''; build(); }, { size: 15, kind: 'link' })));
+      if (!can.ok && can.why === 'short') kids.push(text(`${can.need} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
     } else if (tab === 'pings') {
       kids.push(text('Hold Ping in co-op to send one.', { size: 15, color: 'inkSoft', cls: 'center' }));
     }
@@ -145,7 +140,7 @@ export function shopDialog(onDone, tab = 'pencils') {
     col.replaceChildren(...kids);
   };
   build();
-  const off = onGemsChange(() => { if (col.isConnected) build(); });
+  const off = onPurchase(() => { if (col.isConnected) build(); });
   d = dialog(col, { onClose: () => { off(); if (onDone) onDone(); } });
   return d;
 }

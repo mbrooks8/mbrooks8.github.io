@@ -90,7 +90,6 @@ export const MOTIFS = {
     tile: [['petal', 20, 20, 0.9, 30], ['petal', 130, 30, 0.7, -40], ['blossom', 80, 100, 0.9, 0], ['petal', 200, 90, 0.8, 120], ['petal', 30, 170, 0.8, 200], ['petal', 150, 180, 0.9, 80], ['petal', 100, 210, 0.6, 10]],
     day: ['#C86E88', '#F8CCD8'], night: ['#EEA9BE', '#5E3D49'],
   },
-  // Premium papers (gems).
   tea: {
     tile: [['teacup', 20, 24, 1.2, -6], ['cookie', 150, 20, 0.9, 0], ['heart', 100, 112, 0.7, 0], ['teacup', 180, 140, 1, 8], ['twinkle', 30, 170, 0.8, 0], ['cookie', 150, 200, 0.8, 10]],
     day: ['#9A6A4E', '#EBCDB6'], night: ['#D8B29A', '#5A4234'],
