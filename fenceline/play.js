@@ -6,13 +6,11 @@ import { Shape, Edge, Game, PuzzleCode, Boards } from './core.js';
 import { RematchClock } from './rematch.js';
 import { PingLimiter, pingGlyph } from './pings.js';
 import { store, formatTime } from './store.js';
-import { theme, el, text, button, dialog, sk, setRoomPaper } from './ui.js';
+import { theme, el, text, button, dialog, setRoomPaper } from './ui.js';
 import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
 import { Mode, CoopBoard, SEATS, parsePuzzle as roomParse } from './room.js';
 import { Link } from './net.js';
 import { NearbyLink } from './nearby.js';
-import { scribble } from './shop.js';
-import { ownedPencils } from './cosmetics.js';
 import { play } from './sound.js';
 import { createVotes } from './vote-ui.js';
 import { diffLabel, factory, defaultName } from './common.js';
@@ -89,19 +87,6 @@ export function createPlay(ctx) {
   // A racer can tap the players row to see how everyone is doing.
   playersText.addEventListener('click', () => { if (mpMode === Mode.VERSUS && room && finished.size && ctx.game && !resultsD) showResults(); });
   const dotLine = (p, label) => el('span', { class: 'pl' }, pencilSwatch(room ? (room.pencils[p] || 0) : 0, theme.night, styleOf(p)), label);
-
-  /** A row of pencils to pick from: the ones this player owns (friends may share one; they get another line pattern). Null when there is only one. */
-  const pencilRow = r => {
-    if (!r || r.me < 0) return null;
-    const mine = r.pencils[r.me];
-    const free = ownedPencils(store.owned);
-    if (free.length < 2) return null;
-    return el('div', { class: 'scribbles wrap', role: 'group', 'aria-label': 'Your pencil' }, ...free.map(i => {
-      const b = el('button', { type: 'button', class: 'pick', 'aria-label': 'Pencil ' + (i + 1), 'aria-pressed': i === mine ? 'true' : 'false' }, scribble(i));
-      b.addEventListener('click', () => { if (r.setPencil(i)) { store.pencil = i; updatePlayers(); fillLobby(); fillResults(); } });
-      return i === mine ? sk(b, { kind: 'ring', stroke: pencilColor(i, theme.night) }) : b;
-    }));
-  };
 
   /** Co-op is played on the host's paper (the host's own when we host); versus and solo use your own. */
   const applyPaper = () => { if (room && room.isHost) room.setBackground(store.background); setRoomPaper(room && mpMode === Mode.COOP ? room.background : ''); };
@@ -308,6 +293,7 @@ export function createPlay(ctx) {
     if (lobbyD) { fillLobby(); return; }
     lobbyCol = el('div', { class: 'col' });
     lobbyD = dialog(lobbyCol, { cancelable: false });
+    ctx.root.classList.add('inlobby'); // nothing to tap behind the card until the game starts (the card has Cancel)
     fillLobby();
   };
 
@@ -370,8 +356,6 @@ export function createPlay(ctx) {
         kids.push(el('div', { class: 'roomcode' }, el('div', { class: 'lbl2', text: 'Room code' }), el('div', { class: 'big', text: r.roomId.toUpperCase() })));
         kids.push(button('Share invite', shareInvite, { size: 16 }));
       }
-      const row = pencilRow(r);
-      if (row) kids.push(row);
       kids.push(el('div', { class: 'plist' }, ...shownPlayers(r).map(p => dotLine(p, star(p) + (p === r.me ? `${r.names[p]} (you)` : r.names[p] || '') + (r.away[p] ? ' (away)' : '')))));
       if (r.isHost) {
         const b = button('Start', () => { if (r.here.length >= 2 || mpMode === Mode.COOP) launchRound(); }, { size: 20, kind: 'primary' });
@@ -436,6 +420,7 @@ export function createPlay(ctx) {
     if (!r || ctx.disposed) return;
     if (r.isHost) round = r.round;
     if (lobbyD) { lobbyD.close(); lobbyD = null; lobbyCol = null; }
+    ctx.root.classList.remove('inlobby');
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
     if (coop) { coop.detach(); coop = null; }
     progress.clear(); finished.clear(); wantsRematch.clear(); stopSoon(); lastSentProgress = -1;
@@ -461,6 +446,8 @@ export function createPlay(ctx) {
     // Versus: everyone (and anyone joining late) gets a 3-2-1; your own time starts after it.
     if (mpMode === Mode.VERSUS) { if (!keep) countdown(3); else refresh(); }
     else if (r.isHost) scheduleSync();
+    // The first co-op game says it once: the feelings are behind a hold.
+    if (mpMode === Mode.COOP && !store.pingTipSeen) { store.pingTipSeen = true; laterNote('Hold Ping for feelings.'); }
   };
 
   /** Co-op host: send the whole board every few seconds, so everyone stays in step. */
@@ -586,8 +573,6 @@ export function createPlay(ctx) {
     }
     const tlr = g.isSolved() ? timelapseRow(mpTl) : null;
     if (tlr) kids.push(tlr);
-    const row = pencilRow(r);
-    if (row) kids.push(row);
     if (r && wantsRematch.size) {
       const asks = [...wantsRematch].filter(p => p !== r.me).map(nameOf);
       const t = wantsRematch.has(r.me) && !r.isHost ? 'Asked the host for another round…' : asks.length ? `${asks.join(', ')} ${asks.length === 1 ? 'wants' : 'want'} another round!` : '';

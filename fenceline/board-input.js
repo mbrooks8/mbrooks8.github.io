@@ -83,7 +83,6 @@ export class BoardInput {
       if (this.onPingDone) this.onPingDone();
       return;
     }
-    if (long && this.onPing && this.vertexNear(x, y, 0.3) >= 0) { this.pingAt(x, y); return; }
     const edge = this.edgeAt(x, y);
     if (edge < 0) return;
     if (this.onlyGuided && !this.guideEdges.has(edge)) { this.onOffGuide && this.onOffGuide(); return; }

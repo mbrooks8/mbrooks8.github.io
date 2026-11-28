@@ -163,7 +163,7 @@ export function motifCorner(motif, night) {
   return made('c' + motif + night, () => url(svg(96, 64, pencil(CORNER[motif](s, f), alpha(night).corner))));
 }
 
-/** A small picture for the store and wardrobe: the corner doodle (or a bit of the grid) strong enough to see at 44 x 30. */
+/** A small picture for the store: the corner doodle (or a bit of the grid) strong enough to see at 44 x 30. */
 export function motifPreview(motif, night) {
   const m = MOTIFS[motif];
   if (!m) return 'none';

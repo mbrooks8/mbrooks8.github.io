@@ -30,7 +30,7 @@ export function setScreen(name, node, dispose) {
   window.scrollTo(0, 0);
 }
 
-/** Store icon on the home row, with the points you can spend as a small number on it. Wardrobe is inside the store. */
+/** Store icon on the home row, with the points you can spend as a small number on it. Picking what you use happens in the store too. */
 function storeButton(rebuild) {
   const b = iconButton('bag', 'Store', () => shopDialog(rebuild), { aria: store.balance > 0 ? `Store, ${store.balance} points` : 'Store' });
   if (store.balance > 0) b.prepend(el('span', { class: 'pts', 'aria-hidden': 'true', text: store.balance > 9999 ? '9999+' : String(store.balance) }));

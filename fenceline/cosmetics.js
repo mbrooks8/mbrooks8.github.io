@@ -200,4 +200,6 @@ export const hasBackground = (id, owned) => id === 'cream' || owned.includes('bg
 /** Pencil numbers a player can use: the five everyone has, then the bought ones. */
 export const ownedPencils = owned => [0, 1, 2, 3, 4, ...PENCIL_GOODS.filter(p => owned.includes(p.id)).map(p => p.pencil)];
 /** Ping feelings a player can send: the basic six, then the packs they own. */
+/** The set of pings a player brings to a game: the pack they picked in the store if they own it, else the free one. */
+export const pingPackInUse = (owned, id) => PING_PACKS.find(p => p.id === id && (p.price === 0 || owned.includes('pings-' + p.id))) || PING_PACKS[0];
 export const ownedPings = owned => PING_PACKS.filter(p => p.price === 0 || owned.includes('pings-' + p.id)).flatMap(p => p.kinds);

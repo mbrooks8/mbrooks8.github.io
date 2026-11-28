@@ -327,6 +327,8 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .paperprev { display: block; width: 44px; height: 30px; border: 1.5px solid var(--inkSoft); border-radius: 3px; }
 .glyphs { font-size: 17px; white-space: nowrap; font-family: system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .scribbles.wrap { flex-wrap: wrap; gap: 2px; }
+/* Lobby: the card has Cancel, and nothing behind it does anything yet, so the bars step back. */
+.game.inlobby .topbar, .game.inlobby .bottombar { visibility: hidden; }
 .openapp { display:flex; align-items:center; justify-content:space-between; gap:10px; z-index:30; top:calc(8px + var(--sat)); position:fixed; }
 .openapp-go { color: inherit; font-weight:bold; text-decoration:underline; }
 .openapp-x { background:none; border:0; font-size:22px; color:inherit; }

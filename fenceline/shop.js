@@ -1,9 +1,9 @@
-// The store: spend points on paper, ping emoji and pencils. Reached from the home row, Stats and Settings.
+// The store: spend points on paper, ping emoji and pencils, and pick which of yours to use (tap one you own).
+// Reached from its icon on the home row. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
 // In the Play Store app only, a Buy tab sells points packs and Remove ads through Google Play (purchases.js).
 // Everywhere else (web, iPhone, testers) it doesn't show.
 import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange } from './ui.js';
 import { store } from './store.js';
-import { wardrobeDialog } from './wardrobe.js';
 import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
 import { drawFx, isAnimated } from './linefx.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById } from './cosmetics.js';
@@ -52,12 +52,12 @@ export function shopDialog(onDone, tab = 'pencils') {
   if (tab === 'buy' && !canBuyPoints) tab = 'pencils';
 
   /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). */
-  const good = (id, picture, name, { inUse = false, onUse = null } = {}) => {
+  const good = (id, picture, name, { inUse = false, onUse = null, showName = true } = {}) => {
     const g = goodById(id);
     const owned = !g || store.owned.includes(id);
     const b = el('button', { type: 'button', class: 'good' + (inUse ? ' sel' : ''), 'aria-pressed': inUse || (id && id === selected) ? 'true' : 'false',
       'aria-label': `${name}, ${owned ? 'yours' : g.price + ' points'}` },
-      picture, el('span', { class: 'gname', text: name }), el('span', { class: 'gprice', text: owned ? (inUse ? 'in use' : 'yours') : String(g.price) }));
+      picture, ...(showName ? [el('span', { class: 'gname', text: name })] : []), el('span', { class: 'gprice', text: owned ? (inUse ? 'in use' : 'yours') : String(g.price) }));
     b.addEventListener('click', () => {
       if (owned) { if (onUse) onUse(); selected = ''; } else selected = id === selected ? '' : id;
       build();
@@ -77,8 +77,10 @@ export function shopDialog(onDone, tab = 'pencils') {
         { inUse: store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); } })));
     }
     if (tab === 'buy') return packShelf();
+    // Ping sets have no names on show: the emoji say it. The one in use is the set you bring to a game.
     return el('div', { class: 'shelf pings' }, ...PING_PACKS.map(p => good(p.price ? 'pings-' + p.id : '',
-      el('span', { class: 'glyphs', 'aria-hidden': 'true', text: p.kinds.map(k => k.glyph).join(' ') }), p.name)));
+      el('span', { class: 'glyphs', 'aria-hidden': 'true', text: p.kinds.map(k => k.glyph).join(' ') }), p.name,
+      { inUse: store.pingPack === p.id, onUse: () => { store.pingPack = p.id; }, showName: false })));
   };
 
   /** Buy tab: the five points packs (prices from Play), Remove ads, and a way to ask Play again. */
@@ -129,14 +131,15 @@ export function shopDialog(onDone, tab = 'pencils') {
       kids.push(text('Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
     } else if (g) {
       const can = canBuy(g.id, store.balance, store.owned);
-      const buy = button(`Buy ${g.name} · ${g.price}`, () => { if (store.buy(g.id)) { selected = ''; if (g.kind === 'pencil') store.pencil = PENCIL_GOODS.find(p => p.id === g.id).pencil; if (g.kind === 'background') store.background = g.id.slice(3); refreshTheme(); build(); } }, { size: 19, kind: 'primary' });
+      const buy = button(g.kind === 'pings' ? `Buy · ${g.price}` : `Buy ${g.name} · ${g.price}`, () => { if (store.buy(g.id)) { selected = ''; if (g.kind === 'pencil') store.pencil = PENCIL_GOODS.find(p => p.id === g.id).pencil; if (g.kind === 'background') store.background = g.id.slice(3); if (g.kind === 'pings') store.pingPack = g.id.slice(6); refreshTheme(); build(); } }, { size: 19, kind: 'primary' });
       buy.classList.toggle('dim', !can.ok);
       kids.push(el('div', { class: 'gap8' }, buy));
       if (!can.ok && can.why === 'short') kids.push(text(`${can.need} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
-    } else if (tab === 'pings') {
-      kids.push(text('Hold Ping in co-op to send one.', { size: 15, color: 'inkSoft', cls: 'center' }));
+    } else {
+      // One quiet line per shelf (what the wardrobe used to say).
+      kids.push(text(tab === 'pings' ? 'Tap a set of yours to bring it. Hold Ping in co-op to send one.' : tab === 'paper' ? 'Tap one of yours to use it. Co-op uses the host’s paper.'
+        : 'Tap one of yours to use it. Friends with the same pencil get another line pattern.', { size: 15, color: 'inkSoft', cls: 'center' }));
     }
-    kids.push(el('div', { class: 'gap8 center' }, button('Wardrobe', () => { d.close(); wardrobeDialog(onDone); }, { size: 17, kind: 'link' })));
     col.replaceChildren(...kids);
   };
   build();

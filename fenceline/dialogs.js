@@ -209,7 +209,7 @@ export function playTogetherDialog() {
   let size = store.lastSize;
   let diff = store.lastDifficulty;
   let showAll = false;
-  let open = store.mpOpen;
+  let open = store.mpOpen, explain = false;
   // In the Android app, also offer same-room play over Nearby (no internet).
   let via = isApp ? store.mpVia : 'online';
   const name = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false' });
@@ -236,9 +236,10 @@ export function playTogetherDialog() {
     );
     // Online rooms can be open (listed for anyone to join) or private (code only). Same-room play is always visible to phones nearby.
     if (via === 'online') kids.push(el('div', { class: 'picks around gap12' },
-      pick('Open room', open, () => { open = true; store.mpOpen = true; fill(); }),
-      pick('Private', !open, () => { open = false; store.mpOpen = false; fill(); })),
-      text(open ? 'Shows up in the open rooms list.' : 'Only people with your code can join.', { size: 14, color: 'inkSoft', cls: 'center' }));
+      pick('Open room', open, () => { open = true; store.mpOpen = true; explain = true; fill(); }),
+      pick('Private', !open, () => { open = false; store.mpOpen = false; explain = true; fill(); })),
+      // What the pick means shows only once it's been tapped.
+      ...(explain ? [text(open ? 'Shows up in the open rooms list.' : 'Only people with your code can join.', { size: 14, color: 'inkSoft', cls: 'center' })] : []));
     const go = role => {
       saveName();
       d.close();

@@ -9,7 +9,7 @@ import { BoardView } from './board.js';
 import { Mode } from './room.js';
 import { play } from './sound.js';
 import { PING_KINDS, pingGlyph } from './pings.js';
-import { ownedPings } from './cosmetics.js';
+import { pingPackInUse } from './cosmetics.js';
 import { isTodaysDaily, SHARE_BASE, shareText, diffLabel, factory, isAndroid, keepAwake } from './common.js';
 import { createPlay } from './play.js';
 import { inviteSoloCard, shareRoom } from './play-cards.js';
@@ -86,13 +86,13 @@ export function showGame(opts) {
     pingBtn.setAttribute('aria-label', g ? 'Ping ' + (PING_KINDS.find(k => k.key === key).word) : 'Ping');
   };
   const closePicker = () => { pickerOpen = false; picker.hidden = true; };
-  if (store.pingKind) setKind(store.pingKind); // the feeling picked in the wardrobe (or last time)
+  if (store.pingKind) setKind(store.pingKind); // the one sent last time, from the set picked in the store
   const pickBtn = (key, glyph, word) => el('button', {
     type: 'button', class: 'pick' + (board.pingKind === key ? ' sel' : ''), 'aria-label': word,
     onclick: () => { setKind(key); closePicker(); board.pingArmed = true; refresh(); setNote('Tap anywhere to show everyone.'); },
   }, glyph ? el('span', { class: 'glyph', text: glyph }) : icon('ping', 26));
   const openPicker = () => {
-    picker.replaceChildren(pickBtn('', '', 'Plain ping'), ...ownedPings(store.owned).map(k => pickBtn(k.key, k.glyph, k.word)));
+    picker.replaceChildren(pickBtn('', '', 'Plain ping'), ...pingPackInUse(store.owned, store.pingPack).kinds.map(k => pickBtn(k.key, k.glyph, k.word)));
     picker.hidden = false; pickerOpen = true;
   };
   pingBtn.addEventListener('pointerdown', () => { held = false; clearTimeout(holdTimer); holdTimer = setTimeout(() => { held = true; openPicker(); }, 450); });
