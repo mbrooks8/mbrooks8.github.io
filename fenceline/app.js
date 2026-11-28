@@ -10,9 +10,9 @@ import { shapeChip } from './shapes.js';
 import { icon } from './icons.js';
 import { cleanCode } from './net.js';
 import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
-import { statsDialog, settingsDialog, joinDialog, codeDialog, playTogetherDialog, sizePicks } from './dialogs.js';
+import { settingsDialog, joinDialog, codeDialog, playTogetherDialog, sizePicks } from './dialogs.js';
 import { learnDialog } from './learn.js';
-import { shopDialog } from './shop.js';
+import { meDialog } from './shop.js';
 import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
 
@@ -30,9 +30,9 @@ export function setScreen(name, node, dispose) {
   window.scrollTo(0, 0);
 }
 
-/** Store icon on the home row, with the points you can spend as a small number on it. Picking what you use happens in the store too. */
-function storeButton(rebuild) {
-  const b = iconButton('bag', 'Store', () => shopDialog(rebuild), { aria: store.balance > 0 ? `Store, ${store.balance} points` : 'Store' });
+/** Me on the home row: your numbers, history, pencils, paper and pings in one card. The points you can spend show as a small number on it. */
+function meButton(rebuild) {
+  const b = iconButton('me', 'Me', () => meDialog(rebuild), { aria: store.balance > 0 ? `Me, ${store.balance} point${store.balance === 1 ? '' : 's'}` : 'Me' });
   if (store.balance > 0) b.prepend(el('span', { class: 'pts', 'aria-hidden': 'true', text: store.balance > 9999 ? '9999+' : String(store.balance) }));
   return b;
 }
@@ -86,10 +86,9 @@ export function showMenu() {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
     }
     kids.push(el('div', { class: 'homefoot' },
-      iconButton('hash', 'Code', codeDialog, { aria: 'Enter a code' }),
+      iconButton('hash', 'Code', () => codeDialog(), { aria: 'Enter a code' }),
       iconButton('book', 'Learn', () => learnDialog()),
-      storeButton(build),
-      iconButton('chart', 'Stats', statsDialog),
+      meButton(build),
       iconButton('gear', 'Settings', () => settingsDialog(build))));
     col.replaceChildren(...kids);
     // Warm up a puzzle for the selected settings so Start is instant.
@@ -192,8 +191,8 @@ function openLinkUrl(url) {
   let d;
   d = dialog(el('div', { class: 'col' },
     text("That link didn't work", { size: 22, bold: true }),
-    text(l.join != null ? 'Room codes have 4 letters. Ask your friend for the code, then tap Play together and Join.'
-      : 'The puzzle code in it looks cut off. Ask your friend for the code, then tap Enter a code.', { size: 16, color: 'inkSoft' }),
+    text(l.join != null ? 'Room codes have 4 letters. Ask your friend for the code, then tap Code.'
+      : 'The puzzle code in it looks cut off. Ask your friend for the code, then tap Code.', { size: 16, color: 'inkSoft' }),
     el('div', { class: 'gap14' }, button('OK', () => d.close(), { size: 17 }))));
   return true;
 }

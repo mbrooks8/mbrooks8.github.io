@@ -1,8 +1,12 @@
-// The store: spend points on paper, ping emoji and pencils, and pick which of yours to use (tap one you own).
-// Reached from its icon on the home row. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
+// The Me card (the Me icon on the home row): your numbers on top (solved, streak, points), then tabs:
+// History (history.js), Pencils, and Paper and pings. The shelves are the store and the wardrobe in one:
+// spend points on paper, ping emoji and pencils, and tap one you own to use it. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
 // In the Play Store app only, a Buy tab sells points packs and Remove ads through Google Play (purchases.js).
 // Everywhere else (web, iPhone, testers) it doesn't show.
 import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange } from './ui.js';
+import { icon } from './icons.js';
+import { historyRows } from './history.js';
+import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
 import { store } from './store.js';
 import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
 import { drawFx, isAnimated } from './linefx.js';
@@ -43,13 +47,14 @@ export const paperSample = bg => {
   return el('span', { class: 'paperprev', 'aria-hidden': 'true', style: { background: `${doodle}repeating-linear-gradient(transparent 0 7px, ${pal.ruling} 7px 8px), ${pal.paper}` } });
 };
 
-/** [tab]: 'pencils' (default), 'paper', 'pings' or 'buy' (Play Store app only). */
-export function shopDialog(onDone, tab = 'pencils') {
+/** [tab]: 'history' (default), 'pencils', 'paper' (paper and pings) or 'buy' (Play Store app only). */
+export function meDialog(onDone, tab = 'history') {
   let d, selected = '', busy = false;
   const col = el('div', { class: 'col' });
   const refreshTheme = () => { applyTheme(); onThemeChange.forEach(f => f()); };
   const canBuyPoints = buyOn();
   if (tab === 'buy' && !canBuyPoints) tab = 'pencils';
+  if (tab === 'pings') tab = 'paper';
 
   /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). */
   const good = (id, picture, name, { inUse = false, onUse = null, showName = true } = {}) => {
@@ -72,11 +77,11 @@ export function shopDialog(onDone, tab = 'pencils') {
         ...plain.map(i => good('', scribble(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { inUse: store.pencil === i, onUse: () => { store.pencil = i; refreshTheme(); } })),
         ...PENCIL_GOODS.map(p => good(p.id, scribble(p.pencil), p.name, { inUse: store.pencil === p.pencil, onUse: () => { store.pencil = p.pencil; refreshTheme(); } })));
     }
-    if (tab === 'paper') {
-      return el('div', { class: 'shelf' }, ...BACKGROUNDS.map(b => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
-        { inUse: store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); } })));
-    }
     if (tab === 'buy') return packShelf();
+    return el('div', { class: 'shelf' }, ...BACKGROUNDS.map(b => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
+      { inUse: store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); } })));
+  };
+  const pingShelf = () => {
     // Ping sets have no names on show: the emoji say it. The one in use is the set you bring to a game.
     return el('div', { class: 'shelf pings' }, ...PING_PACKS.map(p => good(p.price ? 'pings-' + p.id : '',
       el('span', { class: 'glyphs', 'aria-hidden': 'true', text: p.kinds.map(k => k.glyph).join(' ') }), p.name,
@@ -106,15 +111,35 @@ export function shopDialog(onDone, tab = 'pencils') {
   };
   let note = '';
 
+  /** Three numbers on top: solved (with the split as small text), the daily streak, and points. */
+  const stat = (n, k, s) => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
+  const numbers = () => {
+    const by = ['EASY', 'MEDIUM', 'HARD'].map(dd => store.solved(dd));
+    return el('div', { class: 'stat3' },
+      stat(String(by[0] + by[1] + by[2]), 'solved', ['easy', 'medium', 'hard'].map((w, i) => (by[i] ? `${by[i]} ${w}` : '')).filter(Boolean).join(' · ')),
+      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}`),
+      stat(num(store.points), store.points === 1 ? 'point' : 'points', `${num(store.balance)} to spend`));
+  };
+  // Leaderboards (Google Play Games, Android app only).
+  // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.
+  const lb = el('div', { class: 'gap8' });
+  if (leaderboardsOn()) watchGamesAuth((on, asking) => {
+    lb.replaceChildren(on
+      ? button('Leaderboards', () => showLeaderboards(), { size: 18, kind: 'outline', icon: 'chart' })
+      : button(asking ? 'Signing in…' : 'Sign in to Play Games', () => { if (!asking) signInToGames(); }, { size: 17, kind: 'link' }));
+  });
+
   const build = () => {
-    const tabs = [['pencils', 'Pencils'], ['paper', 'Paper'], ['pings', 'Pings'], ...(canBuyPoints ? [['buy', 'Buy']] : [])];
-    const head = `${num(store.balance)} point${store.balance === 1 ? '' : 's'} to spend`;
+    const tabs = [['history', 'History'], ['pencils', 'Pencils'], ['paper', 'Paper and pings'], ...(canBuyPoints ? [['buy', 'Buy']] : [])];
     const kids = [
-      el('div', { class: 'center' }, text(head, { size: 18, color: 'inkSoft' })),
-      el('div', { class: 'row gap6' }, ...tabs.map(([k, label]) =>
-        chip(label, tab === k, () => { tab = k; selected = ''; note = ''; build(); }))),
-      shelf(),
+      numbers(),
+      ...(leaderboardsOn() ? [lb] : []),
+      el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([k, label]) =>
+        chip(label, tab === k, () => { tab = k; selected = ''; note = ''; build(); }, { size: 15 }))),
     ];
+    if (tab === 'history') { kids.push(...historyRows(() => d.close())); col.replaceChildren(...kids); return; }
+    kids.push(shelf());
+    if (tab === 'paper') kids.push(el('hr', { class: 'divider' }), pingShelf());
     const g = selected ? goodById(selected) : null;
     if (tab === 'buy') {
       const pack = POINT_PACKS.find(p => p.id === selected);
@@ -137,7 +162,7 @@ export function shopDialog(onDone, tab = 'pencils') {
       if (!can.ok && can.why === 'short') kids.push(text(`${can.need} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
     } else {
       // One quiet line per shelf (what the wardrobe used to say).
-      kids.push(text(tab === 'pings' ? 'Tap a set of yours to bring it. Hold Ping in co-op to send one.' : tab === 'paper' ? 'Tap one of yours to use it. Co-op uses the host’s paper.'
+      kids.push(text(tab === 'paper' ? 'Tap one of yours to use it. Co-op uses the host’s paper, and you bring your ping set.'
         : 'Tap one of yours to use it. Friends with the same pencil get another line pattern.', { size: 15, color: 'inkSoft', cls: 'center' }));
     }
     col.replaceChildren(...kids);

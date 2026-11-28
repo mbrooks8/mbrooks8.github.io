@@ -1,25 +1,21 @@
-// Cards opened from the main menu and the game: settings, enter a code, stats (with history),
-// play together and join a game. Learn (with the rules) is learn.js.
+// Cards opened from the main menu and the game: settings, enter a code,
+// play together and join a game. Stats, history and the store are the Me card (shop.js). Learn (with the rules) is learn.js.
 // They are taped paper cards with no titles: you tapped the button, so you know where you are.
 import { privacyChoicesNeeded, privacyChoices } from './ads.js';
 import { isApp, canKeepAwake, canVibrate, canReadClipboard, readClipboard } from './native.js';
 import { Shape, Boards, PuzzleCode } from './core.js';
-import { store, formatTime } from './store.js';
+import { store } from './store.js';
 import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider } from './ui.js';
 import { pencilLine, drawBox } from './sketch.js';
 import { icon } from './icons.js';
 import { applyVolumes, unlockSound } from './sound.js';
 import { Mode } from './room.js';
 import { cleanCode, Link } from './net.js';
-import { SHARE_BASE, shareText, defaultName, GROUP_SIZES, diffLabel, cap, factory } from './common.js';
+import { defaultName, GROUP_SIZES, cap } from './common.js';
 import { shapeChip } from './shapes.js';
-import { thumb } from './thumb.js';
-import { shopDialog } from './shop.js';
+import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
-import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
 import { openGame } from './app.js';
-import { replayDialog } from './replay.js';
-import { timelapseIds } from './timelapse.js';
 
 const FIRST = 5; // sizes shown before "more"
 
@@ -61,16 +57,18 @@ function tickBox(on) {
 export function settingsDialog(onDone) {
   const col = el('div', { class: 'col', style: 'gap:0' });
   let d;
-  const toggle = (label, key) => {
-    const t = el('button', { type: 'button', class: 'tick' + (store[key] ? '' : ' off'), role: 'switch', 'aria-checked': store[key] ? 'true' : 'false' });
-    t.append(tickBox(store[key]), el('span', { text: label }));
+  // [flip]: the tick shows the opposite of the saved setting ("Fade finished numbers" is ticked while plainNumbers is off).
+  const toggle = (label, key, flip = false) => {
+    const on = store[key] !== flip;
+    const t = el('button', { type: 'button', class: 'tick' + (on ? '' : ' off'), role: 'switch', 'aria-checked': on ? 'true' : 'false' });
+    t.append(tickBox(on), el('span', { text: label }));
     t.addEventListener('click', () => { store[key] = !store[key]; if (key === 'sound') { applyVolumes(); unlockSound(); } build(); });
     return t;
   };
   const build = () => {
     col.replaceChildren(
       toggle('Show mistakes', 'showErrors'),
-      toggle('Auto-X around finished numbers', 'autoCross'),
+      toggle('Cross out spare gaps', 'autoCross'),
       toggle('Timer', 'showTimer'),
       toggle('Sound', 'sound'),
       ...(store.sound ? [volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')] : []),
@@ -78,14 +76,14 @@ export function settingsDialog(onDone) {
       ...(canKeepAwake() ? [toggle('Keep screen on', 'keepAwake')] : []),
       el('hr', { class: 'divider' }),
       toggle('No hints', 'noHints'),
-      toggle('Plain numbers', 'plainNumbers'),
+      toggle('Fade finished numbers', 'plainNumbers', true),
       el('hr', { class: 'divider' }),
       el('div', { class: 'picks around gap16' }, ...[['system', 'Auto'], ['day', 'Day'], ['night', 'Night']].map(([k, label]) =>
         pick(label, store.theme === k, () => { store.theme = k; applyTheme(); onThemeChange.forEach(f => f()); build(); }))),
       // EU/UK players can change their ad consent (production app only; Google says when it's needed).
       ...(privacyChoicesNeeded() ? [el('div', { class: 'gap12 center' }, button('Privacy choices', () => { d.close(); privacyChoices(); }, { size: 17, kind: 'link' }))] : []),
       // Play Store app only, once Play sells it: opens the store's Buy tab.
-      ...(canRemoveAds() ? [el('div', { class: 'gap12 center' }, button('Remove ads', () => shopDialog(build, 'buy'), { size: 17, kind: 'link' }))] : []),
+      ...(canRemoveAds() ? [el('div', { class: 'gap12 center' }, button('Remove ads', () => meDialog(build, 'buy'), { size: 17, kind: 'link' }))] : []),
       ...(isApp ? [] : [el('p', { class: 'about gap16' },
         'Playing on Android? ', el('a', { href: './Fenceline.apk', download: '' }, 'Download the app'), '.')]),
     );
@@ -95,18 +93,43 @@ export function settingsDialog(onDone) {
   return d;
 }
 
-export function codeDialog() {
+/**
+ * One box for any code a friend sent: a puzzle code (F1-…) opens that puzzle, a 4-letter room code joins that game
+ * (then your name shows too, and the button says Join). [rooms]: also list the open rooms (Play together's Join, invite links).
+ */
+export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   let d;
-  const input = el('input', { class: 'codein', type: 'text', placeholder: 'F1-…', 'aria-label': 'Puzzle code', autocapitalize: 'characters', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
+  const input = el('input', { class: 'codein', type: 'text', placeholder: 'Code', 'aria-label': 'Code from a friend', autocapitalize: 'characters', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
   input.style.textAlign = 'center'; input.style.fontSize = '22px';
+  input.value = String(prefill || '').toUpperCase();
+  const name = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false' });
+  name.value = defaultName();
+  const nameRow = sk(el('div', { class: 'field' }, name), { kind: 'under', stroke: 'inkSoft' });
   const error = text('', { size: 15, color: 'error', cls: 'center' });
-  const play = () => {
-    const code = PuzzleCode.find(input.value);
-    if (!code) error.textContent = "Hmm, that's not a puzzle code.";
-    else { d.close(); openGame({ mode: 'code', code: code.toString() }); }
+  /** A room code: exactly 4 letters or digits and not a puzzle code. */
+  const roomCode = () => (!PuzzleCode.find(input.value) && input.value.replace(/[^a-z0-9]/gi, '').length === 4 ? cleanCode(input.value) : '');
+  const stop = new AbortController();
+  const join = (code, fromList = false) => {
+    store.playerName = name.value.trim();
+    stop.abort(); d.close();
+    openGame({ mode: 'mp', role: 'join', code, ...(fromList ? { fromList: true } : {}) });
   };
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') play(); });
-  const kids = [sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'ink' }), error];
+  const go = () => {
+    const puzzle = PuzzleCode.find(input.value), room = roomCode();
+    if (puzzle) { stop.abort(); d.close(); openGame({ mode: 'code', code: puzzle.toString() }); }
+    else if (room) join(room);
+    else error.textContent = "Hmm, that's not a code. Room codes have 4 letters; puzzle codes start with F1.";
+  };
+  const goBtn = button('Play', go, { size: 22, kind: 'primary' });
+  const shape = () => {
+    const room = !!roomCode();
+    nameRow.hidden = !room;
+    goBtn.querySelector('.lbltext').textContent = room ? 'Join' : 'Play';
+    error.textContent = '';
+  };
+  input.addEventListener('input', shape);
+  for (const i of [input, name]) i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  const kids = [sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'ink' }), nameRow, error];
   if (canReadClipboard()) {
     const paste = el('button', { type: 'button', class: 'pick', style: 'padding:8px 16px;font-size:16px;color:var(--ink)' },
       el('span', { class: 'lbl', style: 'display:inline-flex;gap:8px;align-items:center' }, icon('paste', 18), 'Paste'));
@@ -114,85 +137,41 @@ export function codeDialog() {
       const t = await readClipboard();
       if (t == null) return;
       const c = PuzzleCode.find(t || ''); input.value = c ? c.toString() : (t || '').trim();
+      shape();
     });
     kids.push(el('div', { class: 'center' }, sk(paste, { kind: 'wash', fill: 'paperShade' })));
   }
-  kids.push(el('div', { class: 'gap14' }, button('Play', play, { size: 22, kind: 'primary' })));
-  d = dialog(el('div', { class: 'col' }, ...kids));
-  setTimeout(() => input.focus(), 50);
+  kids.push(el('div', { class: 'gap14' }, goBtn));
+  if (withRooms) {
+    // Open rooms: hosts who left "Open room" on show up here (private rooms never do).
+    const list = el('div', { class: 'col' });
+    let scanning = false;
+    const roomButton = r => button(`${r.coop ? 'Co-op' : 'Versus'} · ${r.board} · ${r.host} (${r.players}${r.playing ? ', playing' : ''})`, () => join(r.code, true), { size: 16, kind: 'outline' });
+    const look = () => {
+      if (scanning) return;
+      scanning = true;
+      const found = [];
+      const note = text('Looking for open rooms…', { size: 15, color: 'inkSoft', cls: 'center' });
+      const draw = () => list.replaceChildren(...found.map(roomButton), note);
+      draw();
+      Link.findOpen({ signal: stop.signal, onRoom: r => { if (!stop.signal.aborted) { found.push(r); draw(); } } }).then(() => {
+        note.textContent = found.length ? '' : 'No open rooms right now.';
+      }, e => { note.textContent = (e && e.message) || "Couldn't look for rooms."; }).finally(() => {
+        scanning = false;
+        if (stop.signal.aborted) return;
+        note.after(button('Look again', look, { size: 15, kind: 'outline' }));
+      });
+    };
+    kids.push(el('hr', { class: 'divider' }), list);
+    look();
+  }
+  d = dialog(el('div', { class: 'col' }, ...kids), { onClose: () => stop.abort() });
+  shape();
+  setTimeout(() => (roomCode() ? name : input).focus(), 50);
 }
 
-/** A one-line date like "Nov 27" (or "Today"). */
-const shortDate = iso => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return iso;
-  const d = new Date(+m[1], +m[2] - 1, +m[3]);
-  const t = new Date();
-  if (d.toDateString() === t.toDateString()) return 'Today';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-};
-
-/** Stats at a glance, with the history of solved puzzles right under them. */
-export function statsDialog() {
-  let d;
-  const stat = (n, k, s) => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
-  const cells = ['EASY', 'MEDIUM', 'HARD'].map(diff => {
-    const n = store.solved(diff);
-    return stat(String(n), diffLabel(diff), n > 0 ? 'avg ' + formatTime(store.totalTime(diff) / n) : '');
-  });
-  const sh = store.lastShape, size = store.lastSize, diff = store.lastDifficulty;
-  const [w, h] = size.split('x').map(Number);
-  const best = store.best(Boards.key(sh, w, h), diff);
-  cells.push(
-    stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}`),
-    stat(best > 0 ? formatTime(best) : '–', 'best ' + Boards.label(sh, w, h), diffLabel(diff) + ', no hints'),
-    stat(String(store.noHintWins), 'no-hint', 'solves'),
-    Object.assign(stat(store.points.toLocaleString('en-US'), 'points', `${store.balance.toLocaleString('en-US')} to spend`), { className: 'wide' }));
-  const kids = [el('div', { class: 'stat3' }, ...cells)];
-  // Leaderboards (Google Play Games, Android app only).
-  // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.
-  if (leaderboardsOn()) {
-    const lb = el('div', { class: 'gap8' });
-    watchGamesAuth((on, asking) => {
-      lb.replaceChildren(on
-        ? button('Leaderboards', () => showLeaderboards(), { size: 20, kind: 'outline', icon: 'chart' })
-        : button(asking ? 'Signing in…' : 'Sign in to Play Games', () => { if (!asking) signInToGames(); }, { size: 17, kind: 'link' }));
-    });
-    kids.push(lb);
-  }
-  kids.push(el('hr', { class: 'divider gap8' }));
-
-  const note = text('', { size: 15, color: 'inkSoft' });
-  const items = store.history;
-  if (!items.length) kids.push(text('Solved puzzles will show up here.', { size: 16, color: 'inkSoft', cls: 'center' }));
-  let thumbs = 0;
-  const watchable = timelapseIds();
-  for (const hh of items) {
-    const code = PuzzleCode.find(hh.code);
-    if (!code) continue;
-    const board = `${Boards.label(code.shape, code.width, code.height)} ${diffLabel(code.difficulty)}`;
-    const what = ({ daily: 'Daily ', coop: 'Co-op ', versus: 'Versus ' }[hh.kind] || '') + board;
-    const hints = hh.hints === 0 ? '' : ` · ${hh.hints} hint${hh.hints === 1 ? '' : 's'}`;
-    const pic = el('div', { style: 'width:54px;height:54px;flex:none' });
-    // The board pictures are drawn in the background, newest first.
-    if (thumbs++ < 12) {
-      factory.gen('thumb', code.width, code.height, code.difficulty, code.seed, code.shape)
-        .then(p => pic.replaceChildren(thumb(p, { faded: false })), () => {});
-    }
-    // Watch it again: the timelapse of every move (kept for the newest games).
-    const watch = watchable.has(hh.tl) ? el('button', { type: 'button', 'aria-label': 'Watch ' + what }, icon('play', 22)) : null;
-    if (watch) watch.addEventListener('click', () => replayDialog(hh));
-    const replay = el('button', { type: 'button', 'aria-label': 'Play ' + what + ' again' }, icon('restart', 22));
-    replay.addEventListener('click', () => { d.close(); openGame({ mode: 'code', code: code.toString() }); });
-    const share = el('button', { type: 'button', 'aria-label': 'Share ' + what }, icon('share', 22));
-    share.addEventListener('click', () => shareText(`Try this ${board} Fenceline puzzle! I did it in ${formatTime(hh.ms)}.\n${SHARE_BASE}${code}\nCode: ${code}`, s => { note.textContent = s; }));
-    kids.push(el('div', { class: 'rowitem' }, pic,
-      el('div', { class: 'grow' }, what, el('span', { class: 'sub', text: `${shortDate(hh.date)} · ${formatTime(hh.ms)}${hints}` })),
-      el('div', { class: 'acts' }, ...(watch ? [watch] : []), replay, share)));
-  }
-  kids.push(note);
-  d = dialog(el('div', { class: 'col', style: 'gap:6px' }, ...kids));
-}
+/** Joining a game (Play together's Join, or an invite link with its room code filled in): the code box with the open rooms under it. */
+export const joinDialog = prefill => codeDialog(prefill, { rooms: true });
 
 // ---- play together ----
 
@@ -265,57 +244,4 @@ export function playTogetherDialog() {
   d = dialog(col, { onClose: saveName });
 }
 
-/** Type (or follow a link with) a friend's room code. */
-export function joinDialog(prefill) {
-  let d;
-  const code = el('input', { class: 'codein roomin', type: 'text', placeholder: 'ABCD', 'aria-label': 'Room code', maxlength: '6', autocapitalize: 'characters', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
-  code.style.textAlign = 'center';
-  code.value = (prefill || '').toUpperCase();
-  const name = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false' });
-  name.value = defaultName();
-  const error = text('', { size: 15, color: 'error', cls: 'center' });
-  const go = () => {
-    const c = cleanCode(code.value);
-    if (c.length !== 4) { error.textContent = 'Room codes have 4 letters.'; return; }
-    store.playerName = name.value.trim();
-    d.close();
-    openGame({ mode: 'mp', role: 'join', code: c });
-  };
-  for (const i of [code, name]) i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  // Open rooms: hosts who left "Open room" on show up here (private rooms never do).
-  const rooms = el('div', { class: 'col' });
-  const stop = new AbortController();
-  let scanning = false;
-  const roomButton = r => button(`${r.coop ? 'Co-op' : 'Versus'} · ${r.board} · ${r.host} (${r.players}${r.playing ? ', playing' : ''})`, () => {
-    store.playerName = name.value.trim();
-    stop.abort(); d.close();
-    openGame({ mode: 'mp', role: 'join', code: r.code, fromList: true });
-  }, { size: 16, kind: 'outline' });
-  const look = () => {
-    if (scanning) return;
-    scanning = true;
-    const found = [];
-    const note = text('Looking for open rooms…', { size: 15, color: 'inkSoft', cls: 'center' });
-    const draw = () => rooms.replaceChildren(...found.map(roomButton), note);
-    draw();
-    Link.findOpen({ signal: stop.signal, onRoom: r => { if (!stop.signal.aborted) { found.push(r); draw(); } } }).then(() => {
-      note.textContent = found.length ? '' : 'No open rooms right now.';
-    }, e => { note.textContent = (e && e.message) || "Couldn't look for rooms."; }).finally(() => {
-      scanning = false;
-      if (stop.signal.aborted) return;
-      note.after(button('Look again', look, { size: 15, kind: 'outline' }));
-    });
-  };
-  d = dialog(el('div', { class: 'col' },
-    text('Room code from your friend', { size: 15, color: 'inkSoft', cls: 'center' }),
-    sk(el('div', { class: 'field' }, code), { kind: 'under', stroke: 'ink' }),
-    sk(el('div', { class: 'field' }, name), { kind: 'under', stroke: 'inkSoft' }),
-    error,
-    el('div', { class: 'gap12' }, button('Join', go, { size: 22, kind: 'primary' })),
-    el('hr', { class: 'divider' }),
-    rooms,
-  ), { onClose: () => stop.abort() });
-  look();
-  setTimeout(() => (code.value ? name : code).focus(), 50);
-}
 
