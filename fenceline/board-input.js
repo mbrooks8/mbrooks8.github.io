@@ -86,6 +86,8 @@ export class BoardInput {
     const edge = this.edgeAt(x, y);
     if (edge < 0) return;
     if (this.onlyGuided && !this.guideEdges.has(edge)) { this.onOffGuide && this.onOffGuide(); return; }
+    // A lesson that asks for an X: a quick tap would draw a fence on it, so say how instead.
+    if (this.onlyGuided && this.guideCross && !long && !this.crossPen) { this.onGuideHold && this.onGuideHold(); return; }
     // Tap draws a fence or clears the gap (with Pen: X, an X); long-press always makes an X (or clears it).
     const was = gm.marks[edge];
     if (long || this.crossPen) gm.setMark(edge, was === Edge.CROSS ? Edge.UNKNOWN : Edge.CROSS);

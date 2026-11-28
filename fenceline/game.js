@@ -39,7 +39,7 @@ export function showGame(opts) {
   const title = el('div', { class: 'gtitle' });
   const timerText = el('div', { class: 'timer' });
   const menuBtn = el('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Menu' }, icon('dots', 28));
-  menuBtn.addEventListener('click', () => { menuDialog(); tourEvent('menu'); });
+  menuBtn.addEventListener('click', () => { tourEvent('menu'); menuDialog(); });
   // Just back, the timer and ⋯ (a small line above the timer only in lessons).
   const top = el('div', { class: 'topbar' }, back, el('div', { class: 'topmid' }, title, timerText), menuBtn);
   const appLink = el('div', { class: 'applink', hidden: true });
@@ -111,6 +111,7 @@ export function showGame(opts) {
   if (window.__fenceline) window.__fenceline.board = board;
   board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); };
   board.onOffGuide = () => { const s = guide[guideAt]; if (s) setNote('Try the glowing gap. ' + s.text); };
+  board.onGuideHold = () => { board.buzz(8); setNote('Keep your finger on it a little longer to make an X.'); };
 
   const applySettings = () => {
     board.palette = theme.pal;
@@ -248,7 +249,7 @@ export function showGame(opts) {
       return;
     }
     const s = guide[guideAt];
-    board.setGuide(s.edges.filter(e => g.marks[e] !== s.value), true);
+    board.setGuide(s.edges.filter(e => g.marks[e] !== s.value), true, s.value === Edge.CROSS);
     glowTool(s.wait || '');
     setNote(s.text);
   };
@@ -352,6 +353,7 @@ export function showGame(opts) {
     const col = el('div', { class: 'col', style: 'gap:0' });
     const item = (ic, label, action, color, sub) => {
       const b = el('button', { type: 'button', class: 'noteitem' }, icon(ic, 24, color), el('span', {}, label, sub && mode === 'tutorial' ? el('span', { class: 'sub', 'aria-hidden': 'true', text: sub }) : ''));
+      if (mode === 'tutorial' && guide[guideAt] && guide[guideAt].wait === { Hint: 'hint', 'Clear mistakes': 'clear' }[label]) b.classList.add('tourglow');
       b.addEventListener('click', () => { d.close(); action(); });
       col.append(b);
     };
@@ -372,7 +374,11 @@ export function showGame(opts) {
       if (p) newPuzzle(p.width, p.height, p.difficulty || 'EASY', null, p.shape);
     });
     if (multi) item('leave', 'Leave game', () => leaveGame());
-    d = dialog(col, { place: 'note' });
+    // A lesson that asked for Hint or Clear mistakes: closing the menu without it glows ⋯ again (never a dead end).
+    d = dialog(col, { place: 'note', onClose: () => setTimeout(() => {
+      const s = guide[guideAt], before = guide[guideAt - 1];
+      if (mode === 'tutorial' && s && (s.wait === 'hint' || s.wait === 'clear') && !s.waitDone && before && before.wait === 'menu') { before.waitDone = false; guideAt--; advanceGuide(); }
+    }, 0) });
   };
 
   const inviteFriends = () => inviteSoloCard(async open => {

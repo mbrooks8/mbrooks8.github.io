@@ -23,6 +23,8 @@ export class BoardView {
     this.guideEdges = new Set();
     this.onlyGuided = false;
     this.onOffGuide = null;
+    this.guideCross = false;
+    this.onGuideHold = null; // a lesson asked for an X and got a plain tap
     /** Co-op: pencil colour per player id; fences are drawn in their owner's colour. */
     this.ownerColors = null;
     this.ownerStyles = null; // solid, dashed or dotted per seat (co-op)
@@ -128,7 +130,8 @@ export class BoardView {
   showHint(edge, cell, vertex) { this.hintEdge = edge; this.hintCell = cell; this.hintVertex = vertex; this.hintOn = true; this.invalidate(); }
   flashMistakes(edges) { this.flashEdges = edges; this.flashOn = true; this.invalidate(); }
   clearHighlights(redraw = true) { this.hintOn = false; this.flashOn = false; if (redraw) this.invalidate(); }
-  setGuide(edges, only) { this.guideEdges = new Set(edges); this.onlyGuided = only; this.invalidate(); }
+  /** [cross]: the lesson wants an X in these gaps (a faint X shows in the glow, and a plain tap doesn't draw a fence there). */
+  setGuide(edges, only, cross = false) { this.guideEdges = new Set(edges); this.onlyGuided = only; this.guideCross = cross; this.invalidate(); }
 
 
   invalidate() {

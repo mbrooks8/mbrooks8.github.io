@@ -105,6 +105,14 @@ export class BoardDraw {
         const [mx, my] = this.edgeMid(g, e);
         pencilCircle(ctx, mx, my, unit * (0.36 + 0.06 * pulse), pal.hint, lineW * 0.7, e);
       }
+      // A lesson asking for an X: a faint X in each glowing gap, so the glow itself says what goes there.
+      if (this.guideCross) for (const e of this.guideEdges) {
+        const [mx, my] = this.edgeMid(g, e), k = unit * 0.09;
+        ctx.save(); ctx.globalAlpha = 0.35 + 0.35 * pulse;
+        pencilLine(ctx, mx - k, my - k, mx + k, my + k, pal.ink, lineW * 0.55, e * 31, 2);
+        pencilLine(ctx, mx - k, my + k, mx + k, my - k, pal.ink, lineW * 0.55, e * 37, 2);
+        ctx.restore();
+      }
       animate = true;
     }
     if (this.flashOn) {

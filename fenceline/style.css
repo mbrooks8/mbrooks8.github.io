@@ -307,6 +307,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .tool.pen { color: var(--accent); }
 .tool.on .ring { outline: 2px dashed var(--hint); outline-offset: -4px; border-radius: 50%; }
 .tool.tourglow .ring, .iconbtn.tourglow { animation: tourpulse 1.4s ease-in-out infinite; border-radius: 50%; }
+.noteitem.tourglow { animation: tourpulse 1.4s ease-in-out infinite; border-radius: 10px; }
 @keyframes tourpulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 10px 4px var(--hint); } }
 .tool .word { min-height: 18px; }
 .game.won .boardframe { margin-bottom: var(--wonPad, 0px); }
