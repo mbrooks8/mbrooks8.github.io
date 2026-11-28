@@ -1364,68 +1364,61 @@ export const Tutorial = {
   steps: [
     { title: 'Draw and mark', tip: 'Each number tells how many of its 4 sides are fence.', kind: 'BASICS', size: 3, seed: 1n, keep: 0.8 },
     { title: 'Follow the dots', tip: 'Every dot has two fence pieces touching it, or none.', kind: 'DOTS', size: 3, seed: 13n, keep: 0.8 },
-    { title: 'Your tools', tip: 'Undo, the pen and the ⋯ menu.', kind: 'TOOLS', size: 3, seed: 11n, keep: 0.8 },
+    { title: 'Your turn', tip: 'Solve one yourself. Hint is in the ⋯ menu.', kind: 'SOLO', size: 3, seed: 11n, keep: 0.8 },
   ],
   puzzle(i) { const s = Tutorial.steps[i]; return PuzzleGenerator.lesson(s.size, s.size, s.seed, s.keep); },
   goalPuzzle() { return PuzzleGenerator.lesson(3, 3, 3n, 0.8); },
   prepared(i, p) { return Tutorial.steps[i].kind === 'DOTS' ? loopOrder(p).slice(0, 2) : []; },
 
+  /**
+   * The steps of lesson i. Each has a few words, the gaps that glow and what they become, and what the words are about:
+   * [cell] (a number) or [vertex] (a dot) gets a ring, so the board shows it even if nobody reads.
+   * A [free] step glows nothing: the player finishes the loop alone (the screen nudges only after a wait).
+   * A [wait] step moves on when that button is used.
+   */
   guide(i, p) {
     const sol = p.solution; if (!sol) return [];
     const g = p.grid;
     const out = [];
     const done = new Set(Tutorial.prepared(i, p));
-    const line = (text, edges) => { const e = edges.filter((x) => !done.has(x)); e.forEach((x) => done.add(x)); out.push({ text, edges: e, value: Edge.LINE }); };
-    const cross = (text, edges) => { const e = edges.filter((x) => !done.has(x) && !sol[x]); e.forEach((x) => done.add(x)); out.push({ text, edges: e, value: Edge.CROSS }); };
+    const line = (text, edges, at = {}) => { const e = edges.filter((x) => !done.has(x)); e.forEach((x) => done.add(x)); out.push({ text, edges: e, value: Edge.LINE, cell: -1, vertex: -1, ...at }); };
+    const cross = (text, edges, at = {}) => { const e = edges.filter((x) => !done.has(x) && !sol[x]); e.forEach((x) => done.add(x)); out.push({ text, edges: e, value: Edge.CROSS, cell: -1, vertex: -1, ...at }); };
     const corners = [0, p.width - 1, p.width * (p.height - 1), p.width * p.height - 1];
     const zeros = range(g.cellCount).filter((c) => p.clues[c] === 0);
     const allSol = range(g.edgeCount).filter((e) => sol[e]);
+    const finish = (text) => line(text, allSol, { free: true });
     switch (Tutorial.steps[i].kind) {
       case 'BASICS': {
         const three = corners.concat(range(g.cellCount)).find((c) => p.clues[c] === 3);
         if (three !== undefined) {
           const fences = Array.from(g.cellEdges[three]).filter((e) => sol[e]).sort((a, b) => g.edgeCells[a].length - g.edgeCells[b].length);
-          line('Tap the glowing gap to draw a fence.', fences.slice(0, 1));
-          line('A 3 means three of its 4 sides are fence. Draw the other two glowing gaps.', fences.slice(1));
+          line('Tap the glowing side.', fences.slice(0, 1), { cell: three });
+          line('3 means three sides. Draw two more.', fences.slice(1), { cell: three });
         }
         if (zeros.length) {
           const gaps = Array.from(g.cellEdges[zeros[0]]);
-          cross('A 0 means none of its sides are fence. Press and hold the glowing gap to mark it X.', gaps.slice(0, 1));
-          cross('Mark its other sides X too. Press and hold each one.', gaps.slice(1));
+          cross('0 means no fence. Hold for an X.', gaps.slice(0, 1), { cell: zeros[0] });
+          cross('X its other sides too.', gaps.slice(1), { cell: zeros[0] });
         }
-        line('Now continue the fence so that it completes the loop.', allSol);
+        finish('Your turn. Close the loop.');
         break;
       }
       case 'DOTS': {
         const order = loopOrder(p);
         const shared = (a, b) => [0, 1].map((k) => g.edgeVertices[2 * a + k]).find((v) => v === g.edgeVertices[2 * b] || v === g.edgeVertices[2 * b + 1]);
-        line('A fence never stops on a dot. Continue this fence.', [order[2]]);
+        line("A fence can't stop here. Go on.", [order[2]], { vertex: shared(order[1], order[2]) });
         const full = [1, 2].map((k) => shared(order[k - 1], order[k])).find((v) => Array.from(g.vertexEdges[v]).some((e) => !sol[e]));
-        if (full !== undefined) cross("This dot has two fence pieces now. That's the most a dot can have, so mark its other gaps X.", Array.from(g.vertexEdges[full]));
-        line('Same again, continue the fence.', [order[3]]);
-        line('Keep going until the fence closes into one ring. Every dot ends with two pieces, or none.', order);
+        if (full !== undefined) cross('Two pieces is the most. X the rest.', Array.from(g.vertexEdges[full]), { vertex: full });
+        line('Same again.', [order[3]], { vertex: shared(order[2], order[3]) });
+        finish('Your turn. Close the loop.');
         break;
       }
-      case 'TOOLS': {
-        const order = loopOrder(p);
-        // A wait step glows nothing; it moves on when the player uses that control (see game.js tourEvent).
-        const wait = (text, wait) => out.push({ text, edges: [], value: Edge.LINE, wait });
-        const cellGap = Array.from(g.cellEdges[zeros[0]]).find((e) => !sol[e]);
-        const wrong = range(g.edgeCount).find((e) => !sol[e] && e !== cellGap && !zeros.some((z) => g.cellEdges[z].includes(e)));
-        line('Tap the glowing gap to draw a fence.', [order[0]]);
-        wait('Made a mistake? Tap Undo to take back your last move.', 'undo');
-        wait('Changed your mind? Tap Redo to bring it back.', 'redo');
-        wait('The Pen button changes what a tap does. Tap it once: now taps make an X.', 'pen-x');
-        cross('Tap the glowing gap to mark it X.', [cellGap]);
-        wait('Tap Pen again for Draw. Now you can drag along the fence.', 'pen-draw');
-        line('Drag from dot to dot along the glowing gaps to draw a long piece in one go.', [order[2], order[3]]);
-        wait('Tap Pen once more to go back to Fence.', 'pen-fence');
-        out.push({ text: 'Tap the glowing gap. This fence does not belong in the loop, on purpose.', edges: [wrong], value: Edge.LINE });
-        wait('Tap ⋯ to open the menu.', 'menu');
-        wait('Tap Clear mistakes to erase the wrong fence.', 'clear');
-        wait('Open the menu again.', 'menu');
-        wait('Tap Hint to see the next move. (Start over, in the same menu, wipes the board.)', 'hint');
-        line('Now finish the fence. Draw the glowing gaps.', allSol);
+      case 'SOLO': {
+        // Where help lives, once; then the whole board is theirs.
+        const wait = (text, wait) => out.push({ text, edges: [], value: Edge.LINE, cell: -1, vertex: -1, wait });
+        wait('Stuck? Help is here. Tap ⋯', 'menu');
+        wait('Tap Hint.', 'hint');
+        finish('Your turn. Close the loop.');
         break;
       }
     }

@@ -3,7 +3,7 @@
 // spend points on paper, ping emoji and pencils, and tap one you own to use it. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
 // In the Play Store app only, a Buy tab sells points packs and Remove ads through Google Play (purchases.js).
 // Everywhere else (web, iPhone, testers) it doesn't show.
-import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange } from './ui.js';
+import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange, setPreviewPaper } from './ui.js';
 import { icon } from './icons.js';
 import { historyRows } from './history.js';
 import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
@@ -16,28 +16,56 @@ import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy a
 
 const num = n => n.toLocaleString('en-US');
 
-/** A wavy pencil scribble in pencil [i]'s colour (the dashes and dots of its line style are in the players list). */
-export function scribble(i) {
-  const c = el('canvas', { 'aria-hidden': 'true', style: 'width:44px;height:30px;display:block' });
-  requestAnimationFrame(() => {
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    c.width = Math.round(44 * dpr); c.height = Math.round(30 * dpr);
-    const ctx = c.getContext('2d');
-    const col = pencilColor(i, theme.night), fx = pencilFx(i), accent = pencilAccent(i);
-    const pts = [[6, 22], [12, 8], [18, 20], [24, 8], [30, 18], [38, 9]];
-    const draw = t => {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, 44, 30);
-      for (let k = 0; k + 1 < pts.length; k++) {
-        if (fx) drawFx(ctx, fx, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], col, 3.4, i * 9 + k, t, accent, theme.night);
-        else pencilLine(ctx, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], col, 3.4, i * 9 + k, 2);
-      }
-    };
-    draw(null);
-    // Moving lines move here too (a few small pictures, about 18 frames a second, only while they are on screen).
-    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (isAnimated(fx) && !calm) { const tick = () => { if (!c.isConnected) return; draw(performance.now()); setTimeout(tick, 55); }; tick(); }
-  });
+const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+/**
+ * A pencil line drawn through [pts] on a small canvas, in pencil [i]'s look. Still by default (shelves stay quiet);
+ * `live(true)` lets a moving line move (about 18 frames a second, only while on screen, never with reduced motion).
+ */
+function pencilCanvas(i, W, H, pts, { closed = false, dots = null, w = 3.4, cls = '' } = {}) {
+  const c = el('canvas', { 'aria-hidden': 'true', class: cls, style: `width:${W}px;height:${H}px;display:block` });
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  const ctx = c.getContext('2d');
+  let pencil = i, want = false, timer = 0;
+  const draw = t => {
+    const col = pencilColor(pencil, theme.night), fx = pencilFx(pencil), accent = pencilAccent(pencil);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (dots) { ctx.fillStyle = theme.pal.inkSoft; for (const [x, y] of dots) { ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill(); } }
+    const n = closed ? pts.length : pts.length - 1;
+    for (let k = 0; k < n; k++) {
+      const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length];
+      if (fx) drawFx(ctx, fx, ax, ay, bx, by, col, w, pencil * 9 + k, t, accent, theme.night);
+      else pencilLine(ctx, ax, ay, bx, by, col, w, pencil * 9 + k, 2);
+    }
+  };
+  const moving = () => want && isAnimated(pencilFx(pencil)) && !calm();
+  let seen = false; // once on screen, taking it off stops it for good
+  const tick = () => {
+    timer = 0;
+    if (!moving()) return draw(null);
+    if (!c.isConnected) { if (!seen) timer = setTimeout(tick, 100); return; }
+    seen = true; draw(performance.now()); timer = setTimeout(tick, 55);
+  };
+  /** Lets a moving line move (true) or holds it still (false). */
+  c.live = on => { want = !!on; clearTimeout(timer); timer = 0; if (moving()) tick(); else draw(null); return c; };
+  /** Draws another pencil in the same place. */
+  c.setPencil = p => { pencil = p; return c; };
+  draw(null);
   return c;
+}
+
+/** A wavy pencil scribble in pencil [i]'s colour (the dashes and dots of its line style are in the players list). Still. */
+export const scribble = i => pencilCanvas(i, 44, 30, [[6, 22], [12, 8], [18, 20], [24, 8], [30, 18], [38, 9]]);
+
+/** The try-on: a little closed fence on dots, drawn with pencil [i]. */
+function fenceStage(i) {
+  const s = 26, ox = 13, oy = 10;
+  const at = ([x, y]) => [ox + x * s, oy + y * s];
+  const loop = [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [4, 1], [5, 1], [5, 2], [4, 2], [3, 2], [2, 2], [1, 2], [1, 1], [0, 1]].map(at);
+  const dots = [];
+  for (let y = 0; y <= 2; y++) for (let x = 0; x <= 5; x++) dots.push(at([x, y]));
+  return pencilCanvas(i, ox * 2 + 5 * s, oy * 2 + 2 * s, loop, { closed: true, dots, w: 4, cls: 'stage' });
 }
 
 export const paperSample = bg => {
@@ -47,69 +75,83 @@ export const paperSample = bg => {
   return el('span', { class: 'paperprev', 'aria-hidden': 'true', style: { background: `${doodle}repeating-linear-gradient(transparent 0 7px, ${pal.ruling} 7px 8px), ${pal.paper}` } });
 };
 
-/** [tab]: 'history' (default), 'pencils', 'paper' (paper and pings) or 'buy' (Play Store app only). */
+/**
+ * [tab]: 'history' (default), 'pencils', 'paper' (paper and pings) or 'buy' (Play Store app only).
+ * Shelves hold still pictures. Tapping something you don't own tries it on: paper covers the whole screen (this card
+ * too), a pencil draws the little fence at the top (moving, if it is a moving line), a ping set shows its feelings
+ * there. What you use is ringed; what you are trying on is shaded. Trying on never changes what you use: closing,
+ * another tab or another pick puts yours back. Buying something starts using it. A pick only changes the marks.
+ */
 export function meDialog(onDone, tab = 'history') {
-  let d, selected = '', busy = false;
-  const col = el('div', { class: 'col' });
+  let d, selected = '', busy = false, note = '';
   const refreshTheme = () => { applyTheme(); onThemeChange.forEach(f => f()); };
   const canBuyPoints = buyOn();
   if (tab === 'buy' && !canBuyPoints) tab = 'pencils';
   if (tab === 'pings') tab = 'paper';
+  const head = el('div', { class: 'col' });
+  const tabsRow = el('div');
+  const stageBox = el('div', { class: 'stagebox' });
+  const shelfBox = el('div', { class: 'shelfbox' });
+  const foot = el('div', { class: 'col shopfoot' });
+  const col = el('div', { class: 'col shopcol' }, head, tabsRow, stageBox, shelfBox, foot);
+  let items = []; // { id, g, name, inUse(), node, price, trial } for the shelves on show
+  let stage = null, glyphs = null;
 
-  /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). */
-  const good = (id, picture, name, { inUse = false, onUse = null, showName = true } = {}) => {
+  /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). Marks are set by update(). */
+  const good = (id, picture, name, { inUse = () => false, onUse = null, trial = null, seed = 1, showName = true } = {}) => {
     const g = goodById(id);
-    const owned = !g || store.owned.includes(id);
-    const b = el('button', { type: 'button', class: 'good' + (inUse ? ' sel' : ''), 'aria-pressed': inUse || (id && id === selected) ? 'true' : 'false',
-      'aria-label': `${name}, ${owned ? 'yours' : g.price + ' points'}` },
-      picture, ...(showName ? [el('span', { class: 'gname', text: name })] : []), el('span', { class: 'gprice', text: owned ? (inUse ? 'in use' : 'yours') : String(g.price) }));
+    const price = el('span', { class: 'gprice' });
+    const b = el('button', { type: 'button', class: 'good' }, picture, ...(showName ? [el('span', { class: 'gname', text: name })] : []), price);
+    sk(b, { kind: 'none', seed });
+    items.push({ id, g, name, inUse, node: b, price, trial });
     b.addEventListener('click', () => {
-      if (owned) { if (onUse) onUse(); selected = ''; } else selected = id === selected ? '' : id;
-      build();
+      const owned = !g || store.owned.includes(id);
+      if (owned) { selected = ''; if (onUse && !inUse()) onUse(); } else selected = id === selected ? '' : id;
+      update();
     });
-    return inUse || (id && id === selected) ? sk(b, { kind: 'ring', stroke: 'accent' }) : b;
+    return b;
   };
 
+  const usePencil = i => () => { store.pencil = i; refreshTheme(); };
   const shelf = () => {
     if (tab === 'pencils') {
       const plain = [0, 1, 2, 3, 4];
       return el('div', { class: 'shelf' },
-        ...plain.map(i => good('', scribble(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { inUse: store.pencil === i, onUse: () => { store.pencil = i; refreshTheme(); } })),
-        ...PENCIL_GOODS.map(p => good(p.id, scribble(p.pencil), p.name, { inUse: store.pencil === p.pencil, onUse: () => { store.pencil = p.pencil; refreshTheme(); } })));
+        ...plain.map(i => good('', scribble(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { inUse: () => store.pencil === i, onUse: usePencil(i), trial: { pencil: i }, seed: 7 + i })),
+        ...PENCIL_GOODS.map(p => good(p.id, scribble(p.pencil), p.name, { inUse: () => store.pencil === p.pencil, onUse: usePencil(p.pencil), trial: { pencil: p.pencil }, seed: 7 + p.pencil })));
     }
     if (tab === 'buy') return packShelf();
-    return el('div', { class: 'shelf' }, ...BACKGROUNDS.map(b => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
-      { inUse: store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); } })));
+    return el('div', { class: 'shelf' }, ...BACKGROUNDS.map((b, k) => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
+      { inUse: () => store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); }, trial: { paper: b.id }, seed: 300 + k })));
   };
   const pingShelf = () => {
     // Ping sets have no names on show: the emoji say it. The one in use is the set you bring to a game.
-    return el('div', { class: 'shelf pings' }, ...PING_PACKS.map(p => good(p.price ? 'pings-' + p.id : '',
-      el('span', { class: 'glyphs', 'aria-hidden': 'true', text: p.kinds.map(k => k.glyph).join(' ') }), p.name,
-      { inUse: store.pingPack === p.id, onUse: () => { store.pingPack = p.id; }, showName: false })));
+    return el('div', { class: 'shelf pings' }, ...PING_PACKS.map((p, k) => good(p.price ? 'pings-' + p.id : '',
+      el('span', { class: 'glyphs', 'aria-hidden': 'true', text: p.kinds.map(x => x.glyph).join(' ') }), p.name,
+      { inUse: () => store.pingPack === p.id, onUse: () => { store.pingPack = p.id; }, trial: { pings: p }, seed: 500 + k, showName: false })));
   };
 
-  /** Buy tab: the five points packs (prices from Play), Remove ads, and a way to ask Play again. */
+  /** Buy tab: the five points packs (prices from Play), Remove ads, and a way to ask Play again. No pictures, so it simply redraws. */
   const packShelf = () => {
     const price = prices();
     return el('div', { class: 'shelf' }, ...POINT_PACKS.filter(p => price[p.id]).map(p => {
       const b = el('button', { type: 'button', class: 'good', 'aria-pressed': p.id === selected ? 'true' : 'false', 'aria-label': `${num(p.points)} points, ${price[p.id]}` },
         el('span', { class: 'gname', text: num(p.points) }), el('span', { class: 'gprice', text: 'points' }), el('span', { class: 'gname', text: price[p.id] }));
-      b.addEventListener('click', () => { selected = p.id === selected ? '' : p.id; build(); });
-      return p.id === selected ? sk(b, { kind: 'ring', stroke: 'accent' }) : b;
+      b.addEventListener('click', () => { selected = p.id === selected ? '' : p.id; fill(); });
+      return p.id === selected ? sk(b, { kind: 'ring', stroke: 'accent', seed: 700 }) : b;
     }));
   };
 
-  /** Play's sheet for a pack or Remove ads. The points arrive by themselves (purchases.js), then the store redraws. */
+  /** Play's sheet for a pack or Remove ads. The points arrive by themselves (purchases.js), then the card updates. */
   const fromPlay = async id => {
     if (busy) return;
-    busy = true; build();
+    busy = true; update();
     const r = await buyFromPlay(id);
     busy = false;
     if (r === 'ok') selected = '';
     note = r === 'pending' ? 'Waiting for the payment to go through.' : r === 'error' ? 'That didn\'t work. Try again in a moment.' : '';
-    build();
+    if (tab === 'buy') fill(); else update();
   };
-  let note = '';
 
   /** Three numbers on top: solved (with the split as small text), the daily streak, and points. */
   const stat = (n, k, s) => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
@@ -129,19 +171,27 @@ export function meDialog(onDone, tab = 'history') {
       : button(asking ? 'Signing in…' : 'Sign in to Play Games', () => { if (!asking) signInToGames(); }, { size: 17, kind: 'link' }));
   });
 
-  const build = () => {
-    const tabs = [['history', 'History'], ['pencils', 'Pencils'], ['paper', 'Paper and pings'], ...(canBuyPoints ? [['buy', 'Buy']] : [])];
-    const kids = [
-      numbers(),
-      ...(leaderboardsOn() ? [lb] : []),
-      el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([k, label]) =>
-        chip(label, tab === k, () => { tab = k; selected = ''; note = ''; build(); }, { size: 15 }))),
-    ];
-    if (tab === 'history') { kids.push(...historyRows(() => d.close())); col.replaceChildren(...kids); return; }
-    kids.push(shelf());
-    if (tab === 'paper') kids.push(el('hr', { class: 'divider' }), pingShelf());
-    const g = selected ? goodById(selected) : null;
-    if (tab === 'buy') {
+  /** The top of the card: the fence in the pencil being tried (or yours), or the ping set being tried. */
+  const showStage = trial => {
+    if (tab === 'history' || tab === 'buy') { if (stage) stage.live(false); stage = null; glyphs = null; stageBox.replaceChildren(); stageBox.hidden = true; return; }
+    stageBox.hidden = false;
+    if (trial && trial.pings) {
+      const pack = trial.pings;
+      if (!glyphs) { glyphs = el('div', { class: 'stage pingstage live', 'aria-hidden': 'true' }); if (stage) stage.live(false); stageBox.replaceChildren(glyphs); stage = null; }
+      if (glyphs.dataset.pack !== pack.id) {
+        glyphs.dataset.pack = pack.id;
+        glyphs.replaceChildren(...pack.kinds.map((k, n) => el('span', { text: k.glyph, style: { animationDelay: n * 0.35 + 's' } })));
+      }
+      return;
+    }
+    const p = trial && trial.pencil != null ? trial.pencil : store.pencil;
+    if (!stage) { stage = fenceStage(p); stageBox.replaceChildren(stage); glyphs = null; }
+    stage.setPencil(p).live(!!(trial && trial.pencil != null));
+  };
+
+  const fillFoot = g => {
+    const kids = [];
+    if (tab === 'history') { /* nothing */ } else if (tab === 'buy') {
       const pack = POINT_PACKS.find(p => p.id === selected);
       if (pack) {
         const b = button(`Buy ${num(pack.points)} points · ${prices()[pack.id] || ''}`, () => fromPlay(pack.id), { size: 19, kind: 'primary' });
@@ -152,23 +202,73 @@ export function meDialog(onDone, tab = 'history') {
       if (canRemoveAds()) kids.push(el('div', { class: 'gap8 center' }, button(`Remove ads · ${prices()[REMOVE_ADS]}`, () => fromPlay(REMOVE_ADS), { size: 17, kind: 'outline' })));
       else if (adsRemoved()) kids.push(text('No ads. Thank you!', { size: 15, color: 'inkSoft', cls: 'center' }));
       if (note) kids.push(text(note, { size: 15, color: 'inkSoft', cls: 'center' }));
-      kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => { restore(); note = 'Asked Google Play again.'; build(); }, { size: 15, kind: 'link' })));
+      kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => { restore(); note = 'Asked Google Play again.'; update(); }, { size: 15, kind: 'link' })));
       kids.push(text('Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
     } else if (g) {
       const can = canBuy(g.id, store.balance, store.owned);
-      const buy = button(g.kind === 'pings' ? `Buy · ${g.price}` : `Buy ${g.name} · ${g.price}`, () => { if (store.buy(g.id)) { selected = ''; if (g.kind === 'pencil') store.pencil = PENCIL_GOODS.find(p => p.id === g.id).pencil; if (g.kind === 'background') store.background = g.id.slice(3); if (g.kind === 'pings') store.pingPack = g.id.slice(6); refreshTheme(); build(); } }, { size: 19, kind: 'primary' });
+      const buy = button(g.kind === 'pings' ? `Buy · ${g.price}` : `Buy ${g.name} · ${g.price}`, () => {
+        if (!store.buy(g.id)) return;
+        selected = '';
+        if (g.kind === 'pencil') store.pencil = PENCIL_GOODS.find(p => p.id === g.id).pencil;
+        if (g.kind === 'background') store.background = g.id.slice(3);
+        if (g.kind === 'pings') store.pingPack = g.id.slice(6);
+        setPreviewPaper('');
+        refreshTheme(); head.replaceChildren(...heading()); update();
+      }, { size: 19, kind: 'primary' });
       buy.classList.toggle('dim', !can.ok);
       kids.push(el('div', { class: 'gap8' }, buy));
-      if (!can.ok && can.why === 'short') kids.push(text(`${can.need} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
+      if (!can.ok && can.why === 'short') kids.push(text(`${num(can.need)} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
     } else {
       // One quiet line per shelf (what the wardrobe used to say).
       kids.push(text(tab === 'paper' ? 'Tap one of yours to use it. Co-op uses the host’s paper, and you bring your ping set.'
         : 'Tap one of yours to use it. Friends with the same pencil get another line pattern.', { size: 15, color: 'inkSoft', cls: 'center' }));
     }
-    col.replaceChildren(...kids);
+    foot.replaceChildren(...kids);
   };
-  build();
-  const off = onPurchase(() => { if (col.isConnected) build(); });
-  d = dialog(col, { onClose: () => { off(); if (onDone) onDone(); } });
+
+  /** Marks what you use (ring) and what you are trying on (shading), tries it on, and offers it. Nothing else redraws. */
+  const update = () => {
+    let trial = null;
+    for (const it of items) {
+      const owned = !it.g || store.owned.includes(it.id), use = it.inUse(), trying = !!it.id && it.id === selected;
+      if (trying) trial = it.trial;
+      const kind = use ? 'ring' : trying ? 'wash' : 'none';
+      if (it.node._sk.kind !== kind) sk(it.node, { kind, stroke: kind === 'ring' ? 'accent' : null, seed: it.node._sk.seed });
+      it.node.classList.toggle('sel', use);
+      it.node.classList.toggle('trying', trying);
+      it.node.setAttribute('aria-pressed', use || trying ? 'true' : 'false');
+      it.node.setAttribute('aria-label', `${it.name}, ${owned ? (use ? 'in use' : 'yours') : it.g.price + ' points'}${trying ? ', trying on' : ''}`);
+      it.price.textContent = owned ? (use ? 'in use' : 'yours') : String(it.g.price);
+    }
+    setPreviewPaper(trial && trial.paper ? trial.paper : '');
+    showStage(trial);
+    fillFoot(selected ? goodById(selected) : null);
+  };
+
+  /** Fills the scrolling part for the tab on show (only on a tab change, or the Buy tab's own picks). */
+  const fill = () => {
+    items = [];
+    if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
+    else if (tab === 'paper') shelfBox.replaceChildren(shelf(), el('hr', { class: 'divider' }), pingShelf());
+    else shelfBox.replaceChildren(shelf());
+    update();
+  };
+
+  const heading = () => [numbers(), ...(leaderboardsOn() ? [lb] : [])];
+  const openTab = k => {
+    tab = k; selected = ''; note = '';
+    const tabs = [['history', 'History'], ['pencils', 'Pencils'], ['paper', 'Paper and pings'], ...(canBuyPoints ? [['buy', 'Buy']] : [])];
+    tabsRow.replaceChildren(el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([key, label]) =>
+      chip(label, tab === key, () => { if (tab !== key) openTab(key); }, { size: 15 }))));
+    fill();
+    shelfBox.scrollTop = 0;
+  };
+  head.replaceChildren(...heading());
+  openTab(tab);
+  const off = onPurchase(() => { if (col.isConnected) { head.replaceChildren(...heading()); if (tab === 'buy') fill(); else update(); } });
+  // Closing puts your own paper back.
+  d = dialog(col, { onClose: () => { off(); if (stage) stage.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
+  const card = col.closest('.card');
+  if (card) card.classList.add('shopcard'); // the card wears the paper (yours, or the one being tried)
   return d;
 }

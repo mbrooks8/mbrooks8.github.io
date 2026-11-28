@@ -22,6 +22,9 @@ import { recordScores } from './leaderboards.js';
 import { winPoints } from './points.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 
+/** A lesson's free part: how long the player is left alone before help shows. */
+const NUDGE_MS = 6000;
+
 export function showGame(opts) {
   let mode = opts.mode, step = opts.step || 0;
   let game = null, resumedAt = 0, winShown = false, winCard = null, guide = [], guideAt = 0, disposed = false;
@@ -48,7 +51,18 @@ export function showGame(opts) {
   note.append(noteText);
   note.addEventListener('click', () => { if (mode !== 'tutorial') setNote(''); });
   // Notes float over the top of the board so a ping or hint never pushes the board down (lessons keep theirs in the flow).
-  const setNote = s => { noteText.textContent = s; note.classList.toggle('float', mode !== 'tutorial'); note.hidden = !s; };
+  const setNote = s => { noteText.textContent = s; note.classList.toggle('float', mode !== 'tutorial'); note.classList.toggle('byboard', mode === 'tutorial'); note.hidden = !s; placeNote(); };
+  /** Lessons: the words sit just above the board, where the eyes already are. */
+  const placeNote = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const g = game && game.grid;
+    if (disposed || mode !== 'tutorial' || !g || note.hidden) return;
+    let top = Infinity;
+    for (let v = 0; v < g.vertexCount; v++) top = Math.min(top, board.sy(g, v));
+    const c = canvas.getBoundingClientRect(), r = root.getBoundingClientRect();
+    const y = c.top - r.top + top - note.offsetHeight - 26;
+    note.style.top = Math.max(c.top - r.top, y) + 'px';
+  }));
+  window.addEventListener('resize', placeNote);
   const canvas = el('canvas', { class: 'board', 'aria-label': 'Puzzle board' });
   const loading = el('div', { class: 'loading', text: 'sharpening pencils…' });
   const boardFrame = el('div', { class: 'boardframe' }, canvas, loading);
@@ -238,10 +252,13 @@ export function showGame(opts) {
     guideAt = 0;
     advanceGuide();
   };
+  let nudge = 0, guideShown = -1;
+  const stepDone = (s, g) => (s.wait ? s.waitDone : s.free ? g.isSolved() : s.edges.every(e => g.marks[e] === s.value));
   const advanceGuide = () => {
     const g = game;
     if (!g) return;
-    while (guideAt < guide.length && (guide[guideAt].wait ? guide[guideAt].waitDone : guide[guideAt].edges.every(e => g.marks[e] === guide[guideAt].value))) guideAt++;
+    clearTimeout(nudge);
+    while (guideAt < guide.length && stepDone(guide[guideAt], g)) guideAt++;
     if (guideAt >= guide.length) {
       guide = [];
       board.setGuide([], false);
@@ -249,11 +266,33 @@ export function showGame(opts) {
       return;
     }
     const s = guide[guideAt];
-    board.setGuide(s.edges.filter(e => g.marks[e] !== s.value), true, s.value === Edge.CROSS);
     glowTool(s.wait || '');
-    setNote(s.text);
+    if (s.free) {
+      // Their turn: nothing glows and every gap works. Help comes back only after a quiet while.
+      board.setGuide([], false);
+      if (guideShown !== guideAt) setNote(s.text);
+      nudge = setTimeout(nudgeFree, (window.__fenceline && window.__fenceline.nudgeMs) || NUDGE_MS);
+    } else {
+      board.setGuide(s.edges.filter(e => g.marks[e] !== s.value), true, s.value === Edge.CROSS, s);
+      setNote(s.text);
+    }
+    guideShown = guideAt;
   };
-  /** The controls tour (lesson 3): a step that waits for a button moves on when it is used. */
+  /** Stuck on the free part of a lesson: circle a wrong mark, else glow one next piece (the last lesson points at ⋯ Hint instead). */
+  const nudgeFree = () => {
+    const g = game, s = guide[guideAt];
+    if (disposed || mode !== 'tutorial' || !g || g.isSolved() || !s || !s.free) return;
+    const wrong = g.mistakes();
+    if (wrong.length) { board.flashMistakes(wrong); setNote("That one doesn't fit. Tap it away."); return; }
+    if (Tutorial.steps[step].kind === 'SOLO') { glowTool('menu'); setNote('Stuck? Tap ⋯ for a hint.'); return; }
+    const left = s.edges.filter(e => g.marks[e] !== Edge.LINE);
+    const touches = e => [0, 1].some(k => Array.from(g.grid.vertexEdges[g.grid.edgeVertices[2 * e + k]]).some(x => g.marks[x] === Edge.LINE));
+    const next = left.find(touches) ?? left[0];
+    if (next === undefined) return;
+    board.setGuide([next], false);
+    setNote('Try this one.');
+  };
+  /** A lesson step that waits for a button (⋯, Hint) moves on when it is used. */
   const tourEvent = name => {
     const s = guide[guideAt];
     if (mode === 'tutorial' && s && s.wait === name) { s.waitDone = true; advanceGuide(); }
@@ -298,10 +337,10 @@ export function showGame(opts) {
     hintsTaken++;
     g.applyHint(h);
     play('hint');
+    tourEvent('hint'); // first, so the lesson's next line doesn't cover the hint's own words
     board.showHint(h.edge, h.focusCell, h.focusVertex);
     setNote(h.reason);
     refresh(); save();
-    tourEvent('hint');
   };
 
   /** Erases every wrong mark. It counts as a hint: in stats, the win card, the free-hint limit (a video after that) and co-op for everyone. */
@@ -353,7 +392,7 @@ export function showGame(opts) {
     const col = el('div', { class: 'col', style: 'gap:0' });
     const item = (ic, label, action, color, sub) => {
       const b = el('button', { type: 'button', class: 'noteitem' }, icon(ic, 24, color), el('span', {}, label, sub && mode === 'tutorial' ? el('span', { class: 'sub', 'aria-hidden': 'true', text: sub }) : ''));
-      if (mode === 'tutorial' && guide[guideAt] && guide[guideAt].wait === { Hint: 'hint', 'Clear mistakes': 'clear' }[label]) b.classList.add('tourglow');
+      if (mode === 'tutorial' && label === 'Hint' && guide[guideAt] && (guide[guideAt].wait === 'hint' || menuBtn.classList.contains('tourglow'))) b.classList.add('tourglow');
       b.addEventListener('click', () => { d.close(); action(); });
       col.append(b);
     };
@@ -377,7 +416,7 @@ export function showGame(opts) {
     // A lesson that asked for Hint or Clear mistakes: closing the menu without it glows ⋯ again (never a dead end).
     d = dialog(col, { place: 'note', onClose: () => setTimeout(() => {
       const s = guide[guideAt], before = guide[guideAt - 1];
-      if (mode === 'tutorial' && s && (s.wait === 'hint' || s.wait === 'clear') && !s.waitDone && before && before.wait === 'menu') { before.waitDone = false; guideAt--; advanceGuide(); }
+      if (mode === 'tutorial' && s && s.wait === 'hint' && !s.waitDone && before && before.wait === 'menu') { before.waitDone = false; guideAt--; advanceGuide(); }
     }, 0) });
   };
 

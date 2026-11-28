@@ -96,12 +96,15 @@ export class BoardDraw {
       if (this.hintCell >= 0) pencilCircle(ctx, this.cx(g, this.hintCell), this.cy(g, this.hintCell), inr * 0.85, pal.hint, lineW * 0.8, 7);
       if (this.hintVertex >= 0) pencilCircle(ctx, this.sx(g, this.hintVertex), this.sy(g, this.hintVertex), unit * 0.28, pal.hint, lineW * 0.8, 9);
     }
+    // A lesson's subject: a ring on the number or the dot it is about.
+    if (this.guideCell >= 0) pencilCircle(ctx, this.cx(g, this.guideCell), this.cy(g, this.guideCell), inr * 0.85, pal.hint, lineW * 0.9, 7);
+    if (this.guideVertex >= 0) pencilCircle(ctx, this.sx(g, this.guideVertex), this.sy(g, this.guideVertex), unit * 0.28, pal.hint, lineW * 0.9, 9);
     if (this.guideEdges.size) {
       // A slow pulse, so the eye finds it.
       const t = (performance.now() % 1400) / 1400;
       const pulse = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI);
       glow(pal.hint, (70 + 110 * pulse) / 255, lineW * 3.4, this.guideEdges);
-      if (this.guideEdges.size <= 2) for (const e of this.guideEdges) {
+      if (this.guideEdges.size <= 2 && this.guideCell < 0 && this.guideVertex < 0) for (const e of this.guideEdges) {
         const [mx, my] = this.edgeMid(g, e);
         pencilCircle(ctx, mx, my, unit * (0.36 + 0.06 * pulse), pal.hint, lineW * 0.7, e);
       }

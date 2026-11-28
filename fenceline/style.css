@@ -152,6 +152,7 @@ canvas.scrub { flex: 1; height: 28px; min-width: 60px; touch-action: none; curso
 .game { position: relative; }
 .note.float { position: absolute; left: 10px; right: 10px; top: calc(60px + var(--sat)); z-index: 4; margin: 0; background: var(--note); box-shadow: 0 2px 8px var(--shadow); }
 .note { margin: 6px 10px 0; padding: 10px 14px; font-size: 15px; cursor: pointer; }
+.note.byboard { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); top: calc(60px + var(--sat)); z-index: 4; margin: 0; font-size: 18px; text-align: center; background: var(--note); box-shadow: 0 2px 8px var(--shadow); cursor: default; }
 .boardframe { flex: 1; position: relative; min-height: 0; }
 canvas.board {
   position: absolute; top:0; right:0; bottom:0; left:0; width: 100%; height: 100%; display: block;
@@ -354,3 +355,24 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .racer canvas.thumb { width: 76px; height: 76px; }
 .players.tap { cursor: pointer; }
 .racebig { align-items: center; }
+/* The store's try-on: a little fence (or the ping pack) at the top. Only it moves, and only while trying something on. */
+/* The store card wears the paper (yours, or the one being tried): its colour, lines and doodles. The top (points, tabs,
+   try-on) and the foot (Buy) stay put and only the shelf scrolls, so the paper shows through everywhere. */
+.card.paper.shopcard {
+  background-color: var(--paper);
+  background-image: var(--motifCorner, none), var(--motifTile, none), repeating-linear-gradient(to bottom, transparent 0 31px, var(--ruling) 31px 32px);
+  background-repeat: no-repeat, repeat, repeat;
+  background-size: 110px 73px, var(--motifSize, 240px) var(--motifSize, 240px), auto;
+  background-position: right 8px bottom 8px, 0 0, 0 0;
+}
+.shopcard .card-inner { display: flex; flex-direction: column; overflow: hidden; }
+.shopcol { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.shelfbox { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px; }
+.stagebox { display: flex; justify-content: center; align-items: center; min-height: 72px; padding: 2px 0; flex: none; }
+.stagebox[hidden] { display: none; }
+.shopfoot { flex: none; }
+.pingstage { display: flex; gap: 10px; font-size: 26px; font-family: system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.pingstage > span { display: inline-block; }
+.pingstage.live > span { animation: pingbob 2.1s ease-in-out infinite; }
+@keyframes pingbob { 0%, 30%, 100% { transform: none; } 15% { transform: translateY(-6px) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .pingstage.live > span { animation: none; } }
