@@ -100,7 +100,6 @@ export function showGame(opts) {
     pingBtn.setAttribute('aria-label', key ? 'Ping ' + pingWord(key) : 'Ping');
   };
   const closePicker = () => { pickerOpen = false; picker.hidden = true; };
-  if (store.pingKind) setKind(store.pingKind); // the one sent last time, from the set picked in the store
   const pickBtn = (key, word) => el('button', {
     type: 'button', class: 'pick' + (board.pingKind === key ? ' sel' : ''), 'aria-label': word,
     onclick: () => { setKind(key); closePicker(); board.pingArmed = true; refresh(); setNote('Tap anywhere to show everyone.'); },
@@ -120,6 +119,8 @@ export function showGame(opts) {
 
   const board = new BoardView(canvas);
   board.sounds = true;
+  // The ping sent last time, from the set picked in the store (only once the board exists: setKind sets it on the board).
+  if (store.pingKind) setKind(store.pingKind);
   board.onPingDone = () => { refresh(); if (!board.pingLimited) setNote(''); board.pingLimited = false; };
   board.onPingLimited = () => { board.pingLimited = true; setNote('Easy on the pings, give it a moment.'); };
   if (window.__fenceline) window.__fenceline.board = board;
