@@ -36,12 +36,16 @@ export { BOARDS };
 // never an error; Stats then offers a small "Sign in to Play Games" to opt back in.
 const listeners = new Set();
 let asking = false;
+let note = ''; // only after the player tapped Sign in and it didn't work: a short line with Play's reason
+const tell = () => listeners.forEach(f => f(gamesSignedIn(), asking, note));
 /** Opt back in: Play shows its own sign-in. */
-export function signInToGames() { asking = true; listeners.forEach(f => f(gamesSignedIn(), asking)); gamesSignIn(); }
+export function signInToGames() { asking = true; note = ''; tell(); gamesSignIn(); }
 onNative('games-auth', r => {
+  const tapped = asking;
   asking = false;
-  if (r && r.signedIn) sendTotals(); // newly signed in: send what they already have
-  listeners.forEach(f => f(gamesSignedIn(), asking));
+  if (r && r.signedIn) { note = ''; sendTotals(); } // newly signed in: send what they already have
+  else if (tapped) note = "Play Games didn't sign you in" + (r && r.detail ? ` (${r.detail})` : '') + '.';
+  tell();
 });
-/** Calls fn(signedIn, asking) now and whenever it changes. Returns an unsubscribe function. */
-export function watchGamesAuth(fn) { listeners.add(fn); fn(gamesSignedIn(), asking); return () => listeners.delete(fn); }
+/** Calls fn(signedIn, asking, note) now and whenever it changes. Returns an unsubscribe function. */
+export function watchGamesAuth(fn) { listeners.add(fn); fn(gamesSignedIn(), asking, note); return () => listeners.delete(fn); }

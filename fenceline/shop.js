@@ -166,10 +166,12 @@ export function meDialog(onDone, tab = 'history') {
   // Leaderboards (Google Play Games, Android app only).
   // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.
   const lb = el('div', { class: 'gap8' });
-  if (leaderboardsOn()) watchGamesAuth((on, asking) => {
+  if (leaderboardsOn()) watchGamesAuth((on, asking, note) => {
     lb.replaceChildren(on
       ? button('Leaderboards', () => showLeaderboards(), { size: 18, kind: 'outline', icon: 'chart' })
       : button(asking ? 'Signing in…' : 'Sign in to Play Games', () => { if (!asking) signInToGames(); }, { size: 17, kind: 'link' }));
+    // Only after a tap that didn't work: Play's reason and this install's key, small, so a setup problem can be spotted.
+    if (!on && note) lb.append(text(note, { size: 13, color: 'inkSoft' }));
   });
 
   /** The top of the card: the fence in the pencil being tried (or yours), or the ping set being tried. */
