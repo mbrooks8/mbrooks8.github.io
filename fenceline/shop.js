@@ -172,6 +172,8 @@ export function meDialog(onDone, tab = 'history') {
       : button(asking ? 'Signing in…' : 'Sign in to Play Games', () => { if (!asking) signInToGames(); }, { size: 17, kind: 'link' }));
     // Only after a tap that didn't work: Play's reason and this install's key, small, so a setup problem can be spotted.
     if (!on && note) lb.append(text(note, { size: 13, color: 'inkSoft' }));
+    // Otherwise one plain line on what signing in keeps safe (signed out, progress lives on this phone only).
+    else if (!on) lb.append(text('Keeps your progress if you reinstall or get a new phone.', { size: 13, color: 'inkSoft' }));
   });
 
   /** The top of the card: the fence in the pencil being tried (or yours), or the ping set being tried. */

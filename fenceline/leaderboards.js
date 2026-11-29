@@ -32,19 +32,25 @@ export function leaderboardsOn() { return gamesOn(); }
 export function showLeaderboards(key = '') { sendTotals(); gamesShow(key); }
 export { BOARDS };
 
-// Signing in is quiet: Play tries by itself when the app starts. Saying no (or it failing) just means no leaderboards,
-// never an error; Stats then offers a small "Sign in to Play Games" to opt back in.
+// Signing in (Michael, 2026-11-29): Play tries by itself when the app starts. If that doesn't sign the player in,
+// the app opens Play's sign-in once at start. Saying no is fine, never an error: it just means no cloud save and
+// no leaderboards, and the app stops offering it at start. The Me card keeps a small "Sign in to Play Games" link
+// with one line on what it keeps safe.
 const listeners = new Set();
 let asking = false;
+let offering = false; // the sign-in the app opened by itself at start (no error line if it doesn't work)
+let offered = false;
 let note = ''; // only after the player tapped Sign in and it didn't work: a short line with Play's reason
 const tell = () => listeners.forEach(f => f(gamesSignedIn(), asking, note));
 /** Opt back in: Play shows its own sign-in. */
 export function signInToGames() { asking = true; note = ''; tell(); gamesSignIn(); }
 onNative('games-auth', r => {
-  const tapped = asking;
-  asking = false;
-  if (r && r.signedIn) { note = ''; sendTotals(); } // newly signed in: send what they already have
+  const tapped = asking, auto = offering;
+  asking = false; offering = false;
+  if (r && r.signedIn) { note = ''; store.gamesDeclined = false; sendTotals(); } // newly signed in: send what they already have
+  else if (auto) store.gamesDeclined = true; // said no to the sign-in offered at start: don't offer it again
   else if (tapped) note = "Play Games didn't sign you in" + (r && r.detail ? ` (${r.detail})` : '') + '.';
+  else if (!offered && !store.gamesDeclined && gamesOn()) { offered = offering = true; gamesSignIn(); } // first check at start
   tell();
 });
 /** Calls fn(signedIn, asking, note) now and whenever it changes. Returns an unsubscribe function. */
