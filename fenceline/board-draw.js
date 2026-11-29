@@ -30,9 +30,9 @@ export class BoardDraw {
     if (!gm || !pal) return;
     ctx.setTransform(d, 0, 0, d, 0, 0);
     const g = gm.grid;
+    let animate = this.stepZoomOut(), fxMoving = false; // a win on a zoomed-in board: easing out first
     const unit = g.edgeLength * this.scale;
     const lineW = Math.max(3, unit * 0.12);
-    let animate = false, fxMoving = false;
     const fxClock = this.clock == null && reducedMotion() ? null : this.now(); // a video (clock set) always moves
 
     // Outline boards (heart, star...): a light wash over the cells and a soft edge, so the picture shows before any fence.
@@ -190,7 +190,8 @@ export class BoardDraw {
     }
 
     // Win: a warm glow runs round the loop behind a bright pencil tip, then fades.
-    if (this.traceStart && this.loopPath) {
+    if (this.traceStart && this.loopPath && this.now() < this.traceStart) animate = true; // still zooming out
+    else if (this.traceStart && this.loopPath) {
       const now = this.now();
       const t = (now - this.traceStart) / this.traceMs;
       const path = this.loopPath, n = path.length;

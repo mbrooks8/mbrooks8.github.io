@@ -43,6 +43,7 @@ export class BoardView {
     this.loopPath = null; this.traceStart = 0; this.traceMs = 0;
     this.confetti = []; this.confettiStart = 0;
     this.confettiColors = null;
+    this.zoomStart = 0; this.zoomMs = 0; this.zoomFrom = null; // easing out to the whole board before the win show
     this.sounds = false; // only the real playing board makes sounds
     this.frame = 0;
     /** A video sets [clock] (ms) to draw any moment, and [manual] so it calls draw() itself (no redraws of its own). */
@@ -74,7 +75,7 @@ export class BoardView {
   clearCelebration() {
     this.solvedReveal = this.game && this.game.isSolved() ? 1 : 0;
     this.revealStart = 0;
-    this.loopPath = null; this.traceStart = 0; this.confetti = []; this.confettiStart = 0;
+    this.loopPath = null; this.traceStart = 0; this.confetti = []; this.confettiStart = 0; this.zoomStart = 0;
     this.invalidate();
   }
 
@@ -102,6 +103,7 @@ export class BoardView {
   }
 
   resetZoom() {
+    this.zoomStart = 0;
     const g = this.game && this.game.grid;
     if (!g || !this.w) { this.invalidate(); return; }
     const pad = 0.6 * g.edgeLength;

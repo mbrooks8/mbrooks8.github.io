@@ -6,17 +6,21 @@ import { play, playWin } from './sound.js';
 
 export const GLOW_FADE_MS = 1400;
 export const CONFETTI_MS = 6000;
+/** Zoomed in when the loop closes? The board first eases back out to show it all, for this long. */
+export const ZOOM_OUT_MS = 650;
 const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /** Methods of BoardView (mixed in by board.js). */
 export class BoardCelebrate {
   /**
    * The win: a warm glow traces the loop, the inside gets shaded, and (with [celebrate]) paper confetti
-   * and the win tune. Returns how long the show takes in ms, so the win card can wait for it.
+   * and the win tune. A zoomed-in board first eases out to the whole board, then the show starts.
+   * Returns how long it all takes in ms, so the win card can wait for it.
    */
   playSolved({ celebrate = true } = {}) {
-    const now = this.now();
     const calm = this.clock == null && reducedMotion();
+    const zoomMs = this.zoomOutToFit(calm);
+    const now = this.now() + zoomMs; // the show starts once the whole board is in view
     this.loopPath = calm ? null : this.orderLoop(this.game);
     const n = this.loopPath ? this.loopPath.length : 0;
     this.traceMs = n ? Math.max(1200, Math.min(2800, 500 + n * 40)) : 0;
@@ -25,9 +29,43 @@ export class BoardCelebrate {
     this.revealStart = now + this.traceMs * 0.7;
     this.confetti = [];
     this.confettiStart = celebrate && !calm ? now + this.traceMs : 0;
-    if (celebrate && this.sounds) playWin(this.traceMs || 600);
+    if (celebrate && this.sounds) {
+      const ms = this.traceMs || 600;
+      if (zoomMs) setTimeout(() => playWin(ms), zoomMs); else playWin(ms);
+    }
     this.invalidate();
-    return this.traceMs + (this.confettiStart ? 2200 : 900);
+    return zoomMs + this.traceMs + (this.confettiStart ? 2200 : 900);
+  }
+
+  /**
+   * Starts easing the view back to the whole board, if the player had zoomed in or moved it.
+   * Returns how long that takes (0: already showing it all, or [calm]: it just jumps there).
+   */
+  zoomOutToFit(calm) {
+    this.zoomStart = 0;
+    const g = this.game && this.game.grid;
+    if (!g || !this.w) return 0;
+    const fitted = this.scale <= this.fitScale * 1.001 && Math.abs(this.offX - this.fitOffX) < 0.5 && Math.abs(this.offY - this.fitOffY) < 0.5;
+    if (fitted || calm) { this.resetZoom(); return 0; }
+    // Remember the spot in the middle of the screen (in board units) and the zoom, and slide both to the fitted view.
+    this.zoomFrom = { scale: this.scale, x: (this.w / 2 - this.offX) / this.scale, y: (this.h / 2 - this.offY) / this.scale };
+    this.zoomStart = this.now(); this.zoomMs = ZOOM_OUT_MS;
+    this.invalidate();
+    return ZOOM_OUT_MS;
+  }
+
+  /** One frame of the zoom out (called by draw). True while it is still moving. */
+  stepZoomOut() {
+    const g = this.game && this.game.grid;
+    if (!this.zoomStart || !g) { this.zoomStart = 0; return false; }
+    const t = Math.max(0, Math.min(1, (this.now() - this.zoomStart) / this.zoomMs));
+    if (t >= 1) { this.resetZoom(); return false; }
+    const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // ease in and out
+    const f = this.zoomFrom;
+    const s = f.scale * Math.pow(this.fitScale / f.scale, e); // even steps in zoom, so it doesn't rush at the start
+    const x = f.x + ((g.minX + g.maxX) / 2 - f.x) * e, y = f.y + ((g.minY + g.maxY) / 2 - f.y) * e;
+    this.scale = s; this.offX = this.w / 2 - x * s; this.offY = this.h / 2 - y * s;
+    return true;
   }
 
   /** The solved loop's vertices in order round the loop, or null. */

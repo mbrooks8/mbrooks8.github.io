@@ -6,6 +6,7 @@ import { store, formatTime } from './store.js';
 import { el, onThemeChange, dialog, theme, text, button, sk, myLook } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
+import { ZOOM_OUT_MS } from './board-celebrate.js';
 import { Mode } from './room.js';
 import { play } from './sound.js';
 import { pingWord } from './pings.js';
@@ -482,7 +483,7 @@ export function showGame(opts) {
     // The win show (loop glow, shading, confetti, tune); the card waits for it.
     // Co-op confetti comes in everyone's pencil colours.
     board.confettiColors = mode === 'mp' && mp.mpMode === Mode.COOP && mp.room ? mp.room.players.map(mp.colorOf) : null;
-    const showMs = alreadyDone ? 0 : Math.max(1300, Math.min(5000, board.playSolved()));
+    const showMs = alreadyDone ? 0 : Math.max(1300, Math.min(5000 + ZOOM_OUT_MS, board.playSolved()));
     const code = PuzzleCode.of(g.puzzle);
     const daily = mode === 'daily' && isTodaysDaily(g.puzzle); // a daily finished after midnight is just a puzzle
     const kind = daily ? 'daily' : mode !== 'mp' ? '' : mp.mpMode === Mode.COOP ? 'coop' : 'versus';

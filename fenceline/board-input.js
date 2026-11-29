@@ -146,6 +146,7 @@ export class BoardInput {
 
     c.addEventListener('pointerdown', e => {
       if (!this.game) return;
+      this.zoomStart = 0; // the player takes the board back from the win's zoom out
       e.preventDefault();
       try { c.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
       const [x, y] = pos(e);
@@ -228,6 +229,7 @@ export class BoardInput {
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('wheel', e => {
       e.preventDefault();
+      this.zoomStart = 0;
       const [x, y] = pos(e);
       if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) this.zoomAt(x, y, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
       else { this.offX -= e.deltaX; this.clampPan(); this.invalidate(); }
