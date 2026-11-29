@@ -31,7 +31,7 @@ export const Msg = {
       case 'DONE': return `DONE\t${m.player}\t${m.ms}\t${m.hints}\t${m.place || 0}`;
       case 'MARK': return `MARK\t${m.player}\t${m.edge}\t${m.value}\t${m.hint ? 1 : 0}`;
       case 'STATE': return `STATE\t${m.board}`;
-      case 'PING': return `PING\t${m.player}\t${m.vertex}` + (m.x != null && m.y != null ? `\t${+m.x.toFixed(3)}\t${+m.y.toFixed(3)}` + (m.kind ? `\t${m.kind}` : '') : '');
+      case 'PING': return `PING\t${m.player}\t${m.vertex}` + (m.x != null && m.y != null ? `\t${+m.x.toFixed(3)}\t${+m.y.toFixed(3)}` + (m.kind ? `\t${m.kind}` + (m.pack ? `\t${m.pack}` : '') : '') : '');
       case 'REMATCH': return `REMATCH\t${m.player}`;
       case 'LEFT': return `LEFT\t${m.player}`;
       case 'VOTE': return `VOTE\t${m.player}\t${m.kind === 'clear' ? 'clear' : 'hint'}`; // co-op: asks everyone to vote on a Hint or Clear mistakes (older phones ignore it)
@@ -72,6 +72,8 @@ export const Msg = {
           if (Number.isFinite(x) && Number.isFinite(y)) { m.x = x; m.y = y; }
           // An emoji key follows the spot; older apps ignore it and show a plain ping.
           if (/^[a-z]{1,12}$/.test(f[5] || '')) m.kind = f[5];
+          // Then the sender's ping set, so the feeling is drawn the way they sent it (older apps ignore it and show the emoji).
+          if (m.kind && /^[a-z]{1,12}$/.test(f[6] || '')) m.pack = f[6];
           return m;
         }
         case 'REMATCH': return { t: 'REMATCH', player: int(f[1]) };

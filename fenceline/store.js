@@ -3,6 +3,7 @@
 import { Shape, Boards } from './core.js';
 import { progressChanged } from './native.js';
 import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
+import { pingFrom } from './pings.js';
 
 const P = 'fenceline.';
 const mem = {};
@@ -50,7 +51,7 @@ export const store = {
   /** The ping feeling your next ping carries ('' = plain rings); only one you own counts. */
   /** The set of pings brought to a game (picked in the store), and the one last sent from it. */
   get pingPack() { return pingPackInUse(this.owned, get('pingPack', 'basic')).id; }, set pingPack(v) { set('pingPack', v); },
-  get pingKind() { const k = get('pingKind', ''); return k && pingPackInUse(this.owned, this.pingPack).kinds.some(p => p.key === k) ? k : ''; }, set pingKind(v) { set('pingKind', v); },
+  get pingKind() { return pingFrom(get('pingKind', '')).kind; }, set pingKind(v) { set('pingKind', v); }, // every set has every feeling; an old drawing's key reads as its feeling
   get pingTipSeen() { return bool('pingTipSeen', false); }, set pingTipSeen(v) { set('pingTipSeen', v); },
   /** 'system' | 'day' | 'night' */
   get theme() { const t = get('theme', 'system'); return ['system', 'day', 'night'].includes(t) ? t : 'system'; },

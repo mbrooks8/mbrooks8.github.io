@@ -93,17 +93,19 @@ export function showGame(opts) {
   // Press and hold Ping: a small sticky note of feelings. The pick stays until changed; the button shows it.
   let pickerOpen = false, held = false, holdTimer = 0;
   const picker = el('div', { class: 'pingpicker', hidden: true });
+  const pingSet = () => (store.pingPack === 'basic' ? '' : store.pingPack); // the drawn set brought to this game ('' = Feelings emoji)
   const setKind = key => {
     board.pingKind = key; store.pingKind = key;
+    board.pingPack = pingSet();
     const ring = pingBtn.querySelector('.ring');
-    ring.querySelector('svg, .glyph, .pingart').replaceWith(pingMark(key, myLook(), 28));
+    ring.querySelector('svg, .glyph, .pingart').replaceWith(pingMark(key, myLook(), 28, board.pingPack));
     pingBtn.setAttribute('aria-label', key ? 'Ping ' + pingWord(key) : 'Ping');
   };
   const closePicker = () => { pickerOpen = false; picker.hidden = true; };
   const pickBtn = (key, word) => el('button', {
     type: 'button', class: 'pick' + (board.pingKind === key ? ' sel' : ''), 'aria-label': word,
     onclick: () => { setKind(key); closePicker(); board.pingArmed = true; refresh(); setNote('Tap anywhere to show everyone.'); },
-  }, pingMark(key, myLook(), 28));
+  }, pingMark(key, myLook(), 28, pingSet()));
   const openPicker = () => {
     picker.replaceChildren(pickBtn('', 'Plain ping'), ...pingPackInUse(store.owned, store.pingPack).kinds.map(k => pickBtn(k.key, k.word)));
     picker.hidden = false; pickerOpen = true;
@@ -120,6 +122,7 @@ export function showGame(opts) {
   const board = new BoardView(canvas);
   board.sounds = true;
   // The ping sent last time, from the set picked in the store (only once the board exists: setKind sets it on the board).
+  board.pingPack = pingSet();
   if (store.pingKind) setKind(store.pingKind);
   board.onPingDone = () => { refresh(); if (!board.pingLimited) setNote(''); board.pingLimited = false; };
   board.onPingLimited = () => { board.pingLimited = true; setNote('Easy on the pings, give it a moment.'); };
@@ -132,7 +135,7 @@ export function showGame(opts) {
     board.palette = theme.pal;
     board.pencilColor = theme.accent;
     board.pencilFx = pencilFx(store.pencil); board.pencilAccent = pencilAccent(store.pencil); board.night = theme.night;
-    if (hasPingArt(board.pingKind)) setKind(board.pingKind); // the drawn ping on the button follows your pencil and the paper
+    if (hasPingArt(board.pingPack, board.pingKind)) setKind(board.pingKind); // the drawn ping on the button follows your pencil and the paper
     board.showErrors = store.showErrors;
     board.haptics = store.haptics;
     board.plainNumbers = store.plainNumbers;

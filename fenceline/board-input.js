@@ -46,7 +46,7 @@ export class BoardInput {
     const by = Math.max(g.minY - pad, Math.min(g.maxY + pad, (y - this.offY) / this.scale));
     // The nearest dot goes along too, for 1.x phones that only know dots.
     const v = this.vertexNear(this.offX + bx * this.scale, this.offY + by * this.scale, Infinity);
-    this.onPing(v, bx / g.edgeLength, by / g.edgeLength, this.pingKind);
+    this.onPing(v, bx / g.edgeLength, by / g.edgeLength, this.pingKind, this.pingKind ? this.pingPack : '');
     this.buzz(25);
     if (this.sounds) play('ping');
   }

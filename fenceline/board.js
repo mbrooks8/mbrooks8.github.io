@@ -50,6 +50,7 @@ export class BoardView {
     this.pingLimit = new PingLimiter(); // too many pings in a row are held back
     this.onPingLimited = null;
     this.pingKind = ''; // which feeling the next ping carries ('' = plain rings)
+    this.pingPack = ''; // the ping set it is drawn from ('' = Feelings emoji)
     this.pingArmed = false; // co-op Ping button: the next tap points everyone at that spot
     this.onPingDone = null;
     this.pointers = new Map();
@@ -114,9 +115,9 @@ export class BoardView {
   /**
    * Flashes a few growing rings in [color] for a couple of seconds, at the spot [x], [y] (in edge
    * lengths, the same on every phone whatever its zoom), or at dot [vertex] when there's no spot.
-   * A feeling [kind] floats up too; a drawn one is drawn in that player's pencil ([color], line [style]).
+   * A feeling [kind] floats up too, drawn from the sender's ping set [pack] in their pencil ([color], line [style]), or its emoji.
    */
-  showPing(vertex, color, x, y, kind = '', style = 'solid') {
+  showPing(vertex, color, x, y, kind = '', style = 'solid', pack = '') {
     const g = this.game && this.game.grid;
     if (!g) return;
     const at = x != null && y != null && Number.isFinite(x) && Number.isFinite(y);
@@ -124,7 +125,7 @@ export class BoardView {
     const px = at ? x * g.edgeLength : g.vx[vertex], py = at ? y * g.edgeLength : g.vy[vertex];
     // A new ping close to an old one replaces it (no pile of rings).
     this.pings = this.pings.filter(p => Math.hypot(p.x - px, p.y - py) > 0.25 * g.edgeLength);
-    this.pings.push({ x: px, y: py, color, kind, style, start: performance.now() });
+    this.pings.push({ x: px, y: py, color, kind, style, pack, start: performance.now() });
     this.invalidate();
   }
 

@@ -1,19 +1,38 @@
-// The little feelings a co-op player can send with a ping (the list is in cosmetics.js). Only the key goes over the wire;
-// each phone draws its own: an emoji (Feelings) or a pencil drawing (ping-art.js). An unknown key (a newer app) shows as a plain ping.
-import { PING_PACKS } from './cosmetics.js';
+// The little feelings a co-op player can send with a ping: the same seven in every set (cosmetics.js PING_SLOTS).
+// The feeling's key goes over the wire with the sender's set; each phone draws it in that set: an emoji (Feelings)
+// or a pencil drawing (ping-art.js). An unknown key (a newer app) shows as a plain ping.
+import { PING_SLOTS, PING_PACKS } from './cosmetics.js';
 
-/** Every feeling there is (the packs are bought in the store); each phone shows any of them when it arrives. */
-export const PING_KINDS = PING_PACKS.flatMap(p => p.kinds);
+/** Every feeling there is. */
+export const PING_KINDS = PING_SLOTS;
 
-/** The emoji for a key, or '' for a plain ping, a drawn one or anything unknown. */
-export function pingGlyph(key) {
-  const k = PING_KINDS.find(p => p.key === key);
-  return (k && k.glyph) || '';
+// Before every set said the same feelings (up to 2026-11-29), each drawing had its own key. Phones that old still send
+// them, and a player may have one saved: here is what each meant, and its set.
+const OLD = {
+  garden: { flower: 'heart', bee: 'thumbs', butterfly: 'cheer', sunflower: 'cheer', mushroom: 'think', ladybug: 'thumbs' },
+  critters: { cat: 'heart', dog: 'thumbs', fox: 'think', owl: 'question', frog: 'cheer', sheep: 'oops' },
+  sea: { octopus: 'oops', whale: 'cheer', fish: 'thumbs', crab: 'no', shell: 'think', wave: 'heart' },
+  kitties: { catlove: 'heart', catlol: 'cheer', catgasp: 'oops', catsad: 'no', catsmug: 'thumbs', paws: 'thumbs' },
+  pond: { duck: 'cheer', turtle: 'think', lotus: 'heart', minnow: 'thumbs', snail: 'oops', swan: 'heart' },
+};
+
+/** A ping's feeling and set as this app knows them: { kind, pack } ('' for a plain ping, a set this app doesn't have, or the emoji). */
+export function pingFrom(kind, pack) {
+  const k = String(kind || ''), p = String(pack || '');
+  if (PING_SLOTS.some(s => s.key === k)) return { kind: k, pack: PING_PACKS.some(x => x.id === p && x.id !== 'basic') ? p : '' };
+  for (const [set, keys] of Object.entries(OLD)) if (Object.prototype.hasOwnProperty.call(keys, k)) return { kind: keys[k], pack: set };
+  return { kind: '', pack: '' };
 }
 
-/** The word for a key ("Meow"), or '' for a plain ping or anything unknown. */
+/** The emoji for a feeling, or '' for a plain ping or anything unknown. */
+export function pingGlyph(key) {
+  const k = PING_SLOTS.find(p => p.key === pingFrom(key).kind);
+  return k ? k.glyph : '';
+}
+
+/** The word for a feeling ("Good"), or '' for a plain ping or anything unknown. */
 export function pingWord(key) {
-  const k = PING_KINDS.find(p => p.key === key);
+  const k = PING_SLOTS.find(p => p.key === pingFrom(key).kind);
   return k ? k.word : '';
 }
 

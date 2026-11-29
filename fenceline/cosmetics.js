@@ -110,28 +110,24 @@ export const BACKGROUNDS = priced([
     night: { paper: '#241E1C', paperShade: '#2E2623', card: '#342B27', ruling: 'rgba(232,160,112,0.11)' } },
 ]);
 
-/** Every ping feeling the game can show. Only the key goes over the wire, so a friend sees yours even without the pack.
- *  Feelings are emoji; the animal packs are pencil drawings (ping-doodles.js) drawn in each player's own pencil. */
+/** The seven feelings every ping set says, in the picker's order. Only the key goes over the wire (with the sender's set),
+ *  so a ping means the same thing to everyone whichever set each player brought. Michael (2026-11-29): every set has
+ *  the same basic feelings, drawn in its own theme. Feelings shows these emoji; the other sets draw them (ping-doodles.js). */
+export const PING_SLOTS = [
+  { key: 'thumbs', glyph: '👍', word: 'Good' }, { key: 'no', glyph: '👎', word: 'No' },
+  { key: 'heart', glyph: '❤️', word: 'Love it' }, { key: 'cheer', glyph: '🎉', word: 'Yay' },
+  { key: 'think', glyph: '🤔', word: 'Hmm' }, { key: 'question', glyph: '❓', word: 'Huh?' },
+  { key: 'oops', glyph: '😅', word: 'Oops' }];
+
+/** The ping sets: Feelings (emoji, free), then the drawn ones, each the same seven feelings ([kinds]). */
 export const PING_PACKS = priced([
-  { id: 'basic', name: 'Feelings', rarity: '', kinds: [
-    { key: 'heart', glyph: '❤️', word: 'Love it' }, { key: 'thumbs', glyph: '👍', word: 'Good' },
-    { key: 'question', glyph: '❓', word: 'Huh?' }, { key: 'cheer', glyph: '🎉', word: 'Yay' },
-    { key: 'think', glyph: '🤔', word: 'Hmm' }, { key: 'oops', glyph: '😅', word: 'Oops' }] },
-  { id: 'garden', name: 'Garden', rarity: 'uncommon', kinds: [
-    { key: 'flower', word: 'Pretty' }, { key: 'bee', word: 'Busy bee' },
-    { key: 'butterfly', word: 'Flutter' }, { key: 'sunflower', word: 'Sunny' },
-    { key: 'mushroom', word: 'Look closer' }, { key: 'ladybug', word: 'Lucky' }] },
-  { id: 'critters', name: 'Critters', rarity: 'rare', kinds: [
-    { key: 'cat', word: 'Meow' }, { key: 'dog', word: 'Woof' },
-    { key: 'fox', word: 'Clever' }, { key: 'owl', word: 'Wise' },
-    { key: 'frog', word: 'Hop' }, { key: 'sheep', word: 'Fence it in' }] },
-  { id: 'sea', name: 'Sea', rarity: 'uncommon', kinds: [
-    { key: 'octopus', word: 'Tangled' }, { key: 'whale', word: 'Big one' },
-    { key: 'fish', word: 'Swim on' }, { key: 'crab', word: 'Sideways' },
-    { key: 'shell', word: 'Listen' }, { key: 'wave', word: 'Flow' }] },
-  { id: 'kitties', name: 'Kitties', rarity: 'rare', kinds: [{ key: 'catlove', word: 'Adore it' }, { key: 'catlol', word: 'Ha!' }, { key: 'catgasp', word: 'Whoa' }, { key: 'catsad', word: 'Aww' }, { key: 'catsmug', word: 'Got it' }, { key: 'paws', word: 'Pawsome' }] },
-  { id: 'pond', name: 'Pond', rarity: 'uncommon', kinds: [{ key: 'duck', word: 'Quack' }, { key: 'turtle', word: 'Slow and steady' }, { key: 'lotus', word: 'Bloom' }, { key: 'minnow', word: 'Swim' }, { key: 'snail', word: 'Take your time' }, { key: 'swan', word: 'Graceful' }] },
-]);
+  { id: 'basic', name: 'Feelings', rarity: '' },
+  { id: 'garden', name: 'Garden', rarity: 'uncommon' }, // a flower
+  { id: 'critters', name: 'Critters', rarity: 'rare' }, // a puppy
+  { id: 'sea', name: 'Sea', rarity: 'uncommon' }, // an octopus
+  { id: 'kitties', name: 'Kitties', rarity: 'rare' }, // a kitty
+  { id: 'pond', name: 'Pond', rarity: 'uncommon' }, // a frog
+]).map(p => ({ ...p, kinds: PING_SLOTS }));
 
 /** Ping packs that were sold once and are gone (plain emoji): what each cost, given back to players who bought one. */
 export const RETIRED = { 'pings-treats': 75, 'pings-sky': 30, 'pings-space': 180, 'pings-party': 180, 'pings-magic': 450, 'pings-weather': 30,
@@ -173,7 +169,5 @@ export const backgroundById = id => BACKGROUNDS.find(b => b.id === id) || BACKGR
 export const hasBackground = (id, owned) => id === 'cream' || owned.includes('bg-' + id);
 /** Pencil numbers a player can use: the five everyone has, then the bought ones. */
 export const ownedPencils = owned => [0, 1, 2, 3, 4, ...PENCIL_GOODS.filter(p => owned.includes(p.id)).map(p => p.pencil)];
-/** Ping feelings a player can send: the basic six, then the packs they own. */
 /** The set of pings a player brings to a game: the pack they picked in the store if they own it, else the free one. */
 export const pingPackInUse = (owned, id) => PING_PACKS.find(p => p.id === id && (p.price === 0 || owned.includes('pings-' + p.id))) || PING_PACKS[0];
-export const ownedPings = owned => PING_PACKS.filter(p => p.price === 0 || owned.includes('pings-' + p.id)).flatMap(p => p.kinds);

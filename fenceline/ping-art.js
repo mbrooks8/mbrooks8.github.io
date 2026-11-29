@@ -1,6 +1,6 @@
-// The animal ping feelings, drawn as pencil line art in the player's own pencil: its colour and its line style
+// The themed ping sets, drawn as pencil line art in the player's own pencil: its colour and its line style
 // (solid, dashed, dotted, zigzag), so in co-op everyone can tell whose ping it is, colour or not.
-// The drawings themselves are in ping-doodles.js; the Feelings pack keeps its emoji.
+// Every set draws the same feelings (cosmetics.js PING_SLOTS); the drawings are in ping-doodles.js. Feelings keeps its emoji.
 // One shared SVG filter gives every line a slight wobble and the pencil's grainy texture.
 import { ART } from './ping-doodles.js';
 import { icon } from './icons.js';
@@ -16,12 +16,13 @@ const FILTER = '<filter id="p" x="-8%" y="-8%" width="116%" height="116%">' +
 // A line style as an SVG dash pattern, in the drawing's 24-unit box.
 const DASH = { dashed: '2.2 1.5', dotted: '.1 1.5', zigzag: '2.4 1.1 .1 1.1' };
 
-/** True when [key] is a pencil drawing (the Feelings pack and unknown keys aren't). */
-export const hasPingArt = key => Object.prototype.hasOwnProperty.call(ART, key);
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+/** True when set [pack] draws feeling [key] (Feelings, unknown sets and unknown keys don't). */
+export const hasPingArt = (pack, key) => own(ART, pack || '') && own(ART[pack], key || '');
 
-/** The drawing as a standalone SVG document, in pencil [color] with line [style], shaded on [paper]. */
-export function pingSvg(key, color, style = 'solid', paper = '#F5EDDC') {
-  const body = ART[key]
+/** Set [pack]'s drawing of feeling [key] as a standalone SVG document, in pencil [color] with line [style], shaded on [paper]. */
+export function pingSvg(pack, key, color, style = 'solid', paper = '#F5EDDC') {
+  const body = ART[pack][key]
     .replace(/="C"/g, `="${color}"`)
     .replace(/fill="T"/g, `fill="${color}" fill-opacity=".2"`)
     .replace(/fill="D"/g, `fill="${color}" fill-opacity=".55"`)
@@ -33,17 +34,17 @@ export function pingSvg(key, color, style = 'solid', paper = '#F5EDDC') {
 
 const urls = new Map();
 /** A data: URL for the drawing (made once for each key, pencil and paper). */
-export function pingUrl(key, color, style, paper) {
-  const id = [key, color, style, paper].join('|');
-  if (!urls.has(id)) urls.set(id, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pingSvg(key, color, style, paper)));
+export function pingUrl(pack, key, color, style, paper) {
+  const id = [pack, key, color, style, paper].join('|');
+  if (!urls.has(id)) urls.set(id, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pingSvg(pack, key, color, style, paper)));
   return urls.get(id);
 }
 
 const images = new Map();
 /** The drawing as a loaded picture for the board's canvas, or null while it loads (or if there is none). */
-export function pingImage(key, color, style, paper) {
-  if (!hasPingArt(key)) return null;
-  const url = pingUrl(key, color, style, paper);
+export function pingImage(pack, key, color, style, paper) {
+  if (!hasPingArt(pack, key)) return null;
+  const url = pingUrl(pack, key, color, style, paper);
   let img = images.get(url);
   if (!img) {
     img = new Image();
@@ -54,16 +55,16 @@ export function pingImage(key, color, style, paper) {
 }
 
 /** A small <img> of the drawing for menus (the picker, the store, the wardrobe). */
-export function pingPicture(key, color, style, paper, size = 28) {
+export function pingPicture(pack, key, color, style, paper, size = 28) {
   const img = document.createElement('img');
   img.className = 'pingart'; img.alt = ''; img.width = size; img.height = size;
-  img.src = pingUrl(key, color, style, paper);
+  img.src = pingUrl(pack, key, color, style, paper);
   return img;
 }
 
-/** A feeling for buttons and menus: the drawing in pencil [look] ({ color, style, paper }, see ui.js myLook), the emoji, or plain ping rings. */
-export function pingMark(key, look, size = 28) {
-  if (hasPingArt(key)) return pingPicture(key, look.color, look.style, look.paper, size);
+/** A feeling for buttons and menus: set [pack]'s drawing in pencil [look] ({ color, style, paper }, see ui.js myLook), the emoji, or plain ping rings. */
+export function pingMark(key, look, size = 28, pack = '') {
+  if (hasPingArt(pack, key)) return pingPicture(pack, key, look.color, look.style, look.paper, size);
   const g = pingGlyph(key);
   if (!g) return icon('ping', size);
   const span = document.createElement('span');

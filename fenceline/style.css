@@ -301,7 +301,8 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   display: flex; gap: 2px; padding: 6px 8px; background: var(--paperShade); border: 1.6px solid var(--inkSoft); border-radius: 12px;
   box-shadow: 0 3px 10px rgba(60,40,20,.25); animation: fade .14s ease-out;
 }
-.pingpicker { flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(352px, calc(100vw - 24px)); }
+/* Plain ping and the seven feelings: a small 4 x 2 note, the same in every set. */
+.pingpicker { display: grid; grid-template-columns: repeat(4, 46px); justify-items: center; }
 .pingpicker[hidden] { display: none; }
 .pingart { display: block; flex: none; }
 .pingpicker .pick { background: none; border: 0; cursor: pointer; min-width: 44px; min-height: 44px; padding: 0; color: var(--ink); display: flex; align-items: center; justify-content: center; border-radius: 50%; }

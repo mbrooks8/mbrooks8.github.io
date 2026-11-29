@@ -128,7 +128,7 @@ export function meDialog(onDone, tab = 'history') {
   const pingShelf = () => {
     // Ping sets have no names on show: the pictures say it. The one in use is the set you bring to a game.
     return el('div', { class: 'shelf pings' }, ...PING_PACKS.map((p, k) => good(p.price ? 'pings-' + p.id : '',
-      el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 28))), p.name,
+      el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 22, p.id))), p.name,
       { inUse: () => store.pingPack === p.id, onUse: () => { store.pingPack = p.id; }, trial: { pings: p }, seed: 500 + k, showName: false })));
   };
 
@@ -186,7 +186,7 @@ export function meDialog(onDone, tab = 'history') {
       if (!glyphs) { glyphs = el('div', { class: 'stage pingstage live', 'aria-hidden': 'true' }); if (stage) stage.live(false); stageBox.replaceChildren(glyphs); stage = null; }
       if (glyphs.dataset.pack !== pack.id) {
         glyphs.dataset.pack = pack.id;
-        glyphs.replaceChildren(...pack.kinds.map((k, n) => el('span', { style: { animationDelay: n * 0.35 + 's' } }, pingMark(k.key, myLook(), 34))));
+        glyphs.replaceChildren(...pack.kinds.map((k, n) => el('span', { style: { animationDelay: n * 0.35 + 's' } }, pingMark(k.key, myLook(), 34, pack.id))));
       }
       return;
     }

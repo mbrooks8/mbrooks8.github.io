@@ -1,128 +1,96 @@
-// The pencil drawings for ping-art.js, one per ping key, in a 24 x 24 box (original drawings, plain SVG markup).
-// Only the cute animal packs are drawn (Garden, Critters, Kitties, Sea, Pond); the rest keep their emoji.
-// Line art: a few simple shapes read best small.
+// The pencil drawings for ping-art.js: every themed set draws the same seven feelings (cosmetics.js PING_SLOTS), so a
+// ping means the same thing whichever set a friend brought. Each set has one character (a flower, a puppy, an octopus,
+// a kitty, a frog) that pulls the feeling's face, with the feeling's mark in a little bubble at the top right:
+// a tick (Good), a cross (No), a heart (Love), a star (Yay), three dots (Hmm), a question mark (Huh?), a drop (Oops).
+// The face and the mark both say it, so it reads small, in any pencil colour, and without colour at all.
+// Original drawings, plain SVG markup in a 24 x 24 box.
 
 // Every drawing is in one pencil (the player's): C = the pencil line, T = a light shading of it, D = heavy shading,
-// P = the paper colour (to clear a spot, like an eye). The names below only say which shading a shape gets.
-const LIGHT = ['C', 'T'], DARK = ['C', 'D'], PAPER = ['C', 'P'];
-const RED = LIGHT, PINK = LIGHT, ORANGE = LIGHT, YELLOW = LIGHT, GREEN = LIGHT, TEAL = LIGHT;
-const BLUE = LIGHT, PURPLE = LIGHT, BROWN = LIGHT, TAN = LIGHT, GREY = LIGHT, WHITE = PAPER;
+// P = the paper colour (to clear a spot, like an eye).
+const LIGHT = ['C', 'T'], DARK = ['C', 'D'], WHITE = ['C', 'P'];
 const INK = 'C';
 
 /** A filled shape: [d] path data in pencil [c]. */
 const f = (d, c) => `<path d="${d}" fill="${c[1]}" stroke="${c[0]}"/>`;
-/** Just a line, in a pencil (its outline colour) or a plain colour. */
-const l = (d, c = INK, w) => `<path d="${d}" fill="none" stroke="${Array.isArray(c) ? c[0] : c}"${w ? ` stroke-width="${w}"` : ''}/>`;
+/** Just a line. */
+const l = (d, w) => `<path d="${d}" fill="none" stroke="${INK}"${w ? ` stroke-width="${w}"` : ''}/>`;
 /** A filled circle, and a solid dot (eyes, spots). */
 const o = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c[1]}" stroke="${c[0]}"/>`;
 const dot = (x, y, r = 0.85, c = INK) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="none"/>`;
 /** A small heart centred on x, y. */
 const heart = (x, y, s, c) => f(`M${x} ${y + 1.6 * s} Q${x - 2.4 * s} ${y} ${x - 1.6 * s} ${y - 1.2 * s} Q${x - 0.6 * s} ${y - 1.8 * s} ${x} ${y - 0.6 * s} ` +
   `Q${x + 0.6 * s} ${y - 1.8 * s} ${x + 1.6 * s} ${y - 1.2 * s} Q${x + 2.4 * s} ${y} ${x} ${y + 1.6 * s} Z`, c);
+const n = v => +v.toFixed(2);
 
-// A cat's head (the Kitties pack changes only its face).
-const catHead = (c = ORANGE) => f('M4.8 12.4 L5.4 4.4 L9.6 7.9 Q12 7.2 14.4 7.9 L18.6 4.4 L19.2 12.4 Q19.6 19.8 12 19.8 Q4.4 19.8 4.8 12.4 Z', c) +
-  f('M6.6 7 L7 9.4 L8.4 8.4 Z M17.4 7 L17 9.4 L15.6 8.4 Z', PINK) + l('M10.6 8.2 L11 10 M13.4 8.2 L13 10', c);
-const whiskers = l('M2.4 13.6 L6.6 14.2 M2.8 16.4 L6.6 15.2 M21.6 13.6 L17.4 14.2 M21.2 16.4 L17.4 15.2', INK, 0.8);
-const nose = f('M11.1 14.3 L12.9 14.3 L12 15.3 Z', PINK);
-// A paw print centred on x, y.
-const paw = (x, y, s, c) => f(`M${x} ${y - 0.6 * s} Q${x + 2.6 * s} ${y - 0.6 * s} ${x + 2.6 * s} ${y + 1.8 * s} Q${x + 2.6 * s} ${y + 3.4 * s} ${x} ${y + 3 * s} ` +
-  `Q${x - 2.6 * s} ${y + 3.4 * s} ${x - 2.6 * s} ${y + 1.8 * s} Q${x - 2.6 * s} ${y - 0.6 * s} ${x} ${y - 0.6 * s} Z`, c) +
-  o(x - 3 * s, y - 1.4 * s, 1 * s, c) + o(x - 1.1 * s, y - 3 * s, 1 * s, c) + o(x + 1.1 * s, y - 3 * s, 1 * s, c) + o(x + 3 * s, y - 1.4 * s, 1 * s, c);
-
-export const ART = {
-  // Garden
-  flower: f('M12 4 Q15.4 4 14.6 8.2 Q18.6 6.6 19.4 10 Q20 13 16 13.4 Q18.6 16.6 16 18.6 Q13.4 20.2 12 16.4 Q10.6 20.2 8 18.6 Q5.4 16.6 8 13.4 Q4 13 4.6 10 Q5.4 6.6 9.4 8.2 Q8.6 4 12 4 Z', PINK) +
-    o(12, 12, 2.3, YELLOW),
-  bee: f('M14.5 7.5 Q13 2.8 16.6 3.4 Q18.6 4.4 16.4 8.4 Z M10 8 Q7.6 3.6 5 5 Q3.6 7 8.6 9.4 Z', BLUE) +
-    f('M4 13.5 Q4 8.4 11 8.4 Q18.6 8.4 19.4 13.5 Q18.6 18.6 11 18.6 Q4 18.6 4 13.5 Z', YELLOW) +
-    l('M9.2 8.8 Q8 13.5 9.2 18.2 M13.2 8.6 Q12 13.5 13.2 18.4', INK, 1.7) + l('M19.4 13.5 L21.6 13.5') + dot(6.6, 12.4),
-  butterfly: f('M11.4 11 Q8 3 4 4.4 Q1.6 6 4.4 10 Q6.4 12.2 11.4 11.6 Z M12.6 11 Q16 3 20 4.4 Q22.4 6 19.6 10 Q17.6 12.2 12.6 11.6 Z', PURPLE) +
-    f('M11.4 12.4 Q6 12.6 5 16.4 Q5 19.6 8.2 18.8 Q10.8 17.4 11.4 13.4 Z M12.6 12.4 Q18 12.6 19 16.4 Q19 19.6 15.8 18.8 Q13.2 17.4 12.6 13.4 Z', PINK) +
-    o(6.4, 7.4, 1, YELLOW) + o(17.6, 7.4, 1, YELLOW) + f('M12 6.4 Q13.2 6.6 13 12 Q12.8 18 12 18.2 Q11.2 18 11 12 Q10.8 6.6 12 6.4 Z', BROWN) +
-    l('M11.6 6.6 Q10.6 3.6 9 3 M12.4 6.6 Q13.4 3.6 15 3', BROWN),
-  sunflower: l('M12 15 Q12.4 19 12 22.4', GREEN, 1.6) + f('M12 19 Q15.4 16.6 18 18 Q15.4 21 12 19.6 Z', GREEN) +
-    f('M12 1.6 L13.6 5 L17 3.4 L16.6 7.2 L20.4 7.6 L17.8 10.4 L20.6 13 L16.8 13.6 L17.2 17.4 L13.8 15.6 L12 18.6 L10.2 15.6 L6.8 17.4 L7.2 13.6 L3.4 13 L6.2 10.4 L3.6 7.6 L7.4 7.2 L7 3.4 L10.4 5 Z', YELLOW) +
-    o(12, 10.2, 3.6, BROWN) + dot(11, 9.4, 0.5) + dot(13, 9.6, 0.5) + dot(12, 11.4, 0.5) + dot(10.8, 11.2, 0.4) + dot(13.2, 11.2, 0.4),
-  mushroom: f('M9 13 Q8.6 18 8.4 20.6 Q12 21.8 15.6 20.6 Q15.4 18 15 13 Z', TAN) +
-    f('M2.8 13.2 Q3 4 12 3.6 Q21 4 21.2 13.2 Q12 15.4 2.8 13.2 Z', RED) +
-    o(8, 8.4, 1.5, WHITE) + o(13.4, 6.6, 1.2, WHITE) + o(16.6, 10.2, 1.4, WHITE) + o(11.4, 11, 0.9, WHITE) + o(5.4, 11.6, 0.8, WHITE),
-  ladybug: l('M9.6 6.4 Q8 3.4 6.6 3.2 M14.4 6.4 Q16 3.4 17.4 3.2', INK) + dot(6.6, 3.2, 0.7) + dot(17.4, 3.2, 0.7) +
-    f('M7.6 9.4 Q7.6 5.6 12 5.6 Q16.4 5.6 16.4 9.4 Z', DARK) +
-    f('M4.4 14 Q4.4 8.4 12 8.4 Q19.6 8.4 19.6 14 Q19.6 20.6 12 20.6 Q4.4 20.6 4.4 14 Z', RED) + l('M12 8.6 L12 20.4', INK) +
-    dot(8.6, 12.2, 1.3) + dot(15.4, 12.2, 1.3) + dot(8.2, 16.6, 1.1) + dot(15.8, 16.6, 1.1) + dot(12, 9.6, 0.9),
-
-  // Critters
-  cat: catHead(GREY) + l('M7 9.6 Q8 10.4 7.4 12 M17 9.6 Q16 10.4 16.6 12', GREY) + dot(9.2, 12.4, 1) + dot(14.8, 12.4, 1) + nose +
-    l('M10.4 16.2 Q11.2 17 12 16 Q12.8 17 13.6 16.2') + whiskers,
-  dog: f('M6.2 8.6 Q12 4.6 17.8 8.6 Q20.4 13 18.6 17.4 Q16 21 12 21 Q8 21 5.4 17.4 Q3.6 13 6.2 8.6 Z', TAN) +
-    f('M6.6 7.4 Q3 5.2 2 9 Q1.8 13.8 5 15 Q6.6 11.6 7.6 8.6 Z M17.4 7.4 Q21 5.2 22 9 Q22.2 13.8 19 15 Q17.4 11.6 16.4 8.6 Z', BROWN) +
-    f('M14 9 Q16.4 8.6 16.8 11.4 Q16 13.6 14.2 12.6 Z', BROWN) + dot(9.4, 12, 1) + dot(14.8, 12, 1) +
-    f('M10.6 15 Q12 14.2 13.4 15 Q13.2 16.4 12 16.6 Q10.8 16.4 10.6 15 Z', DARK) + l('M12 16.6 L12 17.6 M10.2 17.6 Q12 19 13.8 17.6') +
-    f('M11.2 18.4 Q12 21 12.8 18.4 Z', PINK),
-  fox: f('M3.4 4 L9 8.4 L15 8.4 L20.6 4 L19.6 11.4 Q17 18 12 20.6 Q7 18 4.4 11.4 Z', ORANGE) +
-    f('M4.6 11.4 Q8 11.4 10 14.4 Q11 17.4 12 20.6 Q7 18 4.6 11.4 Z M19.4 11.4 Q16 11.4 14 14.4 Q13 17.4 12 20.6 Q17 18 19.4 11.4 Z', WHITE) +
-    f('M5.2 6 L8 8.4 L6 9.4 Z M18.8 6 L16 8.4 L18 9.4 Z', DARK) + l('M8 11.6 Q9 10.8 10 11.6 M14 11.6 Q15 10.8 16 11.6', INK, 1) +
-    dot(12, 19.4, 1),
-  owl: f('M5 8 L4.6 3.6 L8.6 6.4 Q12 5.4 15.4 6.4 L19.4 3.6 L19 8 Q20.6 13 19 17.6 Q16.6 21.4 12 21.4 Q7.4 21.4 5 17.6 Q3.4 13 5 8 Z', BROWN) +
-    f('M8 13.6 Q12 12.4 16 13.6 Q16.6 19.6 12 20 Q7.4 19.6 8 13.6 Z', TAN) + l('M10 16 L11 16.8 L12 16 L13 16.8 L14 16 M10.6 18.4 L11.6 19 L12.6 18.4 L13.6 19', BROWN, 0.8) +
-    o(8.8, 10, 2.6, WHITE) + o(15.2, 10, 2.6, WHITE) + dot(9, 10.2, 1.2) + dot(15, 10.2, 1.2) + f('M11 11.6 L13 11.6 L12 13.6 Z', YELLOW),
-  frog: f('M3.4 14 Q3.4 8.6 7 8 Q12 7.4 17 8 Q20.6 8.6 20.6 14 Q20.6 20.4 12 20.4 Q3.4 20.4 3.4 14 Z', GREEN) +
-    o(7.6, 7.4, 3, GREEN) + o(16.4, 7.4, 3, GREEN) + o(7.6, 7.2, 1.7, WHITE) + o(16.4, 7.2, 1.7, WHITE) + dot(7.8, 7.4, 0.9) + dot(16.2, 7.4, 0.9) +
-    l('M7 14.4 Q12 18.6 17 14.4') + o(6, 15.6, 1.2, PINK) + o(18, 15.6, 1.2, PINK) + dot(10.8, 11.6, 0.4) + dot(13.2, 11.6, 0.4),
-  sheep: f('M6 8 Q6.4 4.8 9.4 5.4 Q11 3 13.8 4.6 Q16.8 3.8 17.6 6.8 Q20.8 7.4 20.2 10.6 Q22 13.4 19.4 15.4 Q19.2 18.8 15.8 18.6 Q13.6 20.8 11 19 Q7.6 20 6.6 17 Q3.4 16.4 3.8 13.2 Q2 10.4 4.6 9.2 Q4.8 8 6 8 Z', WHITE) +
-    f('M8 10 Q12 8.4 16 10 Q16.4 15.6 12 17 Q7.6 15.6 8 10 Z', DARK) + f('M8.2 10.6 Q5.4 10.6 5 12 Q6.4 13 8.4 12 Z M15.8 10.6 Q18.6 10.6 19 12 Q17.6 13 15.6 12 Z', DARK) +
-    dot(10.4, 12.4, 0.8, 'P') + dot(13.6, 12.4, 0.8, 'P') + l('M11 15 Q12 15.8 13 15', 'P', 0.8) + l('M9.6 19.4 L9.6 21.6 M14.4 19.4 L14.4 21.6', DARK, 1.6),
-
-  // Kitties
-  catlove: catHead() + heart(9.2, 12.4, 1, RED) + heart(14.8, 12.4, 1, RED) + nose + l('M10.2 16.2 Q12 18.4 13.8 16.2') + whiskers,
-  catlol: catHead() + l('M7.8 12.6 Q9.2 10.8 10.6 12.6 M13.4 12.6 Q14.8 10.8 16.2 12.6') + nose +
-    f('M9.6 15.8 Q12 15.2 14.4 15.8 Q13.8 19 12 19 Q10.2 19 9.6 15.8 Z', RED) + f('M5.4 13.8 Q4.6 15.6 5.6 16.2 Q6.6 15.6 5.4 13.8 Z M18.6 13.8 Q17.8 15.6 18.4 16.2 Q19.4 15.6 18.6 13.8 Z', BLUE),
-  catgasp: catHead(GREY) + o(9.2, 12.2, 1.8, WHITE) + o(14.8, 12.2, 1.8, WHITE) + dot(9.2, 12.2, 0.7) + dot(14.8, 12.2, 0.7) + nose +
-    f('M12 16 Q13.2 16 13.2 17.6 Q13.2 19 12 19 Q10.8 19 10.8 17.6 Q10.8 16 12 16 Z', DARK) + l('M1.6 6 L3.6 7.6 M1.4 9.6 L3.6 9.8 M22.4 6 L20.4 7.6 M22.6 9.6 L20.4 9.8', INK, 0.9),
-  catsad: catHead(TAN) + l('M7.8 11.4 L10.2 12.2 M16.2 11.4 L13.8 12.2') + dot(9.2, 13.2, 0.9) + dot(14.8, 13.2, 0.9) + nose +
-    l('M10.4 17.6 Q12 16.2 13.6 17.6') + f('M8.4 14.6 Q7.4 16.6 8.4 17.4 Q9.4 16.6 8.4 14.6 Z', BLUE) + whiskers,
-  catsmug: catHead(DARK) + f('M7.6 12.2 Q9.2 10.6 10.8 12.2 Q9.2 13 7.6 12.2 Z M13.2 12.2 Q14.8 10.6 16.4 12.2 Q14.8 13 13.2 12.2 Z', YELLOW) +
-    l('M7.4 11.6 L11 11.6 M13 11.6 L16.6 11.6', 'P', 0.9) + nose + l('M10.4 16.4 Q12.6 17.6 14.4 15.6', 'P', 0.9) +
-    l('M2.4 13.6 L6.6 14.2 M2.8 16.4 L6.6 15.2 M21.6 13.6 L17.4 14.2 M21.2 16.4 L17.4 15.2', 'P', 0.8),
-  paws: paw(8, 15, 1.05, PINK) + paw(16.4, 7.4, 0.9, PINK),
-
-  // Sea
-  octopus: f('M5.6 11 Q5 3.4 12 3.4 Q19 3.4 18.4 11 Q18 13.6 16 14 L8 14 Q6 13.6 5.6 11 Z', PURPLE) +
-    l('M7.4 13.6 Q5 17 3.6 16.4 M9.6 14 Q9 19 6.6 20.4 M12 14 Q12.4 19.4 11 21.6 M14.4 14 Q15 19 17.4 20.4 M16.6 13.6 Q19 17 20.4 16.4', PURPLE, 1.9) +
-    dot(9.6, 9, 0.95) + dot(14.4, 9, 0.95) + l('M10.8 11.2 Q12 12.2 13.2 11.2') + o(8.2, 10.8, 0.9, PINK) + o(15.8, 10.8, 0.9, PINK),
-  whale: f('M2.6 13 Q3 7.4 10.4 7.4 Q16.4 7.4 18.4 12 Q19.4 9.8 21.8 9.4 Q21 12.6 21.8 15.6 Q19.6 15.4 18.6 14 Q16.6 19 9.6 19 Q2.4 18.6 2.6 13 Z', BLUE) +
-    f('M3.2 15 Q9 17.6 14.6 16 Q12 19 9.6 19 Q4.4 18.8 3.2 15 Z', WHITE) + dot(6.6, 12.2, 0.9) + o(5, 13.8, 0.8, PINK) +
-    l('M9.6 6.8 L9.6 3.8 M9.6 4.8 Q8.4 2.4 7 3 M9.6 4.8 Q10.8 2.4 12.2 3', BLUE),
-  fish: f('M3 12 Q6.6 5.4 13 6.4 Q16.4 7.2 17.6 12 Q16.4 16.8 13 17.6 Q6.6 18.6 3 12 Z', ORANGE) +
-    f('M17.2 12 L21.6 7.4 Q20.4 12 21.6 16.6 Z', ORANGE) + f('M8.4 7 Q10 12 8.4 17.2 L10.6 17.6 Q12.2 12 10.6 6.4 Z M13.4 6.6 Q14.8 12 13.4 17.4 L14.8 16.8 Q16 12 14.8 7.2 Z', WHITE) +
-    dot(6, 11, 0.95) + l('M4.4 13.6 Q5.4 14.2 6.2 13.6', INK, 0.9),
-  crab: l('M5.6 15.4 L2.4 17.6 M6 17.4 L3.6 20.4 M18.4 15.4 L21.6 17.6 M18 17.4 L20.4 20.4', RED) +
-    f('M4.2 14 Q4.6 9.4 12 9.4 Q19.4 9.4 19.8 14 Q19.4 19.2 12 19.2 Q4.6 19.2 4.2 14 Z', RED) +
-    l('M7 10.4 L5.4 7.4 M17 10.4 L18.6 7.4', RED) + f('M5.4 7.4 Q2.4 6.4 3 3.6 L5.2 5.2 L5 2.6 Q7.4 3.6 5.4 7.4 Z M18.6 7.4 Q21.6 6.4 21 3.6 L18.8 5.2 L19 2.6 Q16.6 3.6 18.6 7.4 Z', RED) +
-    l('M10 9.6 L9.6 7.4 M14 9.6 L14.4 7.4', INK) + dot(9.6, 7, 0.9) + dot(14.4, 7, 0.9) + l('M10.4 14.2 Q12 15.6 13.6 14.2'),
-  shell: f('M12 20.4 L4.4 11.6 Q4 5 12 3.6 Q20 5 19.6 11.6 Z', PINK) +
-    l('M12 20.4 L7.4 6 M12 20.4 L10.4 4.2 M12 20.4 L13.6 4.2 M12 20.4 L16.6 6', PINK) + f('M9.6 20.6 L12 18.4 L14.4 20.6 Q12 21.8 9.6 20.6 Z', PINK),
-  wave: f('M2 19.6 Q3 10 10.4 6.4 Q16.6 3.8 20.4 7.6 Q22 10.4 19.6 12 Q17.4 13 16.4 11 Q16.8 8.6 14.4 9 Q10.6 9.8 10 14.4 Q9.8 18 13 19.6 Z', BLUE) +
-    l('M5 17 Q6 11.6 11.2 8.6 M2 21.6 Q6 20.6 9 21.6 Q12 22.6 15 21.6 Q18 20.6 21.6 21.6', BLUE) + o(19.4, 15.6, 0.8, WHITE) + o(21, 13.8, 0.6, WHITE),
-
-  // Pond
-  duck: f('M5.6 13.6 Q4.6 9.6 7 7 Q9.6 4.4 12.4 6.6 Q14.4 8.4 13 11.6 Q17 10.4 20.4 9.4 Q21 15.4 18 18 Q14 20.8 9 19.6 Q4.4 18 5.6 13.6 Z', YELLOW) +
-    f('M7 8.6 Q4 8.2 2.6 9.6 Q4.6 11 7.4 10.4 Z', ORANGE) + dot(9.6, 8.4, 0.9) + l('M10.4 14.6 Q13 16.6 16.4 14', YELLOW) + o(9.2, 11.4, 0.8, PINK),
-  turtle: f('M17 13.6 Q19.4 10.6 21.4 11.6 Q22.4 13.6 20.4 15.4 Q18.6 15.8 17.6 15.4 Z', GREEN) + dot(20.2, 12.8, 0.6) +
-    f('M5.6 16.4 L4.8 19 L7.4 19 L8 16.4 Z M14.4 16.4 L15 19 L17.6 19 L16.8 16.4 Z', GREEN) +
-    f('M3 16.4 Q3.4 7.4 11 7.4 Q18.6 7.4 18.8 16.4 Z', ORANGE) + f('M2.4 16.4 L19.4 16.4 Q19 17.8 11 17.8 Q3 17.8 2.4 16.4 Z', TAN) +
-    l('M7.6 16.2 L8.6 11.6 L13.4 11.6 L14.4 16.2 M8.6 11.6 L7.4 8.6 M13.4 11.6 L14.6 8.6', ORANGE),
-  lotus: f('M2 18.6 Q2.4 15.6 12 15.6 Q21.6 15.6 22 18.6 Q21.6 21.4 12 21.4 Q2.4 21.4 2 18.6 Z', GREEN) +
-    f('M12 16.6 Q4.6 16.6 3.4 11.4 Q8.4 11 12 16.6 Z M12 16.6 Q19.4 16.6 20.6 11.4 Q15.6 11 12 16.6 Z', PINK) +
-    f('M12 16.6 Q6 13.8 8 6.6 Q11.8 9.6 12 16.6 Z M12 16.6 Q18 13.8 16 6.6 Q12.2 9.6 12 16.6 Z', PINK) +
-    f('M12 16.6 Q8.6 11.6 12 3.6 Q15.4 11.6 12 16.6 Z', PINK),
-  minnow: f('M2.6 12.4 Q8 7.4 15.6 10.4 L20.4 7.6 Q19.4 12 20.4 16.4 L15.6 13.8 Q8 17 2.6 12.4 Z', TEAL) +
-    l('M7.4 13.2 Q11 13.8 15 12.4', TEAL) + dot(5.6, 11.6, 0.85) + o(17, 5, 1, WHITE) + o(19.4, 3, 0.6, WHITE),
-  snail: f('M2.4 18.6 Q4 15.4 6.4 15.8 L18.4 16.4 Q21.6 16.8 21.4 19 Q20.4 20.6 16 20.4 L4 20.4 Q2.2 20.2 2.4 18.6 Z', TAN) +
-    l('M4.6 15.8 L3.4 11.6 M6.2 15.6 L6.6 11.4', TAN) + dot(3.4, 11.4, 0.7) + dot(6.6, 11.2, 0.7) + dot(5, 17.4, 0.6) +
-    o(14, 11, 6, ORANGE) + l('M14 11 Q14 9.4 15.4 9.8 Q16.8 10.6 15.8 12.4 Q14.4 13.8 12.6 12.8 Q10.6 11.4 11.6 9 Q13.2 6.6 16.4 7.6 Q19.4 9.2 18.6 12.6', ORANGE),
-  swan: f('M8.4 14.6 Q5.6 9.4 6.4 6.2 Q7.4 3 10.4 3.6 Q12.8 4.4 12 7.4 Q11 9.6 10.6 13.6 Q15.6 12.6 21 11.4 Q20.6 18.4 13.6 19.4 Q6 20 4 16.6 Q5.4 14.6 8.4 14.6 Z', WHITE) +
-    f('M11.6 5 L14.6 6.4 L12.2 7.4 Z', ORANGE) + dot(10.4, 5.4, 0.75) + l('M12 16.4 Q15 17 18.4 13.8', WHITE) +
-    l('M2 21.4 Q5 20.4 8 21.4 Q11 22.4 14 21.4 Q17 20.4 20.4 21.4', BLUE),
+// The characters, without a face. [face]: where the eyes (lx, rx at height ey) and the mouth (mx, my) go, and how big (k).
+const flower = {
+  body: [0, 45, 90, 135, 180, 225, 270, 315].map(a => o(n(12 + 7.4 * Math.cos(a * Math.PI / 180)), n(12.5 + 7.4 * Math.sin(a * Math.PI / 180)), 2.9, LIGHT)).join('') +
+    o(12, 12.5, 6.2, WHITE),
+  face: { lx: 9.7, rx: 14.3, ey: 11.4, mx: 12, my: 14.6, k: 0.95 },
 };
+const puppy = {
+  body: f('M6.2 8.6 Q12 4.6 17.8 8.6 Q20.4 13 18.6 17.4 Q16 21 12 21 Q8 21 5.4 17.4 Q3.6 13 6.2 8.6 Z', LIGHT) +
+    f('M6.6 7.4 Q3 5.2 2 9 Q1.8 13.8 5 15 Q6.6 11.6 7.6 8.6 Z M17.4 7.4 Q21 5.2 22 9 Q22.2 13.8 19 15 Q17.4 11.6 16.4 8.6 Z', DARK) +
+    f('M10.6 14.6 Q12 13.8 13.4 14.6 Q13.2 16 12 16.2 Q10.8 16 10.6 14.6 Z', DARK) + l('M12 16.2 L12 17.2'),
+  face: { lx: 9.4, rx: 14.6, ey: 11.6, mx: 12, my: 18.3, k: 0.85 },
+};
+const octopus = {
+  body: f('M5.4 10.6 Q4.8 2.8 12 2.8 Q19.2 2.8 18.6 10.6 Q18.2 13.6 16 14 L8 14 Q5.8 13.6 5.4 10.6 Z', LIGHT) +
+    ['M7.4 13.6 Q5 17 3.4 16.2', 'M9.6 14 Q9 19 6.4 20.6', 'M12 14 Q12.4 19.4 11 21.8', 'M14.4 14 Q15 19 17.6 20.6', 'M16.6 13.6 Q19 17 20.6 16.2'].map(d => l(d, 1.9)).join('') +
+    o(7.6, 11.2, 0.9, LIGHT) + o(16.4, 11.2, 0.9, LIGHT),
+  face: { lx: 9.4, rx: 14.6, ey: 8.4, mx: 12, my: 11.2, k: 0.85 },
+};
+const kitty = {
+  body: f('M4.8 12.4 L5.4 4.4 L9.6 7.9 Q12 7.2 14.4 7.9 L18.6 4.4 L19.2 12.4 Q19.6 19.8 12 19.8 Q4.4 19.8 4.8 12.4 Z', LIGHT) +
+    f('M6.6 7 L7 9.4 L8.4 8.4 Z M17.4 7 L17 9.4 L15.6 8.4 Z', LIGHT) + l('M10.6 8.2 L11 10 M13.4 8.2 L13 10') +
+    f('M11.1 14.3 L12.9 14.3 L12 15.3 Z', DARK) + l('M2.4 13.6 L6.6 14.2 M2.8 16.4 L6.6 15.2 M21.6 13.6 L17.4 14.2 M21.2 16.4 L17.4 15.2', 0.8),
+  face: { lx: 9.2, rx: 14.8, ey: 12.2, mx: 12, my: 16.8, k: 0.85 },
+};
+const frog = {
+  body: f('M3.4 14 Q3.4 8.6 7 8 Q12 7.4 17 8 Q20.6 8.6 20.6 14 Q20.6 20.4 12 20.4 Q3.4 20.4 3.4 14 Z', LIGHT) +
+    o(7.6, 7.4, 3.1, LIGHT) + o(16.4, 7.4, 3.1, LIGHT) + o(7.6, 7.3, 2, WHITE) + o(16.4, 7.3, 2, WHITE) +
+    o(5.8, 16, 1.2, LIGHT) + o(18.2, 16, 1.2, LIGHT),
+  face: { lx: 7.6, rx: 16.4, ey: 7.3, mx: 12, my: 14.4, k: 1.15, brow: 4.2 },
+};
+
+// The seven faces: eyes and a mouth (with a brow or a drop where it helps), placed on the character's [face].
+const FACES = {
+  thumbs: ({ lx, rx, ey, mx, my, k }) => [lx, rx].map(x => l(`M${n(x - 1.2 * k)} ${n(ey + 0.5 * k)} Q${x} ${n(ey - 1.2 * k)} ${n(x + 1.2 * k)} ${n(ey + 0.5 * k)}`)).join('') +
+    l(`M${n(mx - 2.1 * k)} ${n(my - 0.5 * k)} Q${mx} ${n(my + 2.1 * k)} ${n(mx + 2.1 * k)} ${n(my - 0.5 * k)}`),
+  no: ({ lx, rx, ey, mx, my, k }) => [lx, rx].map(x => l(`M${n(x - 1.2 * k)} ${ey} L${n(x + 1.2 * k)} ${ey}`)).join('') +
+    l(`M${n(mx - 1.9 * k)} ${n(my + 0.9 * k)} Q${mx} ${n(my - 1.1 * k)} ${n(mx + 1.9 * k)} ${n(my + 0.9 * k)}`),
+  heart: ({ lx, rx, ey, mx, my, k }) => heart(lx, ey, n(0.72 * k), DARK) + heart(rx, ey, n(0.72 * k), DARK) +
+    l(`M${n(mx - 1.8 * k)} ${n(my - 0.4 * k)} Q${mx} ${n(my + 1.8 * k)} ${n(mx + 1.8 * k)} ${n(my - 0.4 * k)}`),
+  cheer: ({ lx, rx, ey, mx, my, k }) => [lx, rx].map(x => l(`M${n(x - 1.2 * k)} ${n(ey + 0.5 * k)} Q${x} ${n(ey - 1.2 * k)} ${n(x + 1.2 * k)} ${n(ey + 0.5 * k)}`)).join('') +
+    f(`M${n(mx - 2.2 * k)} ${n(my - 0.7 * k)} Q${mx} ${n(my - 0.2 * k)} ${n(mx + 2.2 * k)} ${n(my - 0.7 * k)} Q${n(mx + 1.8 * k)} ${n(my + 2.4 * k)} ${mx} ${n(my + 2.4 * k)} ` +
+      `Q${n(mx - 1.8 * k)} ${n(my + 2.4 * k)} ${n(mx - 2.2 * k)} ${n(my - 0.7 * k)} Z`, DARK),
+  think: ({ lx, rx, ey, mx, my, k, brow = 2 }) => dot(n(lx + 0.5 * k), ey, n(0.9 * k)) + dot(n(rx + 0.5 * k), ey, n(0.9 * k)) +
+    l(`M${n(rx - 1.1 * k)} ${n(ey - brow * k)} L${n(rx + 1.3 * k)} ${n(ey - (brow + 0.7) * k)}`) +
+    l(`M${n(mx - 1.6 * k)} ${n(my + 0.4 * k)} L${n(mx + 1.6 * k)} ${n(my - 0.2 * k)}`),
+  question: ({ lx, rx, ey, mx, my, k, brow = 2 }) => dot(lx, ey, n(0.95 * k)) + dot(rx, ey, n(0.95 * k)) +
+    [lx, rx].map(x => l(`M${n(x - 1.2 * k)} ${n(ey - brow * k)} Q${x} ${n(ey - (brow + 1) * k)} ${n(x + 1.2 * k)} ${n(ey - brow * k)}`)).join('') +
+    o(mx, n(my + 0.4 * k), n(0.9 * k), DARK),
+  oops: ({ lx, rx, ey, mx, my, k }) => [lx, rx].map(x => o(x, ey, n(1.4 * k), WHITE) + dot(x, ey, n(0.55 * k))).join('') +
+    l(`M${n(mx - 2 * k)} ${my} L${n(mx - 1 * k)} ${n(my - 0.7 * k)} L${mx} ${my} L${n(mx + 1 * k)} ${n(my - 0.7 * k)} L${n(mx + 2 * k)} ${my}`),
+};
+
+// The mark in the bubble, in the full box (the bubble sits at the top right, over the character's corner).
+const B = { x: 19.7, y: 4.5 };
+const MARKS = {
+  thumbs: l('M17.8 4.7 L19.3 6.3 L21.8 2.9', 1.8),
+  no: l('M18.2 3 L21.2 6 M21.2 3 L18.2 6', 1.8),
+  heart: heart(19.7, 4.7, 0.95, LIGHT),
+  cheer: f('M19.7 1.6 L20.5 3.6 L22.6 3.7 L21 5 L21.5 7.1 L19.7 5.9 L17.9 7.1 L18.4 5 L16.8 3.7 L18.9 3.6 Z', LIGHT),
+  think: dot(18, 4.6, 0.62) + dot(19.7, 4.6, 0.62) + dot(21.4, 4.6, 0.62),
+  question: l('M18.3 3.5 Q18.4 1.8 19.8 1.8 Q21.3 1.8 21.2 3.3 Q21.1 4.3 19.8 4.8 L19.8 5.6', 1.5) + dot(19.8, 7.1, 0.62),
+  oops: f('M19.7 1.7 Q21.9 4.6 21.5 5.7 Q21 7.3 19.7 7.3 Q18.4 7.3 17.9 5.7 Q17.5 4.6 19.7 1.7 Z', LIGHT),
+};
+const bubble = key => o(B.x, B.y, 3.9, WHITE) + o(15.7, 9, 0.8, WHITE) + MARKS[key];
+
+/** A whole drawing: the character with its face, a little smaller and to the lower left, then the bubble. */
+const draw = (who, key) => `<g transform="translate(-0.2 3) scale(.84)" stroke-width="1.72">${who.body}${FACES[key](who.face)}</g>` + bubble(key);
+
+const SETS = { garden: flower, critters: puppy, sea: octopus, kitties: kitty, pond: frog };
+
+/** ART[set][feeling] = SVG markup for ping-art.js. */
+export const ART = Object.fromEntries(Object.entries(SETS).map(([id, who]) => [id, Object.fromEntries(Object.keys(MARKS).map(k => [k, draw(who, k)]))]));
