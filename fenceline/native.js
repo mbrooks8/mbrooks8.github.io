@@ -13,6 +13,8 @@ function call(name, ...args) {
 export function platform() { return isApp ? String(call('platform') || 'android') : 'web'; }
 /** Ads are on only in the Play Store production app; never on the web, for testers or in the website APK. */
 export function adsOn() { return isApp && call('ads') === true; }
+/** A tester build of the app (Play closed testing, debug, the website APK): built without -Pads. Older apps say nothing. */
+export function testBuild() { return isApp && call('testBuild') === true; }
 
 // ---- one-time import of the old (1.x) app's settings, stats, history and saved game ----
 

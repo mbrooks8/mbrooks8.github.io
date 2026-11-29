@@ -2,7 +2,7 @@
 // The game screen is game.js, play together is play.js, dialogs are dialogs.js, shared helpers are common.js.
 // native.js comes first: inside the Android app it imports the old app's data before anything reads it.
 import './compat.js';
-import { isApp, setBackHandler, onNative, parseLink } from './native.js';
+import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
@@ -149,6 +149,8 @@ window.addEventListener('popstate', () => {
 
 function boot() {
   applyTheme();
+  // Tester builds start every launch with at least 10,000 points to spend, so all the cosmetics can be tried.
+  if (testBuild()) store.topUpForTesting();
   // iOS: stop page-level pinch zoom; the board has its own.
   document.addEventListener('gesturestart', e => e.preventDefault());
   const params = new URLSearchParams(location.search);

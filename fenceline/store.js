@@ -27,6 +27,8 @@ export const HISTORY_MAX = 200;
 export const PAID_MAX = 500;
 /** How many points purchases are remembered (to never count one twice). */
 export const BUY_TOKENS_MAX = 200;
+/** Tester builds (no -Pads) are topped up to this many points to spend, so every cosmetic can be tried. */
+export const TEST_POINTS = 10000;
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
 
 let memInstallId = null;
@@ -117,7 +119,16 @@ export const store = {
   // and so are points bought from Google Play (purchases.js): they can be spent but never count towards the total.
   get spent() { return int('spent', 0); },
   /** Points to spend: earned plus bought, less spent. */
-  get balance() { return Math.max(0, this.points + this.boughtPoints - this.spent); },
+  get balance() { return Math.max(0, this.points + this.boughtPoints + this.testPoints - this.spent); },
+  /** Free points given in tester builds (topUpForTesting): spendable, never part of the leaderboard total. */
+  get testPoints() { return int('testPoints', 0); },
+  /** Tester builds only: gives enough free points that at least [min] can be spent. Returns the points given. */
+  topUpForTesting(min = TEST_POINTS) {
+    const gap = Math.round(min) - this.balance;
+    if (!(gap > 0)) return 0;
+    set('testPoints', this.testPoints + gap);
+    return gap;
+  },
   /** Points bought from Google Play (Play Store app only). */
   get boughtPoints() { return int('boughtPoints', 0); },
   /** Play purchase tokens already turned into points, so a purchase Play sends twice only counts once. */
