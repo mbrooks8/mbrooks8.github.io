@@ -53,5 +53,8 @@ onNative('games-auth', r => {
   else if (!offered && !store.gamesDeclined && gamesOn()) { offered = offering = true; gamesSignIn(); } // first check at start
   tell();
 });
+// Progress that came back from Play Games (cloud.js, after a reinstall or from another phone) arrives after signing in,
+// so the totals sent then were too low: send them again.
+if (typeof window !== 'undefined') window.addEventListener('fenceline-restored', () => { if (gamesSignedIn()) sendTotals(); });
 /** Calls fn(signedIn, asking, note) now and whenever it changes. Returns an unsubscribe function. */
 export function watchGamesAuth(fn) { listeners.add(fn); fn(gamesSignedIn(), asking, note); return () => listeners.delete(fn); }
