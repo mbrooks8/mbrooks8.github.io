@@ -384,24 +384,28 @@ Puzzle.NO_CLUE = -1;
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 // Outline boards put their letter first ("F1-VH8x9M-..."), so phones from before outlines find no code there
 // instead of making a plain board from it.
-const CODE_RE = new RegExp(`F1-([${OUTLINE_LETTERS}]?[HTC]?)(\\d{1,2})[xX×](\\d{1,2})([EMHemh])-([0-9A-Za-z]{1,13})`, 'i');
+const CODE_RE = new RegExp(`F([12])-([${OUTLINE_LETTERS}]?[HTC]?)(\\d{1,2})[xX×](\\d{1,2})([EMHemh])-([0-9A-Za-z]{1,13})`, 'i');
 
 export class PuzzleCode {
   constructor(width, height, difficulty, seed, shape = Shape.SQUARE) {
     this.width = width; this.height = height; this.difficulty = difficulty; this.seed = BigInt(seed); this.shape = shape;
   }
-  toString() { return `${PuzzleCode.PREFIX}-${this.shape.code}${this.width}x${this.height}${this.difficulty[0]}-${PuzzleCode.base32(this.seed)}`; }
+  toString() {
+    const gen2 = (this.seed & PuzzleCode.GEN2) !== 0n;
+    const seed = gen2 ? this.seed & ~PuzzleCode.GEN2 : this.seed;
+    return `${gen2 ? PuzzleCode.PREFIX : 'F1'}-${this.shape.code}${this.width}x${this.height}${this.difficulty[0]}-${PuzzleCode.base32(seed)}`;
+  }
   generate() { return PuzzleGenerator.generate(this.width, this.height, this.difficulty, this.seed, this.shape); }
 
   static randomSeed() {
-    // 1 until 2^40, like Random.nextLong(1, 1L shl 40)
+    // 1 until 2^40, like Random.nextLong(1, 1L shl 40), for the second generator
     let v = 0n;
     while (v === 0n) {
       const hi = Math.floor(Math.random() * 256);
       const lo = Math.floor(Math.random() * 4294967296);
       v = (BigInt(hi) << 32n) | BigInt(lo);
     }
-    return v;
+    return v | PuzzleCode.GEN2;
   }
   static base32(v) {
     let x = BigInt.asUintN(64, BigInt(v));
@@ -422,21 +426,26 @@ export class PuzzleCode {
   static find(text) {
     const m = String(text).replace(/ /g, '').match(CODE_RE);
     if (!m) return null;
-    const shape = Shape.fromCode(m[1]);
-    const w = parseInt(m[2], 10), h = parseInt(m[3], 10);
+    const shape = Shape.fromCode(m[2]);
+    const w = parseInt(m[3], 10), h = parseInt(m[4], 10);
     if (w < 2 || w > 40 || h < 2 || h > 40) return null;
-    const dl = m[4].toUpperCase();
+    const dl = m[5].toUpperCase();
     const d = dl === 'E' ? 'EASY' : dl === 'M' ? 'MEDIUM' : 'HARD';
-    const seed = PuzzleCode.unbase32(m[5]);
+    const seed = PuzzleCode.unbase32(m[6]);
     if (seed === null) return null;
-    return new PuzzleCode(w, h, d, seed, shape);
+    return new PuzzleCode(w, h, d, m[1] === '2' ? seed | PuzzleCode.GEN2 : seed, shape);
   }
   static of(p) {
     if (p.difficulty == null || p.seed == null) return null;
     return new PuzzleCode(p.width, p.height, p.difficulty, p.seed, p.shape);
   }
 }
-PuzzleCode.PREFIX = 'F1';
+PuzzleCode.PREFIX = 'F2';
+/**
+ * Seeds with this bit set are made by the second generator (Easy, Medium and Hard tuned apart, 2026-11-29).
+ * Their codes start F2 and leave the bit out; F1 codes (and old saves, history and dailies) keep the first.
+ */
+PuzzleCode.GEN2 = 1n << 48n;
 
 // ---------------------------------------------------------------------------
 // Solver state
@@ -803,7 +812,11 @@ export const Solver = {
     return Solver.logicFixpoint(puzzle, level, start).isSolved;
   },
 
-  logicFixpoint(puzzle, level = 2, start = null, tryFirst = null, record = null) {
+  /**
+   * Level-2 logic to its fixpoint. With `maxTry` above 0 it only counts a try that runs into trouble within
+   * that many moves, and never "both ways agree" (Medium's "short tries"; see PuzzleGenerator).
+   */
+  logicFixpoint(puzzle, level = 2, start = null, tryFirst = null, record = null, maxTry = 0) {
     const state = start ? start.copy() : new SolveState(puzzle.grid, puzzle.clues);
     if (!state.propagate() || level < 2 || state.isSolved) return state;
     const g = state.grid;
@@ -839,9 +852,9 @@ export const Solver = {
       if (state.edges[e] !== Edge.UNKNOWN) continue;
       const m1 = state.mark();
       state.set(e, Edge.LINE); state.propagate();
-      const lineBad = state.contradiction;
+      const lineBad = state.contradiction && (maxTry === 0 || state.changedSince(m1, changed) <= maxTry);
       stamp++;
-      if (!lineBad) {
+      if (!lineBad && maxTry === 0) {
         const k = state.changedSince(m1, changed);
         for (let i = 0; i < k; i++) { const x = changed[i]; lineStamp[x] = stamp; lineVal[x] = state.edges[x]; }
       }
@@ -850,8 +863,8 @@ export const Solver = {
       if (!lineBad) {
         const m2 = state.mark();
         state.set(e, Edge.CROSS); state.propagate();
-        const crossBad = state.contradiction;
-        if (!crossBad) {
+        const crossBad = state.contradiction && (maxTry === 0 || state.changedSince(m2, changed) <= maxTry);
+        if (!crossBad && maxTry === 0) {
           const k = state.changedSince(m2, changed);
           for (let i = 0; i < k; i++) {
             const x = changed[i];
@@ -999,16 +1012,26 @@ function tryGrow(g, rnd) {
 }
 
 const BIG_BOARD = 300, BIG_NODES = 2000, LOCAL_CELLS = 60, LOCAL_NODES = 2000;
+// Second generator (F2 codes): Medium's tries must run into trouble within this many moves; tries per board.
+const SHORT_TRY = 5, RETRIES = 6;
 
 class Removal {
-  constructor(p, d, removed, loop, lastDerivation) {
+  constructor(p, d, removed, loop, lastDerivation, gen2 = false) {
     this.p = p; this.d = d; this.removed = removed; this.loop = loop; this.lastDerivation = lastDerivation;
+    this.gen2 = gen2;
     this.derivation = null;
   }
   acceptable() {
     const p = this.p, d = this.d;
     if (Solver.logicSolves(p, 1)) return true;
     if (d === 'EASY') return false;
+    if (this.gen2 && d === 'MEDIUM') {
+      if (!Solver.logicFixpoint(p, 2, this.pinFarEdges(), null, null, SHORT_TRY).isSolved) return false;
+      const rec = [];
+      const ok = Solver.logicFixpoint(p, 2, null, this.lastDerivation, rec, SHORT_TRY).isSolved;
+      this.derivation = rec;
+      return ok;
+    }
     const local = Solver.logicFixpoint(p, 2, this.pinFarEdges());
     if (!local.isSolved) {
       if (d === 'MEDIUM') return false;
@@ -1064,38 +1087,52 @@ export const PuzzleGenerator = {
     if (!(width >= 2 && width <= 40 && height >= 2 && height <= 40)) throw new Error('Board sides must be 2..40');
     if (seed == null) seed = PuzzleCode.randomSeed();
     seed = BigInt(seed);
+    const gen2 = (seed & PuzzleCode.GEN2) !== 0n;
     const rnd = new KRandom(seed);
     const grid = Grid.create(shape, width, height);
-    let loop, clues, floorDifficulty, derivation = null;
-    for (;;) {
-      loop = LoopGenerator.randomLoop(grid, rnd);
-      clues = new Int32Array(grid.cellCount);
-      for (let c = 0; c < grid.cellCount; c++) { let n = 0; for (const e of grid.cellEdges[c]) if (loop[e]) n++; clues[c] = n; }
-      const full = new Puzzle(width, height, clues, null, null, null, shape);
-      const rec = [];
-      if (Solver.logicSolves(full, 1)) floorDifficulty = 'EASY';
-      else if (Solver.logicFixpoint(full, 2, null, null, rec).isSolved) floorDifficulty = 'MEDIUM';
-      else if (Solver.countSolutions(full, 2, 50000) === 1) floorDifficulty = 'HARD';
-      else continue;
-      derivation = Int32Array.from(rec);
-      break;
+    for (let attempt = 0; ; attempt++) {
+      const retry = gen2 && attempt < RETRIES;
+      let loop, clues, floorDifficulty, derivation = null;
+      for (;;) {
+        loop = LoopGenerator.randomLoop(grid, rnd);
+        clues = new Int32Array(grid.cellCount);
+        for (let c = 0; c < grid.cellCount; c++) { let n = 0; for (const e of grid.cellEdges[c]) if (loop[e]) n++; clues[c] = n; }
+        const full = new Puzzle(width, height, clues, null, null, null, shape);
+        let rec = [];
+        if (Solver.logicSolves(full, 1)) floorDifficulty = 'EASY';
+        else if (gen2 && Solver.logicFixpoint(full, 2, null, null, rec, SHORT_TRY).isSolved) floorDifficulty = 'MEDIUM';
+        else if ((rec = [], Solver.logicFixpoint(full, 2, null, null, rec).isSolved)) floorDifficulty = gen2 ? 'HARD' : 'MEDIUM';
+        else if (Solver.countSolutions(full, 2, 50000) === 1) floorDifficulty = 'HARD';
+        else continue;
+        derivation = Int32Array.from(rec);
+        break;
+      }
+      if (retry && dOrd(floorDifficulty) > dOrd(difficulty)) continue;
+      const level = dOrd(difficulty) >= dOrd(floorDifficulty) ? difficulty : floorDifficulty;
+      const keepFloor = difficulty === 'EASY' ? Math.trunc(grid.cellCount * 0.45)
+        : difficulty === 'MEDIUM' && !gen2 ? Math.trunc(grid.cellCount * 0.42) : 0;
+      const order = shuffled(range(grid.cellCount), rnd);
+      let clueCount = grid.cellCount;
+      for (const c of order) {
+        if (clueCount <= keepFloor) break;
+        const saved = clues[c];
+        clues[c] = Puzzle.NO_CLUE;
+        const removal = new Removal(new Puzzle(width, height, clues, null, null, null, shape), level, c, loop, derivation, gen2);
+        if (removal.acceptable()) {
+          clueCount--;
+          if (removal.derivation) derivation = Int32Array.from(removal.derivation);
+        } else clues[c] = saved;
+      }
+      const p = new Puzzle(width, height, clues, loop, difficulty, seed, shape);
+      if (!retry || !PuzzleGenerator.tooEasy(p, difficulty)) return p;
     }
-    const level = dOrd(difficulty) >= dOrd(floorDifficulty) ? difficulty : floorDifficulty;
-    const keepFloor = difficulty === 'EASY' ? Math.trunc(grid.cellCount * 0.45)
-      : difficulty === 'MEDIUM' ? Math.trunc(grid.cellCount * 0.42) : 0;
-    const order = shuffled(range(grid.cellCount), rnd);
-    let clueCount = grid.cellCount;
-    for (const c of order) {
-      if (clueCount <= keepFloor) break;
-      const saved = clues[c];
-      clues[c] = Puzzle.NO_CLUE;
-      const removal = new Removal(new Puzzle(width, height, clues, null, null, null, shape), level, c, loop, derivation);
-      if (removal.acceptable()) {
-        clueCount--;
-        if (removal.derivation) derivation = Int32Array.from(removal.derivation);
-      } else clues[c] = saved;
-    }
-    return new Puzzle(width, height, clues, loop, difficulty, seed, shape);
+  },
+
+  /** Second generator: a Medium that the plain rules finish, or a Hard that short tries finish, is tried again. */
+  tooEasy(p, difficulty) {
+    if (difficulty === 'MEDIUM') return Solver.logicSolves(p, 1);
+    if (difficulty === 'HARD') return p.grid.cellCount <= BIG_BOARD && Solver.logicFixpoint(p, 2, null, null, null, SHORT_TRY).isSolved;
+    return false;
   },
 
   lesson(width, height, seed, keep = 0.75) {
@@ -1534,7 +1571,10 @@ const OUTLINE_SIZES = {
   CAIRO: ['6x6', '8x8', '10x10'],
 };
 
+const DAILY_GEN2 = 20261201;
 /** Same seed as the Android daily: yyyymmdd of the local date. */
 export function dailySeed(date = new Date()) {
-  return BigInt(date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate());
+  const day = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+  // From December 2026 the daily uses the second generator (tuned difficulty); earlier days stay as they were.
+  return day >= DAILY_GEN2 ? BigInt(day) | PuzzleCode.GEN2 : BigInt(day);
 }

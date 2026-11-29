@@ -223,6 +223,6 @@ export function parseLink(url) {
   if (params.get('p') || params.get('code')) return { code: params.get('p') || params.get('code') };
   const m = s.match(/(?:\/p\/|fenceline:\/\/p\/)([^?#\s]+)/i);
   if (m) { try { return { code: decodeURIComponent(m[1]) }; } catch (e) { return { code: m[1] }; } }
-  if (/F1-/i.test(s)) return { code: s };
+  if (/F[12]-/i.test(s)) return { code: s };
   return null;
 }
