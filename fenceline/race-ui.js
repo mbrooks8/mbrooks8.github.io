@@ -8,7 +8,7 @@ import { unpackLines, ordinal } from './race.js';
 /**
  * The versus results card, top part: who won, the places and times so far, and (once you are done) the friends
  * still racing to watch. o: r (room), finished (seat -> [ms, hints, place]), progress, nameOf, colorOf, dotLine,
- * watch, solved (this phone is done), earned / repeat (points line).
+ * watch, solved (this phone is done), earned / bonus / repeat (points line; bonus = the winner's share of it).
  */
 export function versusCard(o) {
   const { r, finished, progress, nameOf } = o;
@@ -19,7 +19,7 @@ export function versusCard(o) {
   const h = text(winner == null ? 'Race on!' : (r && winner === r.me) ? 'You win!' : `${nameOf(winner)} wins!`, { size: 30, bold: true, cls: 'center' });
   h.style.color = winner != null ? o.colorOf(winner) : theme.accent;
   kids.push(h);
-  if (o.earned) kids.push(text(`+${o.earned} point${o.earned === 1 ? '' : 's'}`, { size: 15, color: 'inkSoft', cls: 'center' }));
+  if (o.earned) kids.push(text(`+${o.earned} point${o.earned === 1 ? '' : 's'}${o.bonus ? `, ${o.bonus} for finishing first` : ''}`, { size: 15, color: 'inkSoft', cls: 'center' }));
   else if (o.repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
   const players = r ? r.players : [];
   const pct = p => Math.floor((progress.get(p) || 0) * 100);

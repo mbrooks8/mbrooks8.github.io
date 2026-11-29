@@ -6,6 +6,7 @@ import { Shape, Edge, Game, PuzzleCode, Boards } from './core.js';
 import { RematchClock } from './rematch.js';
 import { PingLimiter, pingFrom, pingGlyph, pingWord } from './pings.js';
 import { store, formatTime } from './store.js';
+import { winnerBonus } from './points.js';
 import { theme, el, text, button, dialog, setRoomPaper } from './ui.js';
 import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
 import { Mode, CoopBoard, SEATS, parsePuzzle as roomParse } from './room.js';
@@ -119,6 +120,7 @@ export function createPlay(ctx) {
         case 'DONE': {
           const first = !finished.size, fresh = msg.player !== r.me && !finished.has(msg.player);
           finished.set(msg.player, [msg.ms, msg.hints, msg.place]);
+          if (msg.player === r.me && msg.place === 1) payWinner(); // the host says we were first
           progress.set(msg.player, 1);
           watch.done(msg.player);
           updatePlayers();
@@ -431,6 +433,7 @@ export function createPlay(ctx) {
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
     if (coop) { coop.detach(); coop = null; }
     progress.clear(); finished.clear(); wantsRematch.clear(); stopSoon(); lastSentProgress = -1;
+    mpEarned = 0; mpBonus = 0; mpRepeat = false;
     watch.clear(); clearTimeout(lookTimer); lookTimer = 0; lastLook = '';
     const g = keep ? ctx.game : new Game(p);
     g.localPlayer = Math.max(0, r.me);
@@ -531,7 +534,16 @@ export function createPlay(ctx) {
     playersText.classList.toggle('tap', mpMode === Mode.VERSUS && finished.size > 0);
   };
 
-  let mpEarned = 0, mpTl = null, mpRepeat = false;
+  let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false;
+  /** Versus: finishing first pays half again on top (once a round; nothing on a board paid before). */
+  const payWinner = () => {
+    if (mpMode !== Mode.VERSUS || mpBonus || mpRepeat) return;
+    mpBonus = winnerBonus(mpEarned);
+    if (!mpBonus) return;
+    store.addPoints(mpBonus);
+    mpEarned += mpBonus;
+    fillResults();
+  };
   const mpSolved = (g, showMs = 1300, earned = 0, tl = null, repeat = false) => {
     mpEarned = earned; mpRepeat = repeat;
     mpTl = tl;
@@ -542,6 +554,7 @@ export function createPlay(ctx) {
         const prev = finished.get(r.me);
         finished.set(r.me, [g.elapsedMs, g.hintsUsed, d ? d.place : (prev ? prev[2] : 0)]);
         progress.set(r.me, 1);
+        if (d && d.place === 1) payWinner(); // we're the host, so we know at once
       }
       updatePlayers(); checkSoon();
       setTimeout(() => { if (ctx.disposed) return; if (!resultsD) showResults(); else fillResults(); }, showMs);
@@ -575,7 +588,7 @@ export function createPlay(ctx) {
         return dotLine(p, `${nameOf(p)}: ${n} piece${n === 1 ? '' : 's'}`);
       })));
     } else {
-      kids.push(...versusCard({ r, finished, progress, nameOf, colorOf, dotLine, watch, solved: g.isSolved(), earned: mpEarned, repeat: mpRepeat }));
+      kids.push(...versusCard({ r, finished, progress, nameOf, colorOf, dotLine, watch, solved: g.isSolved(), earned: mpEarned, bonus: mpBonus, repeat: mpRepeat }));
       if (!g.isSolved()) kids.push(button('Keep drawing', () => { if (resultsD) resultsD.close(); resultsD = null; resultsCol = null; }, { size: 17 }));
     }
     const tlr = g.isSolved() ? timelapseRow(mpTl) : null;

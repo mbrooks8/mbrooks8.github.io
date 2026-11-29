@@ -490,7 +490,7 @@ export function showGame(opts) {
     const tl = !alreadyDone && mode !== 'tutorial' && code ? keepRecording(g) : '';
     if (!alreadyDone && mode !== 'tutorial' && code) store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, kind, tl);
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
-    if (mode === 'mp') { // Play together: versus gives every finisher the puzzle's points; co-op splits them by who drew the loop
+    if (mode === 'mp') { // Play together: versus gives every finisher the puzzle's points (the winner more, in play.js); co-op splits them by who drew the loop
       let got = 0;
       const repeat = !alreadyDone && store.isPaid(code); // same board paid for before: nothing again
       if (!alreadyDone) { board.buzz(40); got = repeat ? 0 : mpPoints(g); store.addPoints(got); if (got > 0) store.markPaid(code); }

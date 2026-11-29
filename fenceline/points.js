@@ -23,7 +23,7 @@ export const DAILY_BONUS = 5;
 
 /**
  * Points for one finished puzzle: the board's work (cells x work per 100 cells / 1800, at least 1).
- * No hints adds half again (rounded up). The daily adds 5. Co-op splits them (coopShare); versus pays every finisher in full.
+ * No hints adds half again (rounded up). The daily adds 5. Co-op splits them (coopShare); versus pays every finisher in full, and the winner half again (winnerBonus).
  * A 10x10 square pays 1 / 4 / 6 on Easy / Medium / Hard; a 15x15 square 3 / 8 / 14.
  * `tiling` is the tile shape's name (an outline board's tiling), `cells` the board's real cell count.
  */
@@ -43,6 +43,14 @@ export function winPoints({ tiling, cells, difficulty, hints, daily }) {
 export function coopShare(total, mine, all) {
   if (!mine || !all) return 0;
   return Math.max(1, Math.round(total * mine / all));
+}
+
+/**
+ * Versus: every finisher gets the board's points, and whoever finishes first gets half again on top
+ * (rounded up; Michael, 2026-11-29). `earned` is what the win already paid (0 for a board paid before: no bonus either).
+ */
+export function winnerBonus(earned) {
+  return earned > 0 ? Math.ceil(earned / 2) : 0;
 }
 
 /** The winPoints inputs for a puzzle. */

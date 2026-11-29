@@ -1,6 +1,6 @@
 // Versus after the first loop: everyone else keeps racing, and friends who are done watch them.
 // The rules (play.js follows them on every phone, so a new host carries on the same way):
-// - The first loop wins. Later loops get the next place and their own time; every finisher gets points.
+// - The first loop wins. Later loops get the next place and their own time; every finisher gets the board's points, and the winner half again (points.js winnerBonus).
 // - Nothing pops up over a racer's board. A racer can tap the players row to see the standings.
 // - Racers send their fence now and then (LOOK) once someone has finished; only finished players see it.
 // - Rematch while friends still race: when the host asks, or every finisher still here has asked, the racers get a
