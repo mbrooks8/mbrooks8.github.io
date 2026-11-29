@@ -19,23 +19,30 @@ export const work = (tiling, difficulty) => {
   return 5 * SIDES[t] + ((TRIES[t][difficulty]) || 0);
 };
 
-/** The most one board pays before the no-hints and daily extras (the big co-op boards would pay far more). */
-export const MAX_BASE = 20;
 export const DAILY_BONUS = 5;
 
 /**
- * Points for one finished puzzle: the board's work (cells x work per 100 cells / 1800, at least 1, at most MAX_BASE).
- * No hints adds half again (rounded up). The daily adds 5. Co-op: every player who put fence pieces in the loop gets the same.
+ * Points for one finished puzzle: the board's work (cells x work per 100 cells / 1800, at least 1).
+ * No hints adds half again (rounded up). The daily adds 5. Co-op splits them (coopShare); versus pays every finisher in full.
  * A 10x10 square pays 1 / 4 / 6 on Easy / Medium / Hard; a 15x15 square 3 / 8 / 14.
  * `tiling` is the tile shape's name (an outline board's tiling), `cells` the board's real cell count.
  */
 export function basePoints({ tiling, cells, difficulty }) {
-  return Math.min(MAX_BASE, Math.max(1, Math.round((cells | 0) * work(tiling, difficulty) / 1800)));
+  return Math.max(1, Math.round((cells | 0) * work(tiling, difficulty) / 1800));
 }
 
 export function winPoints({ tiling, cells, difficulty, hints, daily }) {
   const base = basePoints({ tiling, cells, difficulty });
   return base + (hints ? 0 : Math.ceil(base / 2)) + (daily ? DAILY_BONUS : 0);
+}
+
+/**
+ * Co-op: the board's points are split by how much of the loop each player drew (Michael, 2026-11-29).
+ * `mine` and `all` count fence pieces in the finished loop; anyone who drew a piece gets at least 1.
+ */
+export function coopShare(total, mine, all) {
+  if (!mine || !all) return 0;
+  return Math.max(1, Math.round(total * mine / all));
 }
 
 /** The winPoints inputs for a puzzle. */

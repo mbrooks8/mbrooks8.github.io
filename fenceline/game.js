@@ -20,7 +20,7 @@ import { timelapseRow } from './timelapse-row.js';
 import { leaveGame, setScreen, showMenu } from './app.js';
 import * as ads from './ads.js';
 import { recordScores } from './leaderboards.js';
-import { winPoints, boardOf } from './points.js';
+import { winPoints, boardOf, coopShare } from './points.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
@@ -464,13 +464,12 @@ export function showGame(opts) {
   /** Points for a finished Play together game. Co-op: nothing for someone who drew no piece of the loop. */
   const mpPoints = g => {
     const r = mp.room;
-    if (mp.mpMode === Mode.COOP && r && r.me >= 0) {
-      let mine = 0;
-      for (let e = 0; e < g.grid.edgeCount; e++) if (g.marks[e] === Edge.LINE && g.owner[e] === r.me) mine++;
-      if (!mine) return 0;
-    }
     const p = g.puzzle;
-    return winPoints({ ...boardOf(p), difficulty: p.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
+    const total = winPoints({ ...boardOf(p), difficulty: p.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
+    if (mp.mpMode !== Mode.COOP || !r || r.me < 0) return total;
+    let mine = 0, all = 0;
+    for (let e = 0; e < g.grid.edgeCount; e++) if (g.marks[e] === Edge.LINE) { all++; if (g.owner[e] === r.me) mine++; }
+    return coopShare(total, mine, all);
   };
 
   const onSolved = alreadyDone => {
@@ -490,7 +489,7 @@ export function showGame(opts) {
     const tl = !alreadyDone && mode !== 'tutorial' && code ? keepRecording(g) : '';
     if (!alreadyDone && mode !== 'tutorial' && code) store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, kind, tl);
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
-    if (mode === 'mp') { // Play together: versus gives every finisher the puzzle's points; co-op, everyone who drew part of the loop
+    if (mode === 'mp') { // Play together: versus gives every finisher the puzzle's points; co-op splits them by who drew the loop
       let got = 0;
       const repeat = !alreadyDone && store.isPaid(code); // same board paid for before: nothing again
       if (!alreadyDone) { board.buzz(40); got = repeat ? 0 : mpPoints(g); store.addPoints(got); if (got > 0) store.markPaid(code); }
