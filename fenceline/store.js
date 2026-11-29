@@ -81,6 +81,8 @@ export const store = {
   /** Ads (production app only, ads.js): puzzles finished since the last video, and when that video played (ms). */
   get adWins() { return int('adWins', 0); }, set adWins(v) { set('adWins', v); },
   get adLast() { return int('adLast', 0); }, set adLast(v) { set('adLast', v); },
+  get adDoubles() { return int('adDoubles', 0); }, set adDoubles(v) { set('adDoubles', v); }, // 2x points videos on adDoubleDay
+  get adDoubleDay() { return int('adDoubleDay', 0); }, set adDoubleDay(v) { set('adDoubleDay', v); },
 
   /** Android app: how Play together connects, 'online' or 'nearby'. */
   /** Online rooms you host: shown in everyone's open-rooms list (default) or private (code only). */

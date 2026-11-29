@@ -532,8 +532,23 @@ export function showGame(opts) {
     const line = el('div', { class: 'line' }, `${formatTime(g.elapsedMs)} · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`);
     if (mode === 'daily' && isTodaysDaily(g.puzzle)) line.append(' · ', icon('candle', 16, 'var(--hint)'), String(store.dailyStreak));
     kids.push(line);
-    if (earned > 0) kids.push(text(`+${earned.toLocaleString('en-US')} point${earned === 1 ? '' : 's'}`, { size: 16, color: 'inkSoft', cls: 'center' }));
-    else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
+    const pts = n => `+${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
+    if (earned > 0) {
+      const ptsText = text(pts(earned), { size: 16, color: 'inkSoft', cls: 'center' });
+      kids.push(ptsText);
+      // Production app, solo: a short video doubles this win's points (a few a day).
+      if (mode !== 'tutorial' && ads.canDouble(earned)) {
+        const dbl = button('Watch a video for 2× points', async () => {
+          dbl.disabled = true;
+          if (await ads.watchForDouble()) {
+            store.addPoints(earned);
+            ptsText.textContent = `${pts(earned * 2)}, doubled!`;
+            dbl.remove();
+          } else dbl.disabled = false;
+        }, { size: 17 });
+        kids.push(el('div', { class: 'gap8' }, dbl));
+      }
+    } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
     const links = [];
     if (mode === 'tutorial') {

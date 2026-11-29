@@ -5,6 +5,7 @@
 // - a banner under the game screen (never on the main menu, in lessons or in Play together)
 // - now and then a video between puzzles, when you tap Next puzzle
 // - an optional video for an extra hint, after the free ones
+// - an optional video on a solo win card that doubles that win's points (a few a day)
 // A video that isn't ready never blocks anything: the hint is just given, the next puzzle just starts.
 import { native, adsOn, onNative } from './native.js';
 import { store } from './store.js';
@@ -16,6 +17,7 @@ export const AD_RULES = {
   videoEvery: 3,     // a video between puzzles after every 3rd finished puzzle...
   videoGapMin: 4,    // ...and never two within 4 minutes
   waitMs: 180000,    // give up on an ad that never says it's done
+  doublesPerDay: 5,  // win-card videos for 2x points, per day
 };
 
 function call(name, ...args) {
@@ -78,6 +80,29 @@ export function offerHintVideo() {
         }, { size: 17, kind: 'primary' })),
     ), { closeX: false, onClose: () => { if (!answered) { answered = true; resolve('no'); } } });
   });
+}
+
+const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+
+/** Can this win card offer a video for 2x points? Only with points to double, a video ready and doubles left today. */
+export function canDouble(earned) {
+  if (!adsOn() || !(earned > 0) || !ready('reward')) return false;
+  return store.adDoubleDay !== today() || store.adDoubles < AD_RULES.doublesPerDay;
+}
+
+/**
+ * Plays the 2x points video. Resolves true when it was watched to the end (the caller adds the points).
+ * A watched video also counts as the between-puzzles one, so Next puzzle doesn't play another right after.
+ */
+export async function watchForDouble() {
+  if (!adsOn()) return false;
+  const r = await play('reward');
+  if (r.shown) { store.adWins = 0; store.adLast = Date.now(); }
+  if (!r.earned) return false;
+  const d = today();
+  store.adDoubles = store.adDoubleDay === d ? store.adDoubles + 1 : 1;
+  store.adDoubleDay = d;
+  return true;
 }
 
 /** EU/UK: a way to change the ad consent later (Settings shows it only when Google says it's needed). */
