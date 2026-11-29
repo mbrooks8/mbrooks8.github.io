@@ -34,7 +34,7 @@ export function leaderboardsOn() { return gamesOn(); }
  *  can't open, a short line says so (older app builds never answer, so the wait just ends quietly). */
 export function showLeaderboards(key = '') {
   if (opening) return;
-  opening = true; showNote = ''; tell();
+  opening = true; showNote = ''; scoreNote = ''; tell();
   clearTimeout(openTimer);
   openTimer = setTimeout(() => { opening = false; tell(); }, OPEN_WAIT);
   sendTotals(); gamesShow(key);
@@ -42,6 +42,10 @@ export function showLeaderboards(key = '') {
 const OPEN_WAIT = 8000;
 let opening = false, openTimer = 0;
 let showNote = ''; // the boards didn't open: one short line under the button
+let scoreNote = ''; // a score didn't reach Play Games: one short line, so a quiet failure can be seen
+onNative('games-score', r => {
+  if (r && r.ok === false) { scoreNote = "Your scores didn't reach Play Games yet" + (r.detail ? ` (${r.detail})` : '') + '.'; tell(); }
+});
 onNative('games-show', r => {
   clearTimeout(openTimer);
   opening = false;
@@ -59,7 +63,7 @@ let asking = false;
 let offering = false; // the sign-in the app opened by itself at start (no error line if it doesn't work)
 let offered = false;
 let note = ''; // only after the player tapped Sign in and it didn't work: a short line with Play's reason
-const tell = () => listeners.forEach(f => f(gamesSignedIn(), asking, note, opening, showNote));
+const tell = () => listeners.forEach(f => f(gamesSignedIn(), asking, note, opening, showNote || scoreNote));
 /** Opt back in: Play shows its own sign-in. */
 export function signInToGames() { asking = true; note = ''; tell(); gamesSignIn(); }
 onNative('games-auth', r => {
@@ -79,4 +83,4 @@ onNative('games-auth', r => {
 // so the totals sent then were too low: send them again.
 if (typeof window !== 'undefined') window.addEventListener('fenceline-restored', () => { if (gamesSignedIn()) sendTotals(); });
 /** Calls fn(signedIn, asking, note, opening, showNote) now and whenever it changes. Returns an unsubscribe function. */
-export function watchGamesAuth(fn) { listeners.add(fn); fn(gamesSignedIn(), asking, note, opening, showNote); return () => listeners.delete(fn); }
+export function watchGamesAuth(fn) { listeners.add(fn); fn(gamesSignedIn(), asking, note, opening, showNote || scoreNote); return () => listeners.delete(fn); }
