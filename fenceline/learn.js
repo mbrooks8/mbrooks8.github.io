@@ -60,7 +60,7 @@ export function learnDialog() {
   });
   d = dialog(el('div', { class: 'col', style: 'gap:2px' },
     rule(thumb(goal, {}), 'Draw one loop along the dots.'),
-    rule(ruleArt('number'), 'A number says how many of its sides are fence.'),
+    rule(ruleArt('number'), 'A number tells you how many fence pieces go around it.'),
     rule(ruleArt('dots'), 'Every dot has two fence pieces or none.'),
     el('div', { class: 'gestures gap12' },
       el('div', {}, 'Tap', el('span', { class: 'k', text: 'fence' })),
@@ -81,7 +81,7 @@ export function showGoal() {
   const mini = el('canvas', { class: 'mini' });
   const col = el('div', { class: 'col' },
     text('The goal', { size: 26, bold: true }),
-    text('Draw one closed fence. Each number says how many of its sides are fence.', { size: 17 }),
+    text('Draw one closed fence. Each number tells you how many fence pieces go around it.', { size: 17 }),
     mini,
     el('div', { class: 'gap14' }, button('Show me how', () => d.close(), { size: 18, accent: 'accent' })),
   );

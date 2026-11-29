@@ -1362,7 +1362,7 @@ function makeHint(edge, reason, focusCell = -1, focusVertex = -1, wrong = []) {
 // ---------------------------------------------------------------------------
 export const Tutorial = {
   steps: [
-    { title: 'Draw and mark', tip: 'Each number tells how many of its 4 sides are fence.', kind: 'BASICS', size: 3, seed: 1n, keep: 0.8 },
+    { title: 'Draw and mark', tip: 'Each number tells you how many fence pieces go around it.', kind: 'BASICS', size: 3, seed: 1n, keep: 0.8 },
     { title: 'Follow the dots', tip: 'Every dot has two fence pieces touching it, or none.', kind: 'DOTS', size: 3, seed: 13n, keep: 0.8 },
     { title: 'Your turn', tip: 'Solve one yourself. Hint is in the ⋯ menu.', kind: 'SOLO', size: 3, seed: 11n, keep: 0.8 },
   ],
