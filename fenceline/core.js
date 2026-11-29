@@ -3,7 +3,7 @@
 // The generator must match the Kotlin one exactly so share codes make the same puzzle
 // on every device, so keep any change here in step with core/src/main/kotlin.
 
-import { OUTLINES, outlineFromCode, outlineFromName, keptCells } from './outlines.js';
+import { OUTLINES, OUTLINE_LETTERS, outlineFromCode, outlineFromName, keptCells } from './outlines.js';
 
 // ---------------------------------------------------------------------------
 // kotlin.random.Random(seed: Long): XorWow, exactly as in the Kotlin stdlib.
@@ -124,7 +124,6 @@ export const Edge = { UNKNOWN: 0, LINE: 1, CROSS: 2 };
 // Grid
 // ---------------------------------------------------------------------------
 const gridCache = new Map();
-const OUTLINE_LETTERS = OUTLINES.map((o) => o.code).join('');
 
 function roundKey(x, y) { return Math.round(x * 1e4) + ',' + Math.round(y * 1e4); }
 
