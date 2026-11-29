@@ -15,6 +15,7 @@ import { learnDialog } from './learn.js';
 import { meDialog } from './shop.js';
 import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
+import './cloud.js';
 
 const app = document.getElementById('app');
 
@@ -167,6 +168,8 @@ function boot() {
     store.seenIntro = true;
     openGame({ mode: 'tutorial', step: 0 });
   }
+  // Progress came back from Play Games (cloud.js): show it, unless a game is being played.
+  window.addEventListener('fenceline-restored', () => { applyTheme(); if (screen && screen.name === 'menu') showMenu(); });
   if (isApp) {
     // Android app: links tapped while it's open, and the back button.
     onNative('open-url', e => { if (e && e.url) openLinkUrl(e.url); });

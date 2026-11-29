@@ -1,0 +1,149 @@
+// Play Games cloud save (Android app only): when the player is signed in to Play Games, their whole progress
+// (points, what they own, stats, history, lessons, settings, the game in progress) is kept in one Saved Games
+// snapshot, so a new phone or a reinstall gets it back. Signed out, nothing here runs: the local copy and
+// Android's backup (native.js) still apply.
+//
+// At start (or as soon as Play signs the player in) the snapshot is read once and merged with what this phone has
+// (mergeProgress: counters keep the higher number, what is owned or bought is joined, the rest comes from the copy
+// with more progress), so a smaller save never wipes a bigger one. Only after that does this phone write: a few
+// seconds after each change, and when the app goes to the background. The app keeps the higher-progress snapshot
+// when two phones write at once (CloudSave.kt).
+import { native, isApp, gamesSignedIn, onNative, progressEntries, onProgressChanged, backupNow } from './native.js';
+
+const P = 'fenceline.';
+/** Never in the cloud: each install's own id, and the free points of tester builds. */
+export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints']);
+/** Taken from the copy with more progress, even when it doesn't have them (a finished game stays finished). */
+const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl']);
+const MAX = new Set(['points', 'boughtPoints', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep']);
+const HISTORY_MAX = 200, PAID_MAX = 500, BUY_TOKENS_MAX = 200;
+
+const int = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : 0; };
+
+/** How far along a copy is: points earned and bought, plus puzzles solved. These only ever go up. */
+export function progressScore(entries) {
+  let n = int(entries[P + 'points']) + int(entries[P + 'boughtPoints']);
+  for (const [k, v] of Object.entries(entries)) if (k.startsWith(P + 'solved_')) n += int(v);
+  return n;
+}
+
+const joinList = (a, b, sep, max) => {
+  const out = [];
+  for (const x of [...String(a || '').split(sep), ...String(b || '').split(sep)]) if (x.trim() && !out.includes(x)) out.push(x);
+  return max ? out.slice(-max) : out;
+};
+
+/**
+ * One copy from two: [local] (this phone) and [cloud] (the snapshot), both {`fenceline.key`: string}. Nothing that only
+ * grows ever goes down, owned and bought things are kept from both, and everything else comes from the copy with more
+ * progress (this phone on a tie). The per-install keys are left out.
+ */
+export function mergeProgress(local, cloud) {
+  const cloudWins = progressScore(cloud) > progressScore(local);
+  const win = cloudWins ? cloud : local, lose = cloudWins ? local : cloud;
+  const out = {};
+  const keys = new Set([...Object.keys(win), ...Object.keys(lose)]);
+  for (const key of keys) {
+    if (!key.startsWith(P) || NOT_IN_CLOUD.has(key)) continue;
+    const k = key.slice(P.length), a = win[key], b = lose[key];
+    const has = (v) => typeof v === 'string';
+    let v;
+    if (WINNER_ONLY.has(k)) v = a;
+    else if (!has(a) || !has(b)) v = has(a) ? a : b;
+    else if (MAX.has(k) || k.startsWith('solved_') || k.startsWith('time_')) v = String(Math.max(int(a), int(b)));
+    else if (k.startsWith('best_')) v = String(int(a) > 0 && int(b) > 0 ? Math.min(int(a), int(b)) : Math.max(int(a), int(b)));
+    else if (k === 'lessonsDone') v = String(int(a) | int(b));
+    else if (k === 'owned') v = joinList(a, b, ',').join(',');
+    else if (k === 'paid') v = joinList(b, a, ' ', PAID_MAX).join(' ');
+    else if (k === 'buyTokens') v = joinList(b, a, ' ', BUY_TOKENS_MAX).join(' ');
+    else if (k === 'history') v = mergeHistory(a, b);
+    else if (k === 'dailyStreak' || k === 'dailyLast') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];
+    else v = a;
+    if (has(v)) out[key] = v;
+  }
+  return out;
+}
+
+/** Both histories, newest first (by date, then the winner's order), each solve once. */
+function mergeHistory(a, b) {
+  const seen = new Set(), rows = [];
+  for (const line of [...a.split('\n'), ...b.split('\n')]) {
+    const f = line.split('|');
+    if (f.length < 5) continue;
+    const id = f.slice(0, 5).join('|');
+    if (seen.has(id)) continue;
+    seen.add(id);
+    rows.push({ line, date: f[3], at: rows.length });
+  }
+  rows.sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : x.at - y.at));
+  return rows.slice(0, HISTORY_MAX).map((r) => r.line).join('\n');
+}
+
+// ---- talking to the app ----
+
+const canCloud = () => isApp && typeof native.cloudLoad === 'function' && typeof native.cloudSave === 'function';
+const cloudEntries = () => {
+  const o = {};
+  const all = progressEntries();
+  for (const k of Object.keys(all).sort()) if (!NOT_IN_CLOUD.has(k)) o[k] = all[k];
+  return o;
+};
+
+let loading = false, loaded = false, lastSent = '', timer = 0;
+const SAVE_AFTER = 8000;
+
+/** Reads the snapshot once per start, when signed in. */
+function load() {
+  if (!canCloud() || loaded || loading || !gamesSignedIn()) return;
+  loading = true;
+  try { native.cloudLoad(); } catch (e) { loading = false; }
+}
+
+/** The snapshot arrived: merge it in, tell the screens, and write back what this phone added. */
+function loadedCloud(r) {
+  loading = false;
+  if (!r || !r.ok) return; // Saved Games off or unreachable: never write over a snapshot we could not read
+  loaded = true;
+  let cloud = {};
+  try { cloud = JSON.parse(r.data || '{}') || {}; } catch (e) { cloud = {}; }
+  if (typeof cloud !== 'object' || Array.isArray(cloud)) cloud = {};
+  const local = cloudEntries();
+  const merged = mergeProgress(local, cloud);
+  let changed = false;
+  try {
+    for (const [k, v] of Object.entries(merged)) if (local[k] !== v) { localStorage.setItem(k, v); changed = true; }
+    for (const k of Object.keys(local)) if (!(k in merged)) { localStorage.removeItem(k); changed = true; }
+  } catch (e) { /* storage blocked */ }
+  if (changed) {
+    backupNow();
+    try { window.dispatchEvent(new CustomEvent('fenceline-restored')); } catch (e) { /* ignore */ }
+  }
+  lastSent = JSON.stringify(Object.keys(cloud).sort().reduce((o, k) => { o[k] = cloud[k]; return o; }, {}));
+  saveNow();
+}
+
+/** Writes the snapshot now, if anything changed since the last write. */
+export function saveNow() {
+  clearTimeout(timer); timer = 0;
+  if (!canCloud() || !loaded || !gamesSignedIn()) return;
+  const entries = cloudEntries();
+  const json = JSON.stringify(entries);
+  if (json === lastSent) return;
+  lastSent = json;
+  try { native.cloudSave(json, String(progressScore(entries))); } catch (e) { /* older app */ }
+}
+
+function saveSoon() {
+  if (!loaded || timer) return;
+  timer = setTimeout(saveNow, SAVE_AFTER);
+}
+
+if (canCloud()) {
+  onNative('cloud-load', loadedCloud);
+  onNative('cloud-saved', (r) => { if (r && !r.ok) lastSent = ''; }); // try again with the next change
+  onNative('games-auth', (r) => { if (r && r.signedIn) load(); });
+  onProgressChanged(saveSoon);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); else load(); });
+  window.addEventListener('pagehide', saveNow);
+  load();
+}

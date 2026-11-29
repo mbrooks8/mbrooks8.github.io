@@ -48,6 +48,8 @@ function ownEntries() {
   }
   return o;
 }
+/** Every saved `fenceline.` entry except the per-install ones, as {key: value}. */
+export const progressEntries = () => { try { return ownEntries(); } catch (e) { return {}; } };
 const canBackUp = () => isApp && typeof native.progressSave === 'function';
 function restore() {
   if (!isApp || typeof native.progressLoad !== 'function') return;
@@ -67,8 +69,12 @@ export function backupNow() {
   try { call('progressSave', JSON.stringify(ownEntries())); } catch (e) { /* storage blocked */ }
 }
 let backupTimer = 0;
+const changeListeners = new Set();
+/** Calls [fn] whenever something is saved (cloud.js copies it to Play Games). */
+export function onProgressChanged(fn) { changeListeners.add(fn); }
 /** Something was saved: copy it to the app soon (many saves in a row make one copy). */
 export function progressChanged() {
+  for (const fn of changeListeners) { try { fn(); } catch (e) { console.error(e); } }
   if (!canBackUp() || backupTimer) return;
   backupTimer = setTimeout(backupNow, 1500);
 }
