@@ -379,3 +379,8 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 @keyframes pingbob { 0%, 30%, 100% { transform: none; } 15% { transform: translateY(-6px) scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .pingstage.live > span { animation: none; } }
 .errline { overflow-wrap: anywhere; opacity: .8; }
+/* Board outline picks (plain, round, heart...): smaller doodles under the shape picks. */
+.shapes.outlines { margin-top: 4px; gap: 2px; }
+.outlinechip { height: 44px; }
+.home .shapes.outlines { margin-top: 6px; }
+.home .outlinechip { height: 42px; }

@@ -1,5 +1,6 @@
 // Small Play together cards: a join request (host), lost connection (guest), and Invite friends from a solo game.
 import { Shape, Boards } from './core.js';
+import { outlineRow } from './shapes.js';
 import { store } from './store.js';
 import { el, dialog, text, button, pick, chip, sk } from './ui.js';
 import { JOIN_BASE, GROUP_SIZES, cap, shareText, defaultName } from './common.js';
@@ -82,12 +83,13 @@ export function nextBoardCard(now, onStart) {
   let shape = now.shape, size = `${now.w}x${now.h}`, diff = now.diff;
   const col = el('div', { class: 'col' });
   const fill = () => {
-    const sizes = Boards.sizes(shape).concat(now.coop ? GROUP_SIZES[shape.name] || [] : []);
+    const sizes = Boards.sizes(shape).concat(now.coop && !shape.outline ? GROUP_SIZES[shape.name] || [] : []);
     if (!sizes.includes(size)) size = Boards.defaultSize ? Boards.defaultSize(shape) : sizes[1];
     const kids = [
       text('Next board', { size: 26, bold: true }),
-      el('div', { class: 'row gap6' }, ...Shape.entries.map(sh => chip(sh.label, shape === sh, () => { shape = sh; fill(); }, { size: 13 }))),
-      text(`${shape.label} board`, { size: 15, color: 'inkSoft' }),
+      el('div', { class: 'row gap6' }, ...Shape.entries.map(sh => chip(sh.label, shape.tiling === sh, () => { shape = Shape.with(sh, shape.outline); fill(); }, { size: 13 }))),
+      outlineRow(shape.outline, o => { shape = Shape.with(shape.tiling, o); fill(); }),
+      text(`${shape.outline ? `${shape.tiling.label} ${shape.label.toLowerCase()}` : shape.label} board`, { size: 15, color: 'inkSoft' }),
     ];
     for (let i = 0; i < sizes.length; i += 4) {
       kids.push(el('div', { class: 'row gap6' }, ...sizes.slice(i, i + 4).map(s =>

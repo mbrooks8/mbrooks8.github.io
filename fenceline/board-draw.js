@@ -35,6 +35,31 @@ export class BoardDraw {
     let animate = false, fxMoving = false;
     const fxClock = reducedMotion() ? null : performance.now();
 
+    // Outline boards (heart, star...): a light wash over the cells and a soft edge, so the picture shows before any fence.
+    if (g.shape.outline) {
+      ctx.save();
+      ctx.fillStyle = rgba(pal.inkSoft, 20 / 255);
+      ctx.beginPath();
+      for (let c = 0; c < g.cellCount; c++) {
+        const vs = g.cellVertices[c];
+        ctx.moveTo(this.sx(g, vs[0]), this.sy(g, vs[0]));
+        for (let i = 1; i < vs.length; i++) ctx.lineTo(this.sx(g, vs[i]), this.sy(g, vs[i]));
+        ctx.closePath();
+      }
+      ctx.fill('nonzero');
+      ctx.strokeStyle = rgba(pal.inkSoft, 110 / 255);
+      ctx.lineWidth = Math.max(1, lineW * 0.22);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let e = 0; e < g.edgeCount; e++) {
+        if (g.edgeCells[e].length !== 1 || gm.marks[e] === Edge.LINE) continue;
+        const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
+        ctx.moveTo(this.sx(g, a), this.sy(g, a)); ctx.lineTo(this.sx(g, b), this.sy(g, b));
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Faint guide lines for non-square boards, where the cell outline isn't obvious from dots.
     if (g.shape.code !== '') {
       ctx.save();

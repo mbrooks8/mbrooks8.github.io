@@ -1,4 +1,5 @@
 // Leaderboards: points are always counted (they show in Stats); with the Android app the scores also go to Google Play Games.
+import { Boards } from './core.js';
 import { store } from './store.js';
 import { winPoints, scoresForWin, BOARDS } from './points.js';
 import { gamesOn, gamesSubmit, gamesShow, gamesSignedIn, gamesSignIn, onNative } from './native.js';
@@ -6,7 +7,7 @@ import { gamesOn, gamesSubmit, gamesShow, gamesSignedIn, gamesSignIn, onNative }
 /** Call right after store.recordWin: adds the points and sends the scores. Returns the points earned. */
 export function recordScores(puzzle, ms, hints, daily, repeat = false) {
   const difficulty = puzzle.difficulty || 'EASY';
-  const earned = repeat ? 0 : winPoints({ cells: puzzle.width * puzzle.height, difficulty, hints, daily });
+  const earned = repeat ? 0 : winPoints({ cells: Boards.cells(puzzle), difficulty, hints, daily });
   store.addPoints(earned);
   if (gamesOn()) {
     let scores = scoresForWin({
@@ -29,7 +30,24 @@ export function sendTotals() {
 
 /** This app build has Play Games (Android app with the ids filled in). Web and iPhone never do. */
 export function leaderboardsOn() { return gamesOn(); }
-export function showLeaderboards(key = '') { sendTotals(); gamesShow(key); }
+/** Opens Play's boards. The app answers 'games-show' {ok, detail}; until then the button says Opening…, and if they
+ *  can't open, a short line says so (older app builds never answer, so the wait just ends quietly). */
+export function showLeaderboards(key = '') {
+  if (opening) return;
+  opening = true; showNote = ''; tell();
+  clearTimeout(openTimer);
+  openTimer = setTimeout(() => { opening = false; tell(); }, OPEN_WAIT);
+  sendTotals(); gamesShow(key);
+}
+const OPEN_WAIT = 8000;
+let opening = false, openTimer = 0;
+let showNote = ''; // the boards didn't open: one short line under the button
+onNative('games-show', r => {
+  clearTimeout(openTimer);
+  opening = false;
+  showNote = r && r.ok ? '' : "The leaderboards didn't open. Try again in a moment" + (r && r.detail ? ` (${r.detail})` : '') + '.';
+  tell();
+});
 export { BOARDS };
 
 // Signing in (Michael, 2026-11-29): Play tries by itself when the app starts. If that doesn't sign the player in,
@@ -41,7 +59,7 @@ let asking = false;
 let offering = false; // the sign-in the app opened by itself at start (no error line if it doesn't work)
 let offered = false;
 let note = ''; // only after the player tapped Sign in and it didn't work: a short line with Play's reason
-const tell = () => listeners.forEach(f => f(gamesSignedIn(), asking, note));
+const tell = () => listeners.forEach(f => f(gamesSignedIn(), asking, note, opening, showNote));
 /** Opt back in: Play shows its own sign-in. */
 export function signInToGames() { asking = true; note = ''; tell(); gamesSignIn(); }
 onNative('games-auth', r => {
@@ -56,5 +74,5 @@ onNative('games-auth', r => {
 // Progress that came back from Play Games (cloud.js, after a reinstall or from another phone) arrives after signing in,
 // so the totals sent then were too low: send them again.
 if (typeof window !== 'undefined') window.addEventListener('fenceline-restored', () => { if (gamesSignedIn()) sendTotals(); });
-/** Calls fn(signedIn, asking, note) now and whenever it changes. Returns an unsubscribe function. */
-export function watchGamesAuth(fn) { listeners.add(fn); fn(gamesSignedIn(), asking, note); return () => listeners.delete(fn); }
+/** Calls fn(signedIn, asking, note, opening, showNote) now and whenever it changes. Returns an unsubscribe function. */
+export function watchGamesAuth(fn) { listeners.add(fn); fn(gamesSignedIn(), asking, note, opening, showNote); return () => listeners.delete(fn); }

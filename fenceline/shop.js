@@ -166,12 +166,13 @@ export function meDialog(onDone, tab = 'history') {
   // Leaderboards (Google Play Games, Android app only).
   // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.
   const lb = el('div', { class: 'gap8' });
-  if (leaderboardsOn()) watchGamesAuth((on, asking, note) => {
+  if (leaderboardsOn()) watchGamesAuth((on, asking, note, opening, showNote) => {
     lb.replaceChildren(on
-      ? button('Leaderboards', () => showLeaderboards(), { size: 18, kind: 'outline', icon: 'chart' })
+      ? button(opening ? 'Opening…' : 'Leaderboards', () => showLeaderboards(), { size: 18, kind: 'outline', icon: 'chart' })
       : button(asking ? 'Signing in…' : 'Sign in to Play Games', () => { if (!asking) signInToGames(); }, { size: 17, kind: 'link' }));
     // Only after a tap that didn't work: Play's reason and this install's key, small, so a setup problem can be spotted.
-    if (!on && note) lb.append(text(note, { size: 13, color: 'inkSoft' }));
+    if (on && showNote) lb.append(text(showNote, { size: 13, color: 'inkSoft' }));
+    else if (!on && note) lb.append(text(note, { size: 13, color: 'inkSoft' }));
     // Otherwise one plain line on what signing in keeps safe (signed out, progress lives on this phone only).
     else if (!on) lb.append(text('Keeps your progress if you reinstall or get a new phone.', { size: 13, color: 'inkSoft' }));
   });

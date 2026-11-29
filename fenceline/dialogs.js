@@ -12,7 +12,7 @@ import { applyVolumes, unlockSound } from './sound.js';
 import { Mode } from './room.js';
 import { cleanCode, Link } from './net.js';
 import { defaultName, GROUP_SIZES, cap } from './common.js';
-import { shapeChip } from './shapes.js';
+import { shapeChip, outlineRow } from './shapes.js';
 import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
@@ -200,7 +200,7 @@ export function playTogetherDialog() {
   name.value = defaultName();
   const saveName = () => { store.playerName = name.value.trim(); };
   const fill = () => {
-    const sizes = Boards.sizes(shape).concat(coop ? GROUP_SIZES[shape.name] : []);
+    const sizes = Boards.sizes(shape).concat(coop && !shape.outline ? GROUP_SIZES[shape.name] : []);
     if (!sizes.includes(size)) size = Boards.defaultSize ? Boards.defaultSize(shape) : Boards.sizes(shape)[1];
     const kids = [];
     if (isApp) {
@@ -214,7 +214,8 @@ export function playTogetherDialog() {
         choice('Versus', 'first loop wins', 'arrow', !coop, () => { coop = false; fill(); })),
       sk(el('div', { class: 'field gap8' }, name), { kind: 'under', stroke: 'inkSoft' }),
       el('hr', { class: 'divider' }),
-      el('div', { class: 'row shapes' }, ...Shape.entries.map(sh => shapeChip(sh, shape === sh, () => { shape = sh; fill(); }))),
+      el('div', { class: 'row shapes' }, ...Shape.entries.map(sh => shapeChip(sh, shape.tiling === sh, () => { shape = Shape.with(sh, shape.outline); fill(); }))),
+      outlineRow(shape.outline, o => { shape = Shape.with(shape.tiling, o); fill(); }),
       ...sizePicks(sizes, size, s => { size = s; fill(); }, () => showAll, v => { showAll = v; fill(); }),
       el('div', { class: 'picks around gap12' }, ...['EASY', 'MEDIUM', 'HARD'].map(dd => pick(cap(dd), diff === dd, () => { diff = dd; fill(); }))),
     );

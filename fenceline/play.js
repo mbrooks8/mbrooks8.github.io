@@ -222,7 +222,7 @@ export function createPlay(ctx) {
     const f = String(setup || '').split('|');
     if (f.length < 5) return;
     if (!ctx.game || ctx.mode !== 'mp') mpMode = f[0] === Mode.COOP ? Mode.COOP : Mode.VERSUS;
-    mpShape = Shape.entries.find(x => x.name === f[1]) || mpShape;
+    mpShape = Shape.fromName(f[1]);
     mpW = parseInt(f[2], 10) || mpW;
     mpH = parseInt(f[3], 10) || mpH;
     if (['EASY', 'MEDIUM', 'HARD'].includes(f[4])) mpDiff = f[4];
@@ -352,7 +352,7 @@ export function createPlay(ctx) {
       kids.push(text(r.isHost ? (!alone ? 'Ready when you are!' : 'Waiting for friends…') : "You're in!", { size: 24, bold: true }));
       let setup = r.isHost ? null : r.setup.split('|');
       const label = r.isHost ? `${mpMode === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(mpShape, mpW, mpH, mpDiff)}`
-        : setup && setup.length >= 5 ? `${setup[0] === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(Shape.entries.find(x => x.name === setup[1]) || Shape.SQUARE, setup[2], setup[3], setup[4])}` : '';
+        : setup && setup.length >= 5 ? `${setup[0] === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(Shape.fromName(setup[1]), setup[2], setup[3], setup[4])}` : '';
       if (label) kids.push(text(label, { size: 15, color: 'inkSoft' }));
       if (r.isHost && !nearby) {
         kids.push(el('div', { class: 'roomcode' }, el('div', { class: 'lbl2', text: 'Room code' }), el('div', { class: 'big', text: r.roomId.toUpperCase() })));

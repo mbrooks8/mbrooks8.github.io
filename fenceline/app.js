@@ -6,7 +6,7 @@ import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
-import { shapeChip } from './shapes.js';
+import { shapeChip, outlineRow } from './shapes.js';
 import { icon } from './icons.js';
 import { cleanCode } from './net.js';
 import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
@@ -72,8 +72,10 @@ export function showMenu() {
     }
 
     // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves.
+    const cur = store.lastShape;
     kids.push(el('div', { class: 'row shapes' }, ...Shape.entries.map(sh =>
-      shapeChip(sh, store.lastShape === sh, () => { store.lastShape = sh; build(); }))));
+      shapeChip(sh, cur.tiling === sh, () => { store.lastShape = Shape.with(sh, cur.outline); build(); }))));
+    kids.push(outlineRow(cur.outline, o => { store.lastShape = Shape.with(cur.tiling, o); build(); }));
     kids.push(...sizePicks(Boards.sizes(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
       () => showAll, v => { showAll = v; build(); }));
     kids.push(el('div', { class: 'picks around gap16' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>

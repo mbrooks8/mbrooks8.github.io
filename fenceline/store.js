@@ -55,7 +55,7 @@ export const store = {
   /** 'system' | 'day' | 'night' */
   get theme() { const t = get('theme', 'system'); return ['system', 'day', 'night'].includes(t) ? t : 'system'; },
   set theme(v) { set('theme', v); },
-  get lastShape() { return Shape.entries.find(s => s.name === get('lastShape', 'SQUARE')) || Shape.SQUARE; },
+  get lastShape() { return Shape.fromName(get('lastShape', 'SQUARE')); },
   set lastShape(v) { set('lastShape', v.name); },
   get lastSize() {
     const sh = this.lastShape;

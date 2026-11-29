@@ -3,6 +3,8 @@
 // The generator must match the Kotlin one exactly so share codes make the same puzzle
 // on every device, so keep any change here in step with core/src/main/kotlin.
 
+import { OUTLINES, outlineFromCode, outlineFromName, keptCells } from './outlines.js';
+
 // ---------------------------------------------------------------------------
 // kotlin.random.Random(seed: Long): XorWow, exactly as in the Kotlin stdlib.
 // ---------------------------------------------------------------------------
@@ -81,11 +83,36 @@ export const Shape = {
   CAIRO: { name: 'CAIRO', code: 'C', label: 'Cairo', ordinal: 3 },
 };
 Shape.entries = [Shape.SQUARE, Shape.HEX, Shape.TRIANGLE, Shape.CAIRO];
-Shape.fromCode = (c) => Shape.entries.find((s) => s.code.toLowerCase() === String(c || '').toLowerCase()) || Shape.SQUARE;
-Shape.fromName = (n) => Shape[n] || Shape.SQUARE;
-Object.defineProperty(Shape, 'entries', { enumerable: false });
-Object.defineProperty(Shape, 'fromCode', { enumerable: false });
-Object.defineProperty(Shape, 'fromName', { enumerable: false });
+for (const t of Shape.entries) { t.tiling = t; t.outline = null; }
+// A board with an outline (round, heart...) is its own shape object: the tiling's, with a picture cut out.
+// Code = outline letter + tiling letter ("V" heart square, "VH" heart hexagon); name = "HEX_HEART".
+const outlined = new Map();
+Shape.with = (tiling, outline) => {
+  tiling = tiling.tiling || tiling;
+  if (!outline) return tiling;
+  const k = tiling.name + '_' + outline.name;
+  let s = outlined.get(k);
+  if (!s) {
+    s = Object.freeze({ name: k, code: outline.code + tiling.code, label: outline.label, ordinal: tiling.ordinal, tiling, outline });
+    outlined.set(k, s);
+  }
+  return s;
+};
+Shape.fromCode = (c) => {
+  const t = String(c || '').toUpperCase();
+  const o = t.length > 0 ? outlineFromCode(t[0]) : null;
+  const rest = o ? t.slice(1) : t;
+  const tiling = Shape.entries.find((s) => s.code === rest) || Shape.SQUARE;
+  return Shape.with(tiling, o);
+};
+Shape.fromName = (n) => {
+  const t = String(n || '');
+  const i = t.indexOf('_');
+  if (i < 0) return Shape.entries.includes(Shape[t]) ? Shape[t] : Shape.SQUARE;
+  const tiling = Shape.entries.includes(Shape[t.slice(0, i)]) ? Shape[t.slice(0, i)] : Shape.SQUARE;
+  return Shape.with(tiling, outlineFromName(t.slice(i + 1)));
+};
+for (const k of ['entries', 'with', 'fromCode', 'fromName']) Object.defineProperty(Shape, k, { enumerable: false });
 
 export const Difficulty = { EASY: 'EASY', MEDIUM: 'MEDIUM', HARD: 'HARD' };
 export const DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD'];
@@ -97,6 +124,7 @@ export const Edge = { UNKNOWN: 0, LINE: 1, CROSS: 2 };
 // Grid
 // ---------------------------------------------------------------------------
 const gridCache = new Map();
+const OUTLINE_LETTERS = OUTLINES.map((o) => o.code).join('');
 
 function roundKey(x, y) { return Math.round(x * 1e4) + ',' + Math.round(y * 1e4); }
 
@@ -166,7 +194,8 @@ export class Grid {
     let g = gridCache.get(key);
     if (!g) {
       if (!(width >= 1 && height >= 1)) throw new Error('Board must be at least 1x1');
-      switch (shape) {
+      if (shape.outline) g = outlinedGrid(shape, width, height);
+      else switch (shape) {
         case Shape.SQUARE: g = squareGrid(width, height); break;
         case Shape.HEX: g = fromPolygons(shape, width, height, hexPolygons(width, height)); break;
         case Shape.TRIANGLE: g = fromPolygons(shape, width, height, trianglePolygons(width, height)); break;
@@ -178,6 +207,31 @@ export class Grid {
     return g;
   }
 }
+
+function tilingPolygons(tiling, w, h) {
+  switch (tiling) {
+    case Shape.SQUARE: {
+      const out = [];
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) out.push([[c, r], [c + 1, r], [c + 1, r + 1], [c, r + 1]]);
+      return out;
+    }
+    case Shape.HEX: return hexPolygons(w, h);
+    case Shape.TRIANGLE: return trianglePolygons(w, h);
+    case Shape.CAIRO: return cairoPolygons(w, h);
+  }
+  throw new Error('Unknown shape');
+}
+
+/** A plain board with only the outline's cells kept (see outlines.js). */
+function outlinedGrid(shape, w, h) {
+  const polys = tilingPolygons(shape.tiling, w, h);
+  const { kept } = keptCells(shape.outline, polys);
+  if (kept.length < 2) throw new Error('Board too small for this outline');
+  return fromPolygons(shape, w, h, kept.map((i) => polys[i]));
+}
+
+/** Tests: each plain cell's outline score (how far its centre is from the picture's edge). */
+export function outlineScores(shape, w, h) { return keptCells(shape.outline, tilingPolygons(shape.tiling, w, h)).scores; }
 
 function squareGrid(w, h) {
   const n = (w + 1) * (h + 1);
@@ -302,9 +356,9 @@ export class Puzzle {
     const parts = text.trim().split(':');
     if (parts.length < 2) throw new Error('Expected WxH:clues[:solution]');
     const head = parts[0];
-    const letter = /[A-Za-z]/.test(head[0]);
-    const shape = letter ? Shape.fromCode(head[0]) : Shape.SQUARE;
-    const [w, h] = head.slice(letter ? 1 : 0).toLowerCase().split('x').map((x) => parseInt(x, 10));
+    const letters = /^[A-Za-z]*/.exec(head)[0];
+    const shape = Shape.fromCode(letters);
+    const [w, h] = head.slice(letters.length).toLowerCase().split('x').map((x) => parseInt(x, 10));
     const g = Grid.create(shape, w, h);
     const body = parts[1];
     if (body.length !== g.cellCount) throw new Error(`Expected ${g.cellCount} clue characters, got ${body.length}`);
@@ -329,7 +383,9 @@ Puzzle.NO_CLUE = -1;
 // Puzzle codes, e.g. F1-10x10M-7K3QZP2A
 // ---------------------------------------------------------------------------
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const CODE_RE = /F1-([HTC]?)(\d{1,2})[xX×](\d{1,2})([EMHemh])-([0-9A-Za-z]{1,13})/i;
+// Outline boards put their letter first ("F1-VH8x9M-..."), so phones from before outlines find no code there
+// instead of making a plain board from it.
+const CODE_RE = new RegExp(`F1-([${OUTLINE_LETTERS}]?[HTC]?)(\\d{1,2})[xX×](\\d{1,2})([EMHemh])-([0-9A-Za-z]{1,13})`, 'i');
 
 export class PuzzleCode {
   constructor(width, height, difficulty, seed, shape = Shape.SQUARE) {
@@ -1308,7 +1364,7 @@ export class Game {
 
   isCornerCell(c) {
     const g = this.grid;
-    if (g.shape !== Shape.SQUARE) return false;
+    if (g.shape !== Shape.SQUARE) return false; // plain square boards only (outline boards have other corners)
     const r = Math.floor(c / g.width), col = c % g.width;
     return (r === 0 || r === g.height - 1) && (col === 0 || col === g.width - 1);
   }
@@ -1447,6 +1503,7 @@ function loopOrder(p) {
 // ---------------------------------------------------------------------------
 export const Boards = {
   sizes(shape) {
+    if (shape.outline) return (OUTLINE_SIZES[shape.tiling.name] || []).slice(shape.outline.big ? 1 : 0);
     switch (shape) {
       case Shape.SQUARE: return ['3x3', '5x5', '7x7', '10x10', '12x12', '15x15', '8x12', '10x16'];
       case Shape.HEX: return ['4x5', '6x7', '8x9', '9x12'];
@@ -1458,7 +1515,24 @@ export const Boards = {
   /** Picker default: the second size, skipping the 3x3 beginner board. */
   defaultSize(shape) { return Boards.sizes(shape).filter((s) => s !== '3x3')[1]; },
   key(shape, w, h) { return `${shape.code}${w}x${h}`; },
-  label(shape, w, h) { return shape === Shape.SQUARE ? `${w}×${h}` : `${shape.label} ${w}×${h}`; },
+  label(shape, w, h) {
+    if (shape.outline) return shape.tiling === Shape.SQUARE ? `${shape.label} ${w}×${h}` : `${shape.tiling.label} ${shape.label.toLowerCase()} ${w}×${h}`;
+    return shape === Shape.SQUARE ? `${w}×${h}` : `${shape.label} ${w}×${h}`;
+  },
+  /** Board size for points: width x height, less the share an outline cuts away. */
+  cells(p) {
+    if (!p.shape.outline) return p.width * p.height;
+    return Math.max(1, Math.round(p.width * p.height * p.grid.cellCount / Grid.create(p.shape.tiling, p.width, p.height).cellCount));
+  },
+  /** Plain tilings, then each outline on that tiling. */
+  outlined(tiling) { return OUTLINES.map((o) => Shape.with(tiling, o)); },
+};
+/** Outline boards need room for the picture, and stay close to square so it isn't squashed. */
+const OUTLINE_SIZES = {
+  SQUARE: ['7x7', '10x10', '12x12', '15x15'],
+  HEX: ['6x7', '8x9', '10x12'],
+  TRIANGLE: ['6x7', '7x9', '9x11'],
+  CAIRO: ['6x6', '8x8', '10x10'],
 };
 
 /** Same seed as the Android daily: yyyymmdd of the local date. */

@@ -467,7 +467,7 @@ export function showGame(opts) {
       if (!mine) return 0;
     }
     const p = g.puzzle;
-    return winPoints({ cells: p.width * p.height, difficulty: p.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
+    return winPoints({ cells: Boards.cells(p), difficulty: p.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
   };
 
   const onSolved = alreadyDone => {
