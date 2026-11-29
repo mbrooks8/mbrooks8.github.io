@@ -15,8 +15,8 @@ export class BoardCelebrate {
    * and the win tune. Returns how long the show takes in ms, so the win card can wait for it.
    */
   playSolved({ celebrate = true } = {}) {
-    const now = performance.now();
-    const calm = reducedMotion();
+    const now = this.now();
+    const calm = this.clock == null && reducedMotion();
     this.loopPath = calm ? null : this.orderLoop(this.game);
     const n = this.loopPath ? this.loopPath.length : 0;
     this.traceMs = n ? Math.max(1200, Math.min(2800, 500 + n * 40)) : 0;
@@ -56,7 +56,7 @@ export class BoardCelebrate {
 
   spawnConfetti() {
     const cols = this.confettiColors || [this.pencilColor, this.palette.hint, this.palette.done];
-    const r = rng(Math.floor(performance.now()));
+    const r = rng(Math.floor(this.now()));
     const count = Math.round(Math.min(260, Math.max(140, this.w * this.h / 2000)));
     const unit = Math.max(10, Math.min(20, Math.min(this.w, this.h) / 30));
     for (let i = 0; i < count; i++) {
@@ -73,7 +73,7 @@ export class BoardCelebrate {
         color: cols[Math.floor(r() * cols.length)], seed: Math.floor(r() * 1e6), delay: fromTop ? r() * 2200 : (i % 2 ? 0 : 700) + r() * 200, // two tosses, then a long drift
       });
     }
-    this.lastConfettiAt = performance.now();
+    this.lastConfettiAt = this.now();
     if (this.sounds) play('rustle');
   }
 

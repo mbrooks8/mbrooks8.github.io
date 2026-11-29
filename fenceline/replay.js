@@ -1,14 +1,18 @@
 // Watch a finished game again: its timelapse (timelapse.js) played on a small board in a taped card.
 // Play / pause, a pencil line to scrub along, and the game clock. Co-op games show everyone's pencils.
 import { Game, PuzzleCode, Boards } from './core.js';
-import { formatTime } from './store.js';
-import { el, dialog, theme, sk } from './ui.js';
+import { formatTime, store } from './store.js';
+import { el, dialog, theme, sk, paperInUse } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
 import { pencilColor, pencilStyle, pencilSwatch, pencilLine, pencilCircle, pencilFx, pencilAccent } from './sketch.js';
 import { factory, diffLabel } from './common.js';
-import { Recorder, Kind, findTimelapse, playbackTimes, hintEvents } from './timelapse.js';
-import { canMakeVideo, canShareVideo, createVideoCapture, drawVideoFrame, saveVideo, shareVideo } from './replay-video.js';
+import { Recorder, Kind, findTimelapse, playbackTimes, videoTimes, hintEvents } from './timelapse.js';
+import { canMakeVideo, canShareVideo, makeVideo as encodeVideo, drawVideoFrame, saveVideo, shareVideo, BOARD, FPS } from './replay-video.js';
+import { loadPaper, paintPaper } from './replay-paper.js';
+
+/** How long a video stays on the finished board: the win glow and shading, then a moment to look. */
+export const END_MS = 4200;
 
 /**
  * Opens the timelapse of a history entry ({code, tl, ms}). Returns false when there isn't one.
@@ -20,6 +24,7 @@ export function replayDialog(entry, opts = {}) {
   if (!code || !data) return false;
 
   const canvas = el('canvas', { class: 'replay', 'aria-label': 'Timelapse of your game' });
+  const paperCanvas = el('canvas', { class: 'replaypaper', 'aria-hidden': 'true' }); // your paper, under the board
   const loading = el('div', { class: 'loading', text: 'sharpening pencils…' });
   const ring = el('span', { class: 'ring' }, icon('play', 26));
   const playBtn = el('button', { type: 'button', class: 'tool', 'aria-label': 'Play' }, ring);
@@ -32,11 +37,11 @@ export function replayDialog(entry, opts = {}) {
   const saveBtn = canMakeVideo() ? el('button', { type: 'button', class: 'tool', 'aria-label': 'Save as video' }, icon('download', 24)) : null;
   const shareBtn = canShareVideo() ? el('button', { type: 'button', class: 'tool', 'aria-label': 'Share the video' }, icon('share', 24)) : null;
   const col = el('div', { class: 'col replaycard', style: 'gap:8px' },
-    el('div', { class: 'boardframe' }, canvas, loading), el('div', { class: 'replaybar' }, playBtn, line, clock, ...(saveBtn ? [saveBtn] : []), ...(shareBtn ? [shareBtn] : [])), note, who);
+    el('div', { class: 'boardframe' }, paperCanvas, canvas, loading), el('div', { class: 'replaybar' }, playBtn, line, clock, ...(saveBtn ? [saveBtn] : []), ...(shareBtn ? [shareBtn] : [])), note, who);
 
-  let board = null, game = null, rec = null, at = [], total = 0, hints = [], status = '', cap = null;
-  let idx = 0, pos = 0, playing = false, ended = false, raf = 0, lastFrame = 0, closed = false, how = 'save';
-  const d = dialog(col, { onClose: () => { closed = true; if (cap) cap.cancel(); cancelAnimationFrame(raf); if (board) board.destroy(); } });
+  let board = null, game = null, puzzle = null, rec = null, at = [], total = 0, hints = [], status = '', cap = null, paper = null, paperTimer = 0;
+  let idx = 0, pos = 0, playing = false, ended = false, raf = 0, lastFrame = 0, closed = false;
+  const d = dialog(col, { onClose: () => { closed = true; clearInterval(paperTimer); cancelAnimationFrame(raf); if (board) board.destroy(); } });
 
   const setIcon = name => { ring.querySelector('svg').replaceWith(icon(name, 26)); playBtn.setAttribute('aria-label', { play: 'Play', pause: 'Pause', restart: 'Watch again' }[name]); };
 
@@ -67,9 +72,9 @@ export function replayDialog(entry, opts = {}) {
   const coop = () => !!rec && rec.players.size >= 2;
   const hintColor = h => (coop() && rec.players.has(h.player) ? pencilColor(rec.players.get(h.player)[0], theme.night) : theme.pal.hint);
   /** "Sam took a hint · 1:23" for a few seconds after a hint (co-op names who; alone it just says when). */
-  const hintNote = () => {
+  const hintNote = (p = pos, times = at) => {
     let h = null;
-    for (const e of hints) if (at[e.i] <= pos && pos < at[e.i] + 3000) h = e;
+    for (const e of hints) if (times[e.i] <= p && p < times[e.i] + 3000) h = e;
     if (!h) return null;
     const what = h.clear ? 'cleared mistakes' : 'took a hint';
     const nm = coop() ? (rec.players.has(h.player) && rec.players.get(h.player)[1]) || 'Friend' : '';
@@ -99,36 +104,69 @@ export function replayDialog(entry, opts = {}) {
     showNote();
   };
 
-  // Save as video: play it once more, recording every picture, then keep the file.
-  const videoFrame = ctx => {
-    const h = hintNote();
-    const names = coop() ? [...rec.players.values()].map(([, nm]) => nm || 'Friend').join(' · ') : '';
-    drawVideoFrame(ctx, canvas, {
-      title: `Fenceline · ${Boards.label(code.shape, code.width, code.height)} ${diffLabel(code.difficulty)}`,
-      clock: clock.textContent, note: h ? h.text : names, noteColor: h ? h.color : null,
-      look: { pal: theme.pal, font: getComputedStyle(document.body).fontFamily || 'sans-serif' },
-    });
-  };
-  const finishVideo = async () => {
-    const c = cap;
-    await new Promise(r => setTimeout(r, 2200)); // hold on the finished board
-    if (closed) { c.cancel(); return; }
-    status = 'Saving…'; showNote();
-    const blob = await c.stop();
-    const name = `fenceline-${new Date().toISOString().slice(0, 10)}-${code.width}x${code.height}.${c.ext}`;
-    try { status = how === 'share' ? await shareVideo(blob, name) : await saveVideo(blob, name); } catch (e) { status = "Couldn't save the video."; }
-    cap = null; if (saveBtn) saveBtn.disabled = false; if (shareBtn) shareBtn.disabled = false;
-    if (!closed) showNote();
-  };
-  const makeVideo = (kind = 'save') => {
+  // Save as video: the whole game again on a board of its own, drawn picture by picture (replay-video.js),
+  // in your pencil on your paper, sped up to fit 10 to 30 seconds, then a few seconds on the finished loop.
+  const makeVideo = async (kind = 'save') => {
     if (!game || cap) return;
-    how = kind;
-    pause(); ended = false; rewind(); showAt(0);
-    status = 'Recording… keep this open.';
-    try { cap = createVideoCapture(videoFrame); cap.start(); } catch (e) { cap = null; status = "Couldn't make a video here."; showNote(); return; }
+    cap = { kind };
+    pause();
     if (saveBtn) saveBtn.disabled = true;
     if (shareBtn) shareBtn.disabled = true;
-    start();
+    status = 'Making the video…'; showNote();
+    const vt = videoTimes(rec.moves);
+    const vgame = new Game(puzzle);
+    const vcanvas = document.createElement('canvas');
+    vcanvas.width = vcanvas.height = BOARD.size;
+    const vb = new BoardView(vcanvas);
+    vb.manual = true; vb.clock = 0;
+    lookLike(vb);
+    vb.w = vb.h = BOARD.size; vb.dpr = 1;
+    vb.setGame(vgame);
+    // After the last move: the win glow round the loop and the shading (about 4 s), then the video ends.
+    let vi = 0, solved = false, last = -1;
+    const frames = Math.ceil((vt.total + END_MS) * FPS / 1000);
+    const title = `Fenceline · ${Boards.label(code.shape, code.width, code.height)} ${diffLabel(code.difficulty)}`;
+    const font = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    const names = coop() ? [...rec.players.values()].map(([, nm]) => nm || 'Friend').join(' · ') : '';
+    const look = { pal: theme.pal, font, paper, t: 0 };
+    const draw = (ctx, i) => {
+      const t = i * 1000 / FPS;
+      // Starting over (the live recorder after the encoder gave up): back to the empty board.
+      if (i < last) { vgame.marks.fill(0); vgame.owner.fill(0); vgame.hinted.fill(0); vi = 0; solved = false; vb.clearCelebration(); }
+      last = i;
+      while (vi < vt.at.length && vt.at[vi] <= t) {
+        const mv = rec.moves[vi++];
+        vgame.marks[mv.edge] = mv.value; vgame.owner[mv.edge] = mv.player & 255;
+        if (mv.kind === Kind.HINT && mv.value) vgame.hinted[mv.edge] = 1;
+      }
+      vb.clock = t;
+      if (vi >= vt.at.length && !solved && t >= vt.total) { solved = true; if (vgame.isSolved()) vb.playSolved({ celebrate: false }); }
+      vb.draw();
+      const done = vi >= vt.at.length;
+      const h = hintNote(t, vt.at);
+      look.t = t;
+      drawVideoFrame(ctx, vcanvas, {
+        title, clock: formatTime(done ? entry.ms || rec.lastT : vi ? rec.moves[vi - 1].t : 0),
+        note: h ? h.text : names, noteColor: h ? h.color : null, look,
+      });
+    };
+    let res = null;
+    try {
+      res = await encodeVideo(frames, draw, {
+        cancelled: () => closed,
+        onProgress: f => { if (!closed) { status = `Making the video… ${Math.round(f * 100)}%`; showNote(); } },
+      });
+    } catch (e) { res = null; }
+    vb.destroy();
+    if (closed || res === 'cancelled') return;
+    if (!res) status = "Couldn't make a video here.";
+    else {
+      status = 'Saving…'; showNote();
+      const name = `fenceline-${new Date().toISOString().slice(0, 10)}-${code.width}x${code.height}.${res.ext}`;
+      try { status = kind === 'share' ? await shareVideo(res.blob, name) : await saveVideo(res.blob, name); } catch (e) { status = "Couldn't save the video."; }
+    }
+    cap = null; if (saveBtn) saveBtn.disabled = false; if (shareBtn) shareBtn.disabled = false;
+    if (!closed) showNote();
   };
   if (saveBtn) saveBtn.addEventListener('click', () => makeVideo('save'));
   if (shareBtn) shareBtn.addEventListener('click', () => makeVideo('share'));
@@ -137,7 +175,6 @@ export function replayDialog(entry, opts = {}) {
     playing = false; ended = true;
     setIcon('restart');
     if (game.isSolved()) board.playSolved({ celebrate: false });
-    if (cap) finishVideo();
   };
   const tick = now => {
     raf = 0;
@@ -148,7 +185,7 @@ export function replayDialog(entry, opts = {}) {
     raf = requestAnimationFrame(tick);
   };
   const start = () => {
-    if (!cap) status = '';
+    status = '';
     if (ended || pos >= total) { ended = false; rewind(); showAt(0); }
     playing = true; setIcon('pause');
     lastFrame = performance.now();
@@ -170,20 +207,44 @@ export function replayDialog(entry, opts = {}) {
   line.addEventListener('pointerdown', ev => { line.setPointerCapture(ev.pointerId); seek(ev); });
   line.addEventListener('pointermove', ev => { if (line.hasPointerCapture(ev.pointerId)) seek(ev); });
 
-  factory.gen('thumb', code.width, code.height, code.difficulty, code.seed, code.shape).then(p => {
+  /** A board in the game's look: your pencil (its colour and special line), or in co-op everyone's; no pings, no mistakes shown. */
+  const lookLike = b => {
+    b.locked = true; b.showErrors = false; b.palette = theme.pal; b.pencilColor = theme.accent;
+    b.pencilFx = pencilFx(store.pencil); b.pencilAccent = pencilAccent(store.pencil); b.night = theme.night;
+    b.pings = [];
+    if (rec.players.size) {
+      // Co-op: each fence in the pencil (colour, line style and special line) of whoever drew it.
+      b.ownerColors = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilColor(rec.players.get(i)[0], theme.night) : theme.accent);
+      b.ownerStyles = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilStyle(rec.players.get(i)[0]) : 'solid');
+      b.ownerFx = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilFx(rec.players.get(i)[0]) : '');
+      b.ownerAccents = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilAccent(rec.players.get(i)[0]) : '#FFFFFF');
+    }
+  };
+  /** Your paper under the board (a moving paper keeps moving, unless you asked for less motion). */
+  const drawPaper = () => {
+    const r = paperCanvas.getBoundingClientRect();
+    if (r.width < 1 || closed) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (paperCanvas.width !== w || paperCanvas.height !== h) { paperCanvas.width = w; paperCanvas.height = h; }
+    paintPaper(paperCanvas.getContext('2d'), w, h, paper, theme.pal, { k: dpr, t: still() ? null : performance.now() });
+  };
+  const still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const showPaper = () => {
+    drawPaper();
+    if (paper && paper.anim && !still()) paperTimer = setInterval(() => { if (!document.hidden) drawPaper(); }, 66);
+  };
+
+  const paperReady = loadPaper(paperInUse().motif, theme.night).then(x => { paper = x; }, () => {});
+  Promise.all([factory.gen('thumb', code.width, code.height, code.difficulty, code.seed, code.shape), paperReady]).then(([p]) => {
     if (closed) return;
     try { rec = Recorder.decode(data, p.grid.edgeCount); } catch (e) { loading.textContent = "This one can't be played back."; return; }
     loading.hidden = true;
+    puzzle = p;
     game = new Game(p);
     board = new BoardView(canvas);
-    board.locked = true; board.showErrors = false; board.palette = theme.pal; board.pencilColor = theme.accent;
+    lookLike(board);
     if (rec.players.size) {
-      // Co-op: each fence in the pencil (colour and line style) of whoever drew it.
-      board.ownerColors = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilColor(rec.players.get(i)[0], theme.night) : theme.accent);
-      board.ownerStyles = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilStyle(rec.players.get(i)[0]) : 'solid');
-      board.ownerFx = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilFx(rec.players.get(i)[0]) : '');
-      board.ownerAccents = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilAccent(rec.players.get(i)[0]) : '#FFFFFF');
-      board.night = theme.night;
       who.replaceChildren(...[...rec.players.values()].map(([pc, nm]) => el('span', { class: 'pl' }, pencilSwatch(pc, theme.night), nm || 'Friend')));
       who.hidden = rec.players.size < 2;
     }
@@ -191,6 +252,7 @@ export function replayDialog(entry, opts = {}) {
     ({ at, total } = playbackTimes(rec.moves));
     hints = hintEvents(rec.moves);
     showAt(0);
+    showPaper();
     if ((opts.auto === 'save' && saveBtn) || (opts.auto === 'share' && shareBtn)) { makeVideo(opts.auto); return; }
     setTimeout(() => { if (!closed && !playing && pos === 0) start(); }, 400);
   }, () => { loading.textContent = "Oops, that puzzle wouldn't draw."; });

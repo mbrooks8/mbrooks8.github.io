@@ -16,11 +16,14 @@ export function setRoomPaper(id) { const v = id || ''; if (v === roomPaper) retu
 let previewPaper = '';
 export function setPreviewPaper(id) { const v = id || ''; if (v === previewPaper) return false; previewPaper = v; applyTheme(); onThemeChange.forEach(f => f()); return true; }
 
+/** The paper on show right now (the try-on, the room's, or yours): an entry of cosmetics.js BACKGROUNDS. */
+export const paperInUse = () => backgroundById(previewPaper || roomPaper || store.background);
+
 const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 export function applyTheme() {
   const t = store.theme;
-  const bg = backgroundById(previewPaper || roomPaper || store.background);
+  const bg = paperInUse();
   setPaper(bg.day, bg.night);
   theme.night = t === 'night' || (t === 'system' && !!(darkQuery && darkQuery.matches));
   theme.pal = theme.night ? NIGHT : DAY;

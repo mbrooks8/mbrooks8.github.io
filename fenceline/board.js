@@ -45,6 +45,8 @@ export class BoardView {
     this.confettiColors = null;
     this.sounds = false; // only the real playing board makes sounds
     this.frame = 0;
+    /** A video sets [clock] (ms) to draw any moment, and [manual] so it calls draw() itself (no redraws of its own). */
+    this.clock = null; this.manual = false;
     this.crossPen = false; // Pen: X, taps make X instead of fence
     this.drawPen = false; // Pen: Draw, drag from dot to dot to draw (two fingers move the board)
     this.pingLimit = new PingLimiter(); // too many pings in a row are held back
@@ -142,8 +144,11 @@ export class BoardView {
   }
 
 
+  /** The time animations run on: the page clock, or the video's. */
+  now() { return this.clock != null ? this.clock : performance.now(); }
+
   invalidate() {
-    if (this.frame) return;
+    if (this.frame || this.manual) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       try { this.draw(); } catch (e) { console.error(e); if (this.onError) this.onError(e); }

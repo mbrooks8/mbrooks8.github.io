@@ -33,7 +33,7 @@ export class BoardDraw {
     const unit = g.edgeLength * this.scale;
     const lineW = Math.max(3, unit * 0.12);
     let animate = false, fxMoving = false;
-    const fxClock = reducedMotion() ? null : performance.now();
+    const fxClock = this.clock == null && reducedMotion() ? null : this.now(); // a video (clock set) always moves
 
     // Outline boards (heart, star...): a light wash over the cells and a soft edge, so the picture shows before any fence.
     if (g.shape.outline) {
@@ -78,11 +78,11 @@ export class BoardDraw {
     // Solved: shade the inside of the loop with pencil hatching.
     if (this.solvedReveal > 0) {
       if (this.revealStart) {
-        const t = Math.max(0, Math.min(1, (performance.now() - this.revealStart) / 2000));
+        const t = Math.max(0, Math.min(1, (this.now() - this.revealStart) / 2000));
         this.solvedReveal = t < 1 ? Math.max(0.0001, 1 - Math.pow(1 - t, 2)) : 1;
         if (t < 1) animate = true; else this.revealStart = 0;
       }
-      if (this.revealStart && performance.now() < this.revealStart) animate = true; else {
+      if (this.revealStart && this.now() < this.revealStart) animate = true; else {
       const inside = this.insideCells(gm);
       const limit = g.minY + (g.maxY - g.minY) * this.solvedReveal;
       for (let c = 0; c < g.cellCount; c++) {
@@ -127,7 +127,7 @@ export class BoardDraw {
     if (this.guideVertex >= 0) pencilCircle(ctx, this.sx(g, this.guideVertex), this.sy(g, this.guideVertex), unit * 0.28, pal.hint, lineW * 0.9, 9);
     if (this.guideEdges.size) {
       // A slow pulse, so the eye finds it.
-      const t = (performance.now() % 1400) / 1400;
+      const t = (this.now() % 1400) / 1400;
       const pulse = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI);
       glow(pal.hint, (70 + 110 * pulse) / 255, lineW * 3.4, this.guideEdges);
       if (this.guideEdges.size <= 2 && this.guideCell < 0 && this.guideVertex < 0) for (const e of this.guideEdges) {
@@ -191,7 +191,7 @@ export class BoardDraw {
 
     // Win: a warm glow runs round the loop behind a bright pencil tip, then fades.
     if (this.traceStart && this.loopPath) {
-      const now = performance.now();
+      const now = this.now();
       const t = (now - this.traceStart) / this.traceMs;
       const path = this.loopPath, n = path.length;
       const f = Math.min(1, t), eased = 1 - Math.pow(1 - f, 1.6);
@@ -230,7 +230,7 @@ export class BoardDraw {
 
     // Pings ("look here"): three rings growing out from the spot.
     if (this.pings.length) {
-      const now = performance.now();
+      const now = this.now();
       this.pings = this.pings.filter(p => now - p.start <= PING_MS);
       for (const pm of this.pings) {
         const t = (now - pm.start) / PING_MS;
@@ -305,7 +305,7 @@ export class BoardDraw {
 
     // Paper confetti, over everything.
     if (this.confettiStart) {
-      const now = performance.now();
+      const now = this.now();
       if (now >= this.confettiStart) {
         if (!this.confetti.length) this.spawnConfetti();
         if (now - this.confettiStart > CONFETTI_MS) { this.confetti = []; this.confettiStart = 0; }
@@ -313,6 +313,7 @@ export class BoardDraw {
       }
       if (this.confettiStart) animate = true;
     }
+    if (this.manual) return; // a video draws each frame itself
     if (animate) this.invalidate();
     else if (fxMoving && !document.hidden && !this.fxTimer) this.fxTimer = setTimeout(() => { this.fxTimer = 0; this.invalidate(); }, 55); // moving lines: about 18 frames a second
   }

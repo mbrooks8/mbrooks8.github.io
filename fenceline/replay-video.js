@@ -1,17 +1,26 @@
-// Saving a replay as a video: the replay is played once more while each frame is drawn onto a
-// picture-sized canvas (the board, the title, the clock, and who took a hint) and recorded.
-// Works where the browser can record a canvas (Chrome, Android's WebView, Safari 14.1+).
+// Saving a replay as a video: every picture of the video is drawn one by one (the paper, the board in your pencil,
+// the title, the clock, and who took a hint) at its own moment, so the video always holds the whole game, however
+// slow or busy the phone is. Where the browser can encode video itself (WebCodecs: Chrome, Android's WebView,
+// Safari 16.4+) the pictures become an MP4 with its real length written in (mp4.js), faster than real time.
+// Elsewhere the pictures are played once in real time and recorded (MediaRecorder).
 import { canSaveFile, saveFile, shareSaved, canShareSaved, isApp } from './native.js';
+import { paintPaper } from './replay-paper.js';
+import { muxMp4, annexBToLengths, avcCFromAnnexB } from './mp4.js';
 
-const W = 720, H = 840;
+export const W = 720, H = 840, FPS = 30;
+/** The board's square in a picture. */
+export const BOARD = { x: 20, y: 20, size: W - 40 };
 
-/** The best video type this browser records (MP4 plays everywhere; WebM is the fallback), or null. */
-export function videoType() {
-  if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return null;
+/** The best type MediaRecorder records here (MP4 plays everywhere; WebM is the fallback), or null. */
+export function recorderType() {
+  if (typeof MediaRecorder === 'undefined' || typeof HTMLCanvasElement === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return null;
   const types = [['video/mp4;codecs=avc1', 'mp4'], ['video/mp4', 'mp4'], ['video/webm;codecs=vp9', 'webm'], ['video/webm;codecs=vp8', 'webm'], ['video/webm', 'webm']];
   for (const [mime, ext] of types) { try { if (MediaRecorder.isTypeSupported(mime)) return { mime, ext }; } catch (e) { /* try the next */ } }
   return null;
 }
+const hasCodecs = () => typeof VideoEncoder === 'function' && typeof VideoFrame === 'function';
+/** Can this browser make a video at all? */
+export const videoType = () => (hasCodecs() ? { mime: 'video/mp4', ext: 'mp4' } : recorderType());
 
 /** Can the replay be saved as a video here? (Not in an app build that can't write files.) */
 export const canMakeVideo = () => !!videoType() && (!isApp || canSaveFile());
@@ -23,52 +32,117 @@ export const canShareVideo = () => {
   return typeof File === 'function' && !!navigator.canShare && !!navigator.share;
 };
 
-function fit(ctx, src, x, y, w, h) {
-  const k = Math.min(w / src.width, h / src.height);
-  const dw = src.width * k, dh = src.height * k;
-  ctx.drawImage(src, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-}
-
 /**
- * One picture of the video: paper, the board, then "Fenceline · 7x7 medium" with the game clock,
- * and a line for the latest hint or the players. [look] = {pal, font}.
+ * One picture of the video: the paper, the board, then "Fenceline · 7x7 medium" with the game clock,
+ * and a line for the latest hint or the players. [look] = {pal, font, paper (replay-paper.js loadPaper), t (ms)}.
  */
 export function drawVideoFrame(ctx, boardCanvas, { title, clock, note, noteColor, look }) {
   const { pal, font } = look;
-  ctx.fillStyle = pal.paper; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = pal.ruling; ctx.lineWidth = 2;
-  for (let y = 60; y < H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  fit(ctx, boardCanvas, 20, 20, W - 40, W - 40);
+  paintPaper(ctx, W, H, look.paper || null, pal, { k: 1.6, t: look.t == null ? null : look.t });
+  ctx.drawImage(boardCanvas, BOARD.x, BOARD.y, BOARD.size, BOARD.size);
   ctx.textBaseline = 'middle';
   ctx.font = `30px ${font}`;
-  ctx.fillStyle = pal.ink; ctx.textAlign = 'left'; ctx.fillText(title, 34, W + 36);
+  ctx.fillStyle = pal.ink; ctx.textAlign = 'left'; ctx.fillText(title, 50, W + 36);
   ctx.textAlign = 'right'; ctx.fillText(clock, W - 34, W + 36);
   ctx.textAlign = 'center'; ctx.font = `28px ${font}`;
   ctx.fillStyle = noteColor || pal.inkSoft; ctx.fillText(note || '', W / 2, W + 90, W - 60);
 }
 
-/** Records a canvas that [draw](ctx, W, H) paints on. start(), then stop() gives the video Blob; cancel() throws it away. */
-export function createVideoCapture(draw) {
-  const type = videoType();
-  if (!type) throw new Error('no video here');
+const CODECS = ['avc1.42001f', 'avc1.42e01f', 'avc1.4d001f', 'avc1.4d0028', 'avc1.640028'];
+async function encoderConfig() {
+  for (const codec of CODECS) {
+    const config = { codec, width: W, height: H, bitrate: 4000000, framerate: FPS, avc: { format: 'avc' } };
+    try { const r = await VideoEncoder.isConfigSupported(config); if (r && r.supported) return r.config || config; } catch (e) { /* try the next */ }
+  }
+  return null;
+}
+const later = () => new Promise(r => setTimeout(r, 0));
+
+/** WebCodecs: draws and encodes [frames] pictures as fast as the phone can, then packs them as an MP4 Blob. */
+async function encodeMp4(ctx, out, frames, draw, { onProgress, cancelled }) {
+  const config = await encoderConfig();
+  if (!config) return null;
+  const samples = [];
+  let avcC = null, fail = null, annexB = null;
+  const enc = new VideoEncoder({
+    output: (chunk, meta) => {
+      const raw = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(raw);
+      const desc = meta && meta.decoderConfig && meta.decoderConfig.description;
+      if (desc && !avcC) avcC = new Uint8Array(desc instanceof ArrayBuffer ? desc : desc.buffer.slice(desc.byteOffset, desc.byteOffset + desc.byteLength));
+      // An encoder that gave no avcC with its first picture sends Annex B: turn it into lengths, and take the SPS/PPS from it.
+      if (annexB == null) annexB = !avcC;
+      if (annexB && !avcC) avcC = avcCFromAnnexB(raw);
+      samples.push({ data: annexB ? annexBToLengths(raw) : raw, time: chunk.timestamp, key: chunk.type === 'key' });
+    },
+    error: e => { fail = e; },
+  });
+  enc.configure(config);
+  const us = 1e6 / FPS;
+  for (let i = 0; i < frames; i++) {
+    if (fail) break;
+    if (cancelled()) { try { enc.close(); } catch (e) { /* closed */ } return 'cancelled'; }
+    draw(ctx, i);
+    const vf = new VideoFrame(out, { timestamp: Math.round(i * us), duration: Math.round(us) });
+    enc.encode(vf, { keyFrame: i % (FPS * 2) === 0 });
+    vf.close();
+    // Let the encoder catch up, and the page breathe (the progress note, the close button).
+    while (enc.encodeQueueSize > 6 && !fail) await new Promise(r => setTimeout(r, 4));
+    if (i % 6 === 5) { if (onProgress) onProgress(i / frames); await later(); }
+  }
+  if (!fail) { try { await enc.flush(); } catch (e) { fail = e; } }
+  try { enc.close(); } catch (e) { /* closed */ }
+  if (fail || !avcC || samples.length < frames * 0.9) return null;
+  samples.sort((a, b) => a.time - b.time);
+  return new Blob([muxMp4({ width: W, height: H, avcC, samples, frameUs: us })], { type: 'video/mp4' });
+}
+
+/** MediaRecorder: shows each picture at its moment in real time and records the canvas. */
+function recordLive(ctx, out, frames, draw, { onProgress, cancelled }) {
+  const type = recorderType();
+  if (!type) return Promise.resolve(null);
+  const parts = [];
+  const rec = new MediaRecorder(out.captureStream(FPS), { mimeType: type.mime, videoBitsPerSecond: 4000000 });
+  rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+  return new Promise(res => {
+    let shown = -1, timer = 0;
+    const t0 = performance.now();
+    const step = () => {
+      // The picture for this moment (a slow phone skips some pictures, never time).
+      const i = Math.min(frames - 1, Math.floor((performance.now() - t0) * FPS / 1000));
+      if (cancelled()) { clearInterval(timer); rec.onstop = null; try { rec.stop(); } catch (e) { /* stopped */ } res('cancelled'); return; }
+      if (i !== shown) { draw(ctx, i); shown = i; if (onProgress) onProgress(i / frames); }
+      if ((performance.now() - t0) * FPS / 1000 >= frames) {
+        clearInterval(timer);
+        rec.onstop = () => res(new Blob(parts, { type: type.mime.split(';')[0] }));
+        try { rec.stop(); } catch (e) { res(null); }
+      }
+    };
+    draw(ctx, 0); shown = 0;
+    rec.start(1000);
+    timer = setInterval(step, 1000 / FPS / 2);
+  });
+}
+
+/**
+ * Makes a video of [frames] pictures at FPS, each drawn by [draw](ctx, index). Resolves to {blob, ext},
+ * null when this browser can't, or 'cancelled'. [opts.onProgress](0..1), [opts.cancelled]() -> true to stop.
+ */
+export async function makeVideo(frames, draw, opts = {}) {
+  const o = { onProgress: opts.onProgress, cancelled: opts.cancelled || (() => false) };
   const out = document.createElement('canvas');
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
-  const parts = [];
-  const rec = new MediaRecorder(out.captureStream(30), { mimeType: type.mime, videoBitsPerSecond: 3000000 });
-  rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
-  let timer = 0, done = null;
-  const frame = () => draw(ctx, W, H);
-  return {
-    ext: type.ext,
-    start() { frame(); rec.start(500); timer = setInterval(frame, 33); },
-    stop() {
-      clearInterval(timer);
-      frame();
-      return new Promise(res => { rec.onstop = () => res(new Blob(parts, { type: type.mime.split(';')[0] })); done = true; try { rec.stop(); } catch (e) { res(new Blob(parts)); } });
-    },
-    cancel() { clearInterval(timer); rec.ondataavailable = null; rec.onstop = null; if (!done && rec.state !== 'inactive') { try { rec.stop(); } catch (e) { /* already stopped */ } } },
-  };
+  if (hasCodecs() && !opts.live) {
+    try {
+      const blob = await encodeMp4(ctx, out, frames, draw, o);
+      if (blob === 'cancelled') return blob;
+      if (blob) return { blob, ext: 'mp4' };
+    } catch (e) { /* fall back to recording */ }
+  }
+  const type = recorderType();
+  const blob = await recordLive(ctx, out, frames, draw, o);
+  return blob && blob !== 'cancelled' ? { blob, ext: type.ext } : blob;
 }
 
 /** Puts the video where the player can keep it. Returns a short sentence for the note line. */
