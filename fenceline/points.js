@@ -1,25 +1,45 @@
 // Points and the leaderboard list. Pure functions, no screens, so they are easy to test.
 // The app (Android, Google Play Games) keeps one board per key below; see android/.../PlayGames.kt and games.xml.
 
-const LEVEL = { EASY: 1, MEDIUM: 2, HARD: 3 };
-
 /**
- * Points for one finished puzzle: a size step (1, 2 or 3) times a level step (1, 2 or 3), so 1 to 9 points.
- * No hints adds half again (rounded up). The daily adds 5. Co-op: every player who put fence pieces in the loop gets the same.
- * The hardest size on the hardest level is worth 9 (+5 with no hints).
+ * How much work 100 cells take, per tile shape and level, from tools/difficulty.mjs (2026-11-29, second generator).
+ * Every level pays for the counting, 5 per side of a cell (Easy needs nothing more); Medium and Hard add their
+ * measured score per 100 cells (how many "try it and see" steps, and how long each runs).
+ * Outline boards measured the same per cell as plain ones, so only the tile shape and the real cell count matter.
  */
+const SIDES = { SQUARE: 4, HEX: 6, TRIANGLE: 3, CAIRO: 5 };
+const TRIES = {
+  SQUARE: { MEDIUM: 46, HARD: 95 },
+  HEX: { MEDIUM: 24, HARD: 115 },
+  TRIANGLE: { MEDIUM: 33, HARD: 63 },
+  CAIRO: { MEDIUM: 38, HARD: 108 },
+};
+export const work = (tiling, difficulty) => {
+  const t = SIDES[tiling] ? tiling : 'SQUARE';
+  return 5 * SIDES[t] + ((TRIES[t][difficulty]) || 0);
+};
+
+/** The most one board pays before the no-hints and daily extras (the big co-op boards would pay far more). */
+export const MAX_BASE = 20;
 export const DAILY_BONUS = 5;
 
-/** 1 for a small board, 2 for a middle one, 3 for a big one (by how many cells it has, whatever its shape). */
-export function sizeStep(cells) {
-  const n = cells | 0;
-  return n <= 64 ? 1 : n <= 128 ? 2 : 3;
+/**
+ * Points for one finished puzzle: the board's work (cells x work per 100 cells / 1800, at least 1, at most MAX_BASE).
+ * No hints adds half again (rounded up). The daily adds 5. Co-op: every player who put fence pieces in the loop gets the same.
+ * A 10x10 square pays 1 / 4 / 6 on Easy / Medium / Hard; a 15x15 square 3 / 8 / 14.
+ * `tiling` is the tile shape's name (an outline board's tiling), `cells` the board's real cell count.
+ */
+export function basePoints({ tiling, cells, difficulty }) {
+  return Math.min(MAX_BASE, Math.max(1, Math.round((cells | 0) * work(tiling, difficulty) / 1800)));
 }
 
-export function winPoints({ cells, difficulty, hints, daily }) {
-  const base = sizeStep(cells) * (LEVEL[difficulty] || 1);
+export function winPoints({ tiling, cells, difficulty, hints, daily }) {
+  const base = basePoints({ tiling, cells, difficulty });
   return base + (hints ? 0 : Math.ceil(base / 2)) + (daily ? DAILY_BONUS : 0);
 }
+
+/** The winPoints inputs for a puzzle. */
+export const boardOf = (p) => ({ tiling: (p.shape.tiling || p.shape).name, cells: p.grid.cellCount });
 
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
 const cap = s => s[0] + s.slice(1).toLowerCase();

@@ -1,13 +1,12 @@
 // Leaderboards: points are always counted (they show in Stats); with the Android app the scores also go to Google Play Games.
-import { Boards } from './core.js';
 import { store } from './store.js';
-import { winPoints, scoresForWin, BOARDS } from './points.js';
+import { winPoints, boardOf, scoresForWin, BOARDS } from './points.js';
 import { gamesOn, gamesSubmit, gamesShow, gamesSignedIn, gamesSignIn, onNative } from './native.js';
 
 /** Call right after store.recordWin: adds the points and sends the scores. Returns the points earned. */
 export function recordScores(puzzle, ms, hints, daily, repeat = false) {
   const difficulty = puzzle.difficulty || 'EASY';
-  const earned = repeat ? 0 : winPoints({ cells: Boards.cells(puzzle), difficulty, hints, daily });
+  const earned = repeat ? 0 : winPoints({ ...boardOf(puzzle), difficulty, hints, daily });
   store.addPoints(earned);
   if (gamesOn()) {
     let scores = scoresForWin({

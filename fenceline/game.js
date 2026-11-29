@@ -20,7 +20,7 @@ import { timelapseRow } from './timelapse-row.js';
 import { leaveGame, setScreen, showMenu } from './app.js';
 import * as ads from './ads.js';
 import { recordScores } from './leaderboards.js';
-import { winPoints } from './points.js';
+import { winPoints, boardOf } from './points.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
@@ -470,7 +470,7 @@ export function showGame(opts) {
       if (!mine) return 0;
     }
     const p = g.puzzle;
-    return winPoints({ cells: Boards.cells(p), difficulty: p.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
+    return winPoints({ ...boardOf(p), difficulty: p.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
   };
 
   const onSolved = alreadyDone => {
