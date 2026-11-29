@@ -51,7 +51,7 @@ onNative('games-show', r => {
 export { BOARDS };
 
 // Signing in (Michael, 2026-11-29): Play tries by itself when the app starts. If that doesn't sign the player in,
-// the app opens Play's sign-in once at start. Saying no is fine, never an error: it just means no cloud save and
+// the app opens Play's sign-in at start, once ever on this phone. Saying no is fine, never an error: it just means no cloud save and
 // no leaderboards, and the app stops offering it at start. The Me card keeps a small "Sign in to Play Games" link
 // with one line on what it keeps safe.
 const listeners = new Set();
@@ -68,7 +68,11 @@ onNative('games-auth', r => {
   if (r && r.signedIn) { note = ''; store.gamesDeclined = false; sendTotals(); } // newly signed in: send what they already have
   else if (auto) store.gamesDeclined = true; // said no to the sign-in offered at start: don't offer it again
   else if (tapped) note = "Play Games didn't sign you in" + (r && r.detail ? ` (${r.detail})` : '') + '.';
-  else if (!offered && !store.gamesDeclined && gamesOn()) { offered = offering = true; gamesSignIn(); } // first check at start
+  // First check at start, not signed in: open Play's sign-in, but only the very first time on this phone. After that,
+  // Play's own quiet sign-in at start is the only try (it opened Play's sheet on every start when that didn't stick).
+  else if (!offered && !store.gamesDeclined && !store.gamesOffered && gamesOn()) {
+    offered = offering = true; store.gamesOffered = true; gamesSignIn();
+  }
   tell();
 });
 // Progress that came back from Play Games (cloud.js, after a reinstall or from another phone) arrives after signing in,

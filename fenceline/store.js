@@ -74,6 +74,8 @@ export const store = {
   markLessonDone(i) { set('lessonsDone', int('lessonsDone', 0) | (1 << i)); },
   /** Said no to Play Games' sign-in when the app offered it: not offered again at start (the Me card still can). */
   get gamesDeclined() { return bool('gamesDeclined', false); }, set gamesDeclined(v) { set('gamesDeclined', v); },
+  /** Play's sign-in has been opened by itself at start once already (on this phone): never again, yes or no. */
+  get gamesOffered() { return bool('gamesOffered', false); }, set gamesOffered(v) { set('gamesOffered', v); },
   get seenIntro() { return bool('seenIntro', false); }, set seenIntro(v) { set('seenIntro', v); },
 
   /** Ads (production app only, ads.js): puzzles finished since the last video, and when that video played (ms). */
