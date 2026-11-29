@@ -1,6 +1,7 @@
 // Settings, stats, history and the saved game, kept in localStorage.
 // Every access is guarded: private windows and blocked storage just behave like a fresh install.
 import { Shape, Boards } from './core.js';
+import { progressChanged } from './native.js';
 import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
 
 const P = 'fenceline.';
@@ -12,6 +13,7 @@ function get(k, def) {
 function set(k, v) {
   mem[k] = v === null ? undefined : String(v);
   try { if (v === null) localStorage.removeItem(P + k); else localStorage.setItem(P + k, String(v)); } catch (e) { /* storage blocked */ }
+  progressChanged();
 }
 const bool = (k, def) => { const v = get(k, null); return v === null || v === undefined ? def : v === 'true'; };
 const int = (k, def) => { const v = parseInt(get(k, ''), 10); return Number.isFinite(v) ? v : def; };

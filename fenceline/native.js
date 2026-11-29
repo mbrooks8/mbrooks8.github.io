@@ -33,7 +33,53 @@ function migrate() {
     localStorage.setItem(PREFIX + 'migrated', '1');
   } catch (e) { /* storage blocked: nothing to keep it in */ }
 }
+
+// ---- a copy of the player's progress kept by the app itself, so it survives uninstalling ----
+// The WebView's own storage is wiped when the app is uninstalled and is not in Android's backup. So every
+// `fenceline.` entry is also handed to the app (Bridge.progressSave, a small file that Android's backup to the
+// player's Google account includes, see res/xml/backup_rules.xml). A fresh install with empty storage
+// takes it back before anything reads it. installId stays per install (seats in play together).
+const NO_BACKUP = new Set([PREFIX + 'installId']);
+function ownEntries() {
+  const o = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(PREFIX) && !NO_BACKUP.has(k)) o[k] = localStorage.getItem(k);
+  }
+  return o;
+}
+const canBackUp = () => isApp && typeof native.progressSave === 'function';
+function restore() {
+  if (!isApp || typeof native.progressLoad !== 'function') return;
+  try {
+    for (let i = 0; i < localStorage.length; i++) if ((localStorage.key(i) || '').startsWith(PREFIX)) return; // not a fresh start
+    let saved = {};
+    try { saved = JSON.parse(call('progressLoad') || '{}') || {}; } catch (e) { saved = {}; }
+    for (const [k, v] of Object.entries(saved)) {
+      if (typeof k === 'string' && k.startsWith(PREFIX) && !NO_BACKUP.has(k) && typeof v === 'string') localStorage.setItem(k, v);
+    }
+  } catch (e) { /* storage blocked: nothing to put it back into */ }
+}
+/** Hands the app a copy of everything saved now. */
+export function backupNow() {
+  if (!canBackUp()) return;
+  clearTimeout(backupTimer); backupTimer = 0;
+  try { call('progressSave', JSON.stringify(ownEntries())); } catch (e) { /* storage blocked */ }
+}
+let backupTimer = 0;
+/** Something was saved: copy it to the app soon (many saves in a row make one copy). */
+export function progressChanged() {
+  if (!canBackUp() || backupTimer) return;
+  backupTimer = setTimeout(backupNow, 1500);
+}
+
+restore();
 migrate();
+if (canBackUp()) {
+  backupNow(); // players updating from an older app get their copy right away
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') backupNow(); });
+  window.addEventListener('pagehide', backupNow);
+}
 
 // ---- small helpers ----
 
@@ -140,7 +186,8 @@ export function onNative(type, fn) {
   handlers.get(type).add(fn);
   return () => handlers.get(type).delete(fn);
 }
-window.fencelineNative = (type, payload) => {
+const win = typeof window !== 'undefined' ? window : {}; // store.js loads this file in Node tests too
+win.fencelineNative = (type, payload) => {
   let p = payload;
   if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { /* keep as is */ } }
   const set = handlers.get(type);
@@ -152,7 +199,7 @@ window.fencelineNative = (type, payload) => {
 let backHandler = null;
 /** The app's back handler: return true when it did something (closed a dialog, left a game). */
 export function setBackHandler(fn) { backHandler = fn; }
-window.fencelineBack = () => {
+win.fencelineBack = () => {
   try { return !!(backHandler && backHandler()); } catch (e) { console.error(e); return false; }
 };
 // ---- links ----
