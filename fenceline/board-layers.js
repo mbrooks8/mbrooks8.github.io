@@ -28,7 +28,7 @@ export class BoardLayers {
     return [this.canvas.width, this.canvas.height, this.dpr, this.w, this.h, this.scale,
       JSON.stringify(st.pal), this.pencilColor, this.pencilFx, this.pencilAccent, this.night, this.showErrors, this.plainNumbers,
       list(this.ownerColors), list(this.ownerStyles), list(this.ownerFx), list(this.ownerAccents),
-      st.hatch ? this.solvedReveal : 0, st.fxClock == null ? 'still' : 'moving', this.cull,
+      st.hatch ? this.solvedReveal : 0, st.hatch && this.winLook ? this.winLook.fill : '', st.fxClock == null ? 'still' : 'moving', this.cull,
       document.fonts ? document.fonts.status : ''].join('|');
   }
 

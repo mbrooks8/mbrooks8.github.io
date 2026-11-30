@@ -162,6 +162,8 @@ export function showGame(opts) {
 
   const board = new BoardView(canvas);
   board.sounds = true;
+  // A low battery gets half the Show's bits (as the living papers do, paperfx.js).
+  if (navigator.getBattery) navigator.getBattery().then(b => { const check = () => { board.lightShow = b.level < 0.2 && !b.charging; }; check(); b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check); }, () => {});
   // The ping sent last time, from the set picked in the store (only once the board exists: setKind sets it on the board).
   board.pingPack = pingSet();
   if (store.pingKind) setKind(store.pingKind);
@@ -176,6 +178,7 @@ export function showGame(opts) {
     board.palette = theme.pal;
     board.pencilColor = theme.accent;
     board.pencilFx = pencilFx(store.pencil); board.pencilAccent = pencilAccent(store.pencil); board.night = theme.night;
+    board.winLook = mode === 'tutorial' ? null : store.win; // lessons keep the plain win
     if (hasPingArt(board.pingPack, board.pingKind)) setKind(board.pingKind); // the drawn ping on the button follows your pencil and the paper
     board.showErrors = store.showErrors;
     board.haptics = store.haptics;
@@ -578,8 +581,8 @@ export function showGame(opts) {
     breadcrumb(`solved ${mode}${alreadyDone ? ' (already)' : ''}`);
     if (mode !== 'tutorial') { setNote(''); board.clearHighlights(false); } // the last hint's note and ring don't stay on the finished board
     g.elapsedMs = Math.round(g.elapsedMs);
-    // The win show (loop glow, shading, confetti, tune); the card waits for it.
-    // Co-op confetti comes in everyone's pencil colours.
+    // The win (the player's Trace, Fill and Show, each with its sound: wins.js); the card waits for it.
+    // In co-op the Show's coloured bits come in everyone's pencil colours.
     board.confettiColors = mode === 'mp' && mp.mpMode === Mode.COOP && mp.room ? mp.room.players.map(mp.colorOf) : null;
     const showMs = alreadyDone ? 0 : Math.max(1300, Math.min(5000 + ZOOM_OUT_MS, board.playSolved()));
     const code = PuzzleCode.of(g.puzzle);

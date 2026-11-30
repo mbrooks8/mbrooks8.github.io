@@ -53,10 +53,13 @@ export class BoardView {
     this.flashEdges = []; this.flashOn = false;
     this.solvedReveal = 0;
     this.revealStart = 0;
-    // Win animation: a glow runs round the loop, then the inside is shaded and paper confetti flies.
+    // Win animation (board-celebrate.js): the Trace runs round the loop, the Fill shades the inside, the Show plays.
     this.loopPath = null; this.traceStart = 0; this.traceMs = 0;
-    this.confetti = []; this.confettiStart = 0;
-    this.confettiColors = null;
+    /** The win's look (wins.js): { trace, fill, show }. Null = the plain one. Set by whoever owns the board. */
+    this.winLook = null;
+    this.showStart = 0; this.showStill = false; this.showSeed = 0; this.showCache = null;
+    this.lightShow = false; // half the bits (a low battery)
+    this.confettiColors = null; // co-op: everyone's pencil colours for the Show's coloured bits
     this.zoomStart = 0; this.zoomMs = 0; this.zoomFrom = null; // easing out to the whole board before the win show
     this.sounds = false; // only the real playing board makes sounds
     this.frame = 0;
@@ -95,11 +98,11 @@ export class BoardView {
     this.resetZoom();
   }
 
-  /** Forgets the win show (shading, glow, confetti), e.g. when the puzzle is started over. */
+  /** Forgets the win (Fill, Trace, Show), e.g. when the puzzle is started over. */
   clearCelebration() {
     this.solvedReveal = this.game && this.game.isSolved() ? 1 : 0;
     this.revealStart = 0;
-    this.loopPath = null; this.traceStart = 0; this.confetti = []; this.confettiStart = 0; this.zoomStart = 0;
+    this.loopPath = null; this.traceStart = 0; this.showStart = 0; this.showCache = null; this.zoomStart = 0;
     this.invalidate();
   }
 

@@ -176,17 +176,58 @@ export function play(name) {
   try { SOUNDS[name](c, now + 0.005); } catch (e) { /* never let a sound break the game */ }
 }
 
-/** The win: notes climb along with the loop being traced (over [ms]), then a soft chord and confetti rustle. */
-export function playWin(ms = 1200) {
+// The win's sounds belong to the parts the player picked (wins.js): the Trace is the tune (its notes, then its chord),
+// the Fill adds one soft sound as it starts, the Show one as it starts. Three sounds at three moments.
+/** A Trace's voice: how its notes ring ([mul] moves them up an octave). */
+const TRACE_VOICE = {
+  glow: { gain: 0.15, dur: 0.5 },
+  moon: { gain: 0.1, dur: 1.1, bright: 0.5 }, // small soft bells
+  rose: { gain: 0.085, dur: 0.75, bright: 0.12, mul: 2 }, // a music box
+};
+const FILL_SOUND = {
+  hatch(c, t) { scratch(c, t, { dur: 0.3, freq: 2500, gain: 0.1, grain: 14 }); },
+  cross(c, t) { scratch(c, t, { dur: 0.16, freq: 2700, gain: 0.13, grain: 7 }); scratch(c, t + 0.2, { dur: 0.16, freq: 2300, gain: 0.13, grain: 7, sweep: 0.9 }); },
+  dots(c, t) { for (let i = 0; i < 9; i++) tap(c, t + i * 0.055 + Math.random() * 0.03, { gain: 0.07 + Math.random() * 0.05, freq: 1400 }); },
+};
+const SHOW_SOUND = {
+  confetti(c, t) { SOUNDS.rustle(c, t); },
+  hearts(c, t) { for (let i = 0; i < 5; i++) scratch(c, t + i * 0.07 + Math.random() * 0.03, { dur: 0.08, freq: 1500 + Math.random() * 1400, q: 0.7, gain: 0.1, grain: 2, hp: 700 }); },
+  stars(c, t) { for (let i = 0; i < 6; i++) note(c, t + 0.5 + i * 0.3 + Math.random() * 0.12, SCALE[5 + (i * 2) % 4] * 2, { gain: 0.035, dur: 0.5, bright: 0.5 }); },
+  snow(c, t) { scratch(c, t, { dur: 1.1, freq: 1100, q: 0.5, gain: 0.07, grain: 1, hp: 500 }); },
+};
+/** The parts that have a sound of their own (tests check every part in wins.js is here). */
+export const WIN_SOUNDS = { trace: Object.keys(TRACE_VOICE), fill: Object.keys(FILL_SOUND), show: Object.keys(SHOW_SOUND) };
+
+/** Up to [max] of [times] (0..1), spread evenly through the list and never closer together than [gap]. */
+export function pickNotes(times, max = 8, gap = 0.06) {
+  if (!times || times.length < 3) return null;
+  const out = [];
+  for (let i = 0; i < Math.min(max, times.length); i++) {
+    const t = times[Math.round(i * (times.length - 1) / Math.max(1, Math.min(max, times.length) - 1))];
+    if (!out.length || t - out[out.length - 1] >= gap) out.push(t);
+  }
+  return out.length >= 3 ? out : null;
+}
+
+/**
+ * The win. The Trace's notes climb while the loop is traced (over [ms]), one on each corner it turns ([corners]: the
+ * moments as 0..1 of that time; without them, six evenly spaced), then its chord. The Fill's sound comes [fillAt]
+ * (0..1) of the way through, the Show's at the end.
+ */
+export function playWin(ms = 1200, { trace = 'glow', fill = 'hatch', show = 'confetti', corners = null, fillAt = 0.7 } = {}) {
   const c = ready();
   if (!c) return;
   try {
     const t0 = c.currentTime + 0.02, span = Math.max(0.5, ms / 1000);
-    const run = [0, 2, 3, 4, 5, 7];
-    run.forEach((k, i) => note(c, t0 + span * i / run.length, SCALE[k], { gain: 0.15, dur: 0.5 }));
+    const v = TRACE_VOICE[trace] || TRACE_VOICE.glow, mul = v.mul || 1;
+    const times = pickNotes(corners) || [0, 1, 2, 3, 4, 5].map(i => i / 6);
+    // Always a climb from the bottom of the scale to its seventh step, however many notes there are.
+    const RUN = [0, 2, 3, 4, 5, 7];
+    times.forEach((at, i) => note(c, t0 + span * at, SCALE[times.length === 6 ? RUN[i] : Math.round(i * 7 / (times.length - 1))] * mul, { gain: v.gain, dur: v.dur, bright: v.bright }));
     const end = t0 + span;
-    [SCALE[0], SCALE[2], SCALE[3], SCALE[5]].forEach((f, i) => note(c, end + i * 0.025, f, { gain: 0.12, dur: 1.4, bright: 0.18 }));
-    SOUNDS.rustle(c, end + 0.05);
+    [SCALE[0], SCALE[2], SCALE[3], SCALE[5]].forEach((f, i) => note(c, end + i * 0.025, f * mul, { gain: v.gain * 0.8, dur: Math.max(1.4, v.dur), bright: 0.18 }));
+    (FILL_SOUND[fill] || FILL_SOUND.hatch)(c, t0 + span * fillAt);
+    (SHOW_SOUND[show] || SHOW_SOUND.confetti)(c, end + 0.05);
   } catch (e) { /* ignore */ }
 }
 

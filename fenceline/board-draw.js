@@ -1,9 +1,12 @@
 // Drawing the board: paper, dots, clues, fences, X marks, highlights, pings. Called once per frame.
-import { CONFETTI_MS, GLOW_FADE_MS } from './board-celebrate.js';
+import { PLAIN_WIN } from './wins.js';
+import { drawTrace, traceEase, GLOW_FADE_MS } from './winfx-trace.js';
+import { fillCell } from './winfx-fill.js';
+import { drawShow } from './winfx-show.js';
 import { Edge } from './core.js';
 import { pingGlyph } from './pings.js';
 import { hasPingArt, pingImage } from './ping-art.js';
-import { pencilHatch, rgba, blend, pencilLine, pencilCircle } from './sketch.js';
+import { rgba, blend, pencilLine, pencilCircle } from './sketch.js';
 import { drawFx, isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
 
 const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -172,7 +175,7 @@ export class BoardDraw {
     // Nothing passing under the board's pieces (hints, glows, the win show)? Then the still parts come from a
     // saved picture that only redraws what changed (board-layers.js), and only moving pencils are drawn each frame.
     const passing = animate || this.hintOn || this.flashOn || this.guideEdges.size || this.guideCell >= 0 || this.guideVertex >= 0 ||
-      (this.traceStart && this.loopPath) || this.confettiStart;
+      (this.traceStart && this.loopPath) || this.showStart;
     if (!passing && this.layers !== false && !this.manual && this.clock == null) {
       this.lastLayered = true;
       fxMoving = this.drawLayered(ctx, st);
@@ -243,42 +246,19 @@ export class BoardDraw {
     // Crosses and fences.
     fxMoving = this.drawMarks(ctx, st, view, null);
 
-    // Win: a warm glow runs round the loop behind a bright pencil tip, then fades.
+    // Win: the Trace runs round the loop (winfx-trace.js), then fades.
     if (this.traceStart && this.loopPath && this.now() < this.traceStart) animate = true; // still zooming out
     else if (this.traceStart && this.loopPath) {
       const now = this.now();
       const t = (now - this.traceStart) / this.traceMs;
       const path = this.loopPath, n = path.length;
-      const f = Math.min(1, t), eased = 1 - Math.pow(1 - f, 1.6);
       const fade = t <= 1 ? 1 : Math.max(0, 1 - (now - this.traceStart - this.traceMs) / GLOW_FADE_MS);
       if (fade <= 0) { this.traceStart = 0; }
       else {
-        const upto = eased * n;
-        const full = Math.floor(upto);
-        const pt = i => { const v = path[i % n]; return [this.sx(g, v), this.sy(g, v)]; };
-        ctx.save();
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        const stroke = (width, alpha) => {
-          ctx.strokeStyle = rgba(pal.hint, alpha * fade); ctx.lineWidth = width;
-          ctx.beginPath();
-          let [x, y] = pt(0); ctx.moveTo(x, y);
-          for (let i = 1; i <= Math.min(full, n); i++) { [x, y] = pt(i); ctx.lineTo(x, y); }
-          if (full < n) {
-            const [ax, ay] = pt(full), [bx, by] = pt(full + 1), k = upto - full;
-            ctx.lineTo(ax + (bx - ax) * k, ay + (by - ay) * k);
-          }
-          ctx.stroke();
-        };
-        stroke(lineW * 4.2, 0.22);
-        stroke(lineW * 2.2, 0.38);
-        if (f < 1) {
-          const [ax, ay] = pt(full), [bx, by] = pt(full + 1), k = upto - full;
-          const hx = ax + (bx - ax) * k, hy = ay + (by - ay) * k;
-          ctx.fillStyle = rgba(pal.hint, 0.9);
-          ctx.beginPath(); ctx.arc(hx, hy, lineW * 1.1, 0, 6.2832); ctx.fill();
-          pencilCircle(ctx, hx, hy, lineW * 2.2, pal.hint, lineW * 0.45, full);
-        }
-        ctx.restore();
+        drawTrace(ctx, (this.winLook || PLAIN_WIN).trace, {
+          pt: i => { const v = path[i % n]; return [this.sx(g, v), this.sy(g, v)]; },
+          n, f: traceEase(t), fade, lineW, hint: pal.hint, night: this.night, seed: n,
+        });
         animate = true;
       }
     }
@@ -290,15 +270,17 @@ export class BoardDraw {
     // Co-op: where friends last drew, and arrows to pings off the screen (board-friends.js).
     this.drawFriends(ctx, g, unit, lineW);
 
-    // Paper confetti, over everything.
-    if (this.confettiStart) {
-      const now = this.now();
-      if (now >= this.confettiStart) {
-        if (!this.confetti.length) this.spawnConfetti();
-        if (now - this.confettiStart > CONFETTI_MS) { this.confetti = []; this.confettiStart = 0; }
-        else this.drawConfetti(ctx, now);
+    // Win: the Show, over everything (winfx-show.js). It is drawn from the clock alone.
+    if (this.showStart) {
+      const e = this.now() - this.showStart;
+      if (e >= 0) {
+        const going = drawShow(ctx, (this.winLook || PLAIN_WIN).show, e, {
+          w: this.w, h: this.h, seed: this.showSeed, night: this.night, still: this.showStill, light: this.lightShow, cache: this.showCache,
+          colors: this.confettiColors || [this.pencilColor, this.palette.hint, this.palette.done],
+        });
+        if (!going) { this.showStart = 0; this.showCache = null; }
       }
-      if (this.confettiStart) animate = true;
+      if (this.showStart) animate = true;
     }
     this.afterFrame(animate, fxMoving);
   }
@@ -413,7 +395,7 @@ export class BoardDraw {
       ctx.restore();
     }
 
-    // Solved: shade the inside of the loop with pencil hatching.
+    // Solved: fill the inside of the loop (winfx-fill.js; pencil shading unless the player picked another).
     if (st.hatch) {
       const inside = this.insideCells(gm);
       const limit = g.minY + (g.maxY - g.minY) * this.solvedReveal;
@@ -427,7 +409,7 @@ export class BoardDraw {
         ctx.clip();
         let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
         for (const v of vs) { const x = this.sx(g, v), y = this.sy(g, v); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
-        pencilHatch(ctx, l, t, r, b, this.pencilColor, unit / 6, c * 131);
+        fillCell(ctx, (this.winLook || PLAIN_WIN).fill, { l, t, r, b }, this.pencilColor, unit / 6, c * 131);
         ctx.restore();
       }
     }

@@ -283,6 +283,11 @@ canvas.board {
 .metabs { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; }
 .metabs .chip { white-space: nowrap; width: auto; flex: 0 0 auto; padding: 6px 6px; min-height: 44px; }
 .metabs .chip:not(.sel) > .sk-bg { display: none; }
+/* Pencils tab: small words under the try-on pick the shelf (pencils, or the win's Trace, Fill, Show). */
+.subtabs { display: flex; flex-wrap: nowrap; justify-content: center; gap: 2px; flex: none; margin: 0 -6px 2px; }
+.subtabs[hidden] { display: none; }
+.subtabs .chip { white-space: nowrap; width: auto; flex: 0 0 auto; padding: 4px 9px; min-height: 44px; }
+.subtabs .chip:not(.sel) > .sk-bg { display: none; }
 .metab { padding-top: 10px; }
 .stat3 .k { font-size: 15px; color: var(--inkSoft); }
 .stat3 .s { font-size: 13px; color: var(--inkSoft); white-space: pre-line; }

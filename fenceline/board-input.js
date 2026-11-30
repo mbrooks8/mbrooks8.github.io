@@ -94,6 +94,7 @@ export class BoardInput {
 
   tapEdge(x, y, long) {
     const gm = this.game;
+    if (gm && this.showStart && this.now() >= this.showStart) { this.showStart = 0; this.showCache = null; this.invalidate(); return; } // a tap ends the win's Show
     if (!gm || this.locked) return;
     if (this.pingArmed && this.onPing) {
       this.pingArmed = false;

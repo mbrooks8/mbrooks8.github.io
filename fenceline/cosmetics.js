@@ -1,7 +1,8 @@
-// The store's goods: paper (backgrounds), ping feelings and pencils, and what they cost in points.
+// The store's goods: paper (backgrounds), ping feelings, pencils and the win's three parts (wins.js), and what they cost in points.
 // Pure data and small functions, no screens. Points are earned by playing (or bought in the Play Store app, purchases.js).
 import { EXTRA_PENCILS } from './pencils.js';
 import { tune, RARITIES } from './config.js';
+import { WIN_SLOTS } from './wins.js';
 
 /**
  * Price by rarity. Rarity is only used here, to set prices: it is never shown to players.
@@ -151,12 +152,16 @@ export const retiredRefund = s => [...new Set(String(s || '').split(','))].reduc
 /** Pencils: the number is what Play together sends (see room.js EXTRA_PENCIL_BASE). */
 export const PENCIL_GOODS = priced(EXTRA_PENCILS.map((p, i) => ({ id: 'pencil-' + p.name.toLowerCase().replace(/ /g, '-'), pencil: 100 + i, name: p.name, rarity: p.rarity, ...(p.earned ? { earned: p.earned } : {}) })));
 
-/** Everything for sale, as { id, kind: 'background' | 'pings' | 'pencil', name, price }. */
+/** The win's parts for sale (wins.js): kind is the slot ('trace' | 'fill' | 'show'), the id `slot-id`. */
+export const WIN_GOODS = WIN_SLOTS.flatMap(([slot, , list]) => list.filter(w => w.rarity).map(w => ({ ...w, slot, good: slot + '-' + w.id })));
+
+/** Everything for sale, as { id, kind: 'background' | 'pings' | 'pencil' | 'trace' | 'fill' | 'show', name, price }. */
 const good = (id, kind, g) => withPrice({ id, kind, name: g.name, rarity: g.rarity, ...(g.earned ? { earned: g.earned } : {}) });
 export const GOODS = [
   ...BACKGROUNDS.filter(b => b.rarity).map(b => good('bg-' + b.id, 'background', b)),
   ...PING_PACKS.filter(p => p.rarity).map(p => good('pings-' + p.id, 'pings', p)),
   ...PENCIL_GOODS.map(p => good(p.id, 'pencil', p)),
+  ...WIN_GOODS.map(w => good(w.good, w.slot, w)),
 ];
 
 export const goodById = id => GOODS.find(g => g.id === id) || null;

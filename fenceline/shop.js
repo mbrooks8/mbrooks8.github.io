@@ -1,6 +1,7 @@
 // The Me card (the Me icon on the home row): one row of ringed words on top, Me · History · Pencils · Paper (Michael,
 // 2026-11-30: each list gets the whole card). Me: your numbers (solved, streak, points to spend) and Leaderboards.
-// History (history.js). Pencils, and Paper (paper and ping sets): the shelves are the store and the wardrobe in one:
+// History (history.js). Pencils (with the win's Trace, Fill and Show behind small words under the try-on, shop-win.js),
+// and Paper (paper and ping sets): the shelves are the store and the wardrobe in one:
 // spend points on paper, ping feelings and pencils, and tap one you own to use it. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
 // In the Play Store app only, Buy points on the Me tab opens the Buy page (points packs and Remove ads through Google
 // Play, purchases.js); it has no word of its own in the row (a fifth won't fit a small phone with large text).
@@ -15,6 +16,8 @@ import * as stats from './stats.js';
 import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
 import { drawFx, isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById } from './cosmetics.js';
+import { WIN_SLOTS } from './wins.js';
+import { winSample, winStage } from './shop-win.js';
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
 import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
@@ -90,7 +93,8 @@ export const paperSample = bg => {
 };
 
 /**
- * [tab]: 'me' (default), 'history', 'pencils', 'paper' (paper and pings) or 'buy' (Play Store app only).
+ * [tab]: 'me' (default), 'history', 'pencils', 'paper' (paper and pings) or 'buy' (Play Store app only); 'trace', 'fill'
+ * or 'show' opens Pencils on that shelf of the win (store only: the web has just the free ones, so no shelves).
  * Shelves hold still pictures. Tapping something you don't own tries it on: paper covers the whole screen (this card
  * too), a pencil draws the little fence at the top (moving, if it is a moving line), a ping set shows its feelings
  * there. What you use is ringed; what you are trying on is shaded. Trying on never changes what you use: closing,
@@ -102,15 +106,19 @@ export function meDialog(onDone, tab = 'me') {
   const canBuyPoints = buyOn();
   if (tab === 'buy' && !canBuyPoints) tab = 'pencils';
   if (tab === 'pings') tab = 'paper';
+  // The Pencils tab holds four shelves, one on show: your pencils, and the win's Trace, Fill and Show (wins.js).
+  let sub = 'pencils';
+  if (WIN_SLOTS.some(w => w[0] === tab)) { sub = shopOn() ? tab : 'pencils'; tab = 'pencils'; }
   stats.track('store_opened', { tab, points: stats.pointsBucket(store.balance) });
   stats.userProp('points_to_spend', stats.pointsBucket(store.balance));
   const tabsRow = el('div', { class: 'tabsrow' });
   const stageBox = el('div', { class: 'stagebox' });
+  const subRow = el('div', { class: 'subtabs', hidden: true });
   const shelfBox = el('div', { class: 'shelfbox' });
   const foot = el('div', { class: 'col shopfoot' });
-  const col = el('div', { class: 'col shopcol' }, tabsRow, stageBox, shelfBox, foot);
+  const col = el('div', { class: 'col shopcol' }, tabsRow, stageBox, subRow, shelfBox, foot);
   let items = []; // { id, g, name, inUse(), node, price, trial } for the shelves on show
-  let stage = null, glyphs = null;
+  let stage = null, glyphs = null, winBoard = null;
 
   /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). Marks are set by update(). */
   const good = (id, picture, name, { inUse = () => false, onUse = null, trial = null, seed = 1, showName = true } = {}) => {
@@ -133,6 +141,11 @@ export function meDialog(onDone, tab = 'me') {
   const usePencil = i => () => { store.pencil = i; refreshTheme(); };
   // The web has no store (store.js shopOn): its shelves show only the free pencils, paper and pings.
   const shelf = () => {
+    if (tab === 'pencils' && sub !== 'pencils') {
+      const list = WIN_SLOTS.find(w => w[0] === sub)[2];
+      return el('div', { class: 'shelf' }, ...list.map((w, k) => good(goodById(sub + '-' + w.id) ? sub + '-' + w.id : '', winSample(sub, w.id), w.name,
+        { inUse: () => store.win[sub] === w.id, onUse: () => store.setWin(sub, w.id), trial: { win: { [sub]: w.id } }, seed: 700 + k })));
+    }
     if (tab === 'pencils') {
       const plain = [0, 1, 2, 3, 4];
       return el('div', { class: 'shelf' },
@@ -202,8 +215,15 @@ export function meDialog(onDone, tab = 'me') {
 
   /** The top of the card: the fence in the pencil being tried (or yours), or the ping set being tried. */
   const showStage = trial => {
-    if (tab === 'me' || tab === 'history' || tab === 'buy') { if (stage) stage.live(false); stage = null; glyphs = null; stageBox.replaceChildren(); stageBox.hidden = true; return; }
+    if (tab === 'me' || tab === 'history' || tab === 'buy') { if (stage) stage.live(false); if (winBoard) winBoard.live(false); stage = null; glyphs = null; winBoard = null; stageBox.replaceChildren(); stageBox.hidden = true; return; }
     stageBox.hidden = false;
+    if (tab === 'pencils' && sub !== 'pencils') { // the win's shelves: a little loop plays the whole win, with the one being tried
+      const look = { ...store.win, ...(trial && trial.win) };
+      if (!winBoard) { if (stage) stage.live(false); winBoard = winStage(look); stageBox.replaceChildren(winBoard); stage = null; glyphs = null; winBoard.live(true); }
+      winBoard.setLook(look);
+      return;
+    }
+    if (winBoard) { winBoard.live(false); winBoard = null; }
     if (trial && trial.pings) {
       const pack = trial.pings;
       if (!glyphs) { glyphs = el('div', { class: 'stage pingstage live', 'aria-hidden': 'true' }); if (stage) stage.live(false); stageBox.replaceChildren(glyphs); stage = null; }
@@ -249,6 +269,7 @@ export function meDialog(onDone, tab = 'me') {
         if (g.kind === 'pencil') store.pencil = PENCIL_GOODS.find(p => p.id === g.id).pencil;
         if (g.kind === 'background') store.background = g.id.slice(3);
         if (g.kind === 'pings') store.pingPack = g.id.slice(6);
+        if (WIN_SLOTS.some(w => w[0] === g.kind)) store.setWin(g.kind, g.id.slice(g.kind.length + 1));
         setPreviewPaper('');
         refreshTheme(); update();
       }, { size: 19, kind: 'primary' });
@@ -258,6 +279,7 @@ export function meDialog(onDone, tab = 'me') {
     } else {
       // One quiet line per shelf (what the wardrobe used to say).
       kids.push(text(tab === 'paper' ? 'Tap one of yours to use it. Co-op uses the host’s paper, and you bring your ping set.'
+        : sub !== 'pencils' ? 'Tap one of yours to use it. It plays when you close your loop.'
         : 'Tap one of yours to use it. Friends with the same pencil get another line pattern.', { size: 15, color: 'inkSoft', cls: 'center' }));
     }
     foot.replaceChildren(...kids);
@@ -289,6 +311,13 @@ export function meDialog(onDone, tab = 'me') {
     else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
     else if (tab === 'paper') shelfBox.replaceChildren(shelf(), el('hr', { class: 'divider' }), pingShelf());
     else shelfBox.replaceChildren(shelf());
+    // Pencils: small ringed words under the try-on pick the shelf (store only).
+    subRow.hidden = !(tab === 'pencils' && shopOn());
+    if (!subRow.hidden) subRow.replaceChildren(...[['pencils', 'Pencil'], ...WIN_SLOTS].map(([key, label]) => {
+      const c = chip(label, sub === key, () => { if (sub !== key) { sub = key; selected = ''; fill(); shelfBox.scrollTop = 0; } }, { size: 14 });
+      c.setAttribute('aria-pressed', sub === key ? 'true' : 'false');
+      return c;
+    }));
     update();
   };
 
@@ -314,7 +343,7 @@ export function meDialog(onDone, tab = 'me') {
   openTab(tab);
   const off = onPurchase(() => { if (col.isConnected) { if (tab === 'buy' || tab === 'me') fill(); else update(); } });
   // Closing puts your own paper back.
-  d = dialog(col, { onClose: () => { off(); if (stage) stage.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
+  d = dialog(col, { onClose: () => { off(); if (stage) stage.live(false); if (winBoard) winBoard.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
   const card = col.closest('.card');
   if (card) card.classList.add('shopcard'); // the card wears the paper (yours, or the one being tried)
   return d;

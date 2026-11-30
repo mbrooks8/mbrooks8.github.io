@@ -2,6 +2,7 @@
 // Every access is guarded: private windows and blocked storage just behave like a fresh install.
 import { Shape, Boards } from './core.js';
 import { progressChanged, isApp } from './native.js';
+import { winLook } from './wins.js';
 import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
 import { pingFrom } from './pings.js';
 
@@ -86,6 +87,10 @@ export const store = {
   get pingPack() { return pingPackInUse(this.owned, get('pingPack', 'basic')).id; }, set pingPack(v) { set('pingPack', v); },
   get pingKind() { return pingFrom(get('pingKind', '')).kind; }, set pingKind(v) { set('pingKind', v); }, // every set has every feeling; an old drawing's key reads as its feeling
   get pingTipSeen() { return bool('pingTipSeen', false); }, set pingTipSeen(v) { set('pingTipSeen', v); },
+  /** The win's three parts in use (wins.js): { trace, fill, show }; only what you own counts, else the free one. */
+  get win() { return winLook(this.owned, { trace: get('winTrace', ''), fill: get('winFill', ''), show: get('winShow', '') }); },
+  /** Picks one part: [slot] is 'trace', 'fill' or 'show'. */
+  setWin(slot, id) { if (['trace', 'fill', 'show'].includes(slot)) set('win' + slot[0].toUpperCase() + slot.slice(1), id); },
   /** 'system' | 'day' | 'night' */
   get theme() { const t = get('theme', 'system'); return ['system', 'day', 'night'].includes(t) ? t : 'system'; },
   set theme(v) { set('theme', v); },
