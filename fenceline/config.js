@@ -1,0 +1,91 @@
+// Numbers that can be tuned without a release: Firebase Remote Config, Android app built with Firebase only
+// (android/.../RemoteConfig.kt), or values the web build hands over with useValues. Otherwise (an app built without
+// Firebase, a first start offline) every value is its default below. See docs/remote-config.md.
+//
+// - Each value is checked on its own: anything missing, of the wrong type or out of range is its default.
+//   Store prices must also go up with rarity, else all five are their defaults.
+// - The app keeps the last values it fetched (on the phone, by Firebase), so offline starts use them too.
+// - New values are fetched in the background and used from the next start, so nothing changes mid-game
+//   (only the very first fetch on a fresh install is used right away).
+// - Points earned and the points total (leaderboards) are never tuned here.
+import { native, onNative } from './native.js';
+
+/** Every tunable value, its default (what the game does with no Remote Config) and what is allowed. */
+export const PARAMS = {
+  // Store prices in points, by rarity (cosmetics.js). Rarity is never shown to players.
+  price_common: { def: 30, min: 1, max: 100000 },
+  price_uncommon: { def: 75, min: 1, max: 100000 },
+  price_rare: { def: 180, min: 1, max: 100000 },
+  price_epic: { def: 450, min: 1, max: 100000 },
+  price_legendary: { def: 1000, min: 1, max: 100000 },
+  // Ads, production app only (ads.js; nothing else has ads, whatever these say).
+  ads_free_hints: { def: 3, min: 0, max: 20 },       // free hints per puzzle before Hint offers a video
+  ads_video_every: { def: 3, min: 1, max: 50 },      // a video between puzzles after every Nth finished puzzle...
+  ads_video_gap_min: { def: 4, min: 0, max: 240 },   // ...and never two within this many minutes
+  ads_doubles_per_day: { def: 5, min: 0, max: 50 },  // win-card videos for 2x points, per day (0 = none)
+  // A short line on the Buy tab (Play Store app only), e.g. "Weekend: Remove ads is on sale". Empty = none.
+  buy_note: { def: '', text: 90 },
+};
+export const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
+const DEFAULTS = Object.fromEntries(Object.entries(PARAMS).map(([k, p]) => [k, p.def]));
+export const defaults = () => ({ ...DEFAULTS });
+
+function check(p, v) {
+  if (v === undefined || v === null) return p.def;
+  if (p.text !== undefined) {
+    const s = String(v).replace(/\s+/g, ' ').trim();
+    return s.length <= p.text && !/[<>]/.test(s) ? s : p.def;
+  }
+  const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+  return Number.isInteger(n) && n >= p.min && n <= p.max ? n : p.def;
+}
+
+/**
+ * The values to use, from what Remote Config sent ({key: string}, or its JSON text): every key is there,
+ * each checked against PARAMS, unknown keys dropped. Never throws.
+ */
+export function parseConfig(raw) {
+  let o = raw;
+  if (typeof o === 'string') { try { o = JSON.parse(o || '{}'); } catch (e) { o = {}; } }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+  const out = {};
+  for (const [k, p] of Object.entries(PARAMS)) out[k] = check(p, Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+  const prices = RARITIES.map(r => out['price_' + r]);
+  if (prices.some((x, i) => i > 0 && x < prices[i - 1])) for (const r of RARITIES) out['price_' + r] = PARAMS['price_' + r].def;
+  return out;
+}
+
+const read = () => {
+  if (!native || typeof native.remoteConfig !== 'function') return given || {};
+  try { return native.remoteConfig(); } catch (e) { return {}; }
+};
+
+let current = null;
+/** The values in use now (all keys, always valid). */
+export function config() { return current || (current = parseConfig(read())); }
+/** One value (a key of PARAMS). */
+export const tune = key => config()[key];
+
+const listeners = new Set();
+/** Calls [fn] when the app hands over newer values (only on a fresh install's first fetch, or at start-up). */
+export function onConfig(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+onNative('config', () => {
+  current = null;
+  for (const fn of [...listeners]) { try { fn(); } catch (e) { console.error(e); } }
+});
+
+let given = null;
+/**
+ * Values from another source (the web build's own Firebase, firebase-web.js): {key: text} or its JSON text,
+ * checked like the app's. Used only when there is no app bridge, and from then on (call it before screens read them).
+ */
+export function useValues(raw) {
+  if (native && typeof native.remoteConfig === 'function') return;
+  given = raw;
+  current = null;
+  for (const fn of [...listeners]) { try { fn(); } catch (e) { console.error(e); } }
+}
+
+/** Tests only: use these values as if Remote Config had sent them (null goes back to the app's own). */
+export function setConfigForTests(raw) { current = raw == null ? null : parseConfig(raw); }

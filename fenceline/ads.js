@@ -10,15 +10,16 @@
 import { native, adsOn, onNative } from './native.js';
 import { store } from './store.js';
 import { el, dialog, text, button } from './ui.js';
+import { tune } from './config.js';
 
-/** All the numbers in one place. */
-export const AD_RULES = {
-  freeHints: 3,      // free hints per puzzle; after that Hint offers a short video
-  videoEvery: 3,     // a video between puzzles after every 3rd finished puzzle...
-  videoGapMin: 4,    // ...and never two within 4 minutes
-  waitMs: 180000,    // give up on an ad that never says it's done
-  doublesPerDay: 5,  // win-card videos for 2x points, per day
-};
+/** All the numbers in one place. All but waitMs come from config.js (defaults 3 / 3 / 4 / 5; Remote Config can tune them). */
+export const AD_RULES = Object.freeze({
+  get freeHints() { return tune('ads_free_hints'); },         // free hints per puzzle; after that Hint offers a short video
+  get videoEvery() { return tune('ads_video_every'); },       // a video between puzzles after every Nth finished puzzle...
+  get videoGapMin() { return tune('ads_video_gap_min'); },    // ...and never two within this many minutes
+  waitMs: 180000,                                             // give up on an ad that never says it's done
+  get doublesPerDay() { return tune('ads_doubles_per_day'); }, // win-card videos for 2x points, per day
+});
 
 function call(name, ...args) {
   if (!adsOn() || !native || typeof native[name] !== 'function') return undefined;
@@ -87,7 +88,8 @@ const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.
 /** Can this win card offer a video for 2x points? Only with points to double, a video ready and doubles left today. */
 export function canDouble(earned) {
   if (!adsOn() || !(earned > 0) || !ready('reward')) return false;
-  return store.adDoubleDay !== today() || store.adDoubles < AD_RULES.doublesPerDay;
+  const cap = AD_RULES.doublesPerDay;
+  return cap > 0 && (store.adDoubleDay !== today() || store.adDoubles < cap);
 }
 
 /**

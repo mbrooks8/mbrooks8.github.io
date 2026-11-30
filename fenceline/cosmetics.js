@@ -1,14 +1,20 @@
 // The store's goods: paper (backgrounds), ping feelings and pencils, and what they cost in points.
 // Pure data and small functions, no screens. Points are earned by playing (or bought in the Play Store app, purchases.js).
 import { EXTRA_PENCILS } from './pencils.js';
+import { tune, RARITIES } from './config.js';
 
 /**
  * Price by rarity. Rarity is only used here, to set prices: it is never shown to players.
  * Earning is about 5 points a puzzle (see points.js), so a casual hour is roughly 40 to 50 points:
  * a first common item in the first session, a legendary line after many evenings of play (docs/economy.md).
+ * The numbers live in config.js (30 / 75 / 180 / 450 / 1000) and can be tuned with Remote Config, so each
+ * [price] below is read when it is asked for (docs/remote-config.md).
  */
-export const RARITY_PRICE = { common: 30, uncommon: 75, rare: 180, epic: 450, legendary: 1000 };
-const priced = list => list.map(g => ({ ...g, price: g.rarity ? RARITY_PRICE[g.rarity] : 0 }));
+export const RARITY_PRICE = Object.freeze(Object.defineProperties({}, Object.fromEntries(RARITIES.map(r =>
+  [r, { get: () => tune('price_' + r), enumerable: true }]))));
+const priceOf = rarity => (rarity && RARITY_PRICE[rarity]) || 0;
+const withPrice = g => Object.defineProperty(g, 'price', { get() { return priceOf(this.rarity); }, enumerable: true });
+const priced = list => list.map(g => withPrice({ ...g }));
 
 /** Paper: [day] and [night] replace some colours (see sketch.js setPaper). The first one is the plain paper everybody has. */
 export const BACKGROUNDS = priced([
@@ -127,7 +133,7 @@ export const PING_PACKS = priced([
   { id: 'sea', name: 'Sea', rarity: 'uncommon' }, // an octopus
   { id: 'kitties', name: 'Kitties', rarity: 'rare' }, // a kitty
   { id: 'pond', name: 'Pond', rarity: 'uncommon' }, // a frog
-]).map(p => ({ ...p, kinds: PING_SLOTS }));
+].map(p => ({ ...p, kinds: PING_SLOTS })));
 
 /** Ping packs that were sold once and are gone (plain emoji): what each cost, given back to players who bought one. */
 export const RETIRED = { 'pings-treats': 75, 'pings-sky': 30, 'pings-space': 180, 'pings-party': 180, 'pings-magic': 450, 'pings-weather': 30,
@@ -139,10 +145,10 @@ export const retiredRefund = s => [...new Set(String(s || '').split(','))].reduc
 export const PENCIL_GOODS = priced(EXTRA_PENCILS.map((p, i) => ({ id: 'pencil-' + p.name.toLowerCase().replace(/ /g, '-'), pencil: 100 + i, name: p.name, rarity: p.rarity })));
 
 /** Everything for sale, as { id, kind: 'background' | 'pings' | 'pencil', name, price }. */
-const good = (id, kind, g) => ({ id, kind, name: g.name, price: g.price, rarity: g.rarity });
+const good = (id, kind, g) => withPrice({ id, kind, name: g.name, rarity: g.rarity });
 export const GOODS = [
-  ...BACKGROUNDS.filter(b => b.price > 0).map(b => good('bg-' + b.id, 'background', b)),
-  ...PING_PACKS.filter(p => p.price > 0).map(p => good('pings-' + p.id, 'pings', p)),
+  ...BACKGROUNDS.filter(b => b.rarity).map(b => good('bg-' + b.id, 'background', b)),
+  ...PING_PACKS.filter(p => p.rarity).map(p => good('pings-' + p.id, 'pings', p)),
   ...PENCIL_GOODS.map(p => good(p.id, 'pencil', p)),
 ];
 

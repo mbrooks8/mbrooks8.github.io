@@ -14,6 +14,7 @@ import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById } from './cosme
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
 import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
+import { tune } from './config.js';
 
 const num = n => n.toLocaleString('en-US');
 
@@ -208,6 +209,7 @@ export function meDialog(onDone, tab = 'history') {
       if (canRemoveAds()) kids.push(el('div', { class: 'gap8 center' }, button(`Remove ads · ${prices()[REMOVE_ADS]}`, () => fromPlay(REMOVE_ADS), { size: 17, kind: 'outline' })));
       else if (adsRemoved()) kids.push(text('No ads. Thank you!', { size: 15, color: 'inkSoft', cls: 'center' }));
       if (note) kids.push(text(note, { size: 15, color: 'inkSoft', cls: 'center' }));
+      else if (tune('buy_note')) kids.push(text(tune('buy_note'), { size: 15, color: 'inkSoft', cls: 'center' }));
       kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => { restore(); note = 'Asked Google Play again.'; update(); }, { size: 15, kind: 'link' })));
       kids.push(text('Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
     } else if (g) {
