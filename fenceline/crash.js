@@ -1,9 +1,11 @@
 // Error reports (Android app only): the page's own errors go to Firebase Crashlytics through the app (Crash.kt),
 // as "non-fatal" reports with a few keys (screen, board, the step that failed) and the last breadcrumbs.
-// In a browser, or an app built without Firebase, it only writes to the console. The player can turn it off in
-// Settings ("Send crash reports and stats", which covers the app's Firebase Analytics too); the app keeps that switch. Nothing personal goes in: no names, no codes the
+// In a browser they become `app_error` Analytics events (firebase-web.js); an app built without Firebase only writes
+// to the console. The player can turn it off in Settings ("Send crash reports and stats"; the app keeps that switch,
+// the web keeps store.webStats). Nothing personal goes in: no names, no codes the
 // player typed, only where it failed and the error itself (the app also strips emails and link queries).
 import { native, isApp } from './native.js';
+import { webError } from './firebase-web.js';
 
 const has = (name) => isApp && !!native && typeof native[name] === 'function';
 function call(name, ...args) {
@@ -42,8 +44,14 @@ function describe(err) {
 export function report(where, err, extra) {
   const { message, stack } = describe(err);
   console.warn('problem', where, message);
-  if (!crashOn()) return false;
   const id = where + '|' + message.slice(0, 80);
+  if (!isApp) { // the web build: an app_error event (firebase-web.js; nothing without its config or with the switch off)
+    if (sent.has(id) || sent.size >= MAX) return false;
+    sent.add(id);
+    webError(where, message, stack);
+    return false;
+  }
+  if (!crashOn()) return false;
   if (sent.has(id) || sent.size >= MAX) return false;
   sent.add(id);
   if (extra) crashKeys(extra);

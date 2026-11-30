@@ -1,11 +1,13 @@
 // Usage stats and speed (Android app built with Firebase only): how far players get, so drop-off shows up in Firebase
 // Analytics funnels, and how long the slow parts take on real phones (Firebase Performance: startTrace, appReady). Everything goes through
-// the app (Stats.kt). On the web, the iPhone and in older apps every function here does nothing.
+// the app (Stats.kt). On the web and the iPhone the same events and traces go to the Fenceline web app in Firebase
+// (firebase-web.js, with its own Settings switch); in older apps every function here does nothing.
 //
 // Nothing personal: no names, no codes, no room ids, no times of day. Only what kind of board, how far, how long
 // (in buckets), and counts. The Settings switch "Send crash reports and stats" turns all of it off (the app keeps it).
 // The event list and how to read it: docs/analytics.md; the traces: docs/performance.md.
 import { native, isApp } from './native.js';
+import { webLogEvent, webUserProp, webTrace } from './firebase-web.js';
 
 const has = (name) => isApp && !!native && typeof native[name] === 'function';
 function call(name, ...args) {
@@ -38,14 +40,18 @@ export const statsOn = () => has('statEvent') && call('crashOn') === true;
 
 /** One event: track('level_end', { shape: 'HEX', size: '7x7' }). Bad names never leave the page. */
 export function track(name, params) {
-  if (!NAME.test(name) || RESERVED.test(name) || !statsOn()) return false;
+  if (!NAME.test(name) || RESERVED.test(name)) return false;
+  if (!isApp) return webLogEvent(name, cleanParams(params)); // the web (nothing without its config or with the switch off)
+  if (!statsOn()) return false;
   call('statEvent', name, JSON.stringify(cleanParams(params)));
   return true;
 }
 
 /** A user property: who this player is, roughly ("build" = "testing"). Values up to 36 letters. */
 export function userProp(name, value) {
-  if (!NAME.test(name) || name.length > 24 || !statsOn()) return;
+  if (!NAME.test(name) || name.length > 24) return;
+  if (!isApp) { webUserProp(name, value); return; }
+  if (!statsOn()) return;
   call('statUser', name, value == null ? '' : String(value).slice(0, 36));
 }
 
@@ -88,6 +94,7 @@ export const goodParams = (g) => (g ? { kind: g.kind, tier: g.rarity || 'free', 
  * Up to 5 attributes (short words) and any number of counts. Without the app, it only keeps time (t.ms()).
  */
 export function startTrace(name, attrs) {
+  if (!isApp) return webTrace(name, cleanAttrs(attrs)); // the web: Firebase Performance there (a timer only when it's off)
   const at = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const id = NAME.test(name) && statsOn() && has('perfStart') ? call('perfStart', name, JSON.stringify(cleanAttrs(attrs))) : '';
   let done = false;

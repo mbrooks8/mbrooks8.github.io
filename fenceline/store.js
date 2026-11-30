@@ -44,6 +44,8 @@ export const store = {
   get sfxVolume() { return Math.max(0, Math.min(100, int('sfxVolume', 100))); }, set sfxVolume(v) { set('sfxVolume', Math.round(v)); },
   get musicVolume() { return Math.max(0, Math.min(100, int('musicVolume', 30))); }, set musicVolume(v) { set('musicVolume', Math.round(v)); },
   get haptics() { return bool('haptics', true); }, set haptics(v) { set('haptics', v); },
+  /** Web only: send stats, page speed and errors to Firebase (firebase-web.js). Off to start if the browser sends Global Privacy Control. */
+  get webStats() { return bool('webStats', !(typeof navigator !== 'undefined' && navigator.globalPrivacyControl)); }, set webStats(v) { set('webStats', v); },
   get keepAwake() { return bool('keepAwake', true); }, set keepAwake(v) { set('keepAwake', v); },
   get noHints() { return bool('noHints', false); }, set noHints(v) { set('noHints', v); },
   get plainNumbers() { return bool('plainNumbers', false); }, set plainNumbers(v) { set('plainNumbers', v); },

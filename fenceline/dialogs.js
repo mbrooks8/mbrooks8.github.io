@@ -4,6 +4,7 @@
 import { privacyChoicesNeeded, privacyChoices, adSound } from './ads.js';
 import { isApp, canKeepAwake, canVibrate, canReadClipboard, readClipboard } from './native.js';
 import { crashOn, crashEnabled, setCrashEnabled } from './crash.js';
+import { webStatsOn, webStatsEnabled, setWebStatsEnabled } from './firebase-web.js';
 import { Shape, Boards, PuzzleCode } from './core.js';
 import { store } from './store.js';
 import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider } from './ui.js';
@@ -79,6 +80,8 @@ export function settingsDialog(onDone) {
       ...(canKeepAwake() ? [toggle('Keep screen on', 'keepAwake')] : []),
       // Android app built with Firebase only: errors and usage stats go to the developer, with nothing personal in them.
       ...(crashOn() ? [toggle('Send crash reports and stats', 'crash', false, crashEnabled, setCrashEnabled)] : []),
+      // The web build with a Firebase web config (firebase-web.js): the same switch for its stats, page speed and errors.
+      ...(webStatsOn() ? [toggle('Send crash reports and stats', 'webStats', false, webStatsEnabled, setWebStatsEnabled)] : []),
       el('hr', { class: 'divider' }),
       toggle('No hints', 'noHints'),
       toggle('Fade finished numbers', 'plainNumbers', true),

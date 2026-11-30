@@ -4,6 +4,7 @@
 import './compat.js';
 import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
+import { webScreen } from './firebase-web.js';
 import { appReady } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime } from './store.js';
@@ -31,7 +32,7 @@ export function setScreen(name, node, dispose) {
   closeAllDialogs();
   app.replaceChildren(node);
   screen = { name, dispose };
-  crashKeys({ screen: name }); breadcrumb('screen ' + name);
+  crashKeys({ screen: name }); breadcrumb('screen ' + name); webScreen(name);
   window.scrollTo(0, 0);
 }
 
