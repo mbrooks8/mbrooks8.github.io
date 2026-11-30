@@ -183,17 +183,50 @@ const TRACE_VOICE = {
   glow: { gain: 0.15, dur: 0.5 },
   moon: { gain: 0.1, dur: 1.1, bright: 0.5 }, // small soft bells
   rose: { gain: 0.085, dur: 0.75, bright: 0.12, mul: 2 }, // a music box
+  sparkler: { gain: 0.055, dur: 0.16, bright: 0.9, mul: 2, also(c, t, span) { for (let i = 0; i < span * 14; i++) scratch(c, t + i / 14 + Math.random() * 0.05, { dur: 0.04, freq: 4200 + Math.random() * 2500, q: 2, gain: 0.05, grain: 3, hp: 2500 }); } }, // crackle
+  beads: { gain: 0.12, dur: 0.2, bright: 0.4, also(c, t, span) { for (let i = 0; i < span * 6; i++) tap(c, t + i / 6, { gain: 0.05, freq: 2400 }); } }, // clicks on a string
+  comet: { gain: 0.08, dur: 1.5, bright: 0.3, also(c, t, span) { scratch(c, t, { dur: span, freq: 700, q: 0.7, gain: 0.05, sweep: 2.4, grain: 1, hp: 300 }); } }, // a long whoosh under the bells
+  stitch: { gain: 0.1, dur: 0.14, bright: 0.6, also(c, t, span) { for (let i = 0; i < span * 5; i++) scratch(c, t + i / 5, { dur: 0.07, freq: 1900, q: 1.5, gain: 0.07, grain: 2, sweep: 1.4 }); } }, // thread pulled through
+  mushroom: { gain: 0.13, dur: 0.3, bright: 0.04, mul: 0.5 }, // soft low pops
+  vine: { gain: 0.1, dur: 0.6, bright: 0.1, also(c, t, span) { for (let i = 0; i < span * 4; i++) scratch(c, t + i / 4 + Math.random() * 0.08, { dur: 0.12, freq: 2100, q: 0.6, gain: 0.05, grain: 5, hp: 900 }); } }, // leaves opening
+  ribbon: { gain: 0.085, dur: 0.9, bright: 0.2, mul: 2, also(c, t, span) { scratch(c, t, { dur: span, freq: 1500, q: 0.4, gain: 0.04, grain: 1, sweep: 1.5, hp: 600 }); } }, // silk
+  rocket: { gain: 0.08, dur: 0.3, bright: 0.5, also(c, t, span) { scratch(c, t, { dur: span, freq: 300, q: 0.9, gain: 0.09, sweep: 5, grain: 1, hp: 120 }); } }, // climbing roar
+  fish: { gain: 0.1, dur: 0.22, bright: 0, mul: 2, also(c, t, span) { for (let i = 0; i < span * 5; i++) note(c, t + i / 5 + Math.random() * 0.1, 900 + Math.random() * 900, { gain: 0.02, dur: 0.06, bright: 0 }); } }, // bubbles
+  gold: { gain: 0.12, dur: 1.3, bright: 0.6, mul: 2 }, // bright bells
 };
 const FILL_SOUND = {
   hatch(c, t) { scratch(c, t, { dur: 0.3, freq: 2500, gain: 0.1, grain: 14 }); },
   cross(c, t) { scratch(c, t, { dur: 0.16, freq: 2700, gain: 0.13, grain: 7 }); scratch(c, t + 0.2, { dur: 0.16, freq: 2300, gain: 0.13, grain: 7, sweep: 0.9 }); },
   dots(c, t) { for (let i = 0; i < 9; i++) tap(c, t + i * 0.055 + Math.random() * 0.03, { gain: 0.07 + Math.random() * 0.05, freq: 1400 }); },
+  wash(c, t) { scratch(c, t, { dur: 0.7, freq: 900, q: 0.4, gain: 0.09, grain: 1, hp: 300, sweep: 0.8 }); }, // a wet brush
+  gingham(c, t) { scratch(c, t, { dur: 0.22, freq: 1500, q: 0.6, gain: 0.1, grain: 2 }); scratch(c, t + 0.26, { dur: 0.22, freq: 1100, q: 0.6, gain: 0.1, grain: 2 }); },
+  bloom(c, t) { note(c, t, SCALE[0] / 2, { gain: 0.07, dur: 1.3, bright: 0 }); note(c, t + 0.12, SCALE[2] / 2, { gain: 0.05, dur: 1.2, bright: 0 }); }, // a drop spreading
+  mosaic(c, t) { for (let i = 0; i < 7; i++) tap(c, t + i * 0.07 + Math.random() * 0.02, { gain: 0.09, freq: 2800 }); }, // tiles set down
+  meadow(c, t) { for (let i = 0; i < 6; i++) scratch(c, t + i * 0.07 + Math.random() * 0.03, { dur: 0.07, freq: 2600 + Math.random() * 900, q: 0.8, gain: 0.07, grain: 3, hp: 1200 }); }, // grass
+  pond(c, t) { for (let i = 0; i < 3; i++) { note(c, t + i * 0.22, 1300 - i * 180, { gain: 0.06, dur: 0.07, bright: 0 }); note(c, t + i * 0.22 + 0.05, 1900 - i * 180, { gain: 0.05, dur: 0.09, bright: 0 }); } }, // drips
+  pine(c, t) { scratch(c, t, { dur: 0.8, freq: 700, q: 0.4, gain: 0.07, grain: 1, hp: 250 }); for (let i = 0; i < 3; i++) tap(c, t + 0.15 + i * 0.16, { gain: 0.1, freq: 600 }); }, // wind and a woodpecker
+  yarn(c, t) { for (let i = 0; i < 4; i++) scratch(c, t + i * 0.13, { dur: 0.1, freq: 1200, q: 0.8, gain: 0.08, grain: 1, sweep: 1.3 }); },
 };
 const SHOW_SOUND = {
   confetti(c, t) { SOUNDS.rustle(c, t); },
   hearts(c, t) { for (let i = 0; i < 5; i++) scratch(c, t + i * 0.07 + Math.random() * 0.03, { dur: 0.08, freq: 1500 + Math.random() * 1400, q: 0.7, gain: 0.1, grain: 2, hp: 700 }); },
   stars(c, t) { for (let i = 0; i < 6; i++) note(c, t + 0.5 + i * 0.3 + Math.random() * 0.12, SCALE[5 + (i * 2) % 4] * 2, { gain: 0.035, dur: 0.5, bright: 0.5 }); },
   snow(c, t) { scratch(c, t, { dur: 1.1, freq: 1100, q: 0.5, gain: 0.07, grain: 1, hp: 500 }); },
+  bubbles(c, t) { for (let i = 0; i < 7; i++) note(c, t + i * 0.16 + Math.random() * 0.08, SCALE[(i * 3) % 7] * 2, { gain: 0.04, dur: 0.09, bright: 0 }); }, // blips
+  leaves(c, t) { SOUNDS.rustle(c, t); scratch(c, t + 0.25, { dur: 0.9, freq: 1800, q: 0.5, gain: 0.05, grain: 4, hp: 900 }); },
+  balloons(c, t) { for (let i = 0; i < 4; i++) tap(c, t + i * 0.22 + Math.random() * 0.05, { gain: 0.16, freq: 420 + i * 60 }); }, // soft bumps
+  planes(c, t) { for (let i = 0; i < 2; i++) scratch(c, t + i * 0.7, { dur: 0.55, freq: 800, q: 0.8, gain: 0.07, grain: 1, sweep: 2.4, hp: 300 }); }, // whoosh
+  dandelion(c, t) { scratch(c, t, { dur: 0.9, freq: 2600, q: 0.3, gain: 0.06, grain: 1, hp: 1400, sweep: 0.7 }); }, // one breath
+  stickers(c, t) { for (let i = 0; i < 5; i++) tap(c, t + i * 0.3 + Math.random() * 0.06, { gain: 0.13, freq: 1700 }); }, // pressed on, one by one
+  shooting(c, t) { for (let i = 0; i < 3; i++) { scratch(c, t + i * 0.8, { dur: 0.4, freq: 2200, q: 1, gain: 0.04, grain: 1, sweep: 0.5, hp: 900 }); note(c, t + i * 0.8, SCALE[7 - i] * 2, { gain: 0.03, dur: 0.7, bright: 0.5 }); } },
+  flowers(c, t) { for (let i = 0; i < 7; i++) note(c, t + 0.2 + i * 0.2, SCALE[i], { gain: 0.045, dur: 0.6, bright: 0.1 }); }, // growing up the scale
+  rainbow(c, t) { for (let i = 0; i < 6; i++) note(c, t + i * 0.17, SCALE[i + 1], { gain: 0.05, dur: 1.6, bright: 0.2 }); }, // one note a band, all left ringing
+  fireworks(c, t) { for (let i = 0; i < 4; i++) { const at = t + i * 0.85 + Math.random() * 0.2; scratch(c, at, { dur: 0.45, freq: 900, q: 1.2, gain: 0.04, sweep: 3, grain: 1 }); tap(c, at + 0.55, { gain: 0.3, freq: 300 }); for (let k = 0; k < 8; k++) scratch(c, at + 0.6 + k * 0.05 + Math.random() * 0.03, { dur: 0.03, freq: 4500, q: 2, gain: 0.04, grain: 2, hp: 2500 }); } },
+  fishjump(c, t) { for (let i = 0; i < 3; i++) { const at = t + 0.2 + i * 1.1; scratch(c, at, { dur: 0.25, freq: 1500, q: 0.4, gain: 0.1, grain: 2, hp: 500, sweep: 0.6 }); note(c, at + 0.08, 700, { gain: 0.04, dur: 0.08, bright: 0 }); } }, // splashes
+  cats(c, t) { for (let i = 0; i < 2; i++) { const at = t + 0.5 + i * 1.3; note(c, at, SCALE[4] * 2, { gain: 0.04, dur: 0.16, bright: 0.02 }); note(c, at + 0.11, SCALE[6] * 2, { gain: 0.045, dur: 0.2, bright: 0.02 }); note(c, at + 0.24, SCALE[5] * 2, { gain: 0.035, dur: 0.3, bright: 0.02 }); } }, // mew
+  hands(c, t) { for (let i = 0; i < 6; i++) tap(c, t + i * 0.12, { gain: 0.1, freq: 1900 }); [SCALE[0], SCALE[2], SCALE[4]].forEach((f, i) => note(c, t + 0.8 + i * 0.03, f, { gain: 0.06, dur: 1.2, bright: 0.1 })); }, // unfolding, then together
+  finish(c, t) { tap(c, t + 0.5, { gain: 0.35, freq: 2200 }); SOUNDS.rustle(c, t + 0.52); [SCALE[2], SCALE[4], SCALE[7]].forEach((f, i) => note(c, t + 0.7 + i * 0.13, f, { gain: 0.07, dur: 0.5, bright: 0.4 })); }, // snap, and a little fanfare
+  butterfly(c, t) { for (let i = 0; i < 10; i++) scratch(c, t + i * 0.06 + Math.random() * 0.02, { dur: 0.03, freq: 3000, q: 1, gain: 0.05, grain: 1, hp: 1500 }); }, // wings
 };
 /** The parts that have a sound of their own (tests check every part in wins.js is here). */
 export const WIN_SOUNDS = { trace: Object.keys(TRACE_VOICE), fill: Object.keys(FILL_SOUND), show: Object.keys(SHOW_SOUND) };
@@ -226,6 +259,7 @@ export function playWin(ms = 1200, { trace = 'glow', fill = 'hatch', show = 'con
     times.forEach((at, i) => note(c, t0 + span * at, SCALE[times.length === 6 ? RUN[i] : Math.round(i * 7 / (times.length - 1))] * mul, { gain: v.gain, dur: v.dur, bright: v.bright }));
     const end = t0 + span;
     [SCALE[0], SCALE[2], SCALE[3], SCALE[5]].forEach((f, i) => note(c, end + i * 0.025, f * mul, { gain: v.gain * 0.8, dur: Math.max(1.4, v.dur), bright: 0.18 }));
+    if (v.also) v.also(c, t0, span);
     (FILL_SOUND[fill] || FILL_SOUND.hatch)(c, t0 + span * fillAt);
     (SHOW_SOUND[show] || SHOW_SOUND.confetti)(c, end + 0.05);
   } catch (e) { /* ignore */ }

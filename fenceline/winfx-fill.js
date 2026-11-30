@@ -1,7 +1,14 @@
 // The win's Fill (wins.js WIN_FILLS): how the inside of the solved loop is filled in. It stays on the finished board,
 // so every fill is light enough to read the numbers through. Drawn cell by cell (the caller clips to the cell), a
 // pure function of the cell, so it can be kept in the board's saved picture (board-layers.js).
-import { rng, pencilHatch } from './sketch.js';
+import { rng, blend, pencilHatch } from './sketch.js';
+
+const BLOOMS = ['#F08FB0', '#6E94D6', '#F2B134'];
+/** A spot in the cell that keeps clear of its middle (where the number is): [x, y]. */
+const offMiddle = (rnd, l, t, w, h) => {
+  const a = rnd() * 6.2832, d = 0.3 + rnd() * 0.14;
+  return [l + w * (0.5 + Math.cos(a) * d), t + h * (0.5 + Math.sin(a) * d * 0.95)];
+};
 
 /**
  * Fills one cell. [box] = { l, t, r, b } of the cell on screen, [color] the player's pencil, [gap] the space between
@@ -26,6 +33,90 @@ export function fillCell(ctx, id, box, color, gap, seed) {
       ctx.moveTo(x + k, y); ctx.arc(x, y, k, 0, 6.2832);
     }
     ctx.fill();
+    ctx.restore();
+  } else if (id === 'wash') {
+    // A wet brush: one even wash, and a few broad strokes over it that are a touch darker.
+    const rnd = rng(seed), h = b - t;
+    ctx.save(); ctx.fillStyle = color; ctx.globalAlpha = 0.2;
+    ctx.fillRect(l, t, r - l, h);
+    ctx.globalAlpha = 0.09; ctx.strokeStyle = color; ctx.lineWidth = h / 3.2; ctx.lineCap = 'round';
+    for (let i = 0; i < 2; i++) {
+      const y = t + h * (0.2 + rnd() * 0.6);
+      ctx.beginPath(); ctx.moveTo(l - 2, y); ctx.quadraticCurveTo((l + r) / 2, y + (rnd() - 0.5) * h * 0.3, r + 2, y + (rnd() - 0.5) * h * 0.2); ctx.stroke();
+    }
+    ctx.restore();
+  } else if (id === 'gingham') {
+    // Picnic cloth: two bands down and two across each cell, darker where they cross.
+    const w = r - l, h = b - t;
+    ctx.save(); ctx.fillStyle = color; ctx.globalAlpha = 0.2;
+    for (let i = 0; i < 2; i++) { ctx.fillRect(l + i * w / 2, t, w / 4, h); ctx.fillRect(l, t + i * h / 2, w, h / 4); }
+    ctx.restore();
+  } else if (id === 'bloom') {
+    // A drop of paint in every cell, soft in the middle with the darker rim wet paint dries to.
+    const rnd = rng(seed), w = r - l, h = b - t, m = Math.min(w, h);
+    const cx = l + w * (0.42 + rnd() * 0.16), cy = t + h * (0.42 + rnd() * 0.16), col = blend(color, BLOOMS[seed % BLOOMS.length], 0.25 + rnd() * 0.3);
+    ctx.save(); ctx.fillStyle = col;
+    for (let i = 0; i < 4; i++) { ctx.globalAlpha = 0.1; ctx.beginPath(); ctx.arc(cx, cy, m * (0.2 + i * 0.13), 0, 6.2832); ctx.fill(); }
+    ctx.globalAlpha = 0.22; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, m * 0.05);
+    ctx.beginPath(); ctx.arc(cx, cy, m * 0.59, 0, 6.2832); ctx.stroke();
+    ctx.restore();
+  } else if (id === 'mosaic') {
+    // Four little tiles a cell, each its own shade, with paper showing between them.
+    const rnd = rng(seed), w = r - l, h = b - t, g = Math.max(1, Math.min(w, h) * 0.07);
+    ctx.save(); ctx.globalAlpha = 0.42;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const k = rnd() * 0.75 - 0.2;
+      ctx.fillStyle = k >= 0 ? blend(color, '#FFFFFF', k) : blend(color, '#000000', -k);
+      ctx.fillRect(l + i * w / 2 + g / 2, t + j * h / 2 + g / 2, w / 2 - g, h / 2 - g);
+    }
+    ctx.restore();
+  } else if (id === 'yarn') {
+    // Knitted: rows of little V stitches.
+    const w = r - l, h = b - t, cw = w / 4, rh = h / 4;
+    ctx.save(); ctx.strokeStyle = color; ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(1, gap * 0.3); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const xc = l + (i + 0.5) * cw, y0 = t + j * rh;
+      ctx.moveTo(xc - cw * 0.34, y0 + rh * 0.12); ctx.lineTo(xc, y0 + rh * 0.86); ctx.lineTo(xc + cw * 0.34, y0 + rh * 0.12);
+    }
+    ctx.stroke();
+    ctx.restore();
+  } else if (id === 'meadow') {
+    // Grass with a few tufts and a tiny flower or two, kept off the middle where the number sits.
+    const rnd = rng(seed), w = r - l, h = b - t, m = Math.min(w, h);
+    ctx.save(); ctx.fillStyle = '#8DBF6A'; ctx.globalAlpha = 0.24; ctx.fillRect(l, t, w, h);
+    ctx.globalAlpha = 0.75; ctx.strokeStyle = '#4F8A4B'; ctx.lineWidth = Math.max(0.8, m * 0.035); ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = offMiddle(rnd, l, t, w, h);
+      if (i < 3) { ctx.beginPath(); for (const d of [-0.5, 0, 0.5]) { ctx.moveTo(x, y); ctx.lineTo(x + d * m * 0.12, y - m * (0.13 - Math.abs(d) * 0.06)); } ctx.stroke(); }
+      else { ctx.fillStyle = i === 3 ? '#FFFFFF' : '#F08FB0'; ctx.beginPath(); for (let q = 0; q < 4; q++) { ctx.moveTo(x, y); ctx.arc(x + Math.cos(q * 1.57) * m * 0.035, y + Math.sin(q * 1.57) * m * 0.035, m * 0.032, 0, 6.2832); } ctx.fill(); ctx.fillStyle = '#F2B134'; ctx.beginPath(); ctx.arc(x, y, m * 0.022, 0, 6.2832); ctx.fill(); }
+    }
+    ctx.restore();
+  } else if (id === 'pond') {
+    // Water with ripples, and a lily pad on one cell in three.
+    const rnd = rng(seed), w = r - l, h = b - t, m = Math.min(w, h);
+    ctx.save(); ctx.fillStyle = '#7FB6E0'; ctx.globalAlpha = 0.27; ctx.fillRect(l, t, w, h);
+    ctx.strokeStyle = '#FFFFFF'; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(0.8, m * 0.035); ctx.lineCap = 'round';
+    for (let i = 0; i < 2; i++) { const [x, y] = offMiddle(rnd, l, t, w, h); ctx.beginPath(); ctx.ellipse(x, y, m * 0.16, m * 0.06, 0, 3.4, 6); ctx.stroke(); ctx.beginPath(); ctx.ellipse(x, y + m * 0.07, m * 0.09, m * 0.035, 0, 3.4, 6); ctx.stroke(); }
+    if (seed % 3 === 0) {
+      const [x, y] = offMiddle(rnd, l, t, w, h), a = rnd() * 6.28;
+      ctx.globalAlpha = 0.8; ctx.fillStyle = '#6FA36A'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, m * 0.13, a, a + 5.6); ctx.closePath(); ctx.fill();
+      if (seed % 2 === 0) { ctx.fillStyle = '#F6B7CB'; ctx.beginPath(); ctx.arc(x, y, m * 0.045, 0, 6.2832); ctx.fill(); }
+    }
+    ctx.restore();
+  } else if (id === 'pine') {
+    // A wood seen from the path: a pine or two in the corners of each cell.
+    const rnd = rng(seed), w = r - l, h = b - t, m = Math.min(w, h);
+    ctx.save(); ctx.fillStyle = '#A9C98A'; ctx.globalAlpha = 0.2; ctx.fillRect(l, t, w, h);
+    ctx.globalAlpha = 0.78;
+    for (let i = 0; i < 1 + (seed % 2); i++) {
+      const [x, y0] = offMiddle(rnd, l, t, w, h), s = m * (0.13 + rnd() * 0.05), y = y0 + s;
+      ctx.fillStyle = '#8A6A4B'; ctx.fillRect(x - s * 0.14, y - s * 0.2, s * 0.28, s * 0.5);
+      ctx.fillStyle = i ? '#5E9A66' : '#4F8A5B';
+      ctx.beginPath();
+      for (let q = 0; q < 3; q++) { const top = y - s * (1.9 - q * 0.5), wd = s * (0.5 + q * 0.2); ctx.moveTo(x, top); ctx.lineTo(x + wd, top + s * 0.75); ctx.lineTo(x - wd, top + s * 0.75); ctx.closePath(); }
+      ctx.fill();
+    }
     ctx.restore();
   } else pencilHatch(ctx, l, t, r, b, color, gap, seed);
 }

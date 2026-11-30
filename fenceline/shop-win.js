@@ -54,10 +54,9 @@ export function winStage(look) {
       ctx.save(); ctx.beginPath(); ctx.rect(l, tp, s, s); ctx.clip(); fillCell(ctx, look.fill, { l, t: tp, r: l + s, b: tp + s }, theme.accent, s / 6, k * 131); ctx.restore();
     });
     loop.forEach((p, k) => { const q = loop[(k + 1) % n]; pencilLine(ctx, p[0], p[1], q[0], q[1], theme.accent, 4, 90 + k, 2); });
-    if (t != null) {
-      const fade = t <= TRACE_MS ? 1 : Math.max(0, 1 - (t - TRACE_MS) / GLOW_FADE_MS);
-      if (fade > 0) drawTrace(ctx, look.trace, { pt: i => loop[i % n], n, f: traceEase(t / TRACE_MS), fade, lineW: 4, hint: theme.pal.hint, night: theme.night, seed: n });
-    }
+    // (The finished picture keeps the Trace most of the way round, so a held-still try-on still shows all three.)
+    const fade = t == null || t <= TRACE_MS ? 1 : Math.max(0, 1 - (t - TRACE_MS) / GLOW_FADE_MS);
+    if (fade > 0) drawTrace(ctx, look.trace, { pt: i => loop[i % n], n, f: t == null ? 0.8 : traceEase(t / TRACE_MS), fade, lineW: 4, hint: theme.pal.hint, night: theme.night, seed: n });
     const env = { w: W, h: H, seed: 11, night: theme.night, small: true, colors: showColors(), cache };
     if (t == null) drawShow(ctx, look.show, 1000, { ...env, still: true });
     else if (t > TRACE_MS) drawShow(ctx, look.show, t - TRACE_MS, env);
@@ -74,7 +73,7 @@ export function winStage(look) {
   /** Plays (true) or holds the finished picture (false). */
   c.live = on => { want = !!on; start = performance.now(); clearTimeout(timer); timer = 0; if (moving()) tick(); else draw(null); return c; };
   /** Another look in the same place; it starts again from the loop closing. */
-  c.setLook = l => { if (l.trace !== look.trace || l.fill !== look.fill || l.show !== look.show) { look = { ...l }; cache = {}; start = performance.now(); } return c; };
+  c.setLook = l => { if (l.trace !== look.trace || l.fill !== look.fill || l.show !== look.show) { look = { ...l }; cache = {}; start = performance.now(); if (!moving()) draw(null); } return c; };
   look = { ...look };
   draw(null);
   return c;

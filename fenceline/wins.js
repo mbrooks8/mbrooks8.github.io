@@ -1,21 +1,54 @@
 // The win's three parts you can pick (Michael, 2026-11-30): the Trace that runs round your loop, the Fill inside it,
 // and the Show after. Pure data. The first of each list is today's look and free for everyone. Only ever add at the
-// end of a list. Each item carries its own sound (sound.js WIN_SOUNDS) and its drawing (winfx-*.js), by the same id.
+// end of a list. [earned] = never sold: the achievement of that id gives it (goals.js). Each item carries its own sound (sound.js WIN_SOUNDS) and its drawing (winfx-*.js), by the same id.
 export const WIN_TRACES = [
   { id: 'glow', name: 'Warm glow', rarity: '' },
   { id: 'moon', name: 'Moonlight', rarity: 'common' },
   { id: 'rose', name: 'Rose glow', rarity: 'common' },
+  { id: 'sparkler', name: 'Sparkler', rarity: 'uncommon' },
+  { id: 'beads', name: 'Beads', rarity: 'uncommon' },
+  { id: 'comet', name: 'Comet', rarity: 'rare' },
+  { id: 'stitch', name: 'Stitches', rarity: 'rare' },
+  { id: 'mushroom', name: 'Mushroom ring', rarity: 'rare' },
+  { id: 'vine', name: 'Vine', rarity: 'epic' },
+  { id: 'ribbon', name: 'Ribbon', rarity: 'epic' },
+  { id: 'rocket', name: 'Rocket', rarity: 'epic' },
+  { id: 'fish', name: 'Fish school', rarity: 'epic' },
+  { id: 'gold', name: 'Golden glow', rarity: 'legendary', earned: 'solve_1750' },
 ];
 export const WIN_FILLS = [
   { id: 'hatch', name: 'Pencil shading', rarity: '' },
   { id: 'cross', name: 'Cross-hatch', rarity: 'common' },
   { id: 'dots', name: 'Dots', rarity: 'common' },
+  { id: 'wash', name: 'Colour wash', rarity: 'uncommon' },
+  { id: 'gingham', name: 'Gingham', rarity: 'uncommon' },
+  { id: 'bloom', name: 'Watercolour bloom', rarity: 'rare' },
+  { id: 'mosaic', name: 'Mosaic', rarity: 'rare' },
+  { id: 'yarn', name: 'Yarn', rarity: 'rare' },
+  { id: 'meadow', name: 'Meadow', rarity: 'epic' },
+  { id: 'pond', name: 'Pond', rarity: 'epic' },
+  { id: 'pine', name: 'Pine wood', rarity: 'epic' },
 ];
 export const WIN_SHOWS = [
   { id: 'confetti', name: 'Paper confetti', rarity: '' },
   { id: 'hearts', name: 'Paper hearts', rarity: 'common' },
   { id: 'stars', name: 'Paper stars', rarity: 'common' },
   { id: 'snow', name: 'Snowflakes', rarity: 'common' },
+  { id: 'bubbles', name: 'Bubbles', rarity: 'uncommon' },
+  { id: 'leaves', name: 'Falling leaves', rarity: 'uncommon' },
+  { id: 'balloons', name: 'Balloons', rarity: 'uncommon' },
+  { id: 'planes', name: 'Paper planes', rarity: 'rare' },
+  { id: 'dandelion', name: 'Dandelion', rarity: 'rare' },
+  { id: 'stickers', name: 'Stickers', rarity: 'rare' },
+  { id: 'shooting', name: 'Shooting stars', rarity: 'rare' },
+  { id: 'butterfly', name: 'Butterflies', rarity: 'rare' },
+  { id: 'flowers', name: 'Flower fence', rarity: 'epic' },
+  { id: 'rainbow', name: 'Pencil rainbow', rarity: 'epic' },
+  { id: 'fireworks', name: 'Pencil fireworks', rarity: 'epic' },
+  { id: 'fishjump', name: 'Jumping fish', rarity: 'epic' },
+  { id: 'cats', name: 'Peeking cats', rarity: 'epic' },
+  { id: 'hands', name: 'Holding hands', rarity: 'epic', earned: 'coop_100' },
+  { id: 'finish', name: 'Finish ribbon', rarity: 'epic', earned: 'race_100' },
 ];
 /** The three shelves, in the order they play: [slot, the word on the shelf, its list]. A good's id is `slot-id`. */
 export const WIN_SLOTS = [['trace', 'Trace', WIN_TRACES], ['fill', 'Fill', WIN_FILLS], ['show', 'Show', WIN_SHOWS]];

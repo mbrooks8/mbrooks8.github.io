@@ -13,8 +13,8 @@ import { canMakeVideo, canShareVideo, makeVideo as encodeVideo, drawVideoFrame, 
 import { loadPaper, paintPaper } from './replay-paper.js';
 import { FAST, pause as testPause } from './testing.js';
 
-/** How long a video stays on the finished board: the win glow and shading, then a moment to look. */
-export const END_MS = 4200;
+/** How long a video stays on the finished board: your Trace round the loop, your Fill, then your Show until it fades. */
+export const END_MS = 6000;
 
 /**
  * Opens the timelapse of a history entry ({code, tl, ms}). Returns false when there isn't one.
@@ -127,7 +127,7 @@ export function replayDialog(entry, opts = {}) {
     lookLike(vb);
     vb.w = vb.h = BOARD.size; vb.dpr = 1;
     vb.setGame(vgame);
-    // After the last move: the win glow round the loop and the shading (about 4 s), then the video ends.
+    // After the last move: your win animation (Trace, Fill, Show; 6 s), then the video ends.
     let vi = 0, solved = false, last = -1;
     const frames = Math.ceil((vt.total + END_MS) * FPS / 1000);
     const title = `Fenceline · ${Boards.label(code.shape, code.width, code.height)} ${diffLabel(code.difficulty)}`;
@@ -146,7 +146,7 @@ export function replayDialog(entry, opts = {}) {
       }
       vb.clock = t;
       const ending = vi >= vt.at.length && !solved && t >= vt.total;
-      if (ending) { solved = true; if (vgame.isSolved()) vb.playSolved({ celebrate: false }); }
+      if (ending) { solved = true; if (vgame.isSolved()) vb.playSolved({ endAfter: END_MS }); }
       mirror(vi, vt.total > 0 ? Math.min(1, t / vt.total) : 1, ending);
       vb.draw();
       const done = vi >= vt.at.length;
@@ -189,7 +189,7 @@ export function replayDialog(entry, opts = {}) {
     clock.textContent = formatTime(idx >= at.length ? entry.ms || rec.lastT : idx ? rec.moves[idx - 1].t : 0);
     board.invalidate();
     drawLine();
-    if (end) { ended = true; setIcon('restart'); if (game.isSolved()) board.playSolved({ celebrate: false }); }
+    if (end) { ended = true; setIcon('restart'); if (game.isSolved()) board.playSolved(); }
   };
   if (saveBtn) saveBtn.addEventListener('click', () => makeVideo('save'));
   if (shareBtn) shareBtn.addEventListener('click', () => makeVideo('share'));
@@ -197,7 +197,7 @@ export function replayDialog(entry, opts = {}) {
   const finish = () => {
     playing = false; ended = true;
     setIcon('restart');
-    if (game.isSolved()) board.playSolved({ celebrate: false });
+    if (game.isSolved()) board.playSolved(); // your own win animation (no sound: a replay is quiet)
   };
   const tick = now => {
     raf = 0;
@@ -234,8 +234,9 @@ export function replayDialog(entry, opts = {}) {
   const lookLike = b => {
     b.locked = true; b.showErrors = false; b.palette = theme.pal; b.pencilColor = theme.accent;
     b.pencilFx = pencilFx(store.pencil); b.pencilAccent = pencilAccent(store.pencil); b.night = theme.night;
-    b.pings = [];
+    b.pings = []; b.winLook = store.win; // the win at the end is yours, like the pencil and the paper
     if (rec.players.size) {
+      b.confettiColors = [...rec.players.values()].map(([pc]) => pencilColor(pc, theme.night));
       // Co-op: each fence in the pencil (colour, line style and special line) of whoever drew it.
       b.ownerColors = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilColor(rec.players.get(i)[0], theme.night) : theme.accent);
       b.ownerStyles = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilStyle(rec.players.get(i)[0]) : 'solid');
@@ -267,6 +268,7 @@ export function replayDialog(entry, opts = {}) {
     game = new Game(p);
     board = new BoardView(canvas);
     lookLike(board);
+    if (window.__fenceline) window.__fenceline.replayBoard = board; // (tests watch the win at the end)
     if (rec.players.size) {
       who.replaceChildren(...[...rec.players.values()].map(([pc, nm]) => el('span', { class: 'pl' }, pencilSwatch(pc, theme.night), nm || 'Friend')));
       who.hidden = rec.players.size < 2;

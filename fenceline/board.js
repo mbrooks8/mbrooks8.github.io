@@ -57,7 +57,7 @@ export class BoardView {
     this.loopPath = null; this.traceStart = 0; this.traceMs = 0;
     /** The win's look (wins.js): { trace, fill, show }. Null = the plain one. Set by whoever owns the board. */
     this.winLook = null;
-    this.showStart = 0; this.showStill = false; this.showSeed = 0; this.showCache = null;
+    this.showStart = 0; this.showEnd = 0; this.showStill = false; this.showSeed = 0; this.showCache = null;
     this.lightShow = false; // half the bits (a low battery)
     this.confettiColors = null; // co-op: everyone's pencil colours for the Show's coloured bits
     this.zoomStart = 0; this.zoomMs = 0; this.zoomFrom = null; // easing out to the whole board before the win show
@@ -102,7 +102,7 @@ export class BoardView {
   clearCelebration() {
     this.solvedReveal = this.game && this.game.isSolved() ? 1 : 0;
     this.revealStart = 0;
-    this.loopPath = null; this.traceStart = 0; this.showStart = 0; this.showCache = null; this.zoomStart = 0;
+    this.loopPath = null; this.traceStart = 0; this.showStart = 0; this.showEnd = 0; this.showCache = null; this.zoomStart = 0;
     this.invalidate();
   }
 

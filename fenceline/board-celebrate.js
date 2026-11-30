@@ -20,9 +20,10 @@ export class BoardCelebrate {
    * shades the inside, and (with [celebrate]) the Show plays and each part makes its sound. A zoomed-in board first
    * eases out to the whole board, then it all starts. With reduced motion nothing moves: the Fill is simply there and
    * the Show is one still picture for a moment.
+   * [endAfter] (ms, for a video): everything is over that long after the loop closed; the Show fades out just before.
    * Returns how long it all takes in ms, so the win card can wait for it.
    */
-  playSolved({ celebrate = true } = {}) {
+  playSolved({ celebrate = true, endAfter = 0 } = {}) {
     const calm = this.clock == null && reducedMotion();
     const look = this.winLook || PLAIN_WIN;
     const zoomMs = this.zoomOutToFit(calm);
@@ -34,6 +35,7 @@ export class BoardCelebrate {
     this.solvedReveal = 0.0001;
     this.revealStart = now + this.traceMs * FILL_AT;
     this.showStart = celebrate ? now + this.traceMs : 0;
+    this.showEnd = celebrate && endAfter ? now + endAfter : 0; // (a video: the Show fades out here)
     this.showStill = calm;
     this.showSeed = (n * 7919 + (this.game ? this.game.grid.edgeCount : 0) * 31) | 0; // the same show for the same board (a video matches the game)
     this.showCache = {};

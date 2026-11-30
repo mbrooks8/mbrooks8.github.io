@@ -1,0 +1,151 @@
+// Win Shows that are one picture over the whole board, not tossed bits (winfx-show.js plays them): a rainbow that
+// draws itself, flowers growing along the bottom, cats peeking in, a paper chain of friends, a finish ribbon.
+// Each is { ms, still, draw(ctx, t, env, fade) }: drawn from the time alone, like every Show.
+import { rng, rgba, blend } from './sketch.js';
+
+const clamp = k => Math.max(0, Math.min(1, k));
+const ease = k => 1 - Math.pow(1 - clamp(k), 3);
+/** Popping up: 0 to 1, a little too big on the way. */
+const pop = k => (k >= 1 ? 1 : k <= 0 ? 0 : k * (1 + 0.4 * Math.sin(k * Math.PI)));
+/** The size things are drawn at: about a thirtieth of the board, larger on the store's small picture. */
+const unit = env => (env.small ? Math.max(5, Math.min(env.w, env.h) / 9) : Math.max(10, Math.min(20, Math.min(env.w, env.h) / 30)));
+const disc = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); };
+const edge = (ctx, color, alpha) => { ctx.globalAlpha = 0.55 * alpha; ctx.strokeStyle = blend(color, '#000000', 0.3); ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = alpha; };
+
+const BOW = ['#D9503F', '#E8943A', '#F2C84B', '#6FA36A', '#5B8FD9', '#8E7CC3'];
+const FLOWERS = ['#E26D5A', '#F08FB0', '#F2C84B', '#8E7CC3', '#FFFFFF', '#E8943A'];
+const CATS = ['#E39A4B', '#9A958E', '#4A443E', '#F1E3C8', '#C98A5A'];
+
+export const SCENES = {
+  /** Six pencil bands sweep over the board from left to right, and a cloud settles on each foot. */
+  rainbow: { ms: 5600, still: 3200, draw(ctx, t, env, fade) {
+    const { w, h } = env, R = Math.min(w * 0.46, h * (env.small ? 0.8 : 0.42)), cx = w / 2, cy = h * (env.small ? 0.95 : 0.6), bw = R * 0.075;
+    ctx.lineCap = 'round';
+    BOW.forEach((col, i) => {
+      const k = ease((t - i * 160) / 1300);
+      if (k <= 0) return;
+      for (let pass = 0; pass < 3; pass++) { // three soft passes of the pencil
+        ctx.globalAlpha = 0.34 * fade; ctx.strokeStyle = col; ctx.lineWidth = bw * (0.95 - pass * 0.2);
+        ctx.beginPath(); ctx.arc(cx + (pass - 1) * 0.6, cy + (pass - 1) * 0.5, R - i * bw, Math.PI, Math.PI * (1 + k)); ctx.stroke();
+      }
+    });
+    for (const [side, at] of [[-1, 1300], [1, 2000]]) {
+      const k = pop((t - at) / 350) * R * 0.11;
+      if (k <= 0) continue;
+      const x = cx + side * (R - bw * 2.5);
+      ctx.globalAlpha = 0.96 * fade; ctx.fillStyle = env.night ? '#E9E6DE' : '#FFFFFF';
+      for (const [dx, dy, r] of [[-1.3, 0.2, 1], [0, -0.5, 1.35], [1.3, 0.15, 1.05], [0, 0.4, 1.2]]) disc(ctx, x + dx * k, cy + dy * k, r * k);
+      ctx.globalAlpha = 0.5 * fade; ctx.strokeStyle = '#8A7A66'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x - 1.3 * k, cy + 0.2 * k, k, 2.2, 4.6); ctx.arc(x, cy - 0.5 * k, 1.35 * k, 3.6, 5.9); ctx.arc(x + 1.3 * k, cy + 0.15 * k, 1.05 * k, 4.9, 7.3); ctx.stroke();
+    }
+  } },
+  /** Flowers grow up along the bottom edge, open, and sway. */
+  flowers: { ms: 6000, still: 3600, draw(ctx, t, env, fade) {
+    const { w, h } = env, u = unit(env), n = Math.max(4, Math.round(w / (u * 2.1))), r = rng(env.seed + 5);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.2 + r() * 0.6) * w / n, delay = r() * 1300, H = h * (env.small ? 0.45 + r() * 0.3 : 0.1 + r() * 0.16), bend = r() - 0.5, col = FLOWERS[Math.floor(r() * FLOWERS.length)];
+      const k = ease((t - delay) / 900), b = pop((t - delay - 650) / 450);
+      if (k <= 0) continue;
+      ctx.save();
+      ctx.translate(x, h + 2); ctx.rotate(Math.sin(t / 700 + i) * 0.07 * k);
+      ctx.globalAlpha = fade; ctx.strokeStyle = '#5E9A58'; ctx.lineWidth = Math.max(1.2, u * 0.14);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(bend * H * 0.35, -H * k * 0.5, 0, -H * k); ctx.stroke();
+      if (k > 0.5) { // a leaf half way up
+        const L = u * 0.8 * (k - 0.5) * 2, s = i % 2 ? 1 : -1;
+        ctx.fillStyle = '#6FA36A'; ctx.beginPath(); ctx.moveTo(bend * H * 0.17, -H * 0.45); ctx.quadraticCurveTo(s * L * 0.6, -H * 0.45 - L * 0.7, s * L, -H * 0.45 - L * 0.2); ctx.quadraticCurveTo(s * L * 0.5, -H * 0.45 + L * 0.2, bend * H * 0.17, -H * 0.45); ctx.fill();
+      }
+      if (b > 0) {
+        ctx.translate(0, -H * k);
+        ctx.fillStyle = col;
+        const petals = 5 + (i % 2);
+        ctx.beginPath();
+        for (let q = 0; q < petals; q++) { const a = q * 6.2832 / petals + i; ctx.moveTo(Math.cos(a) * u * 0.42 * b + u * 0.34 * b, Math.sin(a) * u * 0.42 * b); ctx.arc(Math.cos(a) * u * 0.42 * b, Math.sin(a) * u * 0.42 * b, u * 0.34 * b, 0, 6.2832); }
+        ctx.fill(); edge(ctx, col, fade);
+        ctx.fillStyle = col === '#F2C84B' ? '#E8943A' : '#F2C84B'; disc(ctx, 0, 0, u * 0.26 * b);
+      }
+      ctx.restore();
+    }
+  } },
+  /** Cats peek up over the bottom edge, look about, blink, and duck down again. */
+  cats: { ms: 5600, still: 2600, draw(ctx, t, env, fade) {
+    const { w, h } = env, u = unit(env), n = env.small ? 2 : Math.max(2, Math.min(5, Math.round(w / (u * 6)))), r = rng(env.seed + 9);
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.25 + r() * 0.5) * w / n, delay = r() * 1400, ph = r() * 1900, col = CATS[Math.floor(r() * CATS.length)];
+      const up = ease((t - delay) / 450) * (1 - ease((t - 4300 - delay * 0.3) / 400));
+      if (up <= 0) continue;
+      const cw = u * 1.7, ch = u * 1.45, cy = h + ch - up * ch * 1.9, dark = col === '#4A443E', ink = dark ? '#F1E3C8' : '#3B2A20';
+      ctx.save(); ctx.translate(x, cy); ctx.rotate(Math.sin(t / 600 + ph) * 0.06);
+      ctx.globalAlpha = fade; ctx.fillStyle = col; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.ellipse(0, 0, cw, ch, 0, 0, 6.2832);
+      for (const s of [-1, 1]) { ctx.moveTo(s * cw * 0.95, -ch * 0.3); ctx.lineTo(s * cw * 0.82, -ch * 1.5); ctx.lineTo(s * cw * 0.2, -ch * 0.9); ctx.closePath(); }
+      ctx.fill(); edge(ctx, col, fade);
+      ctx.fillStyle = '#F6B7CB';
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * cw * 0.8, -ch * 0.75); ctx.lineTo(s * cw * 0.76, -ch * 1.25); ctx.lineTo(s * cw * 0.45, -ch * 0.92); ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(-u * 0.16, ch * 0.18); ctx.lineTo(u * 0.16, ch * 0.18); ctx.lineTo(0, ch * 0.34); ctx.fill(); // nose
+      ctx.strokeStyle = ctx.fillStyle = ink; ctx.lineWidth = Math.max(1, u * 0.1); ctx.lineCap = 'round';
+      const blink = (t + ph) % 1900 < 150;
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        if (blink) { ctx.moveTo(s * cw * 0.42 - u * 0.22, -ch * 0.12); ctx.lineTo(s * cw * 0.42 + u * 0.22, -ch * 0.12); ctx.stroke(); } else { ctx.ellipse(s * cw * 0.42, -ch * 0.12, u * 0.17, u * 0.26, 0, 0, 6.2832); ctx.fill(); }
+        ctx.beginPath(); ctx.arc(s * u * 0.2, ch * 0.36, u * 0.2, s > 0 ? 0.2 : 0.6, s > 0 ? 2.5 : 2.94); ctx.stroke(); // the mouth, half a w each side
+        ctx.globalAlpha = 0.6 * fade; ctx.beginPath(); ctx.moveTo(s * cw * 0.6, ch * 0.25); ctx.lineTo(s * cw * 1.25, ch * 0.12); ctx.moveTo(s * cw * 0.6, ch * 0.38); ctx.lineTo(s * cw * 1.25, ch * 0.45); ctx.stroke(); ctx.globalAlpha = fade;
+      }
+      ctx.restore();
+      if (up > 0.7) { // paws on the edge
+        ctx.globalAlpha = fade; ctx.fillStyle = col;
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + s * cw * 0.7, h - u * 0.1, u * 0.5, u * 0.36, 0, 0, 6.2832); ctx.fill(); edge(ctx, col, fade); }
+      }
+    }
+  } },
+  /** A paper chain of friends unfolds across the board, hand in hand, in the players' colours. */
+  hands: { ms: 6000, still: 3200, draw(ctx, t, env, fade) {
+    const { w, h, colors } = env, u = unit(env), sp = u * 2.3, n = Math.max(3, Math.floor(w / sp)), y0 = h * (env.small ? 0.62 : 0.8), x0 = (w - (n - 1) * sp) / 2;
+    const bob = i => Math.sin(t / 420 + i * 0.9) * u * 0.22;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 0; i < n; i++) {
+      const k = pop((t - i * 110) / 260);
+      if (k <= 0) continue;
+      const col = colors[i % colors.length], x = x0 + i * sp, y = y0 + bob(i);
+      ctx.globalAlpha = 0.95 * fade; ctx.strokeStyle = col; ctx.lineWidth = u * 0.24;
+      ctx.beginPath();
+      for (const s of [-1, 1]) { // arms out to where the next one's hand is; legs
+        const j = i + s, far = j >= 0 && j < n ? (bob(j) - bob(i)) / 2 : -u * 0.5;
+        ctx.moveTo(x, y - u * 0.55); ctx.lineTo(x + s * sp / 2 * k, y - u * 0.3 + far);
+        ctx.moveTo(x + s * u * 0.22, y + u * 0.4); ctx.lineTo(x + s * u * 0.3 * k, y + u * 1.1);
+      }
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(x, y - u * 0.95); ctx.lineTo(x + u * 0.6 * k, y + u * 0.5); ctx.lineTo(x - u * 0.6 * k, y + u * 0.5); ctx.closePath(); ctx.fill(); edge(ctx, col, 0.95 * fade);
+      ctx.beginPath(); ctx.arc(x, y - u * 1.3, u * 0.42 * k, 0, 6.2832); ctx.fill(); edge(ctx, col, 0.95 * fade);
+    }
+  } },
+  /** The finish ribbon is stretched across the board, breaks in the middle, and its two halves swing away. */
+  finish: { ms: 5200, still: 1500, draw(ctx, t, env, fade) {
+    const { w, h, colors } = env, u = unit(env), y0 = h * 0.42, half = w / 2, bw = u * 0.9, tau = t - 500;
+    const ang = tau < 0 ? 0 : 1.35 * (1 - Math.exp(-tau / 420) * Math.cos(tau / 230));
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side < 0 ? 0 : w, y0); if (side > 0) ctx.scale(-1, 1);
+      ctx.rotate(ang);
+      const wave = s => (tau > 0 ? Math.sin(s * 0.9 - t / 160) * bw * 0.3 * (s / 8) : Math.sin(s / 8 * 1.5708) * bw * 0.25);
+      ctx.beginPath(); ctx.moveTo(0, -bw / 2);
+      for (let s = 1; s <= 8; s++) ctx.lineTo(half * s / 8, wave(s) - bw / 2);
+      ctx.lineTo(half - bw * 0.6, wave(8)); // the torn end
+      for (let s = 8; s >= 0; s--) ctx.lineTo(half * s / 8, wave(s) + bw / 2);
+      ctx.closePath();
+      ctx.globalAlpha = 0.95 * fade; ctx.fillStyle = '#D9503F'; ctx.fill(); edge(ctx, '#D9503F', 0.95 * fade);
+      ctx.strokeStyle = '#FFFFFF'; ctx.globalAlpha = 0.8 * fade; ctx.lineWidth = Math.max(1, bw * 0.16);
+      ctx.beginPath(); ctx.moveTo(0, 0); for (let s = 1; s <= 8; s++) ctx.lineTo(half * s / 8 - (s === 8 ? bw * 0.6 : 0), wave(s)); ctx.stroke();
+      ctx.restore();
+    }
+    if (tau <= 0) return;
+    const r = rng(env.seed + 3), te = (1 - Math.exp(-tau / 400)) * 400, a = fade * Math.max(0, 1 - tau / 2600);
+    for (let i = 0; i < (env.small ? 8 : 22); i++) { // a puff of paper where it broke
+      const dir = r() * 6.2832, v = (0.15 + r() * 0.5) * u / 12, size = u * (0.25 + r() * 0.3), rot = r() * 6.28, col = colors[Math.floor(r() * colors.length)];
+      ctx.save(); ctx.translate(w / 2 + Math.cos(dir) * v * te, y0 + Math.sin(dir) * v * te + 0.00012 * tau * tau * u / 12); ctx.rotate(rot + tau / 300);
+      ctx.globalAlpha = 0.9 * a; ctx.fillStyle = rgba(col, 0.85); ctx.fillRect(-size, -size / 2, size * 2, size);
+      ctx.restore();
+    }
+  } },
+};

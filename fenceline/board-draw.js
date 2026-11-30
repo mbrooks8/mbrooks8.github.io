@@ -272,10 +272,11 @@ export class BoardDraw {
 
     // Win: the Show, over everything (winfx-show.js). It is drawn from the clock alone.
     if (this.showStart) {
-      const e = this.now() - this.showStart;
-      if (e >= 0) {
+      const e = this.now() - this.showStart, left = this.showEnd ? this.showEnd - this.now() : Infinity;
+      if (left <= 0) { this.showStart = 0; this.showCache = null; }
+      else if (e >= 0) {
         const going = drawShow(ctx, (this.winLook || PLAIN_WIN).show, e, {
-          w: this.w, h: this.h, seed: this.showSeed, night: this.night, still: this.showStill, light: this.lightShow, cache: this.showCache,
+          w: this.w, h: this.h, seed: this.showSeed, night: this.night, still: this.showStill, light: this.lightShow, cache: this.showCache, fade: Math.min(1, left / 500),
           colors: this.confettiColors || [this.pencilColor, this.palette.hint, this.palette.done],
         });
         if (!going) { this.showStart = 0; this.showCache = null; }
