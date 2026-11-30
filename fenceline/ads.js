@@ -9,6 +9,7 @@
 // A video that isn't ready never blocks anything: the hint is just given, the next puzzle just starts.
 import { native, adsOn, onNative } from './native.js';
 import { store } from './store.js';
+import * as stats from './stats.js';
 import { el, dialog, text, button } from './ui.js';
 import { tune } from './config.js';
 
@@ -32,13 +33,18 @@ let playing = false;
 export const adPlaying = () => playing;
 
 /** Plays a video; resolves with {shown, earned} once it's closed. */
-function play(kind) {
+function play(kind, why = '') {
   return new Promise(resolve => {
     let off = null, timer = 0;
-    const finish = r => { if (!off) return; off(); off = null; clearTimeout(timer); playing = false; resolve(r); };
+    const finish = r => {
+      if (!off) return; off(); off = null; clearTimeout(timer); playing = false;
+      stats.track('ad_result', { ad_type: why || kind, shown: r.shown, earned: r.earned, result: r.earned ? 'completed' : r.shown ? 'closed_early' : 'failed' });
+      resolve(r);
+    };
     off = onNative('ad-done', r => { if (r.kind === kind) finish({ shown: !!r.shown, earned: !!r.earned }); });
     timer = setTimeout(() => finish({ shown: false, earned: false }), AD_RULES.waitMs);
     playing = true;
+    stats.track('ad_request', { ad_type: why || kind });
     call('adShow', kind);
   });
 }
@@ -54,7 +60,7 @@ export async function betweenPuzzles() {
   if (!adsOn()) return;
   const gapOk = Date.now() - store.adLast >= AD_RULES.videoGapMin * 60000;
   if (store.adWins < AD_RULES.videoEvery || !gapOk || !ready('video')) return;
-  const r = await play('video');
+  const r = await play('video', 'between_puzzles');
   if (r.shown) { store.adWins = 0; store.adLast = Date.now(); }
 }
 
@@ -76,7 +82,7 @@ export function offerHintVideo() {
         button('Not now', () => answer('no'), { size: 17 }),
         button('Watch', async () => {
           answered = true; d.close();
-          const r = await play('reward');
+          const r = await play('reward', 'hint');
           resolve(r.earned ? 'earned' : r.shown ? 'no' : 'none');
         }, { size: 17, kind: 'primary' })),
     ), { closeX: false, onClose: () => { if (!answered) { answered = true; resolve('no'); } } });
@@ -98,7 +104,7 @@ export function canDouble(earned) {
  */
 export async function watchForDouble() {
   if (!adsOn()) return false;
-  const r = await play('reward');
+  const r = await play('reward', 'double_points');
   if (r.shown) { store.adWins = 0; store.adLast = Date.now(); }
   if (!r.earned) return false;
   const d = today();

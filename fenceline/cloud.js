@@ -8,6 +8,7 @@
 // with more progress), so a smaller save never wipes a bigger one. Only after that does this phone write: a few
 // seconds after each change, and when the app goes to the background. The app keeps the higher-progress snapshot
 // when two phones write at once (CloudSave.kt).
+import * as stats from './stats.js';
 import { native, isApp, gamesSignedIn, onNative, progressEntries, onProgressChanged, backupNow } from './native.js';
 
 const P = 'fenceline.';
@@ -102,7 +103,7 @@ function load() {
 /** The snapshot arrived: merge it in, tell the screens, and write back what this phone added. */
 function loadedCloud(r) {
   loading = false;
-  if (!r || !r.ok) return; // Saved Games off or unreachable: never write over a snapshot we could not read
+  if (!r || !r.ok) { stats.track('cloud_restore', { result: 'failed' }); return; } // Saved Games off or unreachable: never write over a snapshot we could not read
   loaded = true;
   let cloud = {};
   try { cloud = JSON.parse(r.data || '{}') || {}; } catch (e) { cloud = {}; }
@@ -114,6 +115,7 @@ function loadedCloud(r) {
     for (const [k, v] of Object.entries(merged)) if (local[k] !== v) { localStorage.setItem(k, v); changed = true; }
     for (const k of Object.keys(local)) if (!(k in merged)) { localStorage.removeItem(k); changed = true; }
   } catch (e) { /* storage blocked */ }
+  stats.track('cloud_restore', { result: changed ? 'restored' : Object.keys(cloud).length ? 'same' : 'empty' });
   if (changed) {
     backupNow();
     try { window.dispatchEvent(new CustomEvent('fenceline-restored')); } catch (e) { /* ignore */ }

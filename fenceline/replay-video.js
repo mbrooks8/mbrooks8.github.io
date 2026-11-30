@@ -4,6 +4,7 @@
 // Safari 16.4+) the pictures become an MP4 with its real length written in (mp4.js), faster than real time.
 // Elsewhere the pictures are played once in real time and recorded (MediaRecorder).
 import { canSaveFile, saveFile, shareSaved, canShareSaved, isApp } from './native.js';
+import * as stats from './stats.js';
 import { paintPaper } from './replay-paper.js';
 import { muxMp4, annexBToLengths, avcCFromAnnexB } from './mp4.js';
 
@@ -149,6 +150,7 @@ export async function makeVideo(frames, draw, opts = {}) {
 export async function saveVideo(blob, name) {
   if (isApp) {
     const where = await saveFile(blob, name);
+    stats.track('replay_saved', { how: 'save', ok: !!where, kind: String(blob.type || '').split(';')[0] });
     return where ? `Saved to ${where}.` : "Couldn't save the video.";
   }
   const file = typeof File === 'function' ? new File([blob], name, { type: blob.type }) : null;
@@ -169,6 +171,7 @@ export async function saveVideo(blob, name) {
 export async function shareVideo(blob, name) {
   if (isApp) {
     const where = await saveFile(blob, name);
+    stats.track('replay_saved', { how: 'share', ok: !!where, kind: String(blob.type || '').split(';')[0] });
     if (!where) return "Couldn't save the video.";
     return shareSaved() ? `Saved to ${where}.` : `Saved to ${where}, but sharing didn't open.`;
   }

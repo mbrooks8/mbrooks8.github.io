@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { historyRows } from './history.js';
 import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
 import { store } from './store.js';
+import * as stats from './stats.js';
 import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
 import { drawFx, isAnimated } from './linefx.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById } from './cosmetics.js';
@@ -90,6 +91,8 @@ export function meDialog(onDone, tab = 'history') {
   const canBuyPoints = buyOn();
   if (tab === 'buy' && !canBuyPoints) tab = 'pencils';
   if (tab === 'pings') tab = 'paper';
+  stats.track('store_opened', { tab, points: stats.pointsBucket(store.balance) });
+  stats.userProp('points_to_spend', stats.pointsBucket(store.balance));
   const head = el('div', { class: 'col' });
   const tabsRow = el('div');
   const stageBox = el('div', { class: 'stagebox' });
@@ -108,7 +111,10 @@ export function meDialog(onDone, tab = 'history') {
     items.push({ id, g, name, inUse, node: b, price, trial });
     b.addEventListener('click', () => {
       const owned = !g || store.owned.includes(id);
-      if (owned) { selected = ''; if (onUse && !inUse()) onUse(); } else selected = id === selected ? '' : id;
+      if (owned) { selected = ''; if (onUse && !inUse()) onUse(); } else {
+        selected = id === selected ? '' : id;
+        if (selected && g) stats.track('item_previewed', { ...stats.goodParams(g), can_buy: store.balance >= g.price });
+      }
       update();
     });
     return b;
@@ -148,7 +154,10 @@ export function meDialog(onDone, tab = 'history') {
   const fromPlay = async id => {
     if (busy) return;
     busy = true; update();
+    const kind = id === REMOVE_ADS ? 'remove_ads' : 'points';
+    stats.track('begin_checkout', { item_id: id, kind });
     const r = await buyFromPlay(id);
+    stats.track('checkout_result', { item_id: id, kind, result: r });
     busy = false;
     if (r === 'ok') selected = '';
     note = r === 'pending' ? 'Waiting for the payment to go through.' : r === 'error' ? 'That didn\'t work. Try again in a moment.' : '';
@@ -216,6 +225,8 @@ export function meDialog(onDone, tab = 'history') {
       const can = canBuy(g.id, store.balance, store.owned);
       const buy = button(g.kind === 'pings' ? `Buy · ${g.price}` : `Buy ${g.name} · ${g.price}`, () => {
         if (!store.buy(g.id)) return;
+        stats.track('spend_virtual_currency', { virtual_currency_name: 'points', value: g.price, item_name: g.id, ...stats.goodParams(g) });
+        stats.userProp('points_to_spend', stats.pointsBucket(store.balance));
         selected = '';
         if (g.kind === 'pencil') store.pencil = PENCIL_GOODS.find(p => p.id === g.id).pencil;
         if (g.kind === 'background') store.background = g.id.slice(3);

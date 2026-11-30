@@ -22,6 +22,7 @@ import { timelapseRow } from './timelapse-row.js';
 import { leaveGame, setScreen, showMenu } from './app.js';
 import * as ads from './ads.js';
 import { recordScores } from './leaderboards.js';
+import * as stats from './stats.js';
 import { winPoints, boardOf, coopShare } from './points.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 
@@ -211,6 +212,7 @@ export function showGame(opts) {
     hintsTaken = 0; hintVideos = 0;
     const p = g.puzzle;
     if (p) { crashKeys({ mode, shape: p.shape.name, size: `${p.width}x${p.height}`, difficulty: p.difficulty || '' }); breadcrumb(`board ${mode} ${p.shape.name} ${p.width}x${p.height}`); }
+    statStart(g);
     ads.banner(mode !== 'tutorial' && mode !== 'mp');
     rec = resumeTl && resumeTl.seen.length === g.grid.edgeCount ? resumeTl : new Recorder(g.grid.edgeCount);
     resumeTl = null;
@@ -227,6 +229,36 @@ export function showGame(opts) {
     refresh();
     save();
     if (g.isSolved()) onSolved(true);
+  };
+
+  /** Usage stats (stats.js): a lesson or a board was started, once per board (co-op sends the same board again). */
+  let statBoard = '';
+  const statStart = g => {
+    const p = g.puzzle, key = mode + '|' + (p ? p.encode(true) : '');
+    if (!p || key === statBoard) return;
+    statBoard = key;
+    if (mode === 'tutorial') { stats.track('tutorial_begin', { lesson: step + 1 }); return; }
+    stats.track('level_start', { mode: statMode(), ...stats.boardParams(p), resumed: g.elapsedMs > 0 });
+  };
+  /** free, daily, code, coop or versus. */
+  const statMode = () => (mode === 'mp' ? (mp.mpMode === Mode.COOP ? 'coop' : 'versus') : mode === 'daily' && game && !isTodaysDaily(game.puzzle) ? 'free' : mode);
+  /** A board was finished: how it went, in buckets. */
+  const statEnd = (g, extra) => {
+    const p = g.puzzle;
+    const b = stats.boardParams(p);
+    stats.track('level_end', {
+      mode: statMode(), ...b, level_name: `${b.shape}_${b.outline}_${b.size}_${b.difficulty}`.toLowerCase(), success: true,
+      hints: g.hintsUsed, time: stats.timeBucket(g.elapsedMs), seconds: Math.round(g.elapsedMs / 1000), ...extra,
+    });
+  };
+
+  /** Left before finishing: where players give up (a lesson, or a board after some time on it). */
+  const statQuit = () => {
+    const g = game;
+    if (!g || !g.puzzle || g.isSolved()) return;
+    bankTime();
+    if (mode === 'tutorial') stats.track('tutorial_quit', { lesson: step + 1 });
+    else stats.track('level_quit', { mode: statMode(), ...stats.boardParams(g.puzzle), hints: g.hintsUsed, time: stats.timeBucket(g.elapsedMs) });
   };
 
   let asked = 0; // newest puzzle asked for
@@ -344,6 +376,7 @@ export function showGame(opts) {
     h = g.findHint();
     if (!h || h.isFix) return;
     hintsTaken++;
+    stats.track('hint_used', { kind: 'hint', mode: mode === 'tutorial' ? 'tutorial' : statMode() });
     g.applyHint(h);
     play('hint');
     tourEvent('hint'); // first, so the lesson's next line doesn't cover the hint's own words
@@ -364,6 +397,7 @@ export function showGame(opts) {
     const n = g.clearMistakes();
     if (!n) { setNote('No mistakes!'); return; }
     hintsTaken++;
+    stats.track('hint_used', { kind: 'clear', mode: mode === 'tutorial' ? 'tutorial' : statMode() });
     if (mp.shared() && mp.coop) mp.coop.clearedMistakes();
     sharedHints();
     track(Kind.HINT); // the replay shows it as a hint, with who took it
@@ -393,7 +427,7 @@ export function showGame(opts) {
     const brag = timeMs != null ? ` I did it in ${formatTime(timeMs)}.` : '';
     return `Try ${what} Fenceline puzzle!${brag}\n${SHARE_BASE}${code}\nCode: ${code}`;
   };
-  const sharePuzzle = timeMs => { const t = shareMsg(timeMs); if (t) shareText(t, setNote); };
+  const sharePuzzle = timeMs => { const t = shareMsg(timeMs); if (t) { stats.track('share', { content_type: 'puzzle', solved: timeMs != null }); shareText(t, setNote); } };
 
   /** The ⋯ menu: a sticky note under the button. */
   const menuDialog = () => {
@@ -419,7 +453,7 @@ export function showGame(opts) {
     if ((mode === 'free' || mode === 'code') && game && !game.isSolved()) item('invite', 'Invite friends', inviteFriends);
     if (mode === 'free') item('newp', 'New puzzle', () => {
       const p = game && game.puzzle;
-      if (p) newPuzzle(p.width, p.height, p.difficulty || 'EASY', null, p.shape);
+      if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); newPuzzle(p.width, p.height, p.difficulty || 'EASY', null, p.shape); }
     });
     if (multi) item('leave', 'Leave game', () => leaveGame());
     // A lesson that asked for Hint or Clear mistakes: closing the menu without it glows ⋯ again (never a dead end).
@@ -498,6 +532,7 @@ export function showGame(opts) {
       let got = 0;
       const repeat = !alreadyDone && store.isPaid(code); // same board paid for before: nothing again
       if (!alreadyDone) { board.buzz(40); got = repeat ? 0 : mpPoints(g); store.addPoints(got); if (got > 0) store.markPaid(code); }
+      if (!alreadyDone) statEnd(g, { points: got, repeat });
       mp.mpSolved(g, showMs, got, tlEntry, repeat);
       return;
     }
@@ -508,6 +543,13 @@ export function showGame(opts) {
     const best = !alreadyDone && mode !== 'tutorial' ? store.recordWin(size, p.difficulty || 'EASY', g.elapsedMs, g.hintsUsed, daily, repeat) : false;
     const earned = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
     if (!alreadyDone && mode !== 'tutorial') store.markPaid(code);
+    if (!alreadyDone && mode !== 'tutorial') {
+      statEnd(g, { points: earned, repeat, new_best: best, streak: daily ? store.dailyStreak : undefined });
+      const solved = store.solved('EASY') + store.solved('MEDIUM') + store.solved('HARD');
+      if (solved === 1 && !repeat) stats.track('first_solve', { mode: statMode(), ...stats.boardParams(p), hints: g.hintsUsed, time: stats.timeBucket(g.elapsedMs) });
+      stats.userProp('solved', solved < 1 ? '0' : solved < 5 ? '1_4' : solved < 20 ? '5_19' : solved < 100 ? '20_99' : '100_plus');
+    }
+    if (!alreadyDone && mode === 'tutorial') stats.track('tutorial_complete', { lesson: step + 1, last: step + 1 >= Tutorial.steps.length });
     store.savedGame = null;
     if (!alreadyDone) board.buzz(40);
     setTimeout(() => { if (!disposed) showWin(g, best, earned, tlEntry, repeat); }, showMs);
@@ -546,6 +588,7 @@ export function showGame(opts) {
           dbl.disabled = true;
           if (await ads.watchForDouble()) {
             store.addPoints(earned);
+            stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: earned, source: 'double_video' });
             ptsText.textContent = `${pts(earned * 2)}, doubled!`;
             dbl.remove();
           } else dbl.disabled = false;
@@ -570,6 +613,7 @@ export function showGame(opts) {
         await ads.betweenPuzzles(); // now and then a short video (production app only)
         if (disposed) return;
         const p = g.puzzle;
+        stats.track('play_again', { from: 'win_card', ...stats.boardParams(p) });
         newPuzzle(p.width, p.height, p.difficulty || 'EASY', null, p.shape);
       }, { size: 21, kind: 'primary' })));
     }
@@ -602,6 +646,7 @@ export function showGame(opts) {
   const mp = createPlay(ctx);
 
   setScreen('game', root, () => {
+    statQuit();
     disposed = true;
     ads.banner(false);
     save();

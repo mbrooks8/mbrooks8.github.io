@@ -1,5 +1,6 @@
 // Leaderboards: points are always counted (they show in Stats); with the Android app the scores also go to Google Play Games.
 import { store } from './store.js';
+import * as stats from './stats.js';
 import { winPoints, boardOf, scoresForWin, BOARDS } from './points.js';
 import { gamesOn, gamesSubmit, gamesShow, gamesSignedIn, gamesSignIn, onNative } from './native.js';
 
@@ -36,6 +37,7 @@ export function showLeaderboards(key = '') {
   opening = true; showNote = ''; scoreNote = ''; tell();
   clearTimeout(openTimer);
   openTimer = setTimeout(() => { opening = false; tell(); }, OPEN_WAIT);
+  stats.track('leaderboard_opened', { board: key || 'all' });
   sendTotals(); gamesShow(key);
 }
 const OPEN_WAIT = 8000;
@@ -68,6 +70,8 @@ export function signInToGames() { asking = true; note = ''; tell(); gamesSignIn(
 onNative('games-auth', r => {
   const tapped = asking, auto = offering;
   asking = false; offering = false;
+  stats.userProp('games_signed_in', r && r.signedIn ? 'yes' : 'no');
+  stats.track('games_sign_in', { result: r && r.signedIn ? 'ok' : 'no', how: tapped ? 'tapped' : auto ? 'offered' : 'quiet' });
   if (r && r.signedIn) { note = ''; store.gamesDeclined = false; sendTotals(); } // newly signed in: send what they already have
   else if (auto) store.gamesDeclined = true; // said no to the sign-in offered at start: don't offer it again
   else if (tapped) note = "Play Games didn't sign you in" + (r && r.detail ? ` (${r.detail})` : '') + '.';

@@ -18,6 +18,7 @@ import { diffLabel, factory, defaultName } from './common.js';
 import { timelapseRow } from './timelapse-row.js';
 import { leaveGame } from './app.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
+import * as stats from './stats.js';
 import { joinRequestCard, lostCard, shareRoom, nextBoardCard } from './play-cards.js';
 import { packLines, lastCallDue, ordinal } from './race.js';
 import { createWatch, versusCard } from './race-ui.js';
@@ -37,6 +38,7 @@ export function createPlay(ctx) {
 
   // ---- play together (online) ----------------------------------------------
 
+  const statMode = () => (mpMode === Mode.COOP ? 'coop' : 'versus');
   const shared = () => ctx.mode === 'mp' && mpMode === Mode.COOP && !!room;
   // "X left, Y hosts now" stays readable while people reconnect right after it.
   let hostNote = '', hostNoteAt = -1e9, statusNote = '';
@@ -265,14 +267,17 @@ export function createPlay(ctx) {
         room.setup = setupText(); applyPaper();
         if (!nearby) roomCode = room.roomId;
         lobbyStatus = nearby ? 'Visible to nearby phones.' : 'Send your friends the code.';
+        stats.track('room_hosted', { via: nearby ? 'nearby' : 'online', mode: statMode(), open: !!opts.open });
       } else if (nearby) {
         room = await link.look(myName || '', store.pencil, store.installId);
         if (ctx.disposed || link !== myLink) { myLink.close(); return; }
         lobbyStatus = 'Searching nearby…';
+        stats.track('room_joined', { via: 'nearby' });
       } else {
         room = await link.join(roomCode, myName || '', store.pencil, store.installId);
         if (ctx.disposed || link !== myLink) { myLink.close(); return; }
         lobbyStatus = 'Asking to join…';
+        stats.track('room_joined', { via: 'online', from_list: !!opts.fromList });
       }
     } catch (e) {
       if (ctx.disposed || link !== myLink) return;
@@ -335,6 +340,7 @@ export function createPlay(ctx) {
     roomCode = room.roomId;
     for (let e = 0; e < g.grid.edgeCount; e++) g.owner[e] = room.me; // everything drawn so far is the host's
     room.start(Mode.COOP, p);
+    stats.track('room_hosted', { via: 'online', mode: 'coop', open: !!open, from_solo: true });
     startRound(p, true, '');
     prepareNextPuzzle(); // for Play again
     return room.roomId;
@@ -452,6 +458,7 @@ export function createPlay(ctx) {
       board.pingArmed = false;
     }
     ctx.mode = 'mp';
+    stats.track('room_started', { mode: statMode(), players: stats.playersBucket(r.here.length), host: r.isHost, kept: !!keep });
     if (!keep) start(g); else { board.invalidate(); if (keepNote) laterNote(keepNote); }
     playersText.hidden = false;
     updatePlayers();
@@ -554,6 +561,7 @@ export function createPlay(ctx) {
     if (mpMode === Mode.VERSUS) {
       if (r && r.me >= 0) {
         const d = r.finish(g.elapsedMs, g.hintsUsed);
+        stats.track('room_finished', { mode: 'versus', players: stats.playersBucket(r.here.length), place: d ? d.place : 0 });
         const prev = finished.get(r.me);
         finished.set(r.me, [g.elapsedMs, g.hintsUsed, d ? d.place : (prev ? prev[2] : 0)]);
         progress.set(r.me, 1);
@@ -562,6 +570,7 @@ export function createPlay(ctx) {
       updatePlayers(); checkSoon();
       setTimeout(() => { if (ctx.disposed) return; if (!resultsD) showResults(); else fillResults(); }, showMs);
     } else {
+      if (r) stats.track('room_finished', { mode: 'coop', players: stats.playersBucket(r.here.length) });
       setTimeout(() => { if (!ctx.disposed) showResults(); }, showMs);
     }
   };

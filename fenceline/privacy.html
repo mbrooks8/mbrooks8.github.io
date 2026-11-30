@@ -65,7 +65,7 @@
 
 <h2>Crash reports and usage stats</h2>
 <p>When something goes wrong in the Android app (it crashes, freezes, or a step such as signing in to Play Games or opening a room fails), the app sends a short report to Firebase Crashlytics, a Google service, so we can fix it. A report holds what went wrong and where in the app, the app and Android versions, the phone model, a few words about what you were doing (such as which screen was open and the board's shape and size, or whether you were signed in to Play Games), and a random ID for this install. It never holds your name, your email, the names other players type, or your games. Reports wait on the phone while it is offline. Reports are kept for 90 days.</p>
-<p>The Android app also sends simple usage stats to Google Analytics for Firebase: when the app is opened, how long it is used, which screens are opened, and the app version, phone model, Android version and rough country (worked out from your IP address, which is not kept). These are linked to a random ID for this install (the Firebase app instance ID), never to your advertising ID, your name or your games, and are never used for ads. Stats are kept for 2 months and only seen as totals.</p>
+<p>The Android app also sends simple usage stats to Google Analytics for Firebase: when the app is opened, how long it is used, which screens are opened, how far you get in the game (lessons finished, boards started and finished with their shape, size, level, hints and rough time, play together rooms, the store and ads), and the app version, phone model, Android version and rough country (worked out from your IP address, which is not kept). These are linked to a random ID for this install (the Firebase app instance ID), never to your advertising ID, your name or your games, and are never used for ads. Stats are kept for 2 months and only seen as totals.</p>
 <p>You can turn off both in Settings (Send crash reports and stats). Both are handled under <a href="https://firebase.google.com/support/privacy">Firebase's privacy terms</a>. The web version sends none.</p>
 
 <h2>Sharing</h2>
@@ -74,7 +74,7 @@
 <h2>What Fenceline never does</h2>
 <ul>
   <li>No accounts and no sign-in.</li>
-  <li>No analytics of our own (crash reports and usage stats, above, only say what went wrong and which screens get used).</li>
+  <li>No analytics of our own (crash reports and usage stats, above, only say what went wrong and how the game gets used).</li>
   <li>We never sell your information. Apart from the ads, Google Play purchases, crash reports and usage stats above, nothing is shared with anyone.</li>
 </ul>
 
