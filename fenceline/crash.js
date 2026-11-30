@@ -1,7 +1,7 @@
 // Error reports (Android app only): the page's own errors go to Firebase Crashlytics through the app (Crash.kt),
 // as "non-fatal" reports with a few keys (screen, board, the step that failed) and the last breadcrumbs.
 // In a browser, or an app built without Firebase, it only writes to the console. The player can turn it off in
-// Settings ("Send crash reports"); the app keeps that switch. Nothing personal goes in: no names, no codes the
+// Settings ("Send crash reports and stats", which covers the app's Firebase Analytics too); the app keeps that switch. Nothing personal goes in: no names, no codes the
 // player typed, only where it failed and the error itself (the app also strips emails and link queries).
 import { native, isApp } from './native.js';
 

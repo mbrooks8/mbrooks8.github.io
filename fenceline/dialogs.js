@@ -76,8 +76,8 @@ export function settingsDialog(onDone) {
       ...(store.sound ? [volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')] : []),
       ...(canVibrate() ? [toggle('Vibrate', 'haptics')] : []),
       ...(canKeepAwake() ? [toggle('Keep screen on', 'keepAwake')] : []),
-      // Android app built with Firebase only: errors go to the developer, with nothing personal in them.
-      ...(crashOn() ? [toggle('Send crash reports', 'crash', false, crashEnabled, setCrashEnabled)] : []),
+      // Android app built with Firebase only: errors and usage stats go to the developer, with nothing personal in them.
+      ...(crashOn() ? [toggle('Send crash reports and stats', 'crash', false, crashEnabled, setCrashEnabled)] : []),
       el('hr', { class: 'divider' }),
       toggle('No hints', 'noHints'),
       toggle('Fade finished numbers', 'plainNumbers', true),
