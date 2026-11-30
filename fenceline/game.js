@@ -481,6 +481,7 @@ export function showGame(opts) {
     if (!g) return;
     winShown = true;
     bankTime();
+    breadcrumb(`solved ${mode}${alreadyDone ? ' (already)' : ''}`);
     if (mode !== 'tutorial') { setNote(''); board.clearHighlights(false); } // the last hint's note and ring don't stay on the finished board
     g.elapsedMs = Math.round(g.elapsedMs);
     // The win show (loop glow, shading, confetti, tune); the card waits for it.
