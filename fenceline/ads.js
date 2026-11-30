@@ -1,17 +1,26 @@
-// Ads, only in the Play Store production app (adsOn() in native.js). The web, testers and the website APK never
-// get here: every function below does nothing there. The Android side (android/app/src/ads/.../Ads.kt) loads
-// and plays them; this file decides when. See ADMOB.md.
+// Ads: this file decides when (all numbers in AD_RULES); a provider shows them.
+// - Play Store production app: AdMob through the bridge (android/app/src/ads/.../Ads.kt). See ADMOB.md.
+// - Website (browsers, iPhone, desktop): Google H5 Games Ads + one AdSense banner (ads-web.js), only once
+//   ads-config.js has the publisher id. Never inside the Android app, so ads never double up. See docs/web-ads.md.
+// - Tests and local play: pretend ads (ads-mock.js, localStorage 'fenceline.adsMock').
+// Testers, the website APK and the web without an id get none: every function below does nothing there.
 //
 // - a banner under the game screen (never on the main menu, in lessons or in Play together)
 // - now and then a video between puzzles, when you tap Next puzzle
 // - an optional video for an extra hint, after the free ones
 // - an optional video on a solo win card that doubles that win's points (a few a day)
 // A video that isn't ready never blocks anything: the hint is just given, the next puzzle just starts.
-import { native, adsOn, onNative } from './native.js';
+// "Watch" is only offered once a video is ready, and rewards only come from a video watched to the end.
+import { native, isApp, adsOn as appAds, onNative } from './native.js';
 import { store } from './store.js';
 import * as stats from './stats.js';
 import { el, dialog, text, button } from './ui.js';
 import { tune } from './config.js';
+import { breadcrumb } from './crash.js';
+import { adPause } from './sound.js';
+import { WEB_ADS } from './ads-config.js';
+import { createWebAds } from './ads-web.js';
+import { createMockAds, mockMode } from './ads-mock.js';
 
 /** All the numbers in one place. All but waitMs come from config.js (defaults 3 / 3 / 4 / 5; Remote Config can tune them). */
 export const AD_RULES = Object.freeze({
@@ -22,57 +31,121 @@ export const AD_RULES = Object.freeze({
   get doublesPerDay() { return tune('ads_doubles_per_day'); }, // win-card videos for 2x points, per day
 });
 
-function call(name, ...args) {
-  if (!adsOn() || !native || typeof native[name] !== 'function') return undefined;
-  try { return native[name](...args); } catch (e) { console.error('ads', name, e); return undefined; }
+// ---- the log: every ad event goes to listeners (an analytics layer can subscribe) and the crash breadcrumbs ----
+const listeners = new Set();
+/** Calls fn(name, info) for each ad event (ad_banner, ad_interstitial_shown, ad_offer, ad_reward_earned, ad_no_fill...). */
+export function onAdEvent(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+function event(name, info = {}) {
+  breadcrumb(`ads ${name}${info.name ? ' ' + info.name : ''}`);
+  for (const fn of listeners) { try { fn(name, info); } catch (e) { console.error(e); } }
 }
-const ready = kind => call('adReady', kind) === true;
 
 let playing = false;
 /** True while a video is on screen (the game's timer doesn't run then). */
 export const adPlaying = () => playing;
+const hooks = { event, pause: on => { playing = !!on; adPause(on); }, soundOn: () => store.sound };
 
+// ---- the Play Store app: AdMob through the bridge ----
+function call(name, ...args) {
+  if (!native || typeof native[name] !== 'function') return undefined;
+  try { return native[name](...args); } catch (e) { console.error('ads', name, e); return undefined; }
+}
+const appReady = kind => call('adReady', kind) === true;
 /** Plays a video; resolves with {shown, earned} once it's closed. */
-function play(kind, why = '') {
+function appPlay(kind) {
   return new Promise(resolve => {
     let off = null, timer = 0;
     const finish = r => {
       if (!off) return; off(); off = null; clearTimeout(timer); playing = false;
-      stats.track('ad_result', { ad_type: why || kind, shown: r.shown, earned: r.earned, result: r.earned ? 'completed' : r.shown ? 'closed_early' : 'failed' });
       resolve(r);
     };
     off = onNative('ad-done', r => { if (r.kind === kind) finish({ shown: !!r.shown, earned: !!r.earned }); });
     timer = setTimeout(() => finish({ shown: false, earned: false }), AD_RULES.waitMs);
     playing = true;
-    stats.track('ad_request', { ad_type: why || kind });
     call('adShow', kind);
   });
 }
+const appProvider = {
+  name: 'app',
+  start() {},
+  ready: appReady,
+  interstitial: () => appReady('video') ? appPlay('video') : Promise.resolve({ shown: false }),
+  offer: () => Promise.resolve(appReady('reward') ? { again: true, show: () => appPlay('reward') } : null),
+  banner: on => call('adBanner', !!on),
+  sound() {},
+  privacyNeeded: () => call('adPrivacyRequired') === true,
+  privacyOptions: () => call('adPrivacyOptions'),
+};
+
+// ---- which one ----
+let chosen; // undefined = not picked yet, null = no ads here
+function provider() {
+  if (chosen !== undefined) return chosen;
+  if (isApp) chosen = appAds() ? appProvider : null; // the app never loads web ads
+  else if (mockMode()) chosen = createMockAds(mockMode(), hooks);
+  else if (/^ca-pub-\d{10,20}$/.test(WEB_ADS.client)) chosen = createWebAds(WEB_ADS, hooks);
+  else chosen = null;
+  return chosen;
+}
+/** The app asks again each time (Remove ads can switch it off); the web picks once. */
+const live = () => { if (isApp) chosen = undefined; return provider(); };
+/** Does this player see ads at all? */
+export const adsOn = () => !!live();
+/** Website: loads Google's script once the game is up (app.js calls this a moment after start). */
+export function startAds() { live()?.start(); }
+/** Settings changed the sound: web videos follow it. */
+export function adSound(on) { live()?.sound(on); }
 
 /** The banner under the game screen. */
-export function banner(show) { if (adsOn()) call('adBanner', !!show); }
+export function banner(show) { live()?.banner(!!show); }
 
 /** A puzzle was finished (not a lesson, not Play together). */
 export function noteWin() { if (adsOn()) store.adWins = store.adWins + 1; }
 
+/** Usage stats (stats.js): what was asked for and how it ended, the same names on the web and in the app. */
+async function tracked(why, run) {
+  stats.track('ad_request', { ad_type: why });
+  const r = await run();
+  stats.track('ad_result', { ad_type: why, shown: !!r.shown, earned: !!r.earned, result: r.earned ? 'completed' : r.shown ? 'closed_early' : 'failed' });
+  return r;
+}
+const markVideo = () => { store.adWins = 0; store.adLast = Date.now(); };
+
 /** Before the next puzzle: maybe a video. Resolves when it's time to go on. */
 export async function betweenPuzzles() {
-  if (!adsOn()) return;
+  const p = live();
+  if (!p) return;
   const gapOk = Date.now() - store.adLast >= AD_RULES.videoGapMin * 60000;
-  if (store.adWins < AD_RULES.videoEvery || !gapOk || !ready('video')) return;
-  const r = await play('video', 'between_puzzles');
-  if (r.shown) { store.adWins = 0; store.adLast = Date.now(); }
+  if (store.adWins < AD_RULES.videoEvery || !gapOk || !p.ready('video')) return;
+  playing = true;
+  try {
+    const r = await tracked('between_puzzles', () => p.interstitial());
+    if (r.shown) markVideo();
+  } finally { playing = false; }
 }
 
 /** Is this hint free? used = hints taken on this puzzle, earned = videos watched for it. */
 export const hintFree = (used, earned) => !adsOn() || used < AD_RULES.freeHints + earned;
 
+async function watch(offer, name) {
+  playing = true;
+  try {
+    const r = await tracked(name, () => offer.show());
+    if (r.shown) markVideo(); // counts as the between-puzzles video, so Next puzzle doesn't play another right after
+    event(r.earned ? 'ad_reward_earned' : 'ad_reward_dismissed', { name });
+    return r;
+  } finally { playing = false; }
+}
+
 /**
  * After the free hints: asks whether to watch a video for one more.
  * Resolves 'earned' (watched it), 'none' (no video ready, so the hint is free) or 'no' (said no or closed it early).
  */
-export function offerHintVideo() {
-  if (!adsOn() || !ready('reward')) return Promise.resolve('none');
+export async function offerHintVideo() {
+  const p = live();
+  const offer = p ? await p.offer('extra-hint') : null;
+  if (!offer) return 'none';
+  event('ad_offer', { name: 'extra-hint' });
   return new Promise(resolve => {
     let d, answered = false;
     const answer = v => { if (answered) return; answered = true; d.close(); resolve(v); };
@@ -82,7 +155,7 @@ export function offerHintVideo() {
         button('Not now', () => answer('no'), { size: 17 }),
         button('Watch', async () => {
           answered = true; d.close();
-          const r = await play('reward', 'hint');
+          const r = await watch(offer, 'hint');
           resolve(r.earned ? 'earned' : r.shown ? 'no' : 'none');
         }, { size: 17, kind: 'primary' })),
     ), { closeX: false, onClose: () => { if (!answered) { answered = true; resolve('no'); } } });
@@ -90,22 +163,27 @@ export function offerHintVideo() {
 }
 
 const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
-
-/** Can this win card offer a video for 2x points? Only with points to double, a video ready and doubles left today. */
-export function canDouble(earned) {
-  if (!adsOn() || !(earned > 0) || !ready('reward')) return false;
+const doublesLeft = () => {
   const cap = AD_RULES.doublesPerDay;
   return cap > 0 && (store.adDoubleDay !== today() || store.adDoubles < cap);
-}
+};
 
 /**
- * Plays the 2x points video. Resolves true when it was watched to the end (the caller adds the points).
- * A watched video also counts as the between-puzzles one, so Next puzzle doesn't play another right after.
+ * Can this win card offer a video for 2x points? Only with points to double and doubles left today, once a video
+ * is ready. Resolves the offer to pass to watchForDouble, or null (then no button).
  */
-export async function watchForDouble() {
-  if (!adsOn()) return false;
-  const r = await play('reward', 'double_points');
-  if (r.shown) { store.adWins = 0; store.adLast = Date.now(); }
+export async function doubleOffer(earned) {
+  const p = live();
+  if (!p || !(earned > 0) || !doublesLeft()) return null;
+  const offer = await p.offer('double-points');
+  if (offer) event('ad_offer', { name: 'double-points' });
+  return offer;
+}
+
+/** Plays the 2x points video. Resolves true when it was watched to the end (the caller adds the points). */
+export async function watchForDouble(offer) {
+  if (!offer) return false;
+  const r = await watch(offer, 'double_points');
   if (!r.earned) return false;
   const d = today();
   store.adDoubles = store.adDoubleDay === d ? store.adDoubles + 1 : 1;
@@ -114,5 +192,5 @@ export async function watchForDouble() {
 }
 
 /** EU/UK: a way to change the ad consent later (Settings shows it only when Google says it's needed). */
-export const privacyChoicesNeeded = () => call('adPrivacyRequired') === true;
-export function privacyChoices() { call('adPrivacyOptions'); }
+export const privacyChoicesNeeded = () => live()?.privacyNeeded() === true;
+export function privacyChoices() { live()?.privacyOptions(); }

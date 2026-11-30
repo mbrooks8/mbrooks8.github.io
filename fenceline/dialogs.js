@@ -1,7 +1,7 @@
 // Cards opened from the main menu and the game: settings, enter a code,
 // play together and join a game. Stats, history and the store are the Me card (shop.js). Learn (with the rules) is learn.js.
 // They are taped paper cards with no titles: you tapped the button, so you know where you are.
-import { privacyChoicesNeeded, privacyChoices } from './ads.js';
+import { privacyChoicesNeeded, privacyChoices, adSound } from './ads.js';
 import { isApp, canKeepAwake, canVibrate, canReadClipboard, readClipboard } from './native.js';
 import { crashOn, crashEnabled, setCrashEnabled } from './crash.js';
 import { Shape, Boards, PuzzleCode } from './core.js';
@@ -65,7 +65,7 @@ export function settingsDialog(onDone) {
     const on = get() !== flip;
     const t = el('button', { type: 'button', class: 'tick' + (on ? '' : ' off'), role: 'switch', 'aria-checked': on ? 'true' : 'false' });
     t.append(tickBox(on), el('span', { text: label }));
-    t.addEventListener('click', () => { stats.track('setting_changed', { setting: key, on: get() === flip }); put(!get()); if (key === 'sound') { applyVolumes(); unlockSound(); } build(); });
+    t.addEventListener('click', () => { stats.track('setting_changed', { setting: key, on: get() === flip }); put(!get()); if (key === 'sound') { applyVolumes(); unlockSound(); adSound(store.sound); } build(); });
     return t;
   };
   const build = () => {
@@ -85,7 +85,7 @@ export function settingsDialog(onDone) {
       el('hr', { class: 'divider' }),
       el('div', { class: 'picks around gap16' }, ...[['system', 'Auto'], ['day', 'Day'], ['night', 'Night']].map(([k, label]) =>
         pick(label, store.theme === k, () => { stats.track('setting_changed', { setting: 'theme', value: k }); store.theme = k; applyTheme(); onThemeChange.forEach(f => f()); build(); }))),
-      // EU/UK players can change their ad consent (production app only; Google says when it's needed).
+      // EU/UK players can change their ad consent (wherever there are ads; Google says when it's needed).
       ...(privacyChoicesNeeded() ? [el('div', { class: 'gap12 center' }, button('Privacy choices', () => { d.close(); privacyChoices(); }, { size: 17, kind: 'link' }))] : []),
       // Play Store app only, once Play sells it: opens the store's Buy tab.
       ...(canRemoveAds() ? [el('div', { class: 'gap12 center' }, button('Remove ads', () => meDialog(build, 'buy'), { size: 17, kind: 'link' }))] : []),

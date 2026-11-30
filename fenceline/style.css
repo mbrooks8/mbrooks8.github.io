@@ -386,3 +386,14 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .outlinechip { height: 44px; }
 .home .shapes.outlines { margin-top: 6px; }
 .home .outlinechip { height: 42px; }
+
+/* ---- website ads (ads-web.js): a strip under the game screen; the game and its cards sit above it, never over it ---- */
+body { --adbar: 0px; }
+body.hasadbar { --adbar: 60px; }
+body.hasadbar #app { height: calc(100% - var(--adbar) - var(--sab)); }
+body.hasadbar .overlay { bottom: calc(var(--adbar) + var(--sab)); }
+body.hasadbar .game { padding-bottom: 6px; }
+#adbar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--adbar); padding-bottom: var(--sab); z-index: 5;
+  background: var(--paper); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--inkSoft); font-size: 13px; }
+#adbar ins { max-width: 728px; margin: 0 auto; }
+.mockad { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: #222; color: #eee; font-size: 22px; }

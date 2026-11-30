@@ -360,7 +360,7 @@ export function showGame(opts) {
     let n = game.clearsUsed; for (const h of game.hinted) if (h) n++;
     game.hintsUsed = n;
   };
-  /** Production app only: after the free hints, a short video for each extra one (never blocks if none loads). */
+  /** With ads only: after the free hints, a short video for each extra one (never blocks if none loads). */
   const mayHint = async () => {
     if (mode === 'tutorial' || ads.hintFree(hintsTaken, hintVideos)) return true;
     const r = await ads.offerHintVideo();
@@ -577,6 +577,14 @@ export function showGame(opts) {
     return id;
   };
 
+  /** Make room: the board shrinks to sit above the win card (again when the card grows). */
+  const makeRoom = () => requestAnimationFrame(() => {
+    const card = document.querySelector('.overlay.place-bottom .card');
+    if (!card || disposed || !winCard) return;
+    root.style.setProperty('--wonPad', Math.round(card.getBoundingClientRect().height) - bar.getBoundingClientRect().height + 8 + 'px');
+    root.classList.add('won');
+  });
+
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
   const showWin = (g, newBest, earned = 0, tlEntry = null, repeat = false) => {
     let d;
@@ -591,18 +599,24 @@ export function showGame(opts) {
     if (earned > 0) {
       const ptsText = text(pts(earned), { size: 16, color: 'inkSoft', cls: 'center' });
       kids.push(ptsText);
-      // Production app, solo: a short video doubles this win's points (a few a day).
-      if (mode !== 'tutorial' && ads.canDouble(earned)) {
-        const dbl = button('Watch a video for 2× points', async () => {
-          dbl.disabled = true;
-          if (await ads.watchForDouble()) {
-            store.addPoints(earned);
-            stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: earned, source: 'double_video' });
-            ptsText.textContent = `${pts(earned * 2)}, doubled!`;
-            dbl.remove();
-          } else dbl.disabled = false;
-        }, { size: 17 });
-        kids.push(el('div', { class: 'gap8' }, dbl));
+      // With ads (production app, website), solo: a short video doubles this win's points (a few a day).
+      // The button appears only once a video is ready, under the points.
+      if (mode !== 'tutorial') {
+        ads.doubleOffer(earned).then(offer => {
+          if (!offer || disposed || winCard !== d || !ptsText.isConnected) return;
+          const dbl = button('Watch a video for 2× points', async () => {
+            dbl.disabled = true;
+            if (await ads.watchForDouble(offer)) {
+              store.addPoints(earned);
+              stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: earned, source: 'double_video' });
+              ptsText.textContent = `${pts(earned * 2)}, doubled!`;
+              dbl.remove();
+            } else if (offer.again) dbl.disabled = false;
+            else dbl.remove(); // a web video can be shown once
+          }, { size: 17 });
+          ptsText.after(el('div', { class: 'gap8' }, dbl));
+          makeRoom();
+        });
       }
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
@@ -619,7 +633,7 @@ export function showGame(opts) {
     } else if (mode === 'free') {
       kids.push(el('div', { class: 'gap12' }, button('Next puzzle', async () => {
         d.close();
-        await ads.betweenPuzzles(); // now and then a short video (production app only)
+        await ads.betweenPuzzles(); // now and then a short video (when this player has ads)
         if (disposed) return;
         const p = g.puzzle;
         stats.track('play_again', { from: 'win_card', ...stats.boardParams(p) });
@@ -634,13 +648,7 @@ export function showGame(opts) {
     const unshrink = () => { root.classList.remove('won'); root.style.removeProperty('--wonPad'); };
     d = dialog(el('div', { class: 'col wincard', style: 'gap:6px' }, ...kids), { place: 'bottom', closeX: false, onClose: unshrink });
     winCard = d;
-    // Make room: the board shrinks to sit above the card.
-    requestAnimationFrame(() => {
-      const card = document.querySelector('.overlay.place-bottom .card');
-      if (!card || disposed) return;
-      root.style.setProperty('--wonPad', Math.round(card.getBoundingClientRect().height) - bar.getBoundingClientRect().height + 8 + 'px');
-      root.classList.add('won');
-    });
+    makeRoom();
   };
 
   // Play together (lobby, rounds, co-op sync, joining, host moves) lives in play.js.

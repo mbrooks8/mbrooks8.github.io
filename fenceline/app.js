@@ -18,6 +18,7 @@ import { meDialog } from './shop.js';
 import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
 import './cloud.js';
+import { startAds } from './ads.js';
 
 const app = document.getElementById('app');
 
@@ -171,6 +172,8 @@ function boot() {
     if (params.has('p') || params.has('join')) { offerApp(startUrl); tryApp(startUrl); }
   }
   showMenu();
+  // Website with ads on: Google's ad script loads a few seconds after the menu is up, never before it.
+  setTimeout(startAds, 3000);
   if (!(hasLink && openLinkUrl(startUrl)) && !store.seenIntro) {
     store.seenIntro = true;
     openGame({ mode: 'tutorial', step: 0 });

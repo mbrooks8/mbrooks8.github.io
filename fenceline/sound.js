@@ -192,3 +192,10 @@ if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
 }
+
+/** Quiet while a web ad plays (Google asks games to pause their sound), back afterwards. */
+export function adPause(on) {
+  if (!ctx) return;
+  if (on) ctx.suspend().catch(() => {});
+  else if (store.sound && document.visibilityState !== 'hidden') ctx.resume().catch(() => {});
+}
