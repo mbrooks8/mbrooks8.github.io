@@ -18,7 +18,6 @@ import { shapeChip, outlineRow } from './shapes.js';
 import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
-import { canRemind, enableReminders, disableReminders, notificationsBlocked, openNotificationSettings, REMIND_HOURS, hourLabel, syncReminders } from './reminders.js';
 import * as stats from './stats.js';
 
 const FIRST = 5; // sizes shown before "more"
@@ -70,20 +69,6 @@ export function settingsDialog(onDone) {
     t.addEventListener('click', () => { stats.track('setting_changed', { setting: key, on: get() === flip }); put(!get()); if (key === 'sound') { applyVolumes(); unlockSound(); adSound(store.sound); } build(); });
     return t;
   };
-  // Android app: daily reminders. Turning them on asks the phone for notifications; then pick the hour they come.
-  let denied = false; // the phone just said no to notifications
-  const remindRows = () => {
-    if (!canRemind()) return [];
-    const rows = [toggle('Daily reminders', 'reminders', false, () => store.reminders,
-      v => { denied = false; if (v) enableReminders().then(ok => { denied = !ok; build(); }); else disableReminders(); })];
-    if (denied || (store.reminders && notificationsBlocked())) {
-      rows.push(el('div', { class: 'gap8 center' }, button('Notifications are off. Turn them on', openNotificationSettings, { size: 16, kind: 'link' })));
-    } else if (store.reminders) {
-      rows.push(el('div', { class: 'picks around gap8' }, ...REMIND_HOURS.map(h =>
-        pick(hourLabel(h), store.remindHour === h, () => { store.remindHour = h; syncReminders(); build(); }, { size: 16 }))));
-    }
-    return rows;
-  };
   const build = () => {
     col.replaceChildren(
       toggle('Show mistakes', 'showErrors'),
@@ -93,7 +78,6 @@ export function settingsDialog(onDone) {
       ...(store.sound ? [volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')] : []),
       ...(canVibrate() ? [toggle('Vibrate', 'haptics')] : []),
       ...(canKeepAwake() ? [toggle('Keep screen on', 'keepAwake')] : []),
-      ...remindRows(),
       // Android app built with Firebase only: errors and usage stats go to the developer, with nothing personal in them.
       ...(crashOn() ? [toggle('Send crash reports and stats', 'crash', false, crashEnabled, setCrashEnabled)] : []),
       // The web build with a Firebase web config (firebase-web.js): the same switch for its stats, page speed and errors.

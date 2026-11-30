@@ -86,10 +86,6 @@ export const store = {
   /** Play's sign-in has been opened by itself at start once already (on this phone): never again, yes or no. */
   get gamesOffered() { return bool('gamesOffered', false); }, set gamesOffered(v) { set('gamesOffered', v); },
   get seenIntro() { return bool('seenIntro', false); }, set seenIntro(v) { set('seenIntro', v); },
-  /** Reminders (reminders.js, Android app): off until the player turns them on; the hour they come; asked once on a win card. */
-  get reminders() { return bool('reminders', false); }, set reminders(v) { set('reminders', v); },
-  get remindHour() { const h = int('remindHour', 18); return h >= 8 && h <= 21 ? h : 18; }, set remindHour(v) { set('remindHour', v); },
-  get remindAsked() { return bool('remindAsked', false); }, set remindAsked(v) { set('remindAsked', v); },
 
   /** Ads (production app only, ads.js): puzzles finished since the last video, and when that video played (ms). */
   get adWins() { return int('adWins', 0); }, set adWins(v) { set('adWins', v); },
