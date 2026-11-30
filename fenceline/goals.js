@@ -85,7 +85,7 @@ export const ACHIEVEMENTS = [
   A('hard_race', 'Hard race', 2, 'Win a versus game on Hard', 1, 40, 'hardRaceWins'),
   A('full_table', 'Full table', 2, 'Finish a co-op game with 4 or more players', 1, 40, 'fullTable'),
   A('big_coop', 'Big board, many hands', 2, 'Finish one of the big co-op sizes', 1, 60, 'bigCoop'),
-  A('five_friends', 'Five friends', 2, 'Play with 5 different friends', 5, 60, '#friends'),
+  A('five_friends', 'Five friends', 2, 'Play with 5 different friends', 5, 60, st => Math.max((st.s.friends || []).length, metCount(store.friendsRaw))), // names from before the friends list, or friend keys
   A('social_butterfly', 'Social butterfly', 3, 'Play with 100 different people', 100, 300, () => metCount(store.friendsRaw)), // Michael, 2026-11-30; friends.js Played with
   A('pull_up_chair', 'Pull up a chair', 1, 'Invite friends to a board you started alone', 1, 15, 'invites'),
   A('pings_100', 'Chatty', 2, 'Send 100 pings', 100, 40, 'pings'),
