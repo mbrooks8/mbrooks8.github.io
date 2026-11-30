@@ -103,7 +103,10 @@ export class BoardView {
     this.invalidate();
   }
 
-  destroy() { this.ro.disconnect(); clearTimeout(this.restTimer); clearTimeout(this.overviewTimer); this.game = null; this.snap = this.snapCanvas = null; this.layer = this.overview = null; }
+  destroy() {
+    if (this.top) this.top.remove();
+    if (this.onShown) document.removeEventListener('visibilitychange', this.onShown);
+    this.top = this.onShown = null; this.ro.disconnect(); clearTimeout(this.restTimer); clearTimeout(this.overviewTimer); this.game = null; this.snap = this.snapCanvas = null; this.layer = this.overview = null; }
 
   resize() {
     const r = this.canvas.getBoundingClientRect();
@@ -200,6 +203,9 @@ export class BoardView {
     const t0 = performance.now();
     this.frameWasFull = false;
     this.draw();
+    // How long frames take (smoothed): a board slow to draw moves its pencils a little less often (afterFrame).
+    const ms = performance.now() - t0;
+    this.frameMs = this.frameMs ? this.frameMs * 0.8 + ms * 0.2 : ms;
     // Only frames that drew the whole board count: a tap's patch is quick even on a board that is slow to move.
     if (this.frameWasFull) this.lastFullMs = performance.now() - t0;
     this.drawnAt = { offX: this.offX, offY: this.offY, scale: this.scale };
@@ -262,6 +268,7 @@ export class BoardView {
   drawSnap() {
     const ctx = this.ctx, d = this.dpr, at = this.snapAt, k = this.scale / at.scale;
     this.shownLayer = false;
+    this.clearTop(); // moving pencils stop while the picture slides
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const W = this.canvas.width, H = this.canvas.height;
     ctx.clearRect(0, 0, W, H);

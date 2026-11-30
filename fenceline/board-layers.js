@@ -2,13 +2,15 @@
 // in squares (tiles) of the board. It reaches MARGIN past each side of the screen: a drag only shows other tiles,
 // and the ones coming into reach are painted a couple a frame, nearest first, so the edges are already drawn.
 // A tap repaints only a small patch around the gap that changed (its dots and the numbers beside it). Pieces drawn
-// in a moving pencil (sparkles, rainbow...) and pings are left out and drawn over it each frame. A piece in a
-// draw-in pencil (vine, hearts...) counts as moving while it draws in, then joins the picture.
+// in a moving pencil (rainbow, ember...) and pings are left out and drawn over it each frame. Where only a pencil's
+// bits move (comet, sparkles, lanterns...), its line stays in the picture and only the bits are drawn each frame.
+// Moving pieces are drawn on a see-through canvas over the board's, so a frame where only they move doesn't touch the
+// board's canvas at all. A piece in a draw-in pencil (vine, hearts...) counts as moving while it draws in, then joins the picture.
 // Used by draw() unless a hint, glow or the win show is on (those sit under the pieces, so they draw it all).
 // tests/board-layers.test.mjs compares it with a full draw pixel by pixel (tiles are shifted by whole pixels, so
 // only the odd pixel where a stroke crosses a tile's or the screen's edge is smoothed a hair differently).
 import { Edge } from './core.js';
-import { isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
+import { isAnimated, drawsIn, movesOnTop, DRAW_IN_MS } from './linefx.js';
 
 /** More changed gaps than this at once (an undo of many, a co-op sync): draw the picture again instead. */
 const MAX_PATCHES = 24;
@@ -30,13 +32,22 @@ export class BoardLayers {
       document.fonts ? document.fonts.status : ''].join('|');
   }
 
-  /** Is the fence in gap [e] drawn in a moving pencil (kept out of the picture)? */
+  /**
+   * Is the fence in gap [e] drawn in a moving pencil? 0 no, 1 only its bits move (its line stays in the picture),
+   * 2 it all moves (kept out of the picture).
+   */
   movingAt(st, e, faint) {
     const gm = st.gm;
-    if (st.fxClock == null || gm.marks[e] !== Edge.LINE || gm.hinted[e] || faint) return false;
+    if (st.fxClock == null || gm.marks[e] !== Edge.LINE || gm.hinted[e] || faint) return 0;
+    const fx = this.fxAt(gm, e);
+    if (movesOnTop(fx)) return 1;
+    return isAnimated(fx) || (drawsIn(fx) && this.pieceAge(e) < DRAW_IN_MS) ? 2 : 0;
+  }
+
+  /** The pencil look of the fence in gap [e] (whose pencil it is, in co-op). */
+  fxAt(gm, e) {
     const who = this.ownerColors && gm.owner ? gm.owner[e] : -1;
-    const fx = (who >= 0 ? this.ownerFx && this.ownerFx[who] : this.pencilFx) || '';
-    return isAnimated(fx) || (drawsIn(fx) && this.pieceAge(e) < DRAW_IN_MS);
+    return (who >= 0 ? this.ownerFx && this.ownerFx[who] : this.pencilFx) || '';
   }
 
   /** How gap [e] looks, as one number: its mark, hinted, a guess, a moving pencil, whose pencil. */
@@ -45,7 +56,8 @@ export class BoardLayers {
     if (m === Edge.UNKNOWN) return 0;
     const faint = this.faintAt(st, e);
     const who = gm.owner ? gm.owner[e] : -1;
-    return m | (gm.hinted[e] ? 4 : 0) | (faint ? 8 : 0) | (this.movingAt(st, e, faint) ? 16 : 0) | ((who + 1) << 5);
+    const mv = this.movingAt(st, e, faint);
+    return m | (gm.hinted[e] ? 4 : 0) | (faint ? 8 : 0) | (mv === 2 ? 16 : 0) | (mv === 1 ? 32 : 0) | ((who + 1) << 6);
   }
 
   /** Draws the frame from the saved picture (bringing it up to date first). Returns true if a pencil moves. */
@@ -55,13 +67,15 @@ export class BoardLayers {
     const L = this.layer || (this.layer = { tiles: new Map(), pool: [], key: '', game: null, look: null, offX: 0, offY: 0, shown: null });
     const look = new Int32Array(g.edgeCount);
     for (let e = 0; e < g.edgeCount; e++) look[e] = this.lookAt(st, e);
-    // Moving pencils, and the dots at their ends (dots sit on top of fences), stay out of the picture.
-    const skipE = new Uint8Array(g.edgeCount), skipV = new Uint8Array(g.vertexCount);
+    // Moving pencils (or only their moving bits), and the dots at their ends (dots sit on top of fences), stay out of the picture.
+    const skipE = new Uint8Array(g.edgeCount), lineOnly = new Uint8Array(g.edgeCount), skipV = new Uint8Array(g.vertexCount);
     let moving = false;
-    for (let e = 0; e < g.edgeCount; e++) if (look[e] & 16) {
-      skipE[e] = 1; moving = true;
+    for (let e = 0; e < g.edgeCount; e++) if (look[e] & 48) {
+      if (look[e] & 16) skipE[e] = 1; else lineOnly[e] = 1;
+      moving = true;
       skipV[g.edgeVertices[2 * e]] = 1; skipV[g.edgeVertices[2 * e + 1]] = 1;
     }
+    const pst = { ...st, lineOnly };
     const key = this.layerKey(st);
     let full = L.key !== key || L.game !== gm || !L.look || L.look.length !== look.length;
     // How far the board moved since the picture was started, in whole device pixels (panBy keeps it whole).
@@ -94,14 +108,14 @@ export class BoardLayers {
         const [tx0, ty0, tx1, ty1] = range(...r0);
         for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
           const k = tx + ',' + ty, t = L.tiles.get(k);
-          if (t) { this.paintTile(t, st, skipE, skipV, r0); fresh.add(k); }
+          if (t) { this.paintTile(t, pst, skipE, skipV, r0); fresh.add(k); }
         }
       }
       // Every tile on screen now; the ones just past it a few per frame, nearest first, so a drag never waits for them.
       const [vx0, vy0, vx1, vy1] = range(sx0, sy0, sx1, sy1);
       for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
         const k = tx + ',' + ty;
-        if (!L.tiles.has(k)) { this.paintTile(this.newTile(L, k, tx, ty), st, skipE, skipV); fresh.add(k); if (!full) added++; }
+        if (!L.tiles.has(k)) { this.paintTile(this.newTile(L, k, tx, ty), pst, skipE, skipV); fresh.add(k); if (!full) added++; }
       }
       const [mx0, my0, mx1, my1] = range(sx0 - M, sy0 - M, sx1 + M, sy1 + M);
       const todo = [];
@@ -113,7 +127,7 @@ export class BoardLayers {
       todo.sort((p, q) => p[0] - q[0]);
       for (let i = 0; i < todo.length && i < TILES_AHEAD; i++) {
         const [, tx, ty] = todo[i], k = tx + ',' + ty;
-        this.paintTile(this.newTile(L, k, tx, ty), st, skipE, skipV); fresh.add(k);
+        this.paintTile(this.newTile(L, k, tx, ty), pst, skipE, skipV); fresh.add(k);
       }
       pending = todo.length > TILES_AHEAD;
       // Tiles well out of reach go back to the pool.
@@ -127,9 +141,15 @@ export class BoardLayers {
     this.layerPending = pending;
     if (pending) this.invalidate();
 
+    // Moving pencils go on a see-through canvas over the board (topCanvas), so a frame where only they move leaves the
+    // board's own canvas alone: just that layer is wiped and its pieces drawn again. Pings and friends' marks sit on top
+    // of everything, so while one shows, the moving pieces are drawn on the board itself (wiped by copying it all again).
+    const over = this.pings.length > 0 || !!(this.friends && this.friends.size);
+    const top = moving && !over ? this.topCanvas() : null;
+    if (!top) this.clearTop();
     // The screen: each held tile where it falls. Nothing moved and nothing drawn over it? Then only the fresh tiles.
-    const over = moving || this.pings.length > 0 || !!(this.friends && this.friends.size);
-    const same = !full && L.shown && L.shown[0] === ox && L.shown[1] === oy && this.shownLayer && !over;
+    const onBoard = moving && !top;
+    const same = !full && L.shown && L.shown[0] === ox && L.shown[1] === oy && this.shownLayer && !onBoard && !over;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false; // straight copies, pixel for pixel
     if (!same) ctx.clearRect(0, 0, W, H);
@@ -144,18 +164,56 @@ export class BoardLayers {
     }
     ctx.imageSmoothingEnabled = true;
     L.shown = [ox, oy];
-    this.shownLayer = !over;
+    this.shownLayer = !onBoard && !over;
     ctx.setTransform(d, 0, 0, d, 0, 0);
     if (!moving) return false;
+    // The moving pieces on screen (only their moving bits where the line stays in the picture), then the dots at their ends.
+    const c = top ? top.getContext('2d') : ctx;
+    if (top) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.setTransform(d, 0, 0, d, 0, 0); this.topUsed = true; }
     const view = this.inBox(g);
     const ends = new Uint8Array(g.vertexCount);
     for (let e = 0; e < g.edgeCount; e++) {
-      if (!skipE[e] || !view.edgeSeen(e)) continue;
-      this.drawMark(ctx, g, gm, st.pal, e, gm.marks[e], st.unit, st.lineW, st.fxClock, false);
+      if (!(skipE[e] || lineOnly[e]) || !view.edgeSeen(e)) continue;
+      this.drawMark(c, g, gm, st.pal, e, gm.marks[e], st.unit, st.lineW, st.fxClock, false, lineOnly[e] ? 'over' : null);
       ends[g.edgeVertices[2 * e]] = 1; ends[g.edgeVertices[2 * e + 1]] = 1;
     }
-    for (let v = 0; v < g.vertexCount; v++) if (ends[v]) this.drawDot(ctx, st, v);
+    for (let v = 0; v < g.vertexCount; v++) if (ends[v]) this.drawDot(c, st, v);
     return true;
+  }
+
+  /**
+   * The see-through canvas for moving pencils, just over the board's canvas (made the first time; none for a board
+   * that isn't on the page). Kept the board's size and place each frame.
+   */
+  topCanvas() {
+    const cv = this.canvas;
+    if (!cv.parentNode || !cv.isConnected || !cv.offsetParent) return null;
+    let t = this.top;
+    if (!t) {
+      t = this.top = document.createElement('canvas');
+      t.className = 'boardtop';
+      t.setAttribute('aria-hidden', 'true');
+      t.style.cssText = 'position:absolute;pointer-events:none;margin:0;padding:0;border:0;';
+      this.topPlace = '';
+    }
+    if (t.parentNode !== cv.parentNode || t.previousSibling !== cv) cv.after(t);
+    const place = `${cv.offsetLeft + cv.clientLeft}|${cv.offsetTop + cv.clientTop}|${cv.clientWidth}|${cv.clientHeight}`;
+    if (place !== this.topPlace) {
+      const [x, y, w, h] = place.split('|');
+      Object.assign(t.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+      this.topPlace = place;
+    }
+    if (t.width !== cv.width || t.height !== cv.height) { t.width = cv.width; t.height = cv.height; }
+    t.style.display = '';
+    return t;
+  }
+
+  /** Wipes the moving pencils' canvas (the board draws them itself this frame, or none move). */
+  clearTop() {
+    if (!this.top || !this.topUsed) return;
+    const c = this.top.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.top.width, this.top.height);
+    this.topUsed = false;
   }
 
   newTile(L, k, tx, ty) {

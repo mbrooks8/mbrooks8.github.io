@@ -81,8 +81,9 @@ export class BoardDraw {
   /**
    * One fence piece or X mark; [faint]: a guess, pressed lightly (paler and thinner, plain pencil).
    * Returns true when it is a moving pencil (linefx) that needs more frames.
+   * [part]: 'line' or 'over' for a pencil whose bits move on top of a still line (linefx movesOnTop).
    */
-  drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, faint = false) {
+  drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, faint = false, part = null) {
     const light = c => (faint ? blend(c, pal.paper, 0.55) : c);
     if (faint) lineW *= 0.75;
     let moving = false;
@@ -104,7 +105,7 @@ export class BoardDraw {
       const fx = gm.hinted[e] || faint ? '' : ((who >= 0 ? this.ownerFx && this.ownerFx[who] : this.pencilFx) || ''); // a hinted piece stays amber
       if (fx) {
         const age = this.pieceAge(e);
-        drawFx(ctx, fx, ax, ay, bx, by, col, lineW, e * 7919 + 3, fxClock, (who >= 0 && this.ownerAccents && this.ownerAccents[who]) || this.pencilAccent || '#FFFFFF', this.night, age);
+        drawFx(ctx, fx, ax, ay, bx, by, col, lineW, e * 7919 + 3, fxClock, (who >= 0 && this.ownerAccents && this.ownerAccents[who]) || this.pencilAccent || '#FFFFFF', this.night, age, part);
         const settling = drawsIn(fx) && age < DRAW_IN_MS && fxClock != null;
         if (settling) this.settling = true;
         moving = (isAnimated(fx) || settling) && fxClock != null;
@@ -150,7 +151,7 @@ export class BoardDraw {
     const ctx = this.ctx, gm = this.game, pal = this.palette;
     const d = this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!gm || !pal) { ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.shownLayer = false; return; }
+    if (!gm || !pal) { ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.shownLayer = false; this.clearTop(); return; }
     this.notePieces(gm);
     this.settling = false; // a piece in a draw-in pencil still drawing in (set by drawMark): smooth frames until it settles
     const g = gm.grid;
@@ -181,6 +182,7 @@ export class BoardDraw {
       return;
     }
     this.frameWasFull = true; this.shownLayer = false; this.lastLayered = false;
+    this.clearTop(); // moving pencils are drawn here with the rest
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(d, 0, 0, d, 0, 0);
     // Zoomed in on a big board, most of it is off screen: skip what can't be seen.
@@ -350,11 +352,21 @@ export class BoardDraw {
     return false;
   }
 
-  /** Asks for the next frame: at once while something animates, about 18 a second for moving pencils. */
+  /** Asks for the next frame: at once while something animates, about 18 a second for moving pencils (fewer on a slow board). */
   afterFrame(animate, fxMoving) {
     if (this.manual) return; // a video draws each frame itself
     if (animate || this.settling) this.invalidate();
-    else if (fxMoving && !document.hidden && !this.fxTimer) this.fxTimer = setTimeout(() => { this.fxTimer = 0; this.invalidate(); }, 55);
+    else if (fxMoving && document.hidden) {
+      // Nothing to see while the app is in the background: moving pencils wait until it is back.
+      if (!this.onShown) {
+        this.onShown = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', this.onShown); this.onShown = null; this.invalidate(); };
+        document.addEventListener('visibilitychange', this.onShown);
+      }
+    } else if (fxMoving && !this.fxTimer) {
+      // About 18 frames a second; fewer on a board whose frames are slow, so they never take more than about 40% of the time.
+      const wait = Math.round(Math.min(110, Math.max(55, (this.frameMs || 0) * 2.5)));
+      this.fxTimer = setTimeout(() => { this.fxTimer = 0; this.invalidate(); }, wait);
+    }
   }
 
   /** The paper's part of the board: an outline's wash and edge, the faint guide lines, the shading of a solved loop. */
@@ -431,7 +443,8 @@ export class BoardDraw {
     for (let e = 0; e < g.edgeCount; e++) {
       const m = gm.marks[e];
       if (m === Edge.UNKNOWN || !view.edgeSeen(e) || (skip && skip[e])) continue;
-      if (this.drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, this.faintAt(st, e))) fxMoving = true;
+      const part = st.lineOnly && st.lineOnly[e] ? 'line' : null; // the saved picture: only the still line
+      if (this.drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, this.faintAt(st, e), part)) fxMoving = true;
     }
     return fxMoving;
   }

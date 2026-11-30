@@ -8,6 +8,12 @@ import { pencilLine, rng, blend } from './sketch.js';
 const ANIMATED = new Set(['sparkle', 'ember', 'confetti', 'aurora', 'rainbow', 'lights', 'heartbeat', 'petals', 'comet', 'opal', 'lanterns', 'ripple']);
 /** Does this look move? (The board only keeps redrawing while a moving line is on it.) */
 export const isAnimated = fx => ANIMATED.has(fx);
+/**
+ * Moving looks whose line itself stays still (only the sparkles, comet, bulbs... move): the board keeps the line in
+ * its saved picture and each frame draws only the moving bits over it (drawFx [part] 'line' / 'over').
+ */
+const ON_TOP = new Set(['sparkle', 'confetti', 'heartbeat', 'petals', 'comet', 'lights', 'lanterns', 'ripple']);
+export const movesOnTop = fx => ON_TOP.has(fx);
 
 const DRAWS_IN = new Set(['vine', 'loop', 'hearts', 'holly', 'scales', 'bloom', 'frost', 'bunting', 'sparkle', 'ember', 'lights', 'comet', 'rainbow']);
 /** Does a new piece in this look draw in (for DRAW_IN_MS after it is put down)? */
@@ -19,6 +25,11 @@ const SPAN = 600;
 const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) ** 3);
 /** Grows to a touch over full size and back, so things pop into place. */
 const pop = x => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2);
+/** Where a comet is along its piece (0 to 1) at time [t] (null: a still picture); drawn in, it zips along once. */
+function cometHead(t, seed, age) {
+  if (t == null) return 0.65;
+  return age >= 0 && age < SPAN ? ease(age / SPAN) : ((t / 1100 + seed * 0.37) % 1);
+}
 
 const CONFETTI = ['#E8505B', '#F2B33D', '#4CAF7A', '#4A8FD6', '#A863C9'];
 const PASTEL_DAY = ['#E58FA8', '#6FB59A', '#9A87D6', '#E0A84E'];
@@ -93,7 +104,7 @@ function shaped(ax, ay, bx, by, offsets) {
  * Draws one fence piece in pencil look [fx] from (ax,ay) to (bx,by).
  * [accent] is the sparkle colour, [night] picks lighter rainbow colours.
  */
-export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFFFF', night = false, age = Infinity) {
+export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFFFF', night = false, age = Infinity, part = null) {
   const L = Math.max(1, Math.hypot(bx - ax, by - ay));
   // [age]: ms since this piece was put down (Infinity: long ago). Still pictures (t null) never draw in.
   const fresh = t != null && age >= 0 && age < DRAW_IN_MS;
@@ -143,7 +154,8 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       return strokePath(ctx, shaped(ax, ay, bx, by, [[0, -o], [1, -o]]), col, w * 0.5, seed + 1);
     }
     case 'sparkle': {
-      pencilLine(ctx, ax, ay, bx, by, col, w, seed);
+      if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w, seed);
+      if (part === 'line') return undefined;
       for (let k = 0; k < 2; k++) {
         let s = t == null ? 0.7 : Math.pow((Math.sin(clock / 420 + seed * 1.7 + k * 2.3) + 1) / 2, 2);
         const g = grow(k, 2); // drawn in: each star pops out big, then twinkles as usual
@@ -166,14 +178,16 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       return undefined;
     }
     case 'confetti': {
-      pencilLine(ctx, ax, ay, bx, by, col, w * 0.85, seed);
+      if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w * 0.85, seed);
+      if (part === 'line') return undefined;
       const step = t == null ? 0 : Math.floor(clock / 500 + seed);
       for (let k = 0; k < 3; k++) { const [x, y] = at(0.2 + 0.3 * k, (k % 2 ? 1 : -1) * w * 0.75); dot(ctx, x, y, w * 0.3, CONFETTI[(k + step) % 5]); }
       return undefined;
     }
     // Little hearts that beat, petals drifting off, a comet running along, pearly colours.
     case 'heartbeat': {
-      pencilLine(ctx, ax, ay, bx, by, col, w * 0.85, seed);
+      if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w * 0.85, seed);
+      if (part === 'line') return undefined;
       for (let k = 0; k < 2; k++) {
         const s = t == null ? 0.6 : (Math.sin(clock / 380 + seed * 1.3 + k * 2.1) + 1) / 2;
         const [x, y] = at(0.3 + 0.4 * k, (k ? 1 : -1) * w * 0.75);
@@ -182,7 +196,8 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       return undefined;
     }
     case 'petals': {
-      pencilLine(ctx, ax, ay, bx, by, col, w, seed);
+      if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w, seed);
+      if (part === 'line') return undefined;
       for (let k = 0; k < 2; k++) {
         const f = t == null ? 0.25 + 0.35 * k : ((clock / 1700 + (seed % 5) * 0.2 + k * 0.5) % 1);
         const [x, y] = at(0.25 + 0.5 * k + f * 0.12, (k ? 1 : -1) * w * (0.5 + f * 1.7));
@@ -191,9 +206,10 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       return undefined;
     }
     case 'comet': {
-      pencilLine(ctx, ax, ay, bx, by, col, w, seed);
+      if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w, seed);
+      if (part === 'line') return undefined;
       // Drawn in: the comet zips along the new piece once, then keeps its usual round.
-      const p = t == null ? 0.65 : fresh && age < SPAN ? ease(age / SPAN) : ((clock / 1100 + seed * 0.37) % 1), q = Math.max(0, p - 0.3);
+      const p = cometHead(t, seed, age), q = Math.max(0, p - 0.3);
       const [hx, hy] = at(p), [tx, ty] = at(q);
       const g = ctx.createLinearGradient(tx, ty, hx, hy);
       g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, accent);
@@ -308,7 +324,8 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
     }
     case 'lights': {
       // A string of fairy lights: a thin wire in the pencil colour, bulbs that glow in turn.
-      pencilLine(ctx, ax, ay, bx, by, col, w * 0.55, seed);
+      if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w * 0.55, seed);
+      if (part === 'line') return undefined;
       const n = Math.max(2, Math.round(L / (w * 2.8)));
       for (let i = 0; i < n; i++) {
         const k = (seed + i) % 4, [x, y] = at((i + 0.5) / n, (i % 2 ? 1 : -1) * w * 0.45), c = BULBS[k];
@@ -437,7 +454,8 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
     }
     case 'lanterns': {
       // Lantern parade: a thin cord, and little paper lanterns gliding along it in a steady line, all in step.
-      pencilLine(ctx, ax, ay, bx, by, col, w * 0.6, seed);
+      if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w * 0.6, seed);
+      if (part === 'line') return undefined;
       const p = t == null ? 0.5 : (clock / 1600) % 1;
       for (const q of [p, (p + 0.5) % 1]) {
         const [x, y] = at(q), fade = Math.min(1, q * 6, (1 - q) * 6); // fade in and out at the dots
@@ -449,7 +467,8 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
     }
     case 'ripple': {
       // Water: every couple of seconds a ring spreads from the middle of each piece and fades.
-      pencilLine(ctx, ax, ay, bx, by, col, w, seed);
+      if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w, seed);
+      if (part === 'line') return undefined;
       const f = t == null ? 0.45 : ((clock / 2400 + (seed % 11) / 11) % 1), [x, y] = at(0.5);
       ctx.save(); ctx.strokeStyle = accent; ctx.globalAlpha = 0.75 * (1 - f); ctx.lineWidth = w * 0.3;
       ctx.beginPath(); ctx.ellipse(x, y, w * (0.6 + f * 2.6), w * (0.3 + f * 1.3), Math.atan2(uy, ux), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
