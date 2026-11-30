@@ -1,9 +1,10 @@
 // Co-op hint votes: the rules, with no screen in them (the little card is in vote-ui.js).
-// Anyone asks for a Hint or Clear mistakes, everyone who is here votes for 5 seconds, and the majority wins.
+// Anyone asks for a Hint or Clear mistakes, everyone who is here votes for 25 seconds
+// (Remote Config vote_s), and the majority wins.
 // Players who don't vote stay out of the count, the asker counts as yes, and a tie means no hint.
 // One vote at a time, with a pause after each so nobody can spam it.
 
-export const VOTE_MS = 5000;        // how long people have to vote
+export const VOTE_MS = 25000;       // how long people have to vote (default; Remote Config vote_s tunes it)
 export const GAP_MS = 8000;         // pause after any vote before the next can start
 export const NO_ASK_MS = 30000;     // pause for someone whose own vote didn't pass
 export const LATE_MS = 3000;        // phones that never hear the result close the card this much later
@@ -19,11 +20,11 @@ export class VoteBox {
     return '';
   }
 
-  /** Start a vote. [voters] are the seats here; the asker is one of them and counts as yes. */
-  open(player, kind, voters, now) {
+  /** Start a vote that lasts [ms]. [voters] are the seats here; the asker is one of them and counts as yes. */
+  open(player, kind, voters, now, ms = VOTE_MS) {
     if (this.cur) return false;
     const set = new Set(voters); set.add(player);
-    this.cur = { player, kind, voters: set, ballots: new Map([[player, true]]), at: now };
+    this.cur = { player, kind, voters: set, ballots: new Map([[player, true]]), at: now, ms };
     return true;
   }
 
