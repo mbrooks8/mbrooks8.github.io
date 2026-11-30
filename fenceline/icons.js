@@ -35,6 +35,7 @@ const PATHS = {
   download: 'M12 4 V15 M7 10.5 L12 15.5 L17 10.5 M5 20 H19',
   play: 'M8 5 L19 12 L8 19 Z',
   pause: 'M8.5 5.5 V18.5 M15.5 5.5 V18.5',
+  pinch: 'M10 14 L4 20 M4 15.5 V20 H8.5 M14 10 L20 4 M15.5 4 H20 V8.5',
   paste: 'M9 4 H15 V7 H9 Z M7 5.5 H5 V21 H19 V5.5 H17 M8.5 13 H15.5 M8.5 17 H13',
 };
 

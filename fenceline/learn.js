@@ -1,5 +1,6 @@
 // Learn: the rules in three lines with a little picture each, the gestures, then the guided lessons.
-// (How to play and Learn used to be two buttons; Michael asked for one.)
+// (How to play and Learn used to be two buttons; Michael asked for one.) Last on the card, Good to know: a few quiet
+// tips for things nothing else points at (no tours, no nudges; audit 2026-11-30).
 import { Tutorial, Game, Edge } from './core.js';
 import { store } from './store.js';
 import { el, dialog, theme, text, button } from './ui.js';
@@ -70,7 +71,21 @@ export function learnDialog() {
     el('hr', { class: 'divider' }),
     lesson(thumb(goal, {}), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
     ...lessons,
+    lesson(el('span', { class: 'tipspic', 'aria-hidden': 'true' }, icon('pen', 34, 'var(--inkSoft)', 1.6)), 'Good to know', 'a few handy tricks', false, goodToKnow),
   ));
+}
+
+/** Good to know: one short line each, with a little doodle. Only true things, in the game's own words. */
+export const TIPS = [
+  ['guess', 'Tap Pen until it says Guess: faint pieces to Keep or Erase.'],
+  ['restart', "Don't like a task? On Me, swap one each day."],
+  ['pinch', 'Pinch out to see the whole board.'],
+  ['invite', '⋯ Invite friends turns your own board into co-op, fences and all.'],
+];
+
+export function goodToKnow() {
+  dialog(el('div', { class: 'col tips', style: 'gap:2px' },
+    ...TIPS.map(([ic, words]) => el('div', { class: 'rowitem tip' }, el('span', { class: 'tipic', 'aria-hidden': 'true' }, icon(ic, 26, 'var(--accent)', 1.8)), el('div', { class: 'grow', text: words })))));
 }
 
 /** Before the first lesson: what you're aiming for, and a finished puzzle to look at. */

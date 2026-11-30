@@ -579,7 +579,8 @@ export function showGame(opts) {
     winShown = true;
     bankTime();
     breadcrumb(`solved ${mode}${alreadyDone ? ' (already)' : ''}`);
-    if (mode !== 'tutorial') { setNote(''); board.clearHighlights(false); } // the last hint's note and ring don't stay on the finished board
+    setNote(''); // the last hint's note (or a lesson's "Close the loop") doesn't stay on the finished board
+    if (mode !== 'tutorial') board.clearHighlights(false); // nor its ring
     g.elapsedMs = Math.round(g.elapsedMs);
     // The win (the player's Trace, Fill and Show, each with its sound: wins.js); the card waits for it.
     // In co-op the Show's coloured bits come in everyone's pencil colours.
