@@ -1,7 +1,7 @@
 // Settings, stats, history and the saved game, kept in localStorage.
 // Every access is guarded: private windows and blocked storage just behave like a fresh install.
 import { Shape, Boards } from './core.js';
-import { progressChanged } from './native.js';
+import { progressChanged, isApp } from './native.js';
 import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
 import { pingFrom } from './pings.js';
 
@@ -33,6 +33,13 @@ export const BUY_TOKENS_MAX = 200;
 /** Tester builds (no -Pads) are topped up to this many points to spend, so every cosmetic can be tried. */
 export const TEST_POINTS = 10000;
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
+
+/**
+ * The store (spending points on pencils, papers and pings) is in the Android app only (Michael, 2026-11-30): the web
+ * version is just so iPhone players can play. Web players still earn and see points, but own nothing and use the
+ * plain looks. (Node tests have no window and count as the app; browser tests of the store set __fencelineShopForTests.)
+ */
+export const shopOn = () => isApp || typeof window === 'undefined' || window.__fencelineShopForTests === true;
 
 let memInstallId = null;
 export const store = {
@@ -154,6 +161,7 @@ export const store = {
   },
   /** Ids of the goods bought, in the order bought. */
   get owned() {
+    if (!shopOn()) return []; // the web: kept in storage, never used
     const raw = get('owned', '');
     // A pack the store no longer sells (the old emoji pings): its points go back to the player, once.
     const back = retiredRefund(raw);
@@ -162,6 +170,7 @@ export const store = {
   },
   /** Buys a good with points. Returns true when bought. */
   buy(id) {
+    if (!shopOn()) return false;
     const owned = this.owned;
     if (!canBuy(id, this.balance, owned).ok) return false;
     set('spent', this.spent + goodById(id).price);

@@ -7,7 +7,7 @@ import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange, s
 import { icon } from './icons.js';
 import { historyRows } from './history.js';
 import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
-import { store } from './store.js';
+import { store, shopOn } from './store.js';
 import * as stats from './stats.js';
 import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
 import { drawFx, isAnimated } from './linefx.js';
@@ -121,20 +121,21 @@ export function meDialog(onDone, tab = 'history') {
   };
 
   const usePencil = i => () => { store.pencil = i; refreshTheme(); };
+  // The web has no store (store.js shopOn): its shelves show only the free pencils, paper and pings.
   const shelf = () => {
     if (tab === 'pencils') {
       const plain = [0, 1, 2, 3, 4];
       return el('div', { class: 'shelf' },
         ...plain.map(i => good('', scribble(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { inUse: () => store.pencil === i, onUse: usePencil(i), trial: { pencil: i }, seed: 7 + i })),
-        ...PENCIL_GOODS.map(p => good(p.id, scribble(p.pencil), p.name, { inUse: () => store.pencil === p.pencil, onUse: usePencil(p.pencil), trial: { pencil: p.pencil }, seed: 7 + p.pencil })));
+        ...(shopOn() ? PENCIL_GOODS : []).map(p => good(p.id, scribble(p.pencil), p.name, { inUse: () => store.pencil === p.pencil, onUse: usePencil(p.pencil), trial: { pencil: p.pencil }, seed: 7 + p.pencil })));
     }
     if (tab === 'buy') return packShelf();
-    return el('div', { class: 'shelf' }, ...BACKGROUNDS.map((b, k) => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
+    return el('div', { class: 'shelf' }, ...BACKGROUNDS.filter(b => shopOn() || !b.price).map((b, k) => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
       { inUse: () => store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); }, trial: { paper: b.id }, seed: 300 + k })));
   };
   const pingShelf = () => {
     // Ping sets have no names on show: the pictures say it. The one in use is the set you bring to a game.
-    return el('div', { class: 'shelf pings' }, ...PING_PACKS.map((p, k) => good(p.price ? 'pings-' + p.id : '',
+    return el('div', { class: 'shelf pings' }, ...PING_PACKS.filter(p => shopOn() || !p.price).map((p, k) => good(p.price ? 'pings-' + p.id : '',
       el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 22, p.id))), p.name,
       { inUse: () => store.pingPack === p.id, onUse: () => { store.pingPack = p.id; }, trial: { pings: p }, seed: 500 + k, showName: false })));
   };
@@ -171,7 +172,7 @@ export function meDialog(onDone, tab = 'history') {
     return el('div', { class: 'stat3' },
       stat(String(by[0] + by[1] + by[2]), 'solved', ['easy', 'medium', 'hard'].map((w, i) => (by[i] ? `${by[i]} ${w}` : '')).filter(Boolean).join(' · ')),
       stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}`),
-      stat(num(store.points), store.points === 1 ? 'point' : 'points', `${num(store.balance)} to spend`));
+      stat(num(store.points), store.points === 1 ? 'point' : 'points', shopOn() ? `${num(store.balance)} to spend` : ''));
   };
   // Leaderboards (Google Play Games, Android app only).
   // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.

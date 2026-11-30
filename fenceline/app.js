@@ -7,7 +7,7 @@ import { report, crashKeys, breadcrumb } from './crash.js';
 import { webScreen } from './firebase-web.js';
 import { appReady } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
-import { store, formatTime } from './store.js';
+import { store, formatTime, shopOn } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
 import { shapeChip, outlineRow } from './shapes.js';
 import { icon } from './icons.js';
@@ -38,8 +38,9 @@ export function setScreen(name, node, dispose) {
 
 /** Me on the home row: your numbers, history, pencils, paper and pings in one card. The points you can spend show as a small number on it. */
 function meButton(rebuild) {
-  const b = iconButton('me', 'Me', () => meDialog(rebuild), { aria: store.balance > 0 ? `Me, ${store.balance} point${store.balance === 1 ? '' : 's'}` : 'Me' });
-  if (store.balance > 0) b.prepend(el('span', { class: 'pts', 'aria-hidden': 'true', text: store.balance > 9999 ? '9999+' : String(store.balance) }));
+  const pts = shopOn() ? store.balance : 0; // the web has no store: nothing to spend
+  const b = iconButton('me', 'Me', () => meDialog(rebuild), { aria: pts > 0 ? `Me, ${pts} point${pts === 1 ? '' : 's'}` : 'Me' });
+  if (pts > 0) b.prepend(el('span', { class: 'pts', 'aria-hidden': 'true', text: pts > 9999 ? '9999+' : String(pts) }));
   return b;
 }
 
