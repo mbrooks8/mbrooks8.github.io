@@ -3,6 +3,7 @@ import { share as nativeShare, deviceName, keepScreenOn } from './native.js';
 import { dailySeed, PuzzleCode, Shape, Puzzle, PuzzleGenerator } from './core.js';
 import { store } from './store.js';
 import { report } from './crash.js';
+import { startTrace, boardParams } from './stats.js';
 
 export const SHARE_BASE = 'https://mbrooks8.github.io/fenceline/?p=';
 export const JOIN_BASE = 'https://mbrooks8.github.io/fenceline/?join=';
@@ -37,6 +38,7 @@ export const factory = {
       const job = this.pending.get(m.id);
       if (!job) return;
       this.pending.delete(m.id);
+      job.trace.stop({ gen_ms: Number(m.ms) || 0, ok: m.error ? 0 : 1 });
       if (m.error) { job.reject(new Error(m.error)); return; }
       try {
         const p0 = Puzzle.decode(m.text);
@@ -57,14 +59,20 @@ export const factory = {
 
   local(job) {
     setTimeout(() => {
-      try { job.resolve(PuzzleGenerator.generate(job.w, job.h, job.d, job.seed, job.shape)); } catch (e) { job.reject(e); }
+      let p = null;
+      try { p = PuzzleGenerator.generate(job.w, job.h, job.d, job.seed, job.shape); } catch (e) { job.trace.stop({ ok: 0 }); job.reject(e); return; }
+      job.trace.stop({ gen_ms: Math.round(job.trace.ms()), ok: 1 });
+      job.resolve(p);
     }, 30);
   },
 
   gen(kind, w, h, d, seed, shape) {
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
-      const job = { id, kind, w, h, d, seed, shape, resolve, reject };
+      // How long a board takes to make on this phone, by shape, size and level (Firebase Performance, app only).
+      const b = boardParams({ shape, width: w, height: h, difficulty: d });
+      const trace = startTrace('puzzle_generate', { shape: b.shape, outline: b.outline, size: b.size, difficulty: b.difficulty, queue: kind });
+      const job = { id, kind, w, h, d, seed, shape, resolve, reject, trace };
       const wk = this.worker(kind);
       if (!wk) { this.local(job); return; }
       this.pending.set(id, job);

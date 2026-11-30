@@ -91,18 +91,22 @@ const cloudEntries = () => {
 };
 
 let loading = false, loaded = false, lastSent = '', timer = 0;
+// How long Play Games takes to read and write the progress (Firebase Performance, app only).
+let loadTrace = null, saveTrace = null;
 const SAVE_AFTER = 8000;
 
 /** Reads the snapshot once per start, when signed in. */
 function load() {
   if (!canCloud() || loaded || loading || !gamesSignedIn()) return;
   loading = true;
+  loadTrace = stats.startTrace('cloud_load');
   try { native.cloudLoad(); } catch (e) { loading = false; }
 }
 
 /** The snapshot arrived: merge it in, tell the screens, and write back what this phone added. */
 function loadedCloud(r) {
   loading = false;
+  if (loadTrace) { loadTrace.attr({ ok: !!(r && r.ok) }); loadTrace.stop({ kb: Math.round(String((r && r.data) || '').length / 1024) }); loadTrace = null; }
   if (!r || !r.ok) { stats.track('cloud_restore', { result: 'failed' }); return; } // Saved Games off or unreachable: never write over a snapshot we could not read
   loaded = true;
   let cloud = {};
@@ -132,6 +136,9 @@ export function saveNow() {
   const json = JSON.stringify(entries);
   if (json === lastSent) return;
   lastSent = json;
+  if (saveTrace) saveTrace.stop(); // an older write that never answered
+  saveTrace = stats.startTrace('cloud_save');
+  saveTrace.kb = Math.round(json.length / 1024);
   try { native.cloudSave(json, String(progressScore(entries))); } catch (e) { /* older app */ }
 }
 
@@ -142,7 +149,10 @@ function saveSoon() {
 
 if (canCloud()) {
   onNative('cloud-load', loadedCloud);
-  onNative('cloud-saved', (r) => { if (r && !r.ok) lastSent = ''; }); // try again with the next change
+  onNative('cloud-saved', (r) => {
+    if (saveTrace) { saveTrace.attr({ ok: !!(r && r.ok) }); saveTrace.stop({ kb: saveTrace.kb }); saveTrace = null; }
+    if (r && !r.ok) lastSent = ''; // try again with the next change
+  });
   onNative('games-auth', (r) => { if (r && r.signedIn) load(); });
   onProgressChanged(saveSoon);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); else load(); });

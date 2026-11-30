@@ -4,6 +4,7 @@
 import './compat.js';
 import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
+import { appReady } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
@@ -104,6 +105,7 @@ export function showMenu() {
   const onTheme = () => build();
   onThemeChange.add(onTheme);
   setScreen('menu', el('div', { class: 'scroll' }, col), () => onThemeChange.delete(onTheme));
+  requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
 }
 
 // ---- game screen ----

@@ -1,10 +1,10 @@
 // Usage stats and speed (Android app built with Firebase only): how far players get, so drop-off shows up in Firebase
-// Analytics funnels, and how long the slow parts take on real phones (Firebase Performance). Everything goes through
+// Analytics funnels, and how long the slow parts take on real phones (Firebase Performance: startTrace, appReady). Everything goes through
 // the app (Stats.kt). On the web, the iPhone and in older apps every function here does nothing.
 //
 // Nothing personal: no names, no codes, no room ids, no times of day. Only what kind of board, how far, how long
 // (in buckets), and counts. The Settings switch "Send crash reports and stats" turns all of it off (the app keeps it).
-// The event list and how to read it: docs/analytics.md.
+// The event list and how to read it: docs/analytics.md; the traces: docs/performance.md.
 import { native, isApp } from './native.js';
 
 const has = (name) => isApp && !!native && typeof native[name] === 'function';
@@ -81,3 +81,41 @@ export function boardParams(p) {
 
 /** Something from the store: what kind, its price tier (never shown to players) and its price. */
 export const goodParams = (g) => (g ? { kind: g.kind, tier: g.rarity || 'free', price: g.price } : {});
+// ---- speed: a trace runs from start() to stop() in the app (Firebase Performance) ----
+
+/**
+ * Starts a trace: const t = startTrace('puzzle_generate', { shape: 'HEX' }); ... t.stop({ cells: 49 }).
+ * Up to 5 attributes (short words) and any number of counts. Without the app, it only keeps time (t.ms()).
+ */
+export function startTrace(name, attrs) {
+  const at = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const id = NAME.test(name) && statsOn() && has('perfStart') ? call('perfStart', name, JSON.stringify(cleanAttrs(attrs))) : '';
+  let done = false;
+  const ms = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) - at;
+  return {
+    ms,
+    /** Adds attributes before it stops (an answer that came back: ok = yes). */
+    attr(more) { if (id && !done) call('perfAttrs', String(id), JSON.stringify(cleanAttrs(more))); },
+    stop(metrics) {
+      if (done) return;
+      done = true;
+      if (!id) return;
+      const m = {};
+      for (const [k, v] of Object.entries(metrics || {})) if (NAME.test(k) && Number.isFinite(v)) m[k] = Math.round(v);
+      call('perfStop', String(id), JSON.stringify(m));
+    },
+  };
+}
+const cleanAttrs = (a) => {
+  const out = {};
+  for (const [k, v] of Object.entries(cleanParams(a)).slice(0, 5)) out[k] = String(v);
+  return out;
+};
+
+let appReadySent = false;
+/** The menu is on screen for the first time: ends the app's own start trace (from the app opening to here). */
+export function appReady() {
+  if (appReadySent) return;
+  appReadySent = true;
+  if (statsOn() && has('perfAppReady')) call('perfAppReady', Math.round(typeof performance !== 'undefined' ? performance.now() : 0));
+}

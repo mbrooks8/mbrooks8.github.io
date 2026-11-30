@@ -134,15 +134,22 @@ export async function makeVideo(frames, draw, opts = {}) {
   const out = document.createElement('canvas');
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
+  // How long making the video takes on this phone (Firebase Performance, app only).
+  const t = stats.startTrace('replay_video');
+  const done = (blob, encoder) => {
+    t.attr({ encoder, result: blob === 'cancelled' ? 'cancelled' : blob ? 'ok' : 'failed' });
+    t.stop({ frames, kb: blob && blob.size ? Math.round(blob.size / 1024) : 0 });
+    return blob;
+  };
   if (hasCodecs() && !opts.live) {
     try {
       const blob = await encodeMp4(ctx, out, frames, draw, o);
-      if (blob === 'cancelled') return blob;
-      if (blob) return { blob, ext: 'mp4' };
+      if (blob === 'cancelled') return done(blob, 'webcodecs');
+      if (blob) { done(blob, 'webcodecs'); return { blob, ext: 'mp4' }; }
     } catch (e) { /* fall back to recording */ }
   }
   const type = recorderType();
-  const blob = await recordLive(ctx, out, frames, draw, o);
+  const blob = done(await recordLive(ctx, out, frames, draw, o), 'recorder');
   return blob && blob !== 'cancelled' ? { blob, ext: type.ext } : blob;
 }
 

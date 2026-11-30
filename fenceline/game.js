@@ -31,6 +31,9 @@ const NUDGE_MS = 6000;
 
 export function showGame(opts) {
   let mode = opts.mode, step = opts.step || 0;
+  // From opening this screen to the first board drawn (Firebase Performance, app only): the wait players feel.
+  const paintTrace = stats.startTrace('board_first_paint');
+  let painted = false;
   let game = null, resumedAt = 0, winShown = false, winCard = null, guide = [], guideAt = 0, disposed = false;
   // Every move, for the timelapse in Stats (timelapse.js). resumeTl: the saved one, when continuing.
   let rec = null, resumeTl = null;
@@ -213,6 +216,12 @@ export function showGame(opts) {
     const p = g.puzzle;
     if (p) { crashKeys({ mode, shape: p.shape.name, size: `${p.width}x${p.height}`, difficulty: p.difficulty || '' }); breadcrumb(`board ${mode} ${p.shape.name} ${p.width}x${p.height}`); }
     statStart(g);
+    if (!painted && p) {
+      painted = true;
+      const waited = paintTrace.ms();
+      paintTrace.attr({ mode: mode === 'tutorial' ? 'tutorial' : statMode(), ...stats.boardParams(p) });
+      requestAnimationFrame(() => requestAnimationFrame(() => paintTrace.stop({ wait_ms: waited, edges: g.grid.edgeCount })));
+    }
     ads.banner(mode !== 'tutorial' && mode !== 'mp');
     rec = resumeTl && resumeTl.seen.length === g.grid.edgeCount ? resumeTl : new Recorder(g.grid.edgeCount);
     resumeTl = null;
