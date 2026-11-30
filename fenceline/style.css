@@ -275,9 +275,13 @@ canvas.board {
 /* stats, learn */
 .stat3 { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 12px 4px; }
 .stat3 .n { font-size: 30px; color: var(--ink); line-height: 1.1; display: flex; align-items: center; justify-content: center; gap: 2px; }
-/* Each tab stays on one line ("Paper and pings"); with large text on the phone they wrap onto a second row instead of overlapping. */
-.metabs { margin: 6px 0 2px; display: flex; flex-wrap: wrap; gap: 6px; }
-.metabs .chip { white-space: nowrap; padding: 8px 4px; flex: 1 1 auto; }
+/* The Me card's tabs: one row of words at the top, the open one ringed (Soft notebook picks). Just under the × and
+   reaching into the card's margins, so all four fit a 320 px phone with text at 130%. */
+.tabsrow { flex: none; margin: 14px -8px 6px; }
+.metabs { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+.metabs .chip { white-space: nowrap; width: auto; flex: 0 0 auto; padding: 6px 6px; min-height: 44px; }
+.metabs .chip:not(.sel) > .sk-bg { display: none; }
+.metab { padding-top: 10px; }
 .stat3 .k { font-size: 15px; color: var(--inkSoft); }
 .stat3 .s { font-size: 13px; color: var(--inkSoft); white-space: pre-line; }
 .rowitem { display: flex; align-items: center; gap: 14px; padding: 7px 0; font-size: 18px; width: 100%; background: none; border: 0; color: var(--ink); text-align: left; }
@@ -383,7 +387,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .players.tap { cursor: pointer; }
 .racebig { align-items: center; }
 /* The store's try-on: a little fence (or the ping pack) at the top. Only it moves, and only while trying something on. */
-/* The store card wears the paper (yours, or the one being tried): its colour, lines and doodles. The top (points, tabs,
+/* The store card wears the paper (yours, or the one being tried): its colour, lines and doodles. The top (tabs,
    try-on) and the foot (Buy) stay put and only the shelf scrolls, so the paper shows through everywhere. */
 .card.paper.shopcard {
   background-color: var(--paper);
@@ -392,6 +396,9 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   background-size: 110px 73px, var(--motifSize, 240px) var(--motifSize, 240px), auto;
   background-position: right 8px bottom 8px, 0 0, 0 0;
 }
+/* The same height on every tab (Michael, 2026-11-30: no jumping between sizes): as tall as the screen allows, up to a
+   comfortable phone height on tablets. */
+.card.paper.shopcard { height: min(100%, 780px); }
 .shopcard .card-inner { display: flex; flex-direction: column; overflow: hidden; }
 .shopcol { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .shelfbox { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px; }

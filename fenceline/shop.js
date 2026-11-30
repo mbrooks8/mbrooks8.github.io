@@ -1,7 +1,9 @@
-// The Me card (the Me icon on the home row): your numbers on top (solved, streak, points), then tabs:
-// History (history.js), Pencils, and Paper and pings. The shelves are the store and the wardrobe in one:
+// The Me card (the Me icon on the home row): one row of ringed words on top, Me · History · Pencils · Paper (Michael,
+// 2026-11-30: each list gets the whole card). Me: your numbers (solved, streak, points to spend) and Leaderboards.
+// History (history.js). Pencils, and Paper (paper and ping sets): the shelves are the store and the wardrobe in one:
 // spend points on paper, ping feelings and pencils, and tap one you own to use it. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
-// In the Play Store app only, a Buy tab sells points packs and Remove ads through Google Play (purchases.js).
+// In the Play Store app only, Buy points on the Me tab opens the Buy page (points packs and Remove ads through Google
+// Play, purchases.js); it has no word of its own in the row (a fifth won't fit a small phone with large text).
 // Everywhere else (web, iPhone, testers) it doesn't show.
 import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange, setPreviewPaper, myLook } from './ui.js';
 import { icon } from './icons.js';
@@ -85,13 +87,13 @@ export const paperSample = bg => {
 };
 
 /**
- * [tab]: 'history' (default), 'pencils', 'paper' (paper and pings) or 'buy' (Play Store app only).
+ * [tab]: 'me' (default), 'history', 'pencils', 'paper' (paper and pings) or 'buy' (Play Store app only).
  * Shelves hold still pictures. Tapping something you don't own tries it on: paper covers the whole screen (this card
  * too), a pencil draws the little fence at the top (moving, if it is a moving line), a ping set shows its feelings
  * there. What you use is ringed; what you are trying on is shaded. Trying on never changes what you use: closing,
  * another tab or another pick puts yours back. Buying something starts using it. A pick only changes the marks.
  */
-export function meDialog(onDone, tab = 'history') {
+export function meDialog(onDone, tab = 'me') {
   let d, selected = '', busy = false, note = '';
   const refreshTheme = () => { applyTheme(); onThemeChange.forEach(f => f()); };
   const canBuyPoints = buyOn();
@@ -99,12 +101,11 @@ export function meDialog(onDone, tab = 'history') {
   if (tab === 'pings') tab = 'paper';
   stats.track('store_opened', { tab, points: stats.pointsBucket(store.balance) });
   stats.userProp('points_to_spend', stats.pointsBucket(store.balance));
-  const head = el('div', { class: 'col' });
-  const tabsRow = el('div');
+  const tabsRow = el('div', { class: 'tabsrow' });
   const stageBox = el('div', { class: 'stagebox' });
   const shelfBox = el('div', { class: 'shelfbox' });
   const foot = el('div', { class: 'col shopfoot' });
-  const col = el('div', { class: 'col shopcol' }, head, tabsRow, stageBox, shelfBox, foot);
+  const col = el('div', { class: 'col shopcol' }, tabsRow, stageBox, shelfBox, foot);
   let items = []; // { id, g, name, inUse(), node, price, trial } for the shelves on show
   let stage = null, glyphs = null;
 
@@ -171,14 +172,16 @@ export function meDialog(onDone, tab = 'history') {
     if (tab === 'buy') fill(); else update();
   };
 
-  /** Three numbers on top: solved (with the split as small text), the daily streak, and points. */
+  /** What you can spend (the web has no store, so there it is simply what you earned). */
+  const spendable = () => (shopOn() ? store.balance : store.points);
+  /** The Me tab's three numbers: solved (with the split as small text), the daily streak, and points to spend. */
   const stat = (n, k, s) => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
   const numbers = () => {
     const by = ['EASY', 'MEDIUM', 'HARD'].map(dd => store.solved(dd));
     return el('div', { class: 'stat3' },
       stat(String(by[0] + by[1] + by[2]), 'solved', ['easy', 'medium', 'hard'].map((w, i) => (by[i] ? `${by[i]} ${w}` : '')).filter(Boolean).join(' · ')),
       stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}` + (store.dailyStreak && !store.rainCovers && store.rainReady() ? ' · 1 rain day' : '') + (nextDailyWords(store.dailyStreak) ? '\n' + nextDailyWords(store.dailyStreak) : '')),
-      stat(num(store.points), store.points === 1 ? 'point' : 'points', shopOn() ? `${num(store.balance)} to spend` : ''));
+      stat(num(spendable()), spendable() === 1 ? 'point' : 'points', ''));
   };
   // Leaderboards (Google Play Games, Android app only).
   // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.
@@ -196,7 +199,7 @@ export function meDialog(onDone, tab = 'history') {
 
   /** The top of the card: the fence in the pencil being tried (or yours), or the ping set being tried. */
   const showStage = trial => {
-    if (tab === 'history' || tab === 'buy') { if (stage) stage.live(false); stage = null; glyphs = null; stageBox.replaceChildren(); stageBox.hidden = true; return; }
+    if (tab === 'me' || tab === 'history' || tab === 'buy') { if (stage) stage.live(false); stage = null; glyphs = null; stageBox.replaceChildren(); stageBox.hidden = true; return; }
     stageBox.hidden = false;
     if (trial && trial.pings) {
       const pack = trial.pings;
@@ -214,7 +217,9 @@ export function meDialog(onDone, tab = 'history') {
 
   const fillFoot = g => {
     const kids = [];
-    if (tab === 'history') { /* nothing */ } else if (tab === 'buy') {
+    // On the shelves of the Play Store app, a quiet line with what you can spend.
+    if (shopOn() && tab !== 'me' && tab !== 'history') kids.push(text(`You have ${num(spendable())} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
+    if (tab === 'me' || tab === 'history') { /* nothing */ } else if (tab === 'buy') {
       const pack = POINT_PACKS.find(p => p.id === selected);
       if (pack) {
         const b = button(`Buy ${num(pack.points)} points · ${prices()[pack.id] || ''}`, () => fromPlay(pack.id), { size: 19, kind: 'primary' });
@@ -239,7 +244,7 @@ export function meDialog(onDone, tab = 'history') {
         if (g.kind === 'background') store.background = g.id.slice(3);
         if (g.kind === 'pings') store.pingPack = g.id.slice(6);
         setPreviewPaper('');
-        refreshTheme(); head.replaceChildren(...heading()); update();
+        refreshTheme(); update();
       }, { size: 19, kind: 'primary' });
       buy.classList.toggle('dim', !can.ok);
       kids.push(el('div', { class: 'gap8' }, buy));
@@ -274,24 +279,31 @@ export function meDialog(onDone, tab = 'history') {
   /** Fills the scrolling part for the tab on show (only on a tab change, or the Buy tab's own picks). */
   const fill = () => {
     items = [];
-    if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
+    if (tab === 'me') shelfBox.replaceChildren(...meTab());
+    else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
     else if (tab === 'paper') shelfBox.replaceChildren(shelf(), el('hr', { class: 'divider' }), pingShelf());
     else shelfBox.replaceChildren(shelf());
     update();
   };
 
-  const heading = () => [numbers(), ...(leaderboardsOn() ? [lb] : [])];
+  /** The Me tab: the numbers, Leaderboards (Android, signed in to Play Games), and Buy points (Play Store app only). */
+  const meTab = () => [el('div', { class: 'col metab' }, numbers(), ...(leaderboardsOn() ? [lb] : []),
+    ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []))];
   const openTab = k => {
     tab = k; selected = ''; note = '';
-    const tabs = [['history', 'History'], ['pencils', 'Pencils'], ['paper', 'Paper and pings'], ...(canBuyPoints ? [['buy', 'Buy']] : [])];
-    tabsRow.replaceChildren(el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([key, label]) =>
-      chip(label, tab === key, () => { if (tab !== key) openTab(key); }, { size: 15 }))));
+    // Ringed words; the Buy page counts as Me (you get there from Me).
+    const on = tab === 'buy' ? 'me' : tab;
+    const tabs = [['me', 'Me'], ['history', 'History'], ['pencils', 'Pencils'], ['paper', 'Paper']];
+    tabsRow.replaceChildren(el('div', { class: 'metabs' }, ...tabs.map(([key, label]) => {
+      const c = chip(label, on === key, () => { if (tab !== key) openTab(key); }, { size: 15 });
+      c.setAttribute('aria-pressed', on === key ? 'true' : 'false');
+      return c;
+    })));
     fill();
     shelfBox.scrollTop = 0;
   };
-  head.replaceChildren(...heading());
   openTab(tab);
-  const off = onPurchase(() => { if (col.isConnected) { head.replaceChildren(...heading()); if (tab === 'buy') fill(); else update(); } });
+  const off = onPurchase(() => { if (col.isConnected) { if (tab === 'buy' || tab === 'me') fill(); else update(); } });
   // Closing puts your own paper back.
   d = dialog(col, { onClose: () => { off(); if (stage) stage.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
   const card = col.closest('.card');
