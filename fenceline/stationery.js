@@ -1,26 +1,30 @@
 // Stationery paper: faint pencil doodles for the themed papers in the store (cats, fish, plants...).
 // Each paper gets a sparse tile of small doodles all over, and one bigger doodle peeking in from the bottom corner.
-// Grid papers draw lines or dots instead. The rarest papers move: their tile drifts slowly on its own layer (CSS transform,
-// so the phone's compositor does the work), and stops for players who ask for less motion.
+// Grid papers draw lines or dots instead. The epic papers move: their tile drifts slowly on its own layer (CSS transform,
+// so the phone's compositor does the work), and stops for players who ask for less motion. The legendary papers ([fx])
+// keep a still tile and come alive on a canvas of their own instead (paperfx.js: fireflies, koi, petals, snow, lanterns).
 // All drawn as small SVG pictures (doodles.js, no image files), made once per paper and theme, then used as CSS backgrounds.
 // The doodles stay very light so clues and fence lines are always easy to read (tests/cosmetics.test.mjs checks it).
 import { D, CORNER, place } from './doodles.js';
 
 /**
  * Every themed paper's look: [tile] = small doodles on a 240 x 240 tile ([doodle, x, y, size, turn in degrees]),
- * or [grid] = a ruled pattern instead; [anim] = how the tile moves ('fall', 'swim', 'drift', 'glow'), for the moving papers;
+ * or [grid] = a ruled pattern instead; [anim] = how the tile moves ('fall', 'swim', 'drift', 'rise'), for the epic papers; [fx] = comes alive (paperfx.js);
  * [day] / [night] = [stroke, fill] colours. Doodles are kept light by ALPHA (see tests for the limits).
  */
 export const MOTIFS = {
   cat: {
+    anim: 'drift',
     tile: [['catFace', 20, 24, 1.3, -8], ['paw', 150, 18, 1, 18], ['yarn', 96, 112, 1.15, 0], ['paw', 196, 150, 0.9, -22], ['paw', 28, 176, 0.85, 12], ['catFace', 170, 196, 1, 10]],
     day: ['#A0704E', '#E8B9A4'], night: ['#D8B39A', '#6E4E43'],
   },
   fish: {
+    anim: 'swim',
     tile: [['fish', 24, 30, 1.3, -6], ['bubbles', 120, 16, 1, 0], ['weed', 196, 72, 1.2, 0], ['fish', 120, 120, 1, 8], ['bubbles', 36, 150, 0.85, 12], ['fish', 168, 196, 1.05, 180]],
     day: ['#3F7FA0', '#A9D6DF'], night: ['#8CC7DA', '#2F5662'],
   },
   plant: {
+    anim: 'rise',
     tile: [['leaf', 24, 24, 1.2, -24], ['sprout', 140, 20, 1.1, 0], ['pot', 92, 110, 1.25, 0], ['leaf', 200, 120, 0.95, 32], ['sprout', 24, 176, 0.95, 0], ['leaf', 160, 196, 1, 70]],
     day: ['#5E8A4E', '#BFD9A6'], night: ['#A6CF8E', '#3C5634'],
   },
@@ -52,10 +56,12 @@ export const MOTIFS = {
     day: ['#5E7F99', '#C8DAE6'], night: ['#9DB8CC', '#33424F'],
   },
   bunny: {
+    anim: 'drift',
     tile: [['bunny', 20, 20, 1.3, 0], ['carrot', 140, 30, 1, -10], ['clover', 96, 112, 1, 0], ['bunny', 180, 150, 1, 6], ['clover', 30, 180, 0.8, 0], ['carrot', 200, 80, 0.8, 20]],
     day: ['#A07E6E', '#F2CFC4'], night: ['#D8C0AE', '#5A4840'],
   },
   bear: {
+    anim: 'drift',
     tile: [['bear', 20, 24, 1.3, 0], ['honey', 140, 24, 1.1, 0], ['heart', 100, 112, 0.8, -10], ['bear', 170, 170, 1, 8], ['honey', 30, 170, 0.9, -6], ['heart', 200, 100, 0.6, 12]],
     day: ['#9A6A42', '#E8C99A'], night: ['#D9B48A', '#5A4530'],
   },
@@ -72,21 +78,22 @@ export const MOTIFS = {
     day: ['#8A6A48', '#E2CFAE'], night: ['#CDB291', '#54452F'],
   },
   xmas: {
+    anim: 'fall',
     tile: [['holly', 20, 20, 1.3, 0], ['ornament', 140, 24, 1.1, 8], ['candycane', 100, 110, 1.1, -10], ['gift', 190, 120, 1, 0], ['snowflake', 30, 170, 0.9, 0], ['holly', 170, 190, 1.1, 20]],
     day: ['#BF5050', '#BFD8B0'], night: ['#E88E86', '#3E5A3A'],
   },
   fireflies: {
-    anim: 'glow',
+    fx: true,
     tile: [['firefly', 20, 30, 0.9, 0], ['firefly', 140, 20, 0.7, 20], ['firefly', 90, 110, 0.8, -10], ['firefly', 200, 140, 0.7, 30], ['firefly', 40, 180, 0.8, 0], ['firefly', 160, 200, 0.6, -20]],
     day: ['#7E7E30', '#F2E58A'], night: ['#CFC86C', '#6A7030'],
   },
   koi: {
-    anim: 'swim',
+    fx: true,
     tile: [['koi', 20, 30, 1.3, 0], ['bubbles', 150, 20, 0.8, 0], ['koi', 110, 120, 1.1, 6], ['bubbles', 40, 160, 0.7, 0], ['koi', 170, 190, 1.2, -6]],
     day: ['#C8643A', '#F6C7A6'], night: ['#F0A07A', '#5A3E30'],
   },
   petals: {
-    anim: 'drift',
+    fx: true,
     tile: [['petal', 20, 20, 0.9, 30], ['petal', 130, 30, 0.7, -40], ['blossom', 80, 100, 0.9, 0], ['petal', 200, 90, 0.8, 120], ['petal', 30, 170, 0.8, 200], ['petal', 150, 180, 0.9, 80], ['petal', 100, 210, 0.6, 10]],
     day: ['#C86E88', '#F8CCD8'], night: ['#EEA9BE', '#5E3D49'],
   },
@@ -95,12 +102,12 @@ export const MOTIFS = {
     day: ['#9A6A4E', '#EBCDB6'], night: ['#D8B29A', '#5A4234'],
   },
   lanterns: {
-    anim: 'glow',
+    fx: true,
     tile: [['lantern', 20, 24, 1.1, -4], ['twinkle', 140, 20, 0.7, 0], ['lantern', 96, 110, 1.3, 6], ['twinkle', 200, 120, 0.6, 0], ['lantern', 34, 176, 0.9, 8], ['lantern', 170, 192, 1.1, -6]],
     day: ['#B8603A', '#F6D29A'], night: ['#E8A070', '#6A4630'],
   },
   snowfall: {
-    anim: 'fall',
+    fx: true,
     tile: [['snowflake', 20, 20, 0.9, 0], ['snowflake', 130, 40, 0.6, 20], ['snowflake', 80, 110, 0.8, 10], ['snowflake', 200, 100, 0.7, 0], ['snowflake', 30, 180, 0.7, 30], ['snowflake', 160, 190, 0.9, 15], ['snowflake', 110, 220, 0.5, 0]],
     day: ['#6F8FB8', '#FFFFFF'], night: ['#BCC8DA', '#3B4A66'],
   },

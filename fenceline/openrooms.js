@@ -8,6 +8,11 @@
 const PREFIX = 'fenceline-v1-open-';
 /** How many open rooms can be listed at once. */
 export const SLOTS = 24;
+/**
+ * How long to wait for each listing id. A taken id answers in well under a second; a free one is only
+ * reported missing after the signalling server's ~5 s timeout, so stop waiting for those sooner. Rooms show as they answer.
+ */
+export const ASK_MS = 3000;
 /** The most rooms ever shown. */
 const SHOWN = 12;
 const slotId = (n) => `${PREFIX}${n}`;
@@ -76,10 +81,10 @@ function tryPeer(Peer, id) {
 
 /**
  * Guest side: asks every listing id at once and calls onRoom(card) for each room as it answers.
- * Resolves with all the rooms (newest first as they came) once every id has answered or timed out.
+ * Resolves with all the rooms (in the order they came) once every id has answered or ASK_MS has passed.
  * Pass an existing connected `peer` to reuse it, or leave it out to make (and close) one.
  */
-export async function findOpenRooms(Peer, { onRoom, timeout = 7000, peer = null, signal = null } = {}) {
+export async function findOpenRooms(Peer, { onRoom, timeout = ASK_MS, peer = null, signal = null } = {}) {
   const own = !peer;
   const p = peer || await tryPeer(Peer, undefined);
   if (!p) throw new Error("Couldn't reach the play-together service. Check your connection.");

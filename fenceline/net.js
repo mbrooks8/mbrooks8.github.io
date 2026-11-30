@@ -9,7 +9,12 @@ import { Listing, findOpenRooms } from './openrooms.js';
 import { breadcrumb } from './crash.js';
 
 const PREFIX = 'fenceline-v1-';
-const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+/** PeerJS ships with the game (web/vendor), in the app and on the website: no CDN to wait on or be blocked by. */
+const PEERJS_URL = new URL('./vendor/peerjs.min.js', import.meta.url).href;
+/** After the first host answers, a newer host (a later term) still gets this long to answer; then we quietly switch to it. */
+const NEWER_MS = 1000;
+/** A warmed-up connection to the signalling server nobody used is closed after this long. */
+const SPARE_MS = 60000;
 /** How long a guest waits for the next host to show up before trying the one after. */
 const FIND_HOST_MS = 12000;
 /** How many terms to try when joining by code (hosting may have moved a few times). */
@@ -38,6 +43,43 @@ export function loadPeerJS() {
     });
   }
   return peerjsLoad;
+}
+
+// ---- warming up: the join card is open or an invite link was tapped, so reach the service while the player types ----
+let spare = null, spareTimer = 0;
+
+/** Loads PeerJS and connects a peer to the signalling server now, so Join (and the open-rooms list) can start at once. */
+export function warmUp() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  clearTimeout(spareTimer);
+  spareTimer = setTimeout(dropSpare, SPARE_MS);
+  if (!spare) {
+    const mine = spare = loadPeerJS().then((Peer) => openPeer(Peer)).then((p) => {
+      if (spare !== mine) { try { p.destroy(); } catch (_) {} return null; }
+      return p;
+    }, () => { if (spare === mine) spare = null; return null; });
+  }
+  return spare;
+}
+
+/** The warmed-up peer, if there is one still connected (it is ours from now on: nobody else gets it). */
+async function takeSpare() {
+  const want = spare;
+  if (!want) return null;
+  spare = null; clearTimeout(spareTimer);
+  const p = await want;
+  return p && !p.destroyed && p.open ? p : (p && p.destroy(), null);
+}
+
+/** Lends the warmed-up peer (still the spare afterwards), for the open-rooms list. */
+async function borrowSpare() {
+  const p = spare ? await spare : null;
+  return p && !p.destroyed && p.open ? p : null;
+}
+
+function dropSpare() {
+  const want = spare; spare = null; clearTimeout(spareTimer);
+  if (want) want.then((p) => { try { if (p) p.destroy(); } catch (_) {} });
 }
 
 export const cleanCode = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/[o]/g, '0').replace(/[il]/g, '1').slice(0, 4);
@@ -143,8 +185,12 @@ export class Link {
     if (!(await l.open())) { l.close(); if (this.listing === l) this.listing = null; }
   }
 
-  /** Guest: the rooms open to anyone right now (onRoom hears each one as it answers). */
-  static async findOpen(opts) { return findOpenRooms(await loadPeerJS(), opts); }
+  /** Guest: the rooms open to anyone right now (onRoom hears each one as it answers). Uses the warmed-up peer when there is one. */
+  static async findOpen(opts) {
+    const Peer = await loadPeerJS();
+    const peer = await borrowSpare();
+    return findOpenRooms(Peer, peer ? { ...opts, peer } : opts);
+  }
 
   listen(p) {
     p.on('connection', (conn) => {
@@ -216,31 +262,38 @@ export class Link {
   }
 
   /**
-   * Dials terms from..to of a room at once; the newest host that answers wins. Missing ids only
-   * fail after the signalling server's ~5 s timeout, so once one host answers we wait just a moment
-   * for a newer one instead of waiting for every miss.
+   * Dials terms from..to of a room at once and resolves with the first host that answers ({ conn, t }), or null.
+   * Missing ids only fail after the signalling server's ~5 s timeout, so nobody waits for them: a newer host
+   * (a later term: hosting moved and an old host is still around) that answers within NEWER_MS of the first
+   * goes to [onNewer] ({ conn, t }), which can switch to it quietly. Without onNewer it is hung up.
    */
-  async dialNewest(room, from, to, timeout) {
+  async dialNewest(room, from, to, timeout, onNewer = null) {
     if (!this.peer || !this.peer.open) return null;
-    const got = [];
-    let decided = false, settle = null, left = 0, grace = 0;
-    const quiet = new Promise((resolve) => { settle = resolve; });
+    let best = -1, firstAt = 0, done = null, left = 0;
+    const first = new Promise((resolve) => { done = resolve; });
     for (let t = Math.max(0, from); t <= to; t++) {
       left++;
       this.dial(hostId(room, t), timeout).then((conn) => {
-        if (decided) { try { conn.close(); } catch (_) {} return; } // answered too late
-        got.push({ conn, t });
-        if (t === to) settle(); // the newest possible one: nothing to wait for
-        else if (!grace) grace = setTimeout(settle, 1200);
-      }, () => {}).finally(() => { if (--left === 0) settle(); });
+        const late = best >= 0 && (t <= best || Date.now() - firstAt > NEWER_MS || !onNewer);
+        if (late) { try { conn.close(); } catch (_) {} return; }
+        if (best < 0) { best = t; firstAt = Date.now(); done({ conn, t }); return; }
+        best = t;
+        onNewer({ conn, t });
+      }, () => {}).finally(() => { if (--left === 0) done(null); });
     }
     if (!left) return null;
-    await quiet;
-    decided = true;
-    clearTimeout(grace);
-    const pick = got.slice().sort((a, b) => b.t - a.t)[0] || null;
-    for (const g of got) if (g !== pick) try { g.conn.close(); } catch (_) {}
-    return pick;
+    return first;
+  }
+
+  /** Guest: a newer host answered just after we reached an older one. Move over quietly (the old line is dropped). */
+  switchHost(got) {
+    const room = this.room;
+    if (this.closed || !room || room.isHost || got.t <= room.term) { try { got.conn.close(); } catch (_) {} return; }
+    const old = this.hostConn;
+    this.hostConn = null; // so the old line closing is not taken for a lost host
+    try { if (old) old.close(); } catch (_) {}
+    room.term = got.t;
+    this.attachHost(got.conn);
   }
 
   /**
@@ -259,7 +312,7 @@ export class Link {
       while (!this.closed && !room.isHost && !this.hostConn) {
         if (!visible()) { await untilVisible(); since = Date.now(); continue; }
         await this.ensurePeer();
-        const got = await this.dialNewest(room.roomId, room.term, room.term + 3, 4000);
+        const got = await this.dialNewest(room.roomId, room.term, room.term + 3, 4000, (g) => this.switchHost(g));
         if (got) {
           if (this.closed || room.isHost || this.hostConn) { try { got.conn.close(); } catch (_) {} return; }
           if (got.t > room.term) room.term = got.t;
@@ -301,6 +354,7 @@ export class Link {
       try { if (hp) hp.destroy(); } catch (_) {}
       if (this.listing) { this.listing.close(); this.listing = null; }
       room.isHost = false; room.term = got.t; room.waitingFor = -1;
+      for (const pp of [...room.knockIds.keys()]) room.endKnock(pp); // our own asks to join die with our hosting
       room.peerPlayer.clear(); room.pending.clear();
       this.attachHost(got.conn);
       this.emit('onLobby', room);
@@ -317,18 +371,30 @@ export class Link {
   }
 
   // ---- joining ----
-  async join(code, name, pencil, id) {
-    const Peer = await loadPeerJS();
-    const room = this.makeRoom(false, name, pencil, id);
+  /**
+   * [step] hears how it goes: 'find' (reaching the service), 'connect' (dialing the host), then the room
+   * itself says the rest (WELCOME / LOBBY: you're in; ASKING: the host was asked).
+   */
+  async join(code, name, pencil, id, step = () => {}) {
     const c = cleanCode(code);
     if (c.length !== 4) throw new Error('Room codes have 4 letters.');
-    this.peer = await openPeer(Peer).catch((e) => { throw friendly(e); });
+    const room = this.makeRoom(false, name, pencil, id);
+    this.peer = await takeSpare(); // warmed up while the join card was open
+    if (!this.peer) {
+      step('find');
+      const Peer = await loadPeerJS();
+      this.peer = await openPeer(Peer).catch((e) => { throw friendly(e); });
+    }
     this.keepAlive(this.peer);
-    // Hosting may have moved, so the room could be on a later term: try them all, newest answer wins.
-    const got = await this.dialNewest(c, 0, JOIN_TERMS - 1, 8000);
+    step('connect');
+    // Hosting may have moved, so the room could be on a later term: try them all. The first host to answer
+    // seats us right away; if a newer one answers just after, we move over to it.
+    room.roomId = c;
+    const got = await this.dialNewest(c, 0, JOIN_TERMS - 1, 8000, (g) => this.switchHost(g));
     if (!got) { this.peer.destroy(); this.peer = null; throw new Error(`No room ${c.toUpperCase()} right now. Check the code with your friend.`); }
-    room.roomId = c; room.term = got.t;
-    this.attachHost(got.conn);
+    if (this.closed) { try { got.conn.close(); } catch (_) {} return room; }
+    // A newer host may already have answered and taken over (switchHost) before we got here.
+    if (!this.hostConn) { room.term = got.t; this.attachHost(got.conn); } else if (got.conn !== this.hostConn) { try { got.conn.close(); } catch (_) {} }
     return room;
   }
 

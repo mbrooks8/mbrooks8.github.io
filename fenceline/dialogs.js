@@ -12,7 +12,7 @@ import { pencilLine, drawBox } from './sketch.js';
 import { icon } from './icons.js';
 import { applyVolumes, unlockSound } from './sound.js';
 import { Mode } from './room.js';
-import { cleanCode, Link } from './net.js';
+import { cleanCode, Link, warmUp } from './net.js';
 import { defaultName } from './common.js';
 import { sizePicks, boardPicks } from './board-picks.js';
 import { meDialog } from './shop.js';
@@ -113,6 +113,7 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   const goBtn = button('Play', go, { size: 22, kind: 'primary' });
   const shape = () => {
     const room = !!roomCode();
+    if (room) warmUp(); // reach the play-together service while the name is typed, so Join starts at once
     nameRow.hidden = !room;
     goBtn.querySelector('.lbltext').textContent = room ? 'Join' : 'Play';
     error.textContent = '';
@@ -133,6 +134,7 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   }
   kids.push(el('div', { class: 'gap14' }, goBtn));
   if (withRooms) {
+    warmUp(); // the Join card (or an invite link): get connected now, for the list and for Join
     // Open rooms: hosts who left "Open room" on show up here (private rooms never do).
     const list = el('div', { class: 'col' });
     let scanning = false;

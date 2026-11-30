@@ -1,10 +1,12 @@
 // Small helpers for the hand-drawn UI: themed palette, sketchy boxes, buttons, chips and dialogs.
-import { DAY, NIGHT, setPaper, pencilColor, paperTexture, drawBox, rgba, drawRing, drawShaded, drawWash, drawUnderline, inkOn, pencilStyle } from './sketch.js';
+import { DAY, NIGHT, setPaper, pencilColor, whenPaperGrain, drawBox, rgba, drawRing, drawShaded, drawWash, drawUnderline, inkOn, pencilStyle } from './sketch.js';
 import { icon } from './icons.js';
 import { store } from './store.js';
 import { backgroundById } from './cosmetics.js';
 import { motifTile, motifCorner, motifMotion, tileSize } from './stationery.js';
+import { showPaperFx } from './paperfx.js';
 import { play as playSound, applyVolumes } from './sound.js';
+import { pause } from './testing.js';
 
 export const theme = { night: false, pal: DAY, accent: pencilColor(0, false) };
 /** Your own pencil and paper right now, for drawing things in your line (ping-art.js). */
@@ -35,11 +37,12 @@ export function applyTheme() {
   root.style.setProperty('--accent', theme.accent);
   root.style.setProperty('--accentTint', rgba(theme.accent, 0x22 / 255));
   root.style.setProperty('--onAccent', inkOn(theme.accent, '#2E2925', '#FFF8EC'));
-  root.style.setProperty('--paperImg', `url(${paperTexture(theme.night)})`);
+  whenPaperGrain(url => root.style.setProperty('--paperImg', `url(${url})`));
   root.style.setProperty('--motifTile', motifTile(bg.motif, theme.night));
   root.style.setProperty('--motifCorner', motifCorner(bg.motif, theme.night));
   root.style.setProperty('--motifSize', tileSize(bg.motif) + 'px');
   paperMotion(motifMotion(bg.motif, theme.night));
+  showPaperFx(bg.motif, theme.night);
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', p.paper);
   redrawBoxes();
@@ -205,7 +208,7 @@ export function dialog(content, { cancelable = true, onClose, place = 'center', 
       if (closed) return;
       closed = true;
       overlay.classList.add('closing');
-      setTimeout(() => overlay.remove(), 140);
+      setTimeout(() => overlay.remove(), pause(140)); // after the closing fade (quicker in fast tests)
       const i = openDialogs.indexOf(d);
       if (i >= 0) openDialogs.splice(i, 1);
       if (onClose) onClose();

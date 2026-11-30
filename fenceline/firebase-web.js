@@ -11,6 +11,7 @@
 import { isApp } from './native.js';
 import { store } from './store.js';
 import { useValues, defaults as configDefaults } from './config.js';
+import { pause, signal } from './testing.js';
 
 /** The web app's config from the Firebase console (project fenceline-33184; public identifiers, safe to publish). Empty = off. */
 export const FIREBASE_WEB = {
@@ -187,7 +188,7 @@ function start() {
 // Start once the page has settled, so the first board never waits for it.
 if (typeof window !== 'undefined' && webStatsOn()) {
   if (webStatsEnabled()) { const c = cachedValues(); if (c) useValues(c); }
-  const later = () => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: 4000 }) : setTimeout(start, 2000));
+  const later = () => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: pause(4000) }) : setTimeout(start, pause(2000)));
   if (document.readyState === 'complete') later(); else window.addEventListener('load', later, { once: true });
   window.addEventListener('online', start);
-}
+} else if (typeof window !== 'undefined') signal('firebase-web-off'); // tests: decided, it never loads

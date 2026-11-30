@@ -52,13 +52,15 @@ body {
 .fx-fall { animation: fxFall 30s linear infinite; }
 .fx-swim { animation: fxSwim 45s linear infinite; }
 .fx-drift { animation: fxDrift 36s linear infinite; }
-.fx-glow { animation: fxRise 60s linear infinite; }
+.fx-glow, .fx-rise { animation: fxRise 60s linear infinite; }
 @keyframes fxFall { to { transform: translate3d(0, 240px, 0); } }
 @keyframes fxSwim { to { transform: translate3d(-240px, 0, 0); } }
 @keyframes fxDrift { to { transform: translate3d(240px, 240px, 0); } }
 @keyframes fxRise { to { transform: translate3d(0, -240px, 0); } }
 @keyframes fxPulse { from { opacity: .35; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .paperfx, .paperfx::after { animation: none !important; } }
+/* Legendary papers: fireflies, koi, petals, snow and lanterns drawn by paperfx.js on one canvas behind everything. */
+.paperlive { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
 button { font: inherit; color: inherit; }
 a { color: var(--accent); }
 [hidden] { display: none !important; }
@@ -173,9 +175,12 @@ canvas.board {
 /* ---- play together ---- */
 .players { font-size: 15px; padding: 0 14px; display: flex; flex-wrap: wrap; gap: 2px 14px; -webkit-text-stroke: .3px currentColor; }
 .pl { white-space: nowrap; }
+.plx { min-width: 44px; min-height: 44px; margin: -10px 0 -10px 2px; padding: 0; border: 0; background: none; color: var(--inkSoft); font: inherit; font-size: 22px; line-height: 1; vertical-align: middle; cursor: pointer; }
 .swatch { vertical-align: middle; margin-right: 5px; }
 .plist { display: flex; flex-direction: column; gap: 4px; font-size: 17px; }
 .plist.center { align-items: center; }
+.plsub { font-size: 14px; color: var(--inkSoft); margin: -4px 0 2px 24px; white-space: nowrap; }
+.plist.center .plsub { margin-left: 0; }
 .roomcode { text-align: center; margin: 4px 0 2px; }
 .roomcode .lbl2 { font-size: 15px; color: var(--inkSoft); }
 .roomcode .big {
@@ -270,9 +275,9 @@ canvas.board {
 /* stats, learn */
 .stat3 { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 12px 4px; }
 .stat3 .n { font-size: 30px; color: var(--ink); line-height: 1.1; display: flex; align-items: center; justify-content: center; gap: 2px; }
-.metabs { margin: 6px 0 2px; display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 6px; } /* "Paper and pings" stays on one line */
-.metabs.four { grid-template-columns: 1fr 1fr 1.7fr auto; }
-.metabs .chip { white-space: nowrap; padding: 8px 4px; }
+/* Each tab stays on one line ("Paper and pings"); with large text on the phone they wrap onto a second row instead of overlapping. */
+.metabs { margin: 6px 0 2px; display: flex; flex-wrap: wrap; gap: 6px; }
+.metabs .chip { white-space: nowrap; padding: 8px 4px; flex: 1 1 auto; }
 .stat3 .k { font-size: 15px; color: var(--inkSoft); }
 .stat3 .s { font-size: 13px; color: var(--inkSoft); }
 .rowitem { display: flex; align-items: center; gap: 14px; padding: 7px 0; font-size: 18px; width: 100%; background: none; border: 0; color: var(--ink); text-align: left; }
@@ -305,6 +310,14 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 /* Plain ping and the seven feelings: a small 4 x 2 note, the same in every set. */
 .pingpicker { display: grid; grid-template-columns: repeat(4, 46px); justify-items: center; }
 .pingpicker[hidden] { display: none; }
+/* Pen: Guess: Keep or Erase, a small note over the tools while faint guesses are on the board. */
+.guessnote {
+  position: absolute; bottom: 100%; right: 8px; margin-bottom: 6px; z-index: 4; display: flex; gap: 6px; padding: 4px 8px;
+  background: var(--paperShade); border: 1.6px dashed var(--inkSoft); border-radius: 12px; box-shadow: 0 3px 10px rgba(60,40,20,.2);
+  animation: fade .14s ease-out;
+}
+.guessnote[hidden] { display: none; }
+.guessnote .tool { min-width: 52px; min-height: 44px; font-size: 14px; }
 .pingart { display: block; flex: none; }
 .pingpicker .pick { background: none; border: 0; cursor: pointer; min-width: 44px; min-height: 44px; padding: 0; color: var(--ink); display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 .pingpicker .pick.sel { outline: 2px dashed var(--accent); outline-offset: -3px; }
@@ -352,6 +365,16 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .votemsg { font-size: 14px; color: var(--inkSoft); }
 .votecount { margin-top: 6px; font-size: 13px; color: var(--inkSoft); font-variant-numeric: tabular-nums; }
 .voting .note.float { top: calc(190px + var(--sat)); }
+/* Someone wants into the game: notes floating at the top right, out of the board's way (knock-ui.js). */
+.knocks { position: absolute; right: 10px; top: calc(60px + var(--sat)); z-index: 5; width: min(210px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px; }
+.knockcard { padding: 10px 12px; background: var(--note); box-shadow: 0 2px 8px var(--shadow); font-size: 15px; }
+.knocktitle { margin-bottom: 6px; overflow-wrap: anywhere; }
+.knocking .note.float { top: calc(150px + var(--sat)); } /* a floating note drops below the ask */
+@media (max-width: 520px) { /* no room beside a hint vote: the ask goes under it */
+  .voting .knocks { top: calc(200px + var(--sat)); }
+  .voting.knocking .note.float { top: calc(300px + var(--sat)); }
+}
+@media (min-width: 521px) { .voting.knocking .note.float { top: calc(190px + var(--sat)); } }
 @media (prefers-reduced-motion: reduce) { .votebar > span { animation: none; } }
 .racers { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .racer { background: none; border: 0; padding: 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; font-size: 14px; color: inherit; cursor: pointer; max-width: 96px; }
@@ -397,3 +420,60 @@ body.hasadbar .game { padding-bottom: 6px; }
   background: var(--paper); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--inkSoft); font-size: 13px; }
 #adbar ins { max-width: 728px; margin: 0 auto; }
 .mockad { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: #222; color: #eee; font-size: 22px; }
+
+/* ---- the Clean stamp (clean.js) ---- */
+.cleanstamp {
+  position: fixed; z-index: 60; pointer-events: none;
+  top: calc(var(--sat) + 58px); left: calc(var(--sal) + 14px);
+  transform: rotate(-12deg); transform-origin: 30% 60%;
+  animation: cleanthunk .42s cubic-bezier(.3,.7,.4,1) both;
+}
+.cleanstamp span {
+  display: block; font-family: var(--hand); font-size: 40px; line-height: 1; letter-spacing: .06em;
+  color: var(--done); padding: 8px 16px 6px; border: 4px solid currentColor; border-radius: 10px;
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 5px currentColor;
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  -webkit-text-stroke: 1px currentColor;
+  /* worn ink: a few gaps where the stamp didn't press */
+  -webkit-mask-image: repeating-linear-gradient(-35deg, #000 0 7px, rgba(0,0,0,.72) 7px 9px);
+  mask-image: repeating-linear-gradient(-35deg, #000 0 7px, rgba(0,0,0,.72) 7px 9px);
+}
+@keyframes cleanthunk {
+  0% { opacity: 0; transform: rotate(-20deg) scale(2.6); }
+  55% { opacity: 1; transform: rotate(-12deg) scale(.92); }
+  75% { transform: rotate(-12deg) scale(1.04); }
+  100% { opacity: 1; transform: rotate(-12deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .cleanstamp { animation: none; } }
+/* The same stamp, small, on a History row (history.js). */
+.cleanmini {
+  display: inline-block; margin-left: 10px; vertical-align: 1px; transform: rotate(-8deg);
+  font-family: var(--hand); font-size: 13px; line-height: 1; letter-spacing: .06em; white-space: nowrap;
+  color: var(--done); padding: 3px 6px 2px; border: 2px solid currentColor; border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--paper), inset 0 0 0 2px currentColor;
+  -webkit-mask-image: repeating-linear-gradient(-35deg, #000 0 4px, rgba(0,0,0,.72) 4px 5px);
+  mask-image: repeating-linear-gradient(-35deg, #000 0 4px, rgba(0,0,0,.72) 4px 5px);
+}
+
+/* Wider than tall (a phone on its side, a tablet, a foldable): Undo, Redo, Ping and Pen go down the right side so the
+   board keeps the full height; the win card sits beside the board instead of under it. Same test as WIDE in game.js. */
+@media (min-aspect-ratio: 6/5) {
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-areas: "top tools" "players tools" "applink tools" "note tools" "board tools"; max-width: none; margin: 0; }
+  .game > .topbar { grid-area: top; }
+  .game > .players { grid-area: players; }
+  .game > .applink { grid-area: applink; }
+  .game > .note { grid-area: note; }
+  .game > .boardframe { grid-area: board; }
+  .bottombar.tools { grid-area: tools; flex-direction: column; justify-content: center; gap: 12px; margin: 6px 6px 6px 2px; }
+  .pingpicker { bottom: auto; left: auto; right: 100%; top: 50%; transform: translateY(-50%); margin: 0 6px 0 0; }
+  .game.won .boardframe { margin-bottom: 0; margin-right: var(--wonSide, 0px); }
+  .overlay.place-bottom { align-items: center; justify-content: flex-end; padding-right: calc(16px + var(--sar)); }
+  .overlay.place-bottom .card { width: min(46vw, 400px); max-height: calc(100% - 8px); }
+}
+/* A phone on its side: little height, so smaller rings. */
+@media (min-aspect-ratio: 6/5) and (max-height: 460px) {
+  .bottombar.tools { gap: 4px; }
+  .bottombar.tools .tool .ring { width: 48px; height: 48px; }
+  .topbar { min-height: 44px; }
+}

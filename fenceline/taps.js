@@ -1,0 +1,96 @@
+// What a player did on a board, counted on their own phone, for points (points.js) and the finish screens.
+// The whole algorithm, with numbers: docs/scoring.md (Michael, 2026-11-30).
+// - Taps: every fence piece this player put down or took away (Undo and Redo too). X marks, hints, Clear mistakes,
+//   Start over and friends' moves don't count.
+// - Each tap is right or wrong, judged against the answer: putting down an answer piece or taking away a wrong
+//   piece is right; putting down a wrong piece or taking away an answer piece is wrong. Credit = right - wrong (at
+//   least 0), so trying things and taking them back nets 0, and overwriting a friend's piece earns nothing.
+// - Drawn: every spot this player ever put a fence piece on (each spot once). % right = drawn spots that are part
+//   of the answer / drawn spots. Clean = % right at or above the cutoff (config.js clean_cutoff).
+// - Helper (co-op): ever put down a piece of the answer.
+import { Edge } from './core.js';
+import { tune } from './config.js';
+
+/** The scoring knobs from Remote Config (config.js), as fractions. */
+export const knobs = () => ({ cutoff: tune('clean_cutoff'), part: tune('clean_bonus') / 100, factor: tune('coop_factor') / 100, cap: tune('coop_cap') / 100 });
+
+/**
+ * Starts counting this player's moves on [game] (once per game; calling again just swaps onTap).
+ * onTap(n) gets the fence pieces each move put down or took away. Returns the counter.
+ */
+export function watchTaps(game, onTap = null) {
+  if (game._taps) { game._taps.onTap = onTap; return game._taps; }
+  const w = game._taps = { onTap, taps: 0, right: 0, wrong: 0, drawn: new Set() };
+  const counted = fn => (...args) => {
+    const before = game.marks.slice();
+    const out = fn(...args);
+    const sol = game.solution;
+    let n = 0;
+    for (let e = 0; e < before.length; e++) {
+      const was = before[e] === Edge.LINE, now = game.marks[e] === Edge.LINE;
+      if (game.hinted[e] || was === now) continue;
+      n++;
+      if (now) w.drawn.add(e);
+      if (now === !!sol[e]) w.right++; else w.wrong++;
+    }
+    if (n) { w.taps += n; if (w.onTap) w.onTap(n); }
+    return out;
+  };
+  game.setMark = counted(game.setMark.bind(game));
+  game.undo = counted(game.undo.bind(game));
+  game.redo = counted(game.redo.bind(game));
+  return w;
+}
+
+/**
+ * A board this player already drew on (a resumed save, or a solo board turned into a room): its fence counts as
+ * theirs, one right or wrong tap per piece. [drawn] (optional) are spots they drew on before, from a save.
+ */
+export function creditBoard(game, drawn = null) {
+  const w = game._taps || watchTaps(game);
+  const sol = game.solution;
+  for (let e = 0; e < game.grid.edgeCount; e++) {
+    if (game.marks[e] !== Edge.LINE || game.hinted[e]) continue;
+    w.drawn.add(e); w.taps++;
+    if (sol[e]) w.right++; else w.wrong++;
+  }
+  if (drawn) for (const e of drawn) if (e >= 0 && e < game.grid.edgeCount && !game.hinted[e]) w.drawn.add(e);
+  return w;
+}
+
+/** This player's numbers: { taps, credit, pct (0..100, or null when nothing was drawn), helper }. */
+export function counts(game) {
+  const w = game._taps;
+  if (!w) return { taps: 0, credit: 0, pct: null, helper: false };
+  const sol = game.solution;
+  let good = 0;
+  for (const e of w.drawn) if (sol[e]) good++;
+  const pct = w.drawn.size ? Math.floor(100 * good / w.drawn.size) : null;
+  return { taps: w.taps, credit: Math.max(0, w.right - w.wrong), pct, helper: good > 0 };
+}
+
+/** Clean: % right at or above the cutoff. */
+export const isClean = (pct, cutoff) => pct != null && pct >= cutoff;
+
+/** The counts, for a save: "taps,right,wrong|e,e,e". */
+export const packTaps = game => {
+  const w = game._taps;
+  return w ? `${w.taps},${w.right},${w.wrong}|${[...w.drawn].join(',')}` : '';
+};
+/** Back from a save onto a freshly loaded [game] (false if the text doesn't fit). */
+export function unpackTaps(game, text) {
+  const m = /^(\d+),(\d+),(\d+)\|([\d,]*)$/.exec(String(text || ''));
+  if (!m) return false;
+  const w = watchTaps(game);
+  w.taps = +m[1]; w.right = +m[2]; w.wrong = +m[3];
+  for (const x of m[4].split(',')) if (x !== '' && +x < game.grid.edgeCount) w.drawn.add(+x);
+  return true;
+}
+
+/** The small line under a player: "34 taps · 88% right · 40 credit". */
+export function tapsLine({ taps, pct, credit = null }) {
+  const parts = [taps ? `${taps} tap${taps === 1 ? '' : 's'}` : 'no taps'];
+  if (pct != null) parts.push(`${pct}% right`);
+  if (credit != null) parts.push(`${credit} credit`);
+  return parts.join(' · ');
+}

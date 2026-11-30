@@ -10,12 +10,14 @@
 // when two phones write at once (CloudSave.kt).
 import * as stats from './stats.js';
 import { native, isApp, gamesSignedIn, onNative, progressEntries, onProgressChanged, backupNow } from './native.js';
+import { pause, signal } from './testing.js';
 
 const P = 'fenceline.';
 /** Never in the cloud: each install's own id, and the free points of tester builds. */
 export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints']);
 /** Taken from the copy with more progress, even when it doesn't have them (a finished game stays finished). */
-const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl']);
+const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedAt']
+  .flatMap(k => [k, k.replace('saved', 'savedDaily'), k.replace('saved', 'savedLesson')]));
 const MAX = new Set(['points', 'boughtPoints', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep']);
 const HISTORY_MAX = 200, PAID_MAX = 500, BUY_TOKENS_MAX = 200;
 
@@ -58,7 +60,7 @@ export function mergeProgress(local, cloud) {
     else if (k === 'paid') v = joinList(b, a, ' ', PAID_MAX).join(' ');
     else if (k === 'buyTokens') v = joinList(b, a, ' ', BUY_TOKENS_MAX).join(' ');
     else if (k === 'history') v = mergeHistory(a, b);
-    else if (k === 'dailyStreak' || k === 'dailyLast') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];
+    else if (k === 'dailyStreak' || k === 'dailyLast' || k === 'rainDay') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];
     else v = a;
     if (has(v)) out[key] = v;
   }
@@ -144,11 +146,11 @@ export function saveNow() {
 
 function saveSoon() {
   if (!loaded || timer) return;
-  timer = setTimeout(saveNow, SAVE_AFTER);
+  timer = setTimeout(saveNow, pause(SAVE_AFTER));
 }
 
 if (canCloud()) {
-  onNative('cloud-load', loadedCloud);
+  onNative('cloud-load', (r) => { loadedCloud(r); signal('cloud-loaded'); });
   onNative('cloud-saved', (r) => {
     if (saveTrace) { saveTrace.attr({ ok: !!(r && r.ok) }); saveTrace.stop({ kb: saveTrace.kb }); saveTrace = null; }
     if (r && !r.ok) lastSent = ''; // try again with the next change

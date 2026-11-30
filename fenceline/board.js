@@ -5,11 +5,24 @@
 import { BoardDraw } from './board-draw.js';
 import { BoardInput } from './board-input.js';
 import { BoardCelebrate } from './board-celebrate.js';
+import { BoardLayers } from './board-layers.js';
+import { BoardOverview } from './board-overview.js';
+import { BoardFriends } from './board-friends.js';
 import { PingLimiter } from './pings.js';
+
+/** A board whose frames take this long (ms) slides a picture while it moves; REST_MS without a move draws it for real. */
+const SLOW_DRAW_MS = 8;
+const REST_MS = 120;
+/**
+ * A picture is stretched at most this much before the board is drawn for real again, and shrunk less (shrinking
+ * leaves bare paper round it where the board should be).
+ */
+const SNAP_SHRINK = 0.8;
 
 export class BoardView {
   constructor(canvas) {
     this.canvas = canvas;
+    canvas._view = this; // so a legendary paper's creatures can find the board and keep quiet over it (paperfx.js)
     this.ctx = canvas.getContext('2d');
     this.game = null;
     this.palette = null;
@@ -33,6 +46,7 @@ export class BoardView {
     /** Co-op "look here": called with (nearest dot, x, y in edge lengths) by the Ping button or a long-press on a dot. */
     this.onPing = null;
     this.pings = [];
+    this.friends = new Map(); // co-op: where each friend last drew (board-friends.js)
     this.scale = 1; this.fitScale = 1; this.offX = 0; this.offY = 0;
     this.w = 0; this.h = 0; this.dpr = 1;
     this.hintEdge = -1; this.hintCell = -1; this.hintVertex = -1; this.hintOn = false;
@@ -50,6 +64,8 @@ export class BoardView {
     this.clock = null; this.manual = false;
     this.crossPen = false; // Pen: X, taps make X instead of fence
     this.drawPen = false; // Pen: Draw, drag from dot to dot to draw (two fingers move the board)
+    this.guessPen = false; // Pen: Guess, taps work like Fence but what they put down is a guess (drawn lighter)
+    this.guess = new Set(); // edges put down with Pen: Guess, until Keep or Erase
     this.pingLimit = new PingLimiter(); // too many pings in a row are held back
     this.onPingLimited = null;
     this.pingKind = ''; // which feeling the next ping carries ('' = plain rings)
@@ -57,9 +73,17 @@ export class BoardView {
     this.pingArmed = false; // co-op Ping button: the next tap points everyone at that spot
     this.onPingDone = null;
     this.pointers = new Map();
+    this.moving = false; this.snap = null; this.snapCanvas = null; this.snapAt = null; this.drawnAt = null;
+    this.lastFullMs = 0; this.restTimer = 0; this.frameWasFull = false;
+    this.layer = null; // the saved picture of the still parts (board-layers.js); [layers] false always draws it all
+    this.layers = true;
+    /** false draws every piece, on screen or not (the tests compare). */
+    this.cull = true;
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
     this.bindInput();
+    // The clues are in the handwriting font: draw again once it has loaded (the menu no longer waits for it).
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => this.invalidate(), () => {});
   }
 
   setGame(g) {
@@ -79,7 +103,7 @@ export class BoardView {
     this.invalidate();
   }
 
-  destroy() { this.ro.disconnect(); this.game = null; }
+  destroy() { this.ro.disconnect(); clearTimeout(this.restTimer); clearTimeout(this.overviewTimer); this.game = null; this.snap = this.snapCanvas = null; this.layer = this.overview = null; }
 
   resize() {
     const r = this.canvas.getBoundingClientRect();
@@ -90,6 +114,7 @@ export class BoardView {
     // (same zoom, same spot in the middle) when the space changes: notes, the player list, the keyboard.
     const fitted = !oldW || !this.game || (this.scale === this.fitScale && this.offX === this.fitOffX && this.offY === this.fitOffY);
     this.w = r.width; this.h = r.height;
+    this.snap = null; this.shownLayer = false; // the picture no longer fits the canvas (and resizing it cleared it)
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
     if (fitted) { this.resetZoom(); return; }
@@ -100,6 +125,16 @@ export class BoardView {
     this.offX = this.w / 2 - bx * this.scale;
     this.offY = this.h / 2 - by * this.scale;
     this.clampPan(); this.invalidate();
+  }
+
+  /** Where the puzzle itself is on screen (page CSS pixels, a little past the outer clues), clipped to the canvas. */
+  contentRect() {
+    const g = this.game && this.game.grid;
+    if (!g || !this.w) return null;
+    const r = this.canvas.getBoundingClientRect(), pad = 0.6 * g.edgeLength * this.scale;
+    const left = Math.max(r.left, r.left + this.offX + g.minX * this.scale - pad), right = Math.min(r.right, r.left + this.offX + g.maxX * this.scale + pad);
+    const top = Math.max(r.top, r.top + this.offY + g.minY * this.scale - pad), bottom = Math.min(r.bottom, r.top + this.offY + g.maxY * this.scale + pad);
+    return right > left && bottom > top ? { left, top, right, bottom, width: right - left, height: bottom - top } : null;
   }
 
   resetZoom() {
@@ -153,14 +188,95 @@ export class BoardView {
     if (this.frame || this.manual) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      try { this.draw(); } catch (e) { console.error(e); if (this.onError) this.onError(e); }
+      try {
+        if (this.moving && this.snap && !this.snapTooFar()) this.drawSnap();
+        else { this.drawTimed(); if (this.moving && this.snap) this.takeSnap(); }
+      } catch (e) { console.error(e); if (this.onError) this.onError(e); }
     });
+  }
+
+  /** A real frame, timed (a slow board slides a picture while it moves), and where the board was for it. */
+  drawTimed() {
+    const t0 = performance.now();
+    this.frameWasFull = false;
+    this.draw();
+    // Only frames that drew the whole board count: a tap's patch is quick even on a board that is slow to move.
+    if (this.frameWasFull) this.lastFullMs = performance.now() - t0;
+    this.drawnAt = { offX: this.offX, offY: this.offY, scale: this.scale };
+    // A slow board keeps a picture of itself fully zoomed out, for pinching out (board-overview.js).
+    if (!this.moving && this.lastFullMs >= SLOW_DRAW_MS) this.queueOverview();
+  }
+
+  // ---- moving the board ----
+  // A drag is always drawn for real: the saved picture reaches past the screen (board-layers.js, panBy).
+  // While fingers pinch (or the wheel zooms), or a hint or glow makes every frame draw it all, a board that takes
+  // a while to draw slides and stretches a picture of its last frame instead, and draws for real as soon as it
+  // stops (or the fingers rest for a moment). Quick boards just draw every frame.
+
+  /** Called on every move of the board. */
+  moved() {
+    if (this.manual) return;
+    clearTimeout(this.restTimer);
+    this.restTimer = setTimeout(() => this.rest(), REST_MS);
+    if (this.moving) return;
+    this.moving = true;
+    if (this.lastFullMs >= SLOW_DRAW_MS && this.drawnAt) {
+      this.takeSnap();
+      if (this.overviewTimer || !this.overviewReady()) this.updateOverview(); // usually a patch or two, or nothing
+    }
+  }
+
+  /** The board stopped: the fingers are off (or the wheel stopped). */
+  stopMoving() {
+    clearTimeout(this.restTimer); this.restTimer = 0;
+    if (!this.moving) return;
+    this.moving = false; this.snap = null;
+    this.invalidate();
+  }
+
+  /** No move for a moment: draw the real thing (the parts that slid into view), then slide that if it goes on. */
+  rest() {
+    this.restTimer = 0;
+    if (!this.pointers.size) { this.stopMoving(); return; }
+    if (!this.snap) return;
+    if (this.frame) { cancelAnimationFrame(this.frame); this.frame = 0; }
+    try { this.drawTimed(); } catch (e) { console.error(e); if (this.onError) this.onError(e); }
+    this.takeSnap();
+  }
+
+  takeSnap() {
+    const c = this.canvas;
+    if (!c.width || !c.height) { this.snap = null; return; }
+    const s = this.snapCanvas || (this.snapCanvas = document.createElement('canvas'));
+    if (s.width !== c.width || s.height !== c.height) { s.width = c.width; s.height = c.height; }
+    const sc = s.getContext('2d');
+    sc.clearRect(0, 0, s.width, s.height);
+    sc.drawImage(c, 0, 0);
+    this.snap = s; this.snapAt = this.drawnAt;
+  }
+
+  /** Pinched out far with no whole-board picture yet (bare paper would show round the last frame): draw for real and take a new one. */
+  snapTooFar() { return this.scale / this.snapAt.scale < SNAP_SHRINK && !this.overviewReady(); }
+
+  /** The last real frame, moved and zoomed to where the board is now. */
+  drawSnap() {
+    const ctx = this.ctx, d = this.dpr, at = this.snapAt, k = this.scale / at.scale;
+    this.shownLayer = false;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const W = this.canvas.width, H = this.canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    // Shrunk smaller than the screen (pinching out): the whole-board picture fills in round it.
+    const x = d * (this.offX - at.offX * k), y = d * (this.offY - at.offY * k);
+    if ((x > 0 || y > 0 || x + W * k < W || y + H * k < H) && this.overviewReady()) this.drawOverview(ctx, [x, y, W * k, H * k]);
+    ctx.setTransform(k, 0, 0, k, x, y);
+    ctx.drawImage(this.snap, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
 }
 
-// The rest of BoardView lives in three files, so drawing, input and the win animation can change separately.
-for (const part of [BoardDraw, BoardInput, BoardCelebrate]) {
+// The rest of BoardView lives in four files, so drawing, input, the win animation and co-op marks can change separately.
+for (const part of [BoardDraw, BoardLayers, BoardOverview, BoardInput, BoardCelebrate, BoardFriends]) {
   for (const k of Object.getOwnPropertyNames(part.prototype)) {
     if (k !== 'constructor') Object.defineProperty(BoardView.prototype, k, Object.getOwnPropertyDescriptor(part.prototype, k));
   }

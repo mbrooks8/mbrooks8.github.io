@@ -7,7 +7,8 @@
 // - The app keeps the last values it fetched (on the phone, by Firebase), so offline starts use them too.
 // - New values are fetched in the background and used from the next start, so nothing changes mid-game
 //   (only the very first fetch on a fresh install is used right away).
-// - Points earned and the points total (leaderboards) are never tuned here.
+// - The board's points and the points total (leaderboards) are never tuned here; only the scoring knobs below (co-op
+//   factor and cap, clean bonus) are.
 import { native, onNative } from './native.js';
 
 /** Every tunable value, its default (what the game does with no Remote Config) and what is allowed. */
@@ -23,6 +24,11 @@ export const PARAMS = {
   ads_video_every: { def: 3, min: 1, max: 50 },      // a video between puzzles after every Nth finished puzzle...
   ads_video_gap_min: { def: 4, min: 0, max: 240 },   // ...and never two within this many minutes
   ads_doubles_per_day: { def: 5, min: 0, max: 50 },  // win-card videos for 2x points, per day (0 = none)
+  // Scoring (docs/scoring.md). Percents. The board's own points (points.js winPoints) are never tuned here.
+  clean_cutoff: { def: 80, min: 1, max: 100 },       // % right that counts as clean
+  clean_bonus: { def: 25, min: 0, max: 100 },        // the clean bonus, % of the board's points (rounded up)
+  coop_factor: { def: 85, min: 10, max: 200 },       // co-op points x this
+  coop_cap: { def: 200, min: 100, max: 400 },        // co-op: most one player gets, % of the board (before the factor)
   // A short line on the Buy tab (Play Store app only), e.g. "Weekend: Remove ads is on sale". Empty = none.
   buy_note: { def: '', text: 90 },
 };

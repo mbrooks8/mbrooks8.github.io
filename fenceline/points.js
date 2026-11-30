@@ -23,7 +23,7 @@ export const DAILY_BONUS = 5;
 
 /**
  * Points for one finished puzzle: the board's work (cells x work per 100 cells / 1800, at least 1).
- * No hints adds half again (rounded up). The daily adds 5. Co-op splits them (coopShare); versus pays every finisher in full, and the winner half again (winnerBonus).
+ * No hints adds half again (rounded up). Playing clean adds cleanBonus on top, in every mode. The daily adds 5. Co-op: coopPoints; versus pays every finisher in full, and the winner half again (winnerBonus).
  * A 10x10 square pays 1 / 4 / 6 on Easy / Medium / Hard; a 15x15 square 3 / 8 / 14.
  * `tiling` is the tile shape's name (an outline board's tiling), `cells` the board's real cell count.
  */
@@ -37,12 +37,24 @@ export function winPoints({ tiling, cells, difficulty, hints, daily }) {
 }
 
 /**
- * Co-op: the board's points are split by how much of the loop each player drew (Michael, 2026-11-29).
- * `mine` and `all` count fence pieces in the finished loop; anyone who drew a piece gets at least 1.
+ * Co-op (Michael, 2026-11-30; docs/scoring.md): every helper gets half the board, and the other half is shared out by
+ * credit, scaled by the number of helpers, so doing your fair share pays the whole board. That part is capped at
+ * `cap` (2 = twice the board), then everything is multiplied by `factor` (0.85: friends solve faster, so a good pair
+ * still earns about 1.5x an hour). At least 1 for a helper; 0 for anyone else.
+ * `credit` is this player's, `credits` every helper's (this player's included), `board` is winPoints for the board.
  */
-export function coopShare(total, mine, all) {
-  if (!mine || !all) return 0;
-  return Math.max(1, Math.round(total * mine / all));
+export function coopPoints({ board, credit, credits, helper, factor = 0.85, cap = 2 }) {
+  if (!helper || board <= 0) return 0;
+  const helpers = Math.max(1, credits.length);
+  const sum = credits.reduce((a, c) => a + Math.max(0, c), 0);
+  const share = sum > 0 ? Math.max(0, credit) / sum : 1 / helpers;
+  const raw = Math.min(cap * board, board / 2 + board / 2 * share * helpers);
+  return Math.max(1, Math.round(factor * raw));
+}
+
+/** The clean bonus, every mode: a part of the board's points (0.25 = a quarter, rounded up) when % right reaches the cutoff. */
+export function cleanBonus(board, clean, part = 0.25) {
+  return clean && board > 0 ? Math.ceil(board * part) : 0;
 }
 
 /**

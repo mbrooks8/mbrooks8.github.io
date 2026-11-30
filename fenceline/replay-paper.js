@@ -1,11 +1,13 @@
 // The paper under a replay and in its video, drawn on a canvas: the colour, the grain, the doodle tile and corner
 // doodle of a themed paper, and the ruled lines, the same as the page behind a game. Moving papers move here too,
-// at the same speeds as style.css (.fx-fall and friends), from a clock you pass in, so a video can draw any moment.
+// at the same speeds as style.css (.fx-fall and friends), from a clock you pass in, so a video can draw any moment;
+// legendary papers bring their fireflies, koi, petals, snow or lanterns (paperfx.js) the same way.
 import { paperTexture } from './sketch.js';
 import { MOTIFS, motifTile, motifMotion, motifCorner, tileSize } from './stationery.js';
+import { FX, fxScene, drawFx } from './paperfx.js';
 
 /** How each moving paper moves: [dx, dy] over [ms] (style.css keyframes), and glow's pulsing second layer. */
-export const MOTION = { fall: [0, 240, 30000], swim: [-240, 0, 45000], drift: [240, 240, 36000], glow: [0, -240, 60000] };
+export const MOTION = { fall: [0, 240, 30000], swim: [-240, 0, 45000], drift: [240, 240, 36000], glow: [0, -240, 60000], rise: [0, -240, 60000] };
 const PULSE_MS = 3400;
 
 const dataOf = css => { const m = /^url\("(.*)"\)$/.exec(css || ''); return m ? m[1] : null; };
@@ -19,7 +21,8 @@ async function image(src) {
 
 /**
  * Gets a paper ready to draw ([motif] from cosmetics.js, or '' for plain): its pictures loaded.
- * Returns {tile, corner, grain, size, anim}; any picture that won't load is just left out.
+ * Returns {tile, corner, grain, size, anim, fx}; any picture that won't load is just left out. [anim] is set for every
+ * paper that moves (a legendary paper's is 'fx').
  */
 export async function loadPaper(motif, night) {
   const m = MOTIFS[motif];
@@ -27,9 +30,10 @@ export async function loadPaper(motif, night) {
   const [tile, corner, grain] = await Promise.all([
     image(dataOf(moving ? moving.image : motifTile(motif, night))),
     image(dataOf(motifCorner(motif, night))),
-    image(paperTexture(night)),
+    image(paperTexture()),
   ]);
-  return { tile, corner, grain, size: tileSize(motif), anim: (m && m.anim) || '' };
+  const fx = FX[motif] ? motif : '';
+  return { tile, corner, grain, size: tileSize(motif), anim: (m && m.anim) || (fx ? 'fx' : ''), fx, night: !!night };
 }
 
 /** A picture repeated over [w] x [h], [k] times its size, shifted by (ox, oy). */
@@ -45,9 +49,10 @@ function tiled(ctx, img, size, k, w, h, ox = 0, oy = 0, alpha = 1) {
 
 /**
  * Draws the paper over the whole [w] x [h] canvas. [pal] is the palette (sketch.js DAY / NIGHT), [k] how big one
- * CSS pixel is here, [t] the clock in ms for a moving paper (null keeps it still).
+ * CSS pixel is here, [t] the clock in ms for a moving paper (null keeps it still), [rect] where the board is (CSS px,
+ * so a legendary paper's creatures keep quiet there).
  */
-export function paintPaper(ctx, w, h, paper, pal, { k = 1, t = null } = {}) {
+export function paintPaper(ctx, w, h, paper, pal, { k = 1, t = null, rect = null } = {}) {
   ctx.fillStyle = pal.paper; ctx.fillRect(0, 0, w, h);
   if (!paper) return;
   if (paper.grain) tiled(ctx, paper.grain, paper.grain.naturalWidth, k, w, h);
@@ -60,6 +65,11 @@ export function paintPaper(ctx, w, h, paper, pal, { k = 1, t = null } = {}) {
     tiled(ctx, paper.tile, paper.size, k, w, h, (mv[0] * f + 120) * k, (mv[1] * f + 90) * k, 0.35 + 0.65 * p);
   }
   if (paper.corner) ctx.drawImage(paper.corner, w - (132 + 4) * k, h - (88 + 4) * k, 132 * k, 88 * k);
+  if (paper.fx) {
+    const cw = Math.round(w / k), ch = Math.round(h / k);
+    if (!paper.scene || paper.scene.w !== cw || paper.scene.h !== ch) paper.scene = fxScene(paper.fx, cw, ch);
+    drawFx(ctx, paper.scene, (t == null ? 8000 : t) / 1000, { night: paper.night, k, rect });
+  }
   // Ruled lines every 32 px and the red margin line, as on the page.
   ctx.fillStyle = pal.ruling;
   for (let y = 31 * k; y < h; y += 32 * k) ctx.fillRect(0, y, w, k);

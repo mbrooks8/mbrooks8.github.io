@@ -1,0 +1,210 @@
+// The still parts of the board (paper wash, guide lines, fences, X marks, dots, numbers) kept as a saved picture,
+// in squares (tiles) of the board. It reaches MARGIN past each side of the screen: a drag only shows other tiles,
+// and the ones coming into reach are painted a couple a frame, nearest first, so the edges are already drawn.
+// A tap repaints only a small patch around the gap that changed (its dots and the numbers beside it). Pieces drawn
+// in a moving pencil (sparkles, rainbow...) and pings are left out and drawn over it each frame. A piece in a
+// draw-in pencil (vine, hearts...) counts as moving while it draws in, then joins the picture.
+// Used by draw() unless a hint, glow or the win show is on (those sit under the pieces, so they draw it all).
+// tests/board-layers.test.mjs compares it with a full draw pixel by pixel (tiles are shifted by whole pixels, so
+// only the odd pixel where a stroke crosses a tile's or the screen's edge is smoothed a hair differently).
+import { Edge } from './core.js';
+import { isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
+
+/** More changed gaps than this at once (an undo of many, a co-op sync): draw the picture again instead. */
+const MAX_PATCHES = 24;
+/** How far (css px) the picture reaches past each side of the screen. */
+const MARGIN = 128;
+/** The picture is kept in squares this big (device px); a drag paints at most TILES_AHEAD new ones past the screen a frame. */
+const TILE = 256;
+const TILES_AHEAD = 2;
+
+/** Methods of BoardView (mixed in by board.js). */
+export class BoardLayers {
+  /** Everything else the picture depends on: any change draws it all again. */
+  layerKey(st) {
+    const list = a => (a ? Array.from(a).join(',') : '-');
+    return [this.canvas.width, this.canvas.height, this.dpr, this.w, this.h, this.scale,
+      JSON.stringify(st.pal), this.pencilColor, this.pencilFx, this.pencilAccent, this.night, this.showErrors, this.plainNumbers,
+      list(this.ownerColors), list(this.ownerStyles), list(this.ownerFx), list(this.ownerAccents),
+      st.hatch ? this.solvedReveal : 0, st.fxClock == null ? 'still' : 'moving', this.cull,
+      document.fonts ? document.fonts.status : ''].join('|');
+  }
+
+  /** Is the fence in gap [e] drawn in a moving pencil (kept out of the picture)? */
+  movingAt(st, e, faint) {
+    const gm = st.gm;
+    if (st.fxClock == null || gm.marks[e] !== Edge.LINE || gm.hinted[e] || faint) return false;
+    const who = this.ownerColors && gm.owner ? gm.owner[e] : -1;
+    const fx = (who >= 0 ? this.ownerFx && this.ownerFx[who] : this.pencilFx) || '';
+    return isAnimated(fx) || (drawsIn(fx) && this.pieceAge(e) < DRAW_IN_MS);
+  }
+
+  /** How gap [e] looks, as one number: its mark, hinted, a guess, a moving pencil, whose pencil. */
+  lookAt(st, e) {
+    const gm = st.gm, m = gm.marks[e];
+    if (m === Edge.UNKNOWN) return 0;
+    const faint = this.faintAt(st, e);
+    const who = gm.owner ? gm.owner[e] : -1;
+    return m | (gm.hinted[e] ? 4 : 0) | (faint ? 8 : 0) | (this.movingAt(st, e, faint) ? 16 : 0) | ((who + 1) << 5);
+  }
+
+  /** Draws the frame from the saved picture (bringing it up to date first). Returns true if a pencil moves. */
+  drawLayered(ctx, st) {
+    const { g, gm } = st;
+    const d = this.dpr, W = this.canvas.width, H = this.canvas.height;
+    const L = this.layer || (this.layer = { tiles: new Map(), pool: [], key: '', game: null, look: null, offX: 0, offY: 0, shown: null });
+    const look = new Int32Array(g.edgeCount);
+    for (let e = 0; e < g.edgeCount; e++) look[e] = this.lookAt(st, e);
+    // Moving pencils, and the dots at their ends (dots sit on top of fences), stay out of the picture.
+    const skipE = new Uint8Array(g.edgeCount), skipV = new Uint8Array(g.vertexCount);
+    let moving = false;
+    for (let e = 0; e < g.edgeCount; e++) if (look[e] & 16) {
+      skipE[e] = 1; moving = true;
+      skipV[g.edgeVertices[2 * e]] = 1; skipV[g.edgeVertices[2 * e + 1]] = 1;
+    }
+    const key = this.layerKey(st);
+    let full = L.key !== key || L.game !== gm || !L.look || L.look.length !== look.length;
+    // How far the board moved since the picture was started, in whole device pixels (panBy keeps it whole).
+    const fx = (this.offX - L.offX) * d, fy = (this.offY - L.offY) * d;
+    let ox = Math.round(fx), oy = Math.round(fy);
+    if (!full && (Math.abs(ox - fx) > 1e-3 || Math.abs(oy - fy) > 1e-3)) full = true;
+    const changed = [];
+    if (!full) {
+      for (let e = 0; e < g.edgeCount; e++) if (look[e] !== L.look[e]) changed.push(e);
+      // A solved board's shading follows the whole loop: any change there draws it all.
+      if (changed.length > MAX_PATCHES || (changed.length && st.hatch)) full = true;
+    }
+    if (full) {
+      for (const t of L.tiles.values()) L.pool.push(t.c);
+      L.tiles.clear();
+      L.offX = this.offX; L.offY = this.offY; ox = oy = 0;
+    }
+    // "World" pixels: device pixels of the board as it sat when the picture was started (screen x = world x + ox).
+    const sx0 = -ox, sy0 = -oy, sx1 = sx0 + W, sy1 = sy0 + H, M = Math.round(MARGIN * d);
+    const range = (x0, y0, x1, y1) => [Math.floor(x0 / TILE), Math.floor(y0 / TILE), Math.floor((x1 - 1) / TILE), Math.floor((y1 - 1) / TILE)];
+    const keepX = this.offX, keepY = this.offY;
+    const fresh = new Set();
+    let added = 0, pending = false;
+    try {
+      this.offX = L.offX; this.offY = L.offY; // paint as the board sat when the picture was started
+      // Tiles a change touches are painted again (only those held).
+      for (const e of changed) {
+        const b = this.patchBox(st, e);
+        const r0 = [Math.floor(b[0] * d), Math.floor(b[1] * d), Math.ceil(b[2] * d), Math.ceil(b[3] * d)];
+        const [tx0, ty0, tx1, ty1] = range(...r0);
+        for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+          const k = tx + ',' + ty, t = L.tiles.get(k);
+          if (t) { this.paintTile(t, st, skipE, skipV, r0); fresh.add(k); }
+        }
+      }
+      // Every tile on screen now; the ones just past it a few per frame, nearest first, so a drag never waits for them.
+      const [vx0, vy0, vx1, vy1] = range(sx0, sy0, sx1, sy1);
+      for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+        const k = tx + ',' + ty;
+        if (!L.tiles.has(k)) { this.paintTile(this.newTile(L, k, tx, ty), st, skipE, skipV); fresh.add(k); if (!full) added++; }
+      }
+      const [mx0, my0, mx1, my1] = range(sx0 - M, sy0 - M, sx1 + M, sy1 + M);
+      const todo = [];
+      for (let ty = my0; ty <= my1; ty++) for (let tx = mx0; tx <= mx1; tx++) {
+        if (L.tiles.has(tx + ',' + ty)) continue;
+        const cx = (tx + 0.5) * TILE, cy = (ty + 0.5) * TILE;
+        todo.push([Math.max(0, sx0 - cx, cx - sx1) + Math.max(0, sy0 - cy, cy - sy1), tx, ty]);
+      }
+      todo.sort((p, q) => p[0] - q[0]);
+      for (let i = 0; i < todo.length && i < TILES_AHEAD; i++) {
+        const [, tx, ty] = todo[i], k = tx + ',' + ty;
+        this.paintTile(this.newTile(L, k, tx, ty), st, skipE, skipV); fresh.add(k);
+      }
+      pending = todo.length > TILES_AHEAD;
+      // Tiles well out of reach go back to the pool.
+      const [kx0, ky0, kx1, ky1] = range(sx0 - 3 * M, sy0 - 3 * M, sx1 + 3 * M, sy1 + 3 * M);
+      for (const [k, t] of L.tiles) if (t.tx < kx0 || t.tx > kx1 || t.ty < ky0 || t.ty > ky1) { L.tiles.delete(k); L.pool.push(t.c); }
+    } finally { this.offX = keepX; this.offY = keepY; }
+    L.key = key; L.game = gm; L.look = look; L.scale = this.scale;
+    this.frameWasFull = full;
+    this.layerPatches = full ? -1 : changed.length; // for the tests
+    this.layerSlid = added > 0 || (!full && !!L.shown && (L.shown[0] !== ox || L.shown[1] !== oy));
+    this.layerPending = pending;
+    if (pending) this.invalidate();
+
+    // The screen: each held tile where it falls. Nothing moved and nothing drawn over it? Then only the fresh tiles.
+    const over = moving || this.pings.length > 0 || !!(this.friends && this.friends.size);
+    const same = !full && L.shown && L.shown[0] === ox && L.shown[1] === oy && this.shownLayer && !over;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false; // straight copies, pixel for pixel
+    if (!same) ctx.clearRect(0, 0, W, H);
+    const [vx0, vy0, vx1, vy1] = range(sx0, sy0, sx1, sy1);
+    for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+      const k = tx + ',' + ty;
+      if (same && !fresh.has(k)) continue;
+      const t = L.tiles.get(k);
+      const x0 = Math.max(sx0, tx * TILE), y0 = Math.max(sy0, ty * TILE), x1 = Math.min(sx1, (tx + 1) * TILE), y1 = Math.min(sy1, (ty + 1) * TILE);
+      if (same) ctx.clearRect(x0 + ox, y0 + oy, x1 - x0, y1 - y0);
+      ctx.drawImage(t.c, x0 - tx * TILE, y0 - ty * TILE, x1 - x0, y1 - y0, x0 + ox, y0 + oy, x1 - x0, y1 - y0);
+    }
+    ctx.imageSmoothingEnabled = true;
+    L.shown = [ox, oy];
+    this.shownLayer = !over;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    if (!moving) return false;
+    const view = this.inBox(g);
+    const ends = new Uint8Array(g.vertexCount);
+    for (let e = 0; e < g.edgeCount; e++) {
+      if (!skipE[e] || !view.edgeSeen(e)) continue;
+      this.drawMark(ctx, g, gm, st.pal, e, gm.marks[e], st.unit, st.lineW, st.fxClock, false);
+      ends[g.edgeVertices[2 * e]] = 1; ends[g.edgeVertices[2 * e + 1]] = 1;
+    }
+    for (let v = 0; v < g.vertexCount; v++) if (ends[v]) this.drawDot(ctx, st, v);
+    return true;
+  }
+
+  newTile(L, k, tx, ty) {
+    const c = L.pool.pop() || document.createElement('canvas');
+    if (c.width !== TILE || c.height !== TILE) { c.width = TILE; c.height = TILE; }
+    const t = { c, tx, ty };
+    L.tiles.set(k, t);
+    return t;
+  }
+
+  /**
+   * Paints tile [t] (world pixels from (tx, ty) x TILE), or only the part in world rect [r], shifted by whole pixels
+   * so it rasterizes like a full draw. A part is drawn on a small spare canvas and copied in (a clip would soften its edges).
+   */
+  paintTile(t, st, skipE, skipV, r = null) {
+    const d = this.dpr, tc = t.c.getContext('2d'), X = t.tx * TILE, Y = t.ty * TILE;
+    const x0 = Math.max(X, r ? r[0] : X), y0 = Math.max(Y, r ? r[1] : Y);
+    const x1 = Math.min(X + TILE, r ? r[2] : X + TILE), y1 = Math.min(Y + TILE, r ? r[3] : Y + TILE);
+    if (x1 <= x0 || y1 <= y0) return;
+    const whole = x1 - x0 === TILE && y1 - y0 === TILE;
+    const L = this.layer, pc = whole ? t.c : (L.patch || (L.patch = document.createElement('canvas')));
+    if (!whole && (pc.width !== TILE || pc.height !== TILE)) { pc.width = TILE; pc.height = TILE; }
+    const p = pc.getContext('2d');
+    p.setTransform(1, 0, 0, 1, 0, 0);
+    p.clearRect(0, 0, x1 - x0, y1 - y0);
+    p.setTransform(d, 0, 0, d, -x0, -y0);
+    this.paintParts(p, st, this.inBox(st.g, x0 / d, y0 / d, x1 / d, y1 / d), skipE, skipV);
+    if (whole) return;
+    tc.setTransform(1, 0, 0, 1, 0, 0);
+    tc.clearRect(x0 - X, y0 - Y, x1 - x0, y1 - y0);
+    tc.imageSmoothingEnabled = false;
+    tc.drawImage(pc, 0, 0, x1 - x0, y1 - y0, x0 - X, y0 - Y, x1 - x0, y1 - y0);
+  }
+
+  /** The css-pixel box a change in gap [e] can touch: the gap, its two dots, and the cells (numbers) beside it. */
+  patchBox(st, e) {
+    const { g } = st;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const add = v => { const x = this.sx(g, v), y = this.sy(g, v); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+    add(g.edgeVertices[2 * e]); add(g.edgeVertices[2 * e + 1]);
+    for (const cell of g.edgeCells[e]) for (const v of g.cellVertices[cell]) add(v);
+    const pad = st.lineW * 2 + Math.max(2.5, st.unit * 0.055) * 3 + 2; // pencil wobble, a wrong dot's ring
+    return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+  }
+
+  paintParts(c, st, view, skipE, skipV) {
+    this.drawBack(c, st, view);
+    this.drawMarks(c, st, view, skipE);
+    this.drawDots(c, st, view, skipV);
+    this.drawClues(c, st, view);
+  }
+}

@@ -7,7 +7,7 @@ import { report, crashKeys, breadcrumb } from './crash.js';
 import { webScreen } from './firebase-web.js';
 import { appReady } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
-import { store, formatTime, shopOn } from './store.js';
+import { store, formatTime, shopOn, SLOTS } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
@@ -21,6 +21,7 @@ import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
 import './cloud.js';
 import { startAds } from './ads.js';
+import { pause, signal } from './testing.js';
 
 const app = document.getElementById('app');
 
@@ -65,17 +66,16 @@ export function showMenu() {
     daily.addEventListener('click', () => { if (!store.dailyDoneToday) openGame({ mode: 'daily' }); }); // done: locked until tomorrow
     kids.push(el('div', { class: 'gap22' }, sk(daily, { stroke: 'inkSoft', width: 1.8 })));
 
-    // Continue, a quiet line under the daily.
-    let saved = null;
-    try { saved = store.savedGame ? Game.load(store.savedGame) : null; } catch (e) { saved = null; }
-    if (saved && !saved.isSolved()) {
-      const p = saved.puzzle;
-      const label = store.savedMode === 'daily' && isTodaysDaily(p) ? 'daily' : store.savedMode === 'tutorial' ? 'lesson'
+    // Continue, a quiet line under the daily: the newest of the saved games (the daily, a free puzzle, a lesson).
+    const last = newestSave();
+    if (last) {
+      const p = last.game.puzzle;
+      const label = last.mode === 'daily' && isTodaysDaily(p) ? 'daily' : last.mode === 'tutorial' ? 'lesson'
         : `${Boards.label(p.shape, p.width, p.height)}`;
       const cont = el('button', { type: 'button', class: 'continue', 'aria-label': `Continue ${label}` },
         icon('restart', 24, 'var(--done)'), el('span', { class: 'grow', text: 'Continue' }),
-        el('span', { class: 'what', text: `${label} · ${formatTime(saved.elapsedMs)}` }));
-      cont.addEventListener('click', () => openGame({ mode: 'continue' }));
+        el('span', { class: 'what', text: `${label} · ${formatTime(last.game.elapsedMs)}` }));
+      cont.addEventListener('click', () => openGame({ mode: 'continue', slot: last.slot }));
       kids.push(cont);
     }
 
@@ -131,6 +131,21 @@ let lastRolled = null; // the last random solo board, so Start drawing doesn't r
 
 let inGameHistory = false;
 
+/** The newest unfinished saved game, {slot, mode, game}, or null. A daily already done today doesn't count. */
+export function newestSave() {
+  let best = null;
+  for (const slot of SLOTS) {
+    const s = store.slot(slot);
+    if (!s) continue;
+    let g = null;
+    try { g = Game.load(s.game); } catch (e) { g = null; }
+    if (!g || g.isSolved()) continue;
+    if (slot === 'daily' && isTodaysDaily(g.puzzle) && store.dailyDoneToday) continue;
+    if (!best || s.at > best.at) best = { slot, mode: s.mode, game: g, at: s.at };
+  }
+  return best;
+}
+
 export function openGame(opts) {
   if (!inGameHistory) {
     try { history.pushState({ fl: 'game' }, ''); inGameHistory = true; } catch (e) { /* ignore */ }
@@ -140,7 +155,7 @@ export function openGame(opts) {
 
 /**
  * The game screen failed to open: say so on the menu instead of quietly showing it again
- * (a Host tap used to land straight back on the menu with no word why). The small line helps us find the cause.
+ * (a Host tap used to land straight back on the menu with no word why). On the web a small line helps find the cause.
  */
 function cantOpen(e) {
   console.error('game screen', e);
@@ -150,7 +165,8 @@ function cantOpen(e) {
     d = dialog(el('div', { class: 'col' },
       text("That didn't open", { size: 22, bold: true }),
       text('Something went wrong. Try again in a moment.', { size: 16, color: 'inkSoft' }),
-      text(String((e && (e.stack || e.message)) || e).split('\n').slice(0, 2).join(' '), { size: 12, color: 'inkSoft', cls: 'errline' }),
+      // The app sends it to Crashlytics; only the website shows the small line, to help find the cause.
+      ...(isApp ? [] : [text(String((e && (e.stack || e.message)) || e).split('\n').slice(0, 2).join(' '), { size: 12, color: 'inkSoft', cls: 'errline' })]),
       el('div', { class: 'gap14' }, button('OK', () => d.close(), { size: 17 }))));
   };
   if (screen && screen.name === 'game') { leaveGame(); setTimeout(say, 250); } else say();
@@ -191,7 +207,7 @@ function boot() {
   }
   showMenu();
   // Website with ads on: Google's ad script loads a few seconds after the menu is up, never before it.
-  setTimeout(startAds, 3000);
+  setTimeout(() => { startAds(); signal('ads-started'); }, pause(3000));
   if (!(hasLink && openLinkUrl(startUrl)) && !store.seenIntro) {
     store.seenIntro = true;
     openGame({ mode: 'tutorial', step: 0 });
@@ -255,11 +271,10 @@ function openLinkUrl(url) {
   return true;
 }
 
-if (document.fonts && document.fonts.load) {
-  // Draw with the handwriting font from the first frame when it loads quickly.
-  Promise.race([document.fonts.load('20px "Coming Soon"'), new Promise(r => setTimeout(r, 600))]).then(boot, boot);
-  document.fonts.ready.then(() => redrawBoxes());
-} else boot();
+// The menu shows at once, without waiting for the handwriting font (it used to wait up to 0.6 s).
+// The menu's words switch to it by themselves when it arrives; the pencil boxes and the board are redrawn.
+boot();
+if (document.fonts && document.fonts.load) document.fonts.load('20px "Coming Soon"').then(() => redrawBoxes(), () => {});
 
 // Test hook (used by the automated checks only).
 window.__fenceline = { factory, store };

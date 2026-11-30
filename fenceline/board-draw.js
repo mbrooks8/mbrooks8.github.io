@@ -4,12 +4,39 @@ import { Edge } from './core.js';
 import { pingGlyph } from './pings.js';
 import { hasPingArt, pingImage } from './ping-art.js';
 import { pencilHatch, rgba, blend, pencilLine, pencilCircle } from './sketch.js';
-import { drawFx, isAnimated } from './linefx.js';
+import { drawFx, isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
 
 const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 
 const PING_MS = 2500;
+/** More new fence pieces than this in one frame (a sync, a saved game) don't draw in. */
+const MAX_FRESH = 8;
+
+/**
+ * Whether a finished number gets its tick. A 0 is finished before anything is drawn, and a tick through it then reads
+ * as a different sign (Ø), so a 0 only gets one once a gap around it has a fence or an X.
+ */
+export function tickClue(gm, cell) {
+  if (gm.puzzle.clues[cell] !== 0) return true;
+  for (const e of gm.grid.cellEdges[cell]) if (gm.marks[e] !== Edge.UNKNOWN) return true;
+  return false;
+}
+
+/** The longest side on a board (Cairo's sides differ), worked out once per board. */
+const sides = new WeakMap();
+function longestSide(g) {
+  let m = sides.get(g);
+  if (m == null) {
+    m = 0;
+    for (let e = 0; e < g.edgeCount; e++) {
+      const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
+      m = Math.max(m, Math.hypot(g.vx[b] - g.vx[a], g.vy[b] - g.vy[a]));
+    }
+    sides.set(g, m);
+  }
+  return m;
+}
 
 /** Methods of BoardView (mixed in by board.js). */
 export class BoardDraw {
@@ -22,86 +49,145 @@ export class BoardDraw {
     return [(this.sx(g, a) + this.sx(g, b)) / 2, (this.sy(g, a) + this.sy(g, b)) / 2];
   }
 
+  /**
+   * What to draw for the part of the board inside the css-pixel box [x0, y0, x1, y1] (default: the screen):
+   * {seen, edgeSeen, cellSeen}. [seen] is a Uint8Array by dot, null when the whole board is inside.
+   * A piece is at most one side long, so a dot within a side (and a pencil's width) of the box catches
+   * every piece that reaches into it. [cull] false draws everything (the tests compare both ways).
+   */
+  inBox(g, x0 = 0, y0 = 0, x1 = this.w, y1 = this.h) {
+    const all = { seen: null, edgeSeen: () => true, cellSeen: () => true };
+    if (this.cull === false || !this.w) return all;
+    const m = longestSide(g) * 1.05 + Math.max(3, g.edgeLength * this.scale * 0.12) * 2 / this.scale;
+    const bx0 = (x0 - this.offX) / this.scale - m, bx1 = (x1 - this.offX) / this.scale + m;
+    const by0 = (y0 - this.offY) / this.scale - m, by1 = (y1 - this.offY) / this.scale + m;
+    if (g.minX >= bx0 && g.maxX <= bx1 && g.minY >= by0 && g.maxY <= by1) return all;
+    const seen = new Uint8Array(g.vertexCount);
+    for (let v = 0; v < g.vertexCount; v++) seen[v] = g.vx[v] >= bx0 && g.vx[v] <= bx1 && g.vy[v] >= by0 && g.vy[v] <= by1 ? 1 : 0;
+    const r = longestSide(g) * 1.5; // a cell reaches no further than this from its middle
+    return {
+      seen,
+      edgeSeen: e => seen[g.edgeVertices[2 * e]] === 1 || seen[g.edgeVertices[2 * e + 1]] === 1,
+      cellSeen: c => {
+        const x = g.cellCenterX[c], y = g.cellCenterY[c];
+        return x >= bx0 - r && x <= bx1 + r && y >= by0 - r && y <= by1 + r;
+      },
+    };
+  }
+
+  /** The screen's dots (tests). */
+  visibleDots(g) { return this.inBox(g).seen; }
+
+  /**
+   * One fence piece or X mark; [faint]: a guess, pressed lightly (paler and thinner, plain pencil).
+   * Returns true when it is a moving pencil (linefx) that needs more frames.
+   */
+  drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, faint = false) {
+    const light = c => (faint ? blend(c, pal.paper, 0.55) : c);
+    if (faint) lineW *= 0.75;
+    let moving = false;
+    const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
+    const x0 = this.sx(g, a), y0 = this.sy(g, a), x1 = this.sx(g, b), y1 = this.sy(g, b);
+    if (m === Edge.CROSS) {
+      const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, s = unit * 0.09;
+      const col = light(gm.hinted[e] ? pal.hint : pal.inkSoft);
+      pencilLine(ctx, cxm - s, cym - s, cxm + s, cym + s, col, lineW * 0.55, e * 31, 2);
+      pencilLine(ctx, cxm - s, cym + s, cxm + s, cym - s, col, lineW * 0.55, e * 37, 2);
+    } else {
+      const len = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
+      const ix = (x1 - x0) / len * unit * 0.04, iy = (y1 - y0) / len * unit * 0.04;
+      const who = this.ownerColors && gm.owner ? gm.owner[e] : -1;
+      const base = (who >= 0 && this.ownerColors[who]) || this.pencilColor;
+      const col = light(gm.hinted[e] ? blend(base, pal.hint, 0.45) : base);
+      const style = (who >= 0 && this.ownerStyles && this.ownerStyles[who]) || 'solid';
+      const ax = x0 + ix, ay = y0 + iy, bx = x1 - ix, by = y1 - iy;
+      const fx = gm.hinted[e] || faint ? '' : ((who >= 0 ? this.ownerFx && this.ownerFx[who] : this.pencilFx) || ''); // a hinted piece stays amber
+      if (fx) {
+        const age = this.pieceAge(e);
+        drawFx(ctx, fx, ax, ay, bx, by, col, lineW, e * 7919 + 3, fxClock, (who >= 0 && this.ownerAccents && this.ownerAccents[who]) || this.pencilAccent || '#FFFFFF', this.night, age);
+        const settling = drawsIn(fx) && age < DRAW_IN_MS && fxClock != null;
+        if (settling) this.settling = true;
+        moving = (isAnimated(fx) || settling) && fxClock != null;
+      } else if (style === 'solid') pencilLine(ctx, ax, ay, bx, by, col, lineW, e * 7919 + 3);
+      else if (style === 'zigzag') {
+        // A zigzag across the gap: four little strokes to and fro.
+        const nx = -(by - ay) / Math.max(1, Math.hypot(bx - ax, by - ay)) * unit * 0.07, ny = (bx - ax) / Math.max(1, Math.hypot(bx - ax, by - ay)) * unit * 0.07;
+        const pts = [[0, 0], [0.2, 1], [0.4, -1], [0.6, 1], [0.8, -1], [1, 0]].map(([t, s]) => [ax + (bx - ax) * t + nx * s, ay + (by - ay) * t + ny * s]);
+        for (let k = 0; k + 1 < pts.length; k++) pencilLine(ctx, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], col, lineW * 0.8, e * 7919 + 3 + k, 2);
+      } else {
+        // Dashed or dotted, so players who share a colour still look different.
+        const parts = style === 'dashed' ? [[0, 0.38], [0.62, 1]] : [[0.17, 0.21], [0.48, 0.52], [0.79, 0.83]];
+        parts.forEach(([p, q], k) => pencilLine(ctx, ax + (bx - ax) * p, ay + (by - ay) * p, ax + (bx - ax) * q, ay + (by - ay) * q, col, lineW, e * 7919 + 3 + k));
+      }
+    }
+    return moving;
+  }
+
+  /**
+   * Notes when each fence piece was put down, for pencils that draw in (linefx.js). A new board, or many pieces at
+   * once (a co-op sync, opening a saved game), counts as long ago: only pieces drawn one or a few at a time draw in.
+   */
+  notePieces(gm) {
+    const n = gm.marks.length, seen = this.seenMarks;
+    if (this.seenGame !== gm || !seen || seen.length !== n) {
+      this.seenGame = gm; this.seenMarks = gm.marks.slice(); this.bornAt = new Float64Array(n).fill(-Infinity);
+      return;
+    }
+    const fresh = [];
+    for (let e = 0; e < n; e++) {
+      const m = gm.marks[e];
+      if (m === seen[e]) continue;
+      seen[e] = m;
+      if (m === Edge.LINE) fresh.push(e); else this.bornAt[e] = -Infinity;
+    }
+    if (fresh.length && fresh.length <= MAX_FRESH) { const now = this.now(); for (const e of fresh) this.bornAt[e] = now; }
+  }
+
+  /** Ms since fence piece [e] was put down (Infinity: long ago, or never seen arriving). */
+  pieceAge(e) { return this.bornAt && this.bornAt[e] > -Infinity ? this.now() - this.bornAt[e] : Infinity; }
+
   draw() {
     const ctx = this.ctx, gm = this.game, pal = this.palette;
     const d = this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    if (!gm || !pal) return;
-    ctx.setTransform(d, 0, 0, d, 0, 0);
+    if (!gm || !pal) { ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.shownLayer = false; return; }
+    this.notePieces(gm);
+    this.settling = false; // a piece in a draw-in pencil still drawing in (set by drawMark): smooth frames until it settles
     const g = gm.grid;
     let animate = this.stepZoomOut(), fxMoving = false; // a win on a zoomed-in board: easing out first
     const unit = g.edgeLength * this.scale;
     const lineW = Math.max(3, unit * 0.12);
     const fxClock = this.clock == null && reducedMotion() ? null : this.now(); // a video (clock set) always moves
-
-    // Outline boards (heart, star...): a light wash over the cells and a soft edge, so the picture shows before any fence.
-    if (g.shape.outline) {
-      ctx.save();
-      ctx.fillStyle = rgba(pal.inkSoft, 20 / 255);
-      ctx.beginPath();
-      for (let c = 0; c < g.cellCount; c++) {
-        const vs = g.cellVertices[c];
-        ctx.moveTo(this.sx(g, vs[0]), this.sy(g, vs[0]));
-        for (let i = 1; i < vs.length; i++) ctx.lineTo(this.sx(g, vs[i]), this.sy(g, vs[i]));
-        ctx.closePath();
-      }
-      ctx.fill('nonzero');
-      ctx.strokeStyle = rgba(pal.inkSoft, 110 / 255);
-      ctx.lineWidth = Math.max(1, lineW * 0.22);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      for (let e = 0; e < g.edgeCount; e++) {
-        if (g.edgeCells[e].length !== 1 || gm.marks[e] === Edge.LINE) continue;
-        const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
-        ctx.moveTo(this.sx(g, a), this.sy(g, a)); ctx.lineTo(this.sx(g, b), this.sy(g, b));
-      }
-      ctx.stroke();
-      ctx.restore();
+    // Solved: the inside of the loop is shaded in, sweeping down the board at first.
+    let hatch = this.solvedReveal > 0;
+    if (hatch && this.revealStart) {
+      const t = Math.max(0, Math.min(1, (this.now() - this.revealStart) / 2000));
+      this.solvedReveal = t < 1 ? Math.max(0.0001, 1 - Math.pow(1 - t, 2)) : 1;
+      if (t < 1) animate = true; else this.revealStart = 0;
     }
+    if (hatch && this.revealStart && this.now() < this.revealStart) { animate = true; hatch = false; }
+    const st = { g, gm, pal, unit, lineW, fxClock, hatch, inr: g.cellInnerRadius * this.scale, guess: this.guess && this.guess.size ? this.guess : null };
 
-    // Faint guide lines for non-square boards, where the cell outline isn't obvious from dots.
-    if (g.shape.code !== '') {
-      ctx.save();
-      ctx.strokeStyle = rgba(pal.inkSoft, 45 / 255);
-      ctx.lineWidth = Math.max(1, lineW * 0.18);
-      ctx.beginPath();
-      for (let e = 0; e < g.edgeCount; e++) {
-        if (gm.marks[e] !== Edge.UNKNOWN) continue;
-        const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
-        ctx.moveTo(this.sx(g, a), this.sy(g, a)); ctx.lineTo(this.sx(g, b), this.sy(g, b));
-      }
-      ctx.stroke();
-      ctx.restore();
+    // Nothing passing under the board's pieces (hints, glows, the win show)? Then the still parts come from a
+    // saved picture that only redraws what changed (board-layers.js), and only moving pencils are drawn each frame.
+    const passing = animate || this.hintOn || this.flashOn || this.guideEdges.size || this.guideCell >= 0 || this.guideVertex >= 0 ||
+      (this.traceStart && this.loopPath) || this.confettiStart;
+    if (!passing && this.layers !== false && !this.manual && this.clock == null) {
+      this.lastLayered = true;
+      fxMoving = this.drawLayered(ctx, st);
+      const pinging = this.drawPings(ctx, st);
+      this.drawFriends(ctx, g, unit, lineW);
+      this.afterFrame(pinging, fxMoving);
+      return;
     }
+    this.frameWasFull = true; this.shownLayer = false; this.lastLayered = false;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    // Zoomed in on a big board, most of it is off screen: skip what can't be seen.
+    const view = this.inBox(g);
+    this.drawBack(ctx, st, view);
+    const inr = st.inr;
 
-    // Solved: shade the inside of the loop with pencil hatching.
-    if (this.solvedReveal > 0) {
-      if (this.revealStart) {
-        const t = Math.max(0, Math.min(1, (this.now() - this.revealStart) / 2000));
-        this.solvedReveal = t < 1 ? Math.max(0.0001, 1 - Math.pow(1 - t, 2)) : 1;
-        if (t < 1) animate = true; else this.revealStart = 0;
-      }
-      if (this.revealStart && this.now() < this.revealStart) animate = true; else {
-      const inside = this.insideCells(gm);
-      const limit = g.minY + (g.maxY - g.minY) * this.solvedReveal;
-      for (let c = 0; c < g.cellCount; c++) {
-        if (!inside[c] || g.cellCenterY[c] > limit + 0.5) continue;
-        const vs = g.cellVertices[c];
-        ctx.save();
-        ctx.beginPath();
-        vs.forEach((v, i) => i === 0 ? ctx.moveTo(this.sx(g, v), this.sy(g, v)) : ctx.lineTo(this.sx(g, v), this.sy(g, v)));
-        ctx.closePath();
-        ctx.clip();
-        let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
-        for (const v of vs) { const x = this.sx(g, v), y = this.sy(g, v); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
-        pencilHatch(ctx, l, t, r, b, this.pencilColor, unit / 6, c * 131);
-        ctx.restore();
-      }
-      }
-    }
-
-    const inr = g.cellInnerRadius * this.scale;
     const glow = (color, alpha, width, edges) => {
       ctx.save();
       ctx.strokeStyle = rgba(color, alpha); ctx.lineWidth = width; ctx.lineCap = 'round';
@@ -153,41 +239,7 @@ export class BoardDraw {
     }
 
     // Crosses and fences.
-    for (let e = 0; e < g.edgeCount; e++) {
-      const m = gm.marks[e];
-      if (m === Edge.UNKNOWN) continue;
-      const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
-      const x0 = this.sx(g, a), y0 = this.sy(g, a), x1 = this.sx(g, b), y1 = this.sy(g, b);
-      if (m === Edge.CROSS) {
-        const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, s = unit * 0.09;
-        const col = gm.hinted[e] ? pal.hint : pal.inkSoft;
-        pencilLine(ctx, cxm - s, cym - s, cxm + s, cym + s, col, lineW * 0.55, e * 31, 2);
-        pencilLine(ctx, cxm - s, cym + s, cxm + s, cym - s, col, lineW * 0.55, e * 37, 2);
-      } else {
-        const len = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
-        const ix = (x1 - x0) / len * unit * 0.04, iy = (y1 - y0) / len * unit * 0.04;
-        const who = this.ownerColors && gm.owner ? gm.owner[e] : -1;
-        const base = (who >= 0 && this.ownerColors[who]) || this.pencilColor;
-        const col = gm.hinted[e] ? blend(base, pal.hint, 0.45) : base;
-        const style = (who >= 0 && this.ownerStyles && this.ownerStyles[who]) || 'solid';
-        const ax = x0 + ix, ay = y0 + iy, bx = x1 - ix, by = y1 - iy;
-        const fx = gm.hinted[e] ? '' : ((who >= 0 ? this.ownerFx && this.ownerFx[who] : this.pencilFx) || ''); // a hinted piece stays amber
-        if (fx) {
-          drawFx(ctx, fx, ax, ay, bx, by, col, lineW, e * 7919 + 3, fxClock, (who >= 0 && this.ownerAccents && this.ownerAccents[who]) || this.pencilAccent || '#FFFFFF', this.night);
-          if (isAnimated(fx) && fxClock != null) fxMoving = true;
-        } else if (style === 'solid') pencilLine(ctx, ax, ay, bx, by, col, lineW, e * 7919 + 3);
-        else if (style === 'zigzag') {
-          // A zigzag across the gap: four little strokes to and fro.
-          const nx = -(by - ay) / Math.max(1, Math.hypot(bx - ax, by - ay)) * unit * 0.07, ny = (bx - ax) / Math.max(1, Math.hypot(bx - ax, by - ay)) * unit * 0.07;
-          const pts = [[0, 0], [0.2, 1], [0.4, -1], [0.6, 1], [0.8, -1], [1, 0]].map(([t, s]) => [ax + (bx - ax) * t + nx * s, ay + (by - ay) * t + ny * s]);
-          for (let k = 0; k + 1 < pts.length; k++) pencilLine(ctx, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], col, lineW * 0.8, e * 7919 + 3 + k, 2);
-        } else {
-          // Dashed or dotted, so players who share a colour still look different.
-          const parts = style === 'dashed' ? [[0, 0.38], [0.62, 1]] : [[0.17, 0.21], [0.48, 0.52], [0.79, 0.83]];
-          parts.forEach(([p, q], k) => pencilLine(ctx, ax + (bx - ax) * p, ay + (by - ay) * p, ax + (bx - ax) * q, ay + (by - ay) * q, col, lineW, e * 7919 + 3 + k));
-        }
-      }
-    }
+    fxMoving = this.drawMarks(ctx, st, view, null);
 
     // Win: a warm glow runs round the loop behind a bright pencil tip, then fades.
     if (this.traceStart && this.loopPath && this.now() < this.traceStart) animate = true; // still zooming out
@@ -229,7 +281,32 @@ export class BoardDraw {
       }
     }
 
-    // Pings ("look here"): three rings growing out from the spot.
+    this.drawDots(ctx, st, view, null);
+    this.drawClues(ctx, st, view);
+    if (this.drawPings(ctx, st)) animate = true;
+
+    // Co-op: where friends last drew, and arrows to pings off the screen (board-friends.js).
+    this.drawFriends(ctx, g, unit, lineW);
+
+    // Paper confetti, over everything.
+    if (this.confettiStart) {
+      const now = this.now();
+      if (now >= this.confettiStart) {
+        if (!this.confetti.length) this.spawnConfetti();
+        if (now - this.confettiStart > CONFETTI_MS) { this.confetti = []; this.confettiStart = 0; }
+        else this.drawConfetti(ctx, now);
+      }
+      if (this.confettiStart) animate = true;
+    }
+    this.afterFrame(animate, fxMoving);
+  }
+
+  /**
+   * Pings ("look here"): three rings growing out from the spot, over everything on the board so they catch the eye.
+   * Returns true while one is still going.
+   */
+  drawPings(ctx, st) {
+    const { pal, unit, lineW } = st;
     if (this.pings.length) {
       const now = this.now();
       this.pings = this.pings.filter(p => now - p.start <= PING_MS);
@@ -268,54 +345,137 @@ export class BoardDraw {
         }
         ctx.restore();
       }
-      if (this.pings.length) animate = true;
+      return this.pings.length > 0;
+    }
+    return false;
+  }
+
+  /** Asks for the next frame: at once while something animates, about 18 a second for moving pencils. */
+  afterFrame(animate, fxMoving) {
+    if (this.manual) return; // a video draws each frame itself
+    if (animate || this.settling) this.invalidate();
+    else if (fxMoving && !document.hidden && !this.fxTimer) this.fxTimer = setTimeout(() => { this.fxTimer = 0; this.invalidate(); }, 55);
+  }
+
+  /** The paper's part of the board: an outline's wash and edge, the faint guide lines, the shading of a solved loop. */
+  drawBack(ctx, st, view) {
+    const { g, gm, pal, lineW, unit } = st;
+    const { edgeSeen, cellSeen } = view;
+    // Outline boards (heart, star...): a light wash over the cells and a soft edge, so the picture shows before any fence.
+    if (g.shape.outline) {
+      ctx.save();
+      ctx.fillStyle = rgba(pal.inkSoft, 20 / 255);
+      ctx.beginPath();
+      for (let c = 0; c < g.cellCount; c++) { // all cells, even off screen: one fill, and leaving some out moves its soft edges
+        const vs = g.cellVertices[c];
+        ctx.moveTo(this.sx(g, vs[0]), this.sy(g, vs[0]));
+        for (let i = 1; i < vs.length; i++) ctx.lineTo(this.sx(g, vs[i]), this.sy(g, vs[i]));
+        ctx.closePath();
+      }
+      ctx.fill('nonzero');
+      ctx.strokeStyle = rgba(pal.inkSoft, 110 / 255);
+      ctx.lineWidth = Math.max(1, lineW * 0.22);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let e = 0; e < g.edgeCount; e++) {
+        if (g.edgeCells[e].length !== 1 || gm.marks[e] === Edge.LINE || !edgeSeen(e)) continue;
+        const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
+        ctx.moveTo(this.sx(g, a), this.sy(g, a)); ctx.lineTo(this.sx(g, b), this.sy(g, b));
+      }
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // Dots.
-    const dotR = Math.max(2.5, unit * 0.055);
-    for (let v = 0; v < g.vertexCount; v++) {
-      const bad = this.showErrors && gm.vertexError(v);
-      ctx.fillStyle = bad ? pal.error : pal.ink;
-      const j = (((v * 7) % 5) - 2) * 0.15;
-      ctx.beginPath(); ctx.arc(this.sx(g, v) + j, this.sy(g, v) - j, dotR, 0, 6.2832); ctx.fill();
-      // A ring too, so a wrong dot doesn't rely on colour alone.
-      if (bad) pencilCircle(ctx, this.sx(g, v), this.sy(g, v), dotR * 2.6, pal.error, lineW * 0.5, v * 13 + 5);
+    // Faint guide lines for non-square boards, where the cell outline isn't obvious from dots.
+    if (g.shape.code !== '') {
+      ctx.save();
+      ctx.strokeStyle = rgba(pal.inkSoft, 45 / 255);
+      ctx.lineWidth = Math.max(1, lineW * 0.18);
+      ctx.beginPath();
+      for (let e = 0; e < g.edgeCount; e++) {
+        if (gm.marks[e] !== Edge.UNKNOWN) continue; // all of them, even off screen: one faint stroke, and leaving some out shifts its soft edges
+        const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
+        ctx.moveTo(this.sx(g, a), this.sy(g, a)); ctx.lineTo(this.sx(g, b), this.sy(g, b));
+      }
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // Clues.
+    // Solved: shade the inside of the loop with pencil hatching.
+    if (st.hatch) {
+      const inside = this.insideCells(gm);
+      const limit = g.minY + (g.maxY - g.minY) * this.solvedReveal;
+      for (let c = 0; c < g.cellCount; c++) {
+        if (!inside[c] || g.cellCenterY[c] > limit + 0.5 || !cellSeen(c)) continue;
+        const vs = g.cellVertices[c];
+        ctx.save();
+        ctx.beginPath();
+        vs.forEach((v, i) => i === 0 ? ctx.moveTo(this.sx(g, v), this.sy(g, v)) : ctx.lineTo(this.sx(g, v), this.sy(g, v)));
+        ctx.closePath();
+        ctx.clip();
+        let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+        for (const v of vs) { const x = this.sx(g, v), y = this.sy(g, v); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+        pencilHatch(ctx, l, t, r, b, this.pencilColor, unit / 6, c * 131);
+        ctx.restore();
+      }
+    }
+  }
+
+  /** A guess (Pen: Guess) is drawn faint, like a light pencil sketch. */
+  faintAt(st, e) { return !!st.guess && st.guess.has(e) && !st.gm.hinted[e]; }
+
+  /** Crosses and fences, leaving out the pieces in [skip] (by gap). Returns true when one is a moving pencil. */
+  drawMarks(ctx, st, view, skip) {
+    const { g, gm, pal, unit, lineW, fxClock } = st;
+    let fxMoving = false;
+    for (let e = 0; e < g.edgeCount; e++) {
+      const m = gm.marks[e];
+      if (m === Edge.UNKNOWN || !view.edgeSeen(e) || (skip && skip[e])) continue;
+      if (this.drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, this.faintAt(st, e))) fxMoving = true;
+    }
+    return fxMoving;
+  }
+
+  /** The dots, leaving out those in [skip] (by dot). */
+  drawDots(ctx, st, view, skip) {
+    const dotR = Math.max(2.5, st.unit * 0.055);
+    for (let v = 0; v < st.g.vertexCount; v++) {
+      if ((view.seen && !view.seen[v]) || (skip && skip[v])) continue;
+      this.drawDot(ctx, st, v, dotR);
+    }
+  }
+
+  drawDot(ctx, st, v, dotR = Math.max(2.5, st.unit * 0.055)) {
+    const { g, gm, pal, lineW } = st;
+    const bad = this.showErrors && gm.vertexError(v);
+    ctx.fillStyle = bad ? pal.error : pal.ink;
+    const j = (((v * 7) % 5) - 2) * 0.15;
+    ctx.beginPath(); ctx.arc(this.sx(g, v) + j, this.sy(g, v) - j, dotR, 0, 6.2832); ctx.fill();
+    // A ring too, so a wrong dot doesn't rely on colour alone.
+    if (bad) pencilCircle(ctx, this.sx(g, v), this.sy(g, v), dotR * 2.6, pal.error, lineW * 0.5, v * 13 + 5);
+  }
+
+  drawClues(ctx, st, view) {
+    const { g, gm, pal, unit, inr } = st;
     const size = Math.min(inr * 1.12, unit * 0.62);
     ctx.font = `${size}px "Coming Soon", "Chalkboard SE", "Bradley Hand", "Comic Sans MS", cursive`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let cell = 0; cell < g.cellCount; cell++) {
       const k = gm.puzzle.clues[cell];
-      if (k < 0) continue;
+      if (k < 0 || !view.cellSeen(cell)) continue;
       const status = gm.clueStatus(cell);
       // Not colour alone (red/green is hard for many): a done number fades and gets a tick through it,
       // and a number with too many fences gets circled.
       const over = status === 'OVER' && this.showErrors;
       const done = !over && status === 'DONE' && !this.plainNumbers;
-      const col = over ? pal.error : done ? blend(pal.inkSoft, pal.paper, 0.3) : pal.ink;
+      const col = over ? pal.error : done ? pal.inkSoft : pal.ink;
       ctx.fillStyle = col;
       // Draw twice, a hair apart, for a pencil-bold look.
       const x = this.cx(g, cell), y = this.cy(g, cell) + size * 0.06;
       ctx.fillText(String(k), x, y);
       ctx.fillText(String(k), x + size * 0.025, y);
-      if (done) pencilLine(ctx, x - size * 0.3, y + size * 0.08, x + size * 0.32, y - size * 0.14, col, Math.max(1.5, size * 0.07), cell * 17 + 1, 2);
+      if (done && tickClue(gm, cell)) pencilLine(ctx, x - size * 0.3, y + size * 0.08, x + size * 0.32, y - size * 0.14, col, Math.max(1.5, size * 0.07), cell * 17 + 1, 2);
       if (over) pencilCircle(ctx, x, y - size * 0.04, size * 0.52, pal.error, Math.max(1.5, size * 0.08), cell * 29 + 3);
     }
-
-    // Paper confetti, over everything.
-    if (this.confettiStart) {
-      const now = this.now();
-      if (now >= this.confettiStart) {
-        if (!this.confetti.length) this.spawnConfetti();
-        if (now - this.confettiStart > CONFETTI_MS) { this.confetti = []; this.confettiStart = 0; }
-        else this.drawConfetti(ctx, now);
-      }
-      if (this.confettiStart) animate = true;
-    }
-    if (this.manual) return; // a video draws each frame itself
-    if (animate) this.invalidate();
-    else if (fxMoving && !document.hidden && !this.fxTimer) this.fxTimer = setTimeout(() => { this.fxTimer = 0; this.invalidate(); }, 55); // moving lines: about 18 frames a second
   }
 }

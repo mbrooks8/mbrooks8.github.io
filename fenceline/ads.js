@@ -17,6 +17,7 @@ import * as stats from './stats.js';
 import { el, dialog, text, button } from './ui.js';
 import { tune } from './config.js';
 import { breadcrumb } from './crash.js';
+import { signal } from './testing.js';
 import { adPause } from './sound.js';
 import { WEB_ADS } from './ads-config.js';
 import { createWebAds } from './ads-web.js';
@@ -134,7 +135,7 @@ async function watch(offer, name) {
     if (r.shown) markVideo(); // counts as the between-puzzles video, so Next puzzle doesn't play another right after
     event(r.earned ? 'ad_reward_earned' : 'ad_reward_dismissed', { name });
     return r;
-  } finally { playing = false; }
+  } finally { playing = false; signal('ad-watched'); }
 }
 
 /**
@@ -173,6 +174,11 @@ const doublesLeft = () => {
  * is ready. Resolves the offer to pass to watchForDouble, or null (then no button).
  */
 export async function doubleOffer(earned) {
+  const offer = await findDouble(earned);
+  signal('double-offer'); // tests: the win card knows now whether it shows the button
+  return offer;
+}
+async function findDouble(earned) {
   const p = live();
   if (!p || !(earned > 0) || !doublesLeft()) return null;
   const offer = await p.offer('double-points');

@@ -1,5 +1,5 @@
 // The history of solved puzzles, newest first: a small picture, when and how long, and watch / play again / share.
-// Shown on the Me card (shop.js).
+// Shown on the Me card (shop.js). A win that got the Clean stamp (clean.js) keeps a small one here.
 import { PuzzleCode, Boards } from './core.js';
 import { store, formatTime } from './store.js';
 import { el, text } from './ui.js';
@@ -19,6 +19,9 @@ const shortDate = iso => {
   if (d.toDateString() === t.toDateString()) return 'Today';
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
+
+/** The Clean stamp from the finish screen (clean.js), small, for a win that got it. */
+const cleanMini = () => el('span', { class: 'cleanmini', role: 'img', 'aria-label': 'Played clean', text: 'Clean' });
 
 /** The rows for the Me card. [close] closes that card (Play again leaves it). */
 export function historyRows(close) {
@@ -48,7 +51,7 @@ export function historyRows(close) {
     const share = el('button', { type: 'button', 'aria-label': 'Share ' + what }, icon('share', 22));
     share.addEventListener('click', () => shareText(`Try this ${board} Fenceline puzzle! I did it in ${formatTime(hh.ms)}.\n${SHARE_BASE}${code}\nCode: ${code}`, s => { note.textContent = s; }));
     kids.push(el('div', { class: 'rowitem' }, pic,
-      el('div', { class: 'grow' }, what, el('span', { class: 'sub', text: `${shortDate(hh.date)} · ${formatTime(hh.ms)}` }), el('span', { class: 'sub', text: hints })),
+      el('div', { class: 'grow' }, what, el('span', { class: 'sub', text: `${shortDate(hh.date)} · ${formatTime(hh.ms)}` }), el('span', { class: 'sub' }, hints, ...(hh.clean ? [cleanMini()] : []))),
       el('div', { class: 'acts' }, ...(watch ? [watch] : []), replay, share)));
   }
   kids.push(note);

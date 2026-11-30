@@ -151,6 +151,16 @@ const SOUNDS = {
   // Someone else won the race: a kind little "well played".
   done(c, t) { note(c, t, 783.99, { gain: 0.14, dur: 0.45 }); note(c, t + 0.15, 659.25, { gain: 0.14, dur: 0.45 }); note(c, t + 0.3, 783.99, { gain: 0.14, dur: 0.7 }); },
   // Paper confetti.
+  // The Clean stamp landing (clean.js): a low wooden thunk with a papery slap.
+  stamp(c, t) {
+    const o = c.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.14);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.7, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.25);
+    tap(c, t, { gain: 0.55, freq: 520 });
+    scratch(c, t + 0.004, { dur: 0.06, freq: 1400, q: 0.8, gain: 0.3, grain: 2, hp: 300 });
+  },
   rustle(c, t) {
     for (let i = 0; i < 6; i++) scratch(c, t + i * 0.05 + Math.random() * 0.03, { dur: 0.07, freq: 1800 + Math.random() * 2400, q: 0.7, gain: 0.16, grain: 2, hp: 900 });
   },

@@ -2,6 +2,7 @@
 import { Edge } from './core.js';
 import { rng, rgba, blend } from './sketch.js';
 import { play, playWin } from './sound.js';
+import { pause } from './testing.js';
 
 
 export const GLOW_FADE_MS = 1400;
@@ -49,9 +50,9 @@ export class BoardCelebrate {
     if (fitted || calm) { this.resetZoom(); return 0; }
     // Remember the spot in the middle of the screen (in board units) and the zoom, and slide both to the fitted view.
     this.zoomFrom = { scale: this.scale, x: (this.w / 2 - this.offX) / this.scale, y: (this.h / 2 - this.offY) / this.scale };
-    this.zoomStart = this.now(); this.zoomMs = ZOOM_OUT_MS;
+    this.zoomStart = this.now(); this.zoomMs = pause(ZOOM_OUT_MS); // (quicker in fast tests)
     this.invalidate();
-    return ZOOM_OUT_MS;
+    return this.zoomMs;
   }
 
   /** One frame of the zoom out (called by draw). True while it is still moving. */

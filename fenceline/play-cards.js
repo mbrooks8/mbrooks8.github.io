@@ -1,20 +1,8 @@
-// Small Play together cards: a join request (host), lost connection (guest), and Invite friends from a solo game.
+// Small Play together cards: lost connection (guest), and Invite friends from a solo game. (Asks to join are corner notes: knock-ui.js.)
 import { boardPicks } from './board-picks.js';
 import { store } from './store.js';
 import { el, dialog, text, button, pick, sk } from './ui.js';
 import { JOIN_BASE, shareText, defaultName } from './common.js';
-
-/** Host: someone wants into the running game. */
-export function joinRequestCard(r, peer, name, returning) {
-  let d;
-  d = dialog(el('div', { class: 'col' },
-    text(returning ? `${name} is back!` : `${name} wants to join`, { size: 22, bold: true }),
-    text(returning ? 'Let them back into their seat?' : 'Let them into this game?', { size: 16, color: 'inkSoft' }),
-    el('div', { class: 'row gap14' },
-      button('Not now', () => { d.close(); r.deny(peer); }, { size: 17 }),
-      button('Let in', () => { d.close(); r.approve(peer); }, { size: 18, kind: 'primary' })),
-  ), { cancelable: false });
-}
 
 /** Guest: the host's phone went away. */
 export function lostCard({ rejoin, keep }) {

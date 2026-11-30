@@ -2,11 +2,11 @@
 // joining a game in progress, and moving the host when the host leaves.
 // showGame (app.js) calls createPlay(ctx); ctx is the game screen's shared state (see showGame).
 // The room logic itself (seats, protocol) is room.js; transports are net.js (online) and nearby.js (Android).
-import { Shape, Edge, Game, PuzzleCode, Boards } from './core.js';
+import { Shape, Game, PuzzleCode, Boards } from './core.js';
 import { RematchClock } from './rematch.js';
 import { PingLimiter, pingFrom, pingGlyph, pingWord } from './pings.js';
 import { store, formatTime } from './store.js';
-import { winnerBonus } from './points.js';
+import { winnerBonus, winPoints, boardOf } from './points.js';
 import { theme, el, text, button, dialog, setRoomPaper } from './ui.js';
 import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
 import { Mode, CoopBoard, SEATS, parsePuzzle as roomParse } from './room.js';
@@ -20,9 +20,13 @@ import { timelapseRow } from './timelapse-row.js';
 import { leaveGame } from './app.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
 import * as stats from './stats.js';
-import { joinRequestCard, lostCard, shareRoom, nextBoardCard } from './play-cards.js';
+import { lostCard, shareRoom, nextBoardCard } from './play-cards.js';
+import { createKnocks } from './knock-ui.js';
 import { packLines, lastCallDue, ordinal } from './race.js';
 import { createWatch, versusCard } from './race-ui.js';
+import { createScores } from './coop-score.js';
+import { stampClean } from './clean.js';
+import { pause } from './testing.js';
 
 export function createPlay(ctx) {
   const { opts, board, title, loading, noteText, playersText, setNote, showLoading, refresh, start } = ctx;
@@ -39,6 +43,7 @@ export function createPlay(ctx) {
   const nearby = opts.via === 'nearby'; // Android app, same room over Nearby (else online)
   const progress = new Map(), finished = new Map(); // finished: player -> [ms, hints, place]
   const wantsRematch = new Set(); // players who asked for another round
+  const scores = createScores({ room: () => room, onChange: () => fillResults() }); // taps, credit, co-op shares (coop-score.js)
 
   // ---- play together (online) ----------------------------------------------
 
@@ -55,6 +60,15 @@ export function createPlay(ctx) {
   const isHost = () => !!(room && room.isHost);
   const nameOf = p => (room && p === room.me) ? 'You' : (room && room.names[p]) || 'Friend';
   const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote });
+  const knocks = createKnocks({ root: ctx.root, getRoom: () => room }); // asks to join a game in progress (corner notes)
+  // Joining: which step we are on ('find', 'connect', 'asking'), and the "host hasn't answered" note after a while.
+  let joinStep = '', slowHost = false, slowTimer = 0;
+  const SLOW_HOST_MS = globalThis.FENCELINE_SLOW_HOST_MS || pause(15000);
+  const waitForHost = () => {
+    clearTimeout(slowTimer); slowHost = false;
+    slowTimer = setTimeout(() => { if (!ctx.disposed && room && !room.isHost && room.me < 0) { slowHost = true; fillLobby(); } }, SLOW_HOST_MS);
+  };
+  const stopWaiting = () => { clearTimeout(slowTimer); slowTimer = 0; slowHost = false; joinStep = ''; };
   const colorOf = p => pencilColor(room ? (room.pencils[p] || 0) : 0, theme.night);
   const styleOf = p => (room ? seatStyles(room.pencils, room.players)[p] : null) || 'solid';
   /** Everyone's special pencil looks (patterns, sparkles) go on the board too, so friends see yours. */
@@ -102,7 +116,7 @@ export function createPlay(ctx) {
   const linkUi = {
     onLobby(r) {
       applyPaper();
-      if (!r.isHost && r.me >= 0 && lobbyStatus === 'Asking to join…') lobbyStatus = '';
+      if (!r.isHost && r.me >= 0) { if (lobbyStatus === 'Asking to join…') lobbyStatus = ''; stopWaiting(); }
       fillLobby(); updatePlayers();
     },
     onMessage(r, msg) {
@@ -123,6 +137,7 @@ export function createPlay(ctx) {
           setNote(`${nameOf(msg.player)} says: ${(p.pack ? pingWord(p.kind) : pingGlyph(p.kind)) || 'look here!'}`); break;
         }
         case 'PROG': if (msg.player !== r.me) { progress.set(msg.player, msg.fraction); updatePlayers(); fillResults(); watch.relabel(); } break;
+        case 'TAPS': scores.onMessage(msg); break;
         case 'LOOK': if (mpMode === Mode.VERSUS && msg.player !== r.me && !finished.has(msg.player)) watch.set(msg.player, msg.lines); break;
         case 'DONE': {
           const first = !finished.size, fresh = msg.player !== r.me && !finished.has(msg.player);
@@ -141,9 +156,15 @@ export function createPlay(ctx) {
           checkSoon();
           break;
         }
+        case 'SUM': // co-op host's check number: ask for the whole board only if ours differs (and we haven't just drawn)
+          if (coop && performance.now() - lastLocalEdit >= 1500 && coop.differs(msg)) coop.askFull();
+          break;
+        case 'RESYNC': if (coop && isHost()) coop.sendTo(msg.peer); break; // a guest's board differs: the whole board, to them only
         case 'MARK': case 'STATE':
           // Skip a full sync that may predate our own very latest edit; the next one catches up.
           if (msg.t === 'STATE' && performance.now() - lastLocalEdit < 1500) return;
+          // Where a friend last drew: a small mark in their pencil, so a big board shows where everyone is working.
+          if (msg.t === 'MARK' && coop && !msg.hint && msg.player !== r.me) board.showFriend(msg.player, msg.edge, colorOf(msg.player), styleOf(msg.player), nameOf(msg.player));
           if (coop && coop.apply(msg)) {
             // A hint someone's friends voted for: everyone sees where it went.
             if (msg.t === 'MARK' && msg.hint) { board.showHint(msg.edge, -1, -1); play('hint'); setNote(`${nameOf(msg.player)}'s hint, for everyone.`); }
@@ -178,6 +199,7 @@ export function createPlay(ctx) {
       }, 10000));
       later();
       progress.delete(player);
+      board.dropFriend(player);
       updatePlayers(); fillResults(); checkSoon();
     },
     onHostLost() {
@@ -202,7 +224,10 @@ export function createPlay(ctx) {
       if (coop) scheduleSync();
       fillLobby(); fillResults(); updatePlayers();
     },
-    onJoinRequest(r, peer, name, returning) { askToJoin(r, peer, name, returning); },
+    onJoinRequest(r, peer, name, returning, id) { knocks.add(id, name, returning); play('join'); },
+    onKnock(r, id, name, returning) { knocks.add(id, name, returning); play('join'); },
+    onKnockEnd(r, id) { knocks.remove(id); },
+    onAsking() { joinStep = 'asking'; fillLobby(); },
     onJoined(r, player, returning) {
       clearTimeout(leftTimers.get(player)); leftTimers.delete(player);
       if (!returning || toldLeft.delete(player)) { laterNote(`${nameOf(player)} ${returning ? 'is back' : 'joined'}!`); play('join'); }
@@ -211,7 +236,16 @@ export function createPlay(ctx) {
       else if (mpMode === Mode.VERSUS) for (const [p, f] of progress) if (p !== player && !finished.has(p)) r.broadcast({ t: 'PROG', player: p, fraction: Math.round(f * 1000) / 1000 });
       updatePlayers(); fillResults();
     },
-    onDenied() { lobbyStatus = 'The host said not now, or the game is full.'; fillLobby(); },
+    onDenied(r, removed) {
+      stopWaiting();
+      if (!removed) { lobbyStatus = 'The host said not now, or the game is full.'; fillLobby(); return; }
+      // The host took us out of the room: leave it (and don't knock again on our own).
+      lobbyStatus = 'The host took you out of this room.';
+      if (link) link.close();
+      link = null; room = null; applyPaper();
+      if (ctx.game && ctx.mode === 'mp' && !lobbyD) { setNote(lobbyStatus); updatePlayers(); }
+      fillLobby();
+    },
     onHostsChanged() { fillLobby(); },
     onError(t) { report('room.error', t); lobbyStatus = t; fillLobby(); if (!lobbyD) setNote(t); },
     onStatus(t) {
@@ -281,14 +315,16 @@ export function createPlay(ctx) {
         lobbyStatus = 'Searching nearby…';
         stats.track('room_joined', { via: 'nearby' });
       } else {
-        room = await link.join(roomCode, myName || '', store.pencil, store.installId);
+        joinStep = 'find'; lobbyStatus = '';
+        room = await link.join(roomCode, myName || '', store.pencil, store.installId, s => { if (link === myLink && joinStep !== 'asking') { joinStep = s; fillLobby(); } });
         if (ctx.disposed || link !== myLink) { myLink.close(); return; }
-        lobbyStatus = 'Asking to join…';
+        if (room.me < 0) waitForHost();
         stats.track('room_joined', { via: 'online', from_list: !!opts.fromList });
       }
     } catch (e) {
       if (ctx.disposed || link !== myLink) return;
       report(`room.${role}`, e);
+      stopWaiting();
       lobbyStatus = (e && e.message) || 'Something went wrong. Try again.';
       try { link.close(); } catch (_) { /* ignore */ }
       link = null; room = null;
@@ -373,10 +409,20 @@ export function createPlay(ctx) {
       if (!hosts.length) kids.push(text('Ask a friend to tap Host.', { size: 15, color: 'inkSoft' }));
       for (const h of hosts) kids.push(button(h.title, () => { lobbyStatus = 'Asking to join…'; fillLobby(); link.join(h.id); }, { size: 16, kind: 'outline' }));
     } else if (!r || (!r.isHost && r.me < 0)) {
-      const head = opts.role === 'host' && !r ? (nearby ? 'Starting Nearby…' : 'Making a room…') : nearby ? 'Looking for games…' : 'Joining…';
+      // Joining online goes in three short steps: finding the room, connecting, then "You're in!" (or asking the host first).
+      const joinHead = joinStep === 'asking' ? 'Asking to join…' : joinStep === 'connect' ? 'Connecting…' : 'Finding the room…';
+      const head = opts.role === 'host' && !r ? (nearby ? 'Starting Nearby…' : 'Making a room…') : nearby ? 'Looking for games…' : joinHead;
       kids.push(text(head, { size: 24, bold: true }));
       if (lobbyStatus === head) lobbyStatus = ''; // don't say it twice
       if (roomCode && !nearby) kids.push(text(`Room ${roomCode.toUpperCase()}`, { size: 15, color: 'inkSoft' }));
+      if (slowHost && r && !r.isHost && r.me < 0) {
+        kids.push(text("The host hasn't answered yet.", { size: 16 }));
+        kids.push(el('div', { class: 'row gap14' },
+          button('Back', () => leaveGame(), { size: 16 }),
+          button('Keep waiting', () => { waitForHost(); fillLobby(); }, { size: 16, kind: 'primary' })));
+        col.replaceChildren(...kids);
+        return;
+      }
     } else {
       // Co-op can start with just the host (friends join later, with the host's OK). A race needs two.
       const alone = r.here.length < 2, ready = !alone || mpMode === Mode.COOP;
@@ -389,7 +435,12 @@ export function createPlay(ctx) {
         kids.push(el('div', { class: 'roomcode' }, el('div', { class: 'lbl2', text: 'Room code' }), el('div', { class: 'big', text: r.roomId.toUpperCase() })));
         kids.push(button('Share invite', shareInvite, { size: 16 }));
       }
-      kids.push(el('div', { class: 'plist' }, ...shownPlayers(r).map(p => dotLine(p, star(p) + (p === r.me ? `${r.names[p]} (you)` : r.names[p] || '') + (r.away[p] ? ' (away)' : '')))));
+      kids.push(el('div', { class: 'plist' }, ...shownPlayers(r).map(p => {
+        const line = dotLine(p, star(p) + (p === r.me ? `${r.names[p]} (you)` : r.names[p] || '') + (r.away[p] ? ' (away)' : ''));
+        // The host can take someone out of the room (a stranger from Open rooms, say): a small × beside the name.
+        if (r.isHost && p !== r.me) line.append(el('button', { type: 'button', class: 'plx', 'aria-label': `Take ${r.names[p] || 'this player'} out`, onclick: () => { if (room && room.remove(p)) { board.dropFriend(p); play('leave'); } } }, '×'));
+        return line;
+      })));
       if (r.isHost) {
         const b = button('Start', () => { if (r.here.length >= 2 || mpMode === Mode.COOP) launchRound(); }, { size: 20, kind: 'primary' });
         b.classList.toggle('dim', !ready);
@@ -457,7 +508,8 @@ export function createPlay(ctx) {
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
     if (coop) { coop.detach(); coop = null; }
     progress.clear(); finished.clear(); wantsRematch.clear(); stopSoon(); lastSentProgress = -1;
-    mpEarned = 0; mpBonus = 0; mpRepeat = false;
+    if (!keep) scores.clear();
+    mpEarned = 0; mpBonus = 0; mpRepeat = false; mpClean = 0;
     watch.clear(); clearTimeout(lookTimer); lookTimer = 0; lastLook = '';
     const g = keep ? ctx.game : new Game(p);
     g.localPlayer = Math.max(0, r.me);
@@ -485,12 +537,15 @@ export function createPlay(ctx) {
     if (mpMode === Mode.COOP && !store.pingTipSeen) { store.pingTipSeen = true; laterNote('Hold Ping for feelings.'); }
   };
 
-  /** Co-op host: send the whole board every few seconds, so everyone stays in step. */
+  /**
+   * Co-op host: every few seconds a short check number of the board; a guest whose board differs asks for
+   * the whole board (room.js CoopBoard). The whole board goes to everyone only now and then, and only if it changed.
+   */
   const scheduleSync = () => {
     clearTimeout(syncTimer);
     syncTimer = setTimeout(function tick() {
       if (!coop || !isHost() || ctx.disposed) return;
-      if (!(ctx.game && ctx.game.isSolved())) coop.syncAll();
+      if (!(ctx.game && ctx.game.isSolved())) coop.tick();
       syncTimer = setTimeout(tick, 3000);
     }, 3000);
   };
@@ -503,7 +558,7 @@ export function createPlay(ctx) {
     loading.textContent = n > 0 ? String(n) : 'Go!';
     play(n > 0 ? 'tick' : 'go');
     clearTimeout(countTimer);
-    if (n > 0) { countTimer = setTimeout(() => countdown(n - 1), 900); return; }
+    if (n > 0) { countTimer = setTimeout(() => countdown(n - 1), pause(900)); return; }
     countTimer = setTimeout(() => {
       loading.hidden = true;
       loading.classList.remove('count');
@@ -511,7 +566,7 @@ export function createPlay(ctx) {
       board.locked = false;
       ctx.resumedAt = performance.now();
       if (ctx.game) ctx.game.elapsedMs = 0;
-    }, 500);
+    }, pause(500));
   };
 
   const sendProgress = g => {
@@ -559,7 +614,7 @@ export function createPlay(ctx) {
     playersText.classList.toggle('tap', mpMode === Mode.VERSUS && finished.size > 0);
   };
 
-  let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false;
+  let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0;
   /** Versus: finishing first pays half again on top (once a round; nothing on a board paid before). */
   const payWinner = () => {
     if (mpMode !== Mode.VERSUS || mpBonus || mpRepeat) return;
@@ -569,10 +624,18 @@ export function createPlay(ctx) {
     mpEarned += mpBonus;
     fillResults();
   };
-  const mpSolved = (g, showMs = 1300, earned = 0, tl = null, repeat = false) => {
-    mpEarned = earned; mpRepeat = repeat;
+  /** The board's points (before co-op shares and the clean bonus), for showing what each friend got. */
+  const boardWorth = g => winPoints({ ...boardOf(g.puzzle), difficulty: g.puzzle.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
+  /**
+   * This phone finished. earned = the board's points (0 if paid before). extra: versus { clean } (the clean bonus,
+   * already paid); co-op { pay(points) }, called once everyone's credit is in (coop-score.js).
+   */
+  const mpSolved = (g, showMs = 1300, earned = 0, tl = null, repeat = false, extra = {}) => {
+    mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat; mpClean = extra.clean || 0;
     mpTl = tl;
     const r = room;
+    scores.send(g); // our taps, credit and % right, for everyone's results card
+    if (mpMode === Mode.COOP && extra.pay) scores.payWhenReady(boardWorth(g), repeat || !earned, n => { extra.pay(n); mpEarned = n; });
     if (mpMode === Mode.VERSUS) {
       if (r && r.me >= 0) {
         const d = r.finish(g.elapsedMs, g.hintsUsed);
@@ -583,10 +646,10 @@ export function createPlay(ctx) {
         if (d && d.place === 1) payWinner(); // we're the host, so we know at once
       }
       updatePlayers(); checkSoon();
-      setTimeout(() => { if (ctx.disposed) return; if (!resultsD) showResults(); else fillResults(); }, showMs);
+      setTimeout(() => { if (ctx.disposed) return; if (!resultsD) showResults(); else fillResults(); }, pause(showMs));
     } else {
       if (r) stats.track('room_finished', { mode: 'coop', players: stats.playersBucket(r.here.length) });
-      setTimeout(() => { if (!ctx.disposed) showResults(); }, showMs);
+      setTimeout(() => { if (!ctx.disposed) showResults(); }, pause(showMs));
     }
   };
 
@@ -596,6 +659,8 @@ export function createPlay(ctx) {
     resultsCol = el('div', { class: 'col' });
     resultsD = dialog(resultsCol, { cancelable: false });
     fillResults();
+    const me = room ? room.me : -1;
+    if (ctx.game && ctx.game.isSolved() && (mpClean || (mpMode === Mode.COOP && scores.cleanOf(me) && !mpRepeat))) stampClean(); // the Clean stamp (clean.js)
   };
 
   const fillResults = () => {
@@ -608,14 +673,17 @@ export function createPlay(ctx) {
       kids.push(text('Solved together!', { size: 30, bold: true, color: 'accent', cls: 'center' }));
       const hints = g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`;
       kids.push(text(`Time ${formatTime(g.elapsedMs)} · ${hints}`, { size: 18, cls: 'center' }));
-      if (mpEarned) kids.push(text(`+${mpEarned} point${mpEarned === 1 ? '' : 's'}`, { size: 15, color: 'inkSoft', cls: 'center' }));
-      else if (mpRepeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
+      if (mpRepeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
+      else if (scores.paid == null) kids.push(text('Adding up points…', { size: 15, color: 'inkSoft', cls: 'center' }));
+      else if (mpEarned) kids.push(text(`+${mpEarned} point${mpEarned === 1 ? '' : 's'}`, { size: 15, color: 'inkSoft', cls: 'center' }));
+      // Each friend: points (their share of the board by credit, plus clean), then taps · % right · credit.
+      const worth = boardWorth(g);
       kids.push(el('div', { class: 'plist center' }, ...players.map(p => {
-        let n = 0; for (let e = 0; e < g.grid.edgeCount; e++) if (g.marks[e] === Edge.LINE && g.owner[e] === p) n++;
-        return dotLine(p, `${nameOf(p)}: ${n} piece${n === 1 ? '' : 's'}`);
-      })));
+        const n = scores.pointsOf(p, worth);
+        return [dotLine(p, n == null ? nameOf(p) : `${nameOf(p)}: +${n}`), scores.line(p, true)];
+      }).flat()));
     } else {
-      kids.push(...versusCard({ r, finished, progress, nameOf, colorOf, dotLine, watch, solved: g.isSolved(), earned: mpEarned, bonus: mpBonus, repeat: mpRepeat }));
+      kids.push(...versusCard({ r, finished, progress, nameOf, colorOf, dotLine, watch, tapsOf: p => (finished.has(p) ? scores.line(p, false) : ''), solved: g.isSolved(), earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat }));
       if (!g.isSolved()) kids.push(button('Keep drawing', () => { if (resultsD) resultsD.close(); resultsD = null; resultsCol = null; }, { size: 17 }));
     }
     const tlr = g.isSolved() ? timelapseRow(mpTl) : null;
@@ -654,7 +722,6 @@ export function createPlay(ctx) {
     launchRound();
   });
 
-  const askToJoin = (r, peer, name, returning) => joinRequestCard(r, peer, name, returning);
   const lostDialog = () => lostCard({ rejoin, keep: () => { setNote('Playing solo.'); updatePlayers(); } });
 
   return {
@@ -662,6 +729,8 @@ export function createPlay(ctx) {
     get coop() { return coop; },
     get mpMode() { return mpMode; },
     get countingDown() { return countingDown; },
+    /** A Next game countdown is running (tests check that Change board stopped it). */
+    get soonRunning() { return rematch.started || !!soonTimer; },
     ask: votes.ask,
     nearby, shared, colorOf, sendProgress, mpSolved, startMultiplayer, hostFromSolo,
     /** The game screen is closing. */
@@ -669,8 +738,9 @@ export function createPlay(ctx) {
       document.removeEventListener('visibilitychange', onWake);
       for (const t of leftTimers.values()) clearTimeout(t);
       clearTimeout(awayTimer);
-      votes.dispose();
+      votes.dispose(); knocks.clear(); stopWaiting();
       clearTimeout(syncTimer); clearTimeout(countTimer); clearTimeout(progTimer); clearTimeout(soonTimer);
+      scores.clear();
       if (coop) coop.detach();
       if (link) link.close();
       link = null; room = null; applyPaper();

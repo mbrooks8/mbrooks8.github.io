@@ -34,6 +34,30 @@ export const BUY_TOKENS_MAX = 200;
 export const TEST_POINTS = 10000;
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
 
+/** Save slots (store.slot) and their keys. 'free' keeps the old single-save keys (saved, savedMode, savedTl, savedTaps). */
+export const SLOTS = ['daily', 'free', 'lesson'];
+const SLOT_KEYS = { free: 'saved', daily: 'savedDaily', lesson: 'savedLesson' };
+/** Which slot a game in this mode saves to: a puzzle from a code, or a solo board turned co-op, counts as free. */
+export const slotFor = mode => (mode === 'daily' ? 'daily' : mode === 'tutorial' ? 'lesson' : 'free');
+/** Before slots there was one save: a daily or a lesson in it moves to its own slot (once). */
+function migrateSlots() {
+  const m = get('savedMode', 'free');
+  if ((m !== 'daily' && m !== 'tutorial') || !get('saved', null)) return;
+  const k = SLOT_KEYS[slotFor(m)];
+  for (const f of ['', 'Mode', 'Tl', 'Taps']) { const v = get('saved' + f, null); set(k + f, v === undefined ? null : v); set('saved' + f, null); }
+  set(k + 'At', Date.now());
+}
+
+/** A day 'YYYY-MM-DD' [n] days from today (negative: before). */
+export function dayFrom(n) { const d = new Date(); d.setDate(d.getDate() + n); return dayString(d); }
+/** Whole days from day [a] to day [b] (both 'YYYY-MM-DD'). */
+export function daysBetween(a, b) {
+  const t = s => { const [y, m, d] = String(s).split('-').map(Number); return Date.UTC(y, (m || 1) - 1, d || 1); };
+  return Math.round((t(b) - t(a)) / 86400000);
+}
+/** One rain day a week: a missed daily that keeps the streak's candle lit. */
+export const RAIN_EVERY = 7;
+
 /**
  * The store (spending points on pencils, papers and pings) is in the Android app only (Michael, 2026-11-30): the web
  * version is just so iPhone players can play. Web players still earn and see points, but own nothing and use the
@@ -110,16 +134,48 @@ export const store = {
     return id;
   },
 
-  get savedGame() { return get('saved', null) || null; }, set savedGame(v) { set('saved', v); },
-  get savedMode() { return get('savedMode', 'free') || 'free'; }, set savedMode(v) { set('savedMode', v); },
-  /** The unfinished game's timelapse so far (see timelapse.js), and the finished ones. */
-  get savedTimelapse() { return get('savedTl', null) || null; }, set savedTimelapse(v) { set('savedTl', v); },
+  /**
+   * Unfinished games, one per slot (SLOTS: today's daily, the last free puzzle, the last lesson), so starting one
+   * never wipes another. Each slot: game (Game.saveString), mode, tl (timelapse so far), taps (taps.js packTaps),
+   * guess (Guess pen pieces), at (ms, when last saved). The free slot keeps the old single-save keys.
+   */
+  slot(name) {
+    migrateSlots();
+    const k = SLOT_KEYS[name];
+    if (!k) return null;
+    const game = get(k, null) || null;
+    if (!game) return null;
+    return { game, mode: get(k + 'Mode', name === 'free' ? 'free' : name === 'lesson' ? 'tutorial' : 'daily') || 'free',
+      tl: get(k + 'Tl', null) || null, taps: get(k + 'Taps', null) || null, guess: get(k + 'Guess', null) || '', at: int(k + 'At', 0) };
+  },
+  writeSlot(name, { game, mode, tl = null, taps = null, guess = '' }) {
+    migrateSlots();
+    const k = SLOT_KEYS[name];
+    if (!k) return;
+    set(k, game); set(k + 'Mode', mode); set(k + 'Tl', tl); set(k + 'Taps', taps); set(k + 'Guess', guess || null); set(k + 'At', Date.now());
+  },
+  clearSlot(name) {
+    const k = SLOT_KEYS[name];
+    if (!k) return;
+    for (const f of ['', 'Mode', 'Tl', 'Taps', 'Guess', 'At']) set(k + f, null);
+  },
+  /** Clears every slot holding this puzzle (its code with the shape, encode(true)): a solved game is done everywhere. */
+  clearSlotsFor(code) {
+    migrateSlots();
+    for (const name of SLOTS) { const s = get(SLOT_KEYS[name], null); if (s && s.startsWith(code)) this.clearSlot(name); }
+  },
   get timelapses() { return get('timelapses', '') || ''; }, set timelapses(v) { set('timelapses', v); },
 
   solved(d) { return int('solved_' + d, 0); },
   best(size, d) { return int(`best_${size}_${d}`, 0); },
   totalTime(d) { return int('time_' + d, 0); },
-  get dailyStreak() { return [today(), yesterday()].includes(get('dailyLast', '')) ? int('dailyStreak', 0) : 0; },
+  get dailyStreak() { return [today(), yesterday()].includes(get('dailyLast', '')) || this.rainCovers ? int('dailyStreak', 0) : 0; },
+  /** The day a rain day last kept the streak ('' if never). */
+  get rainDay() { return get('rainDay', '') || ''; },
+  /** Is a rain day free for [day] (none used in the week before it)? */
+  rainReady(day = today()) { const r = this.rainDay; return !r || daysBetween(r, day) >= RAIN_EVERY; },
+  /** The last daily was the day before yesterday, and yesterday can be a rain day: the streak lives on. */
+  get rainCovers() { return get('dailyLast', '') === dayFrom(-2) && this.rainReady(yesterday()); },
   get bestStreak() { return int('bestStreak', 0); },
   get dailyDoneToday() { return get('dailyLast', '') === today(); },
   /** The day the last daily was solved ('YYYY-MM-DD', '' if never). */
@@ -199,6 +255,7 @@ export const store = {
     if (isBest) set(`best_${size}_${d}`, ms);
     if (daily && !this.dailyDoneToday) {
       const streak = this.dailyStreak + 1;
+      if (this.rainCovers && streak > 1) set('rainDay', yesterday()); // yesterday was a rain day
       set('dailyStreak', streak);
       set('dailyLast', today());
       if (streak > this.bestStreak) set('bestStreak', streak);
@@ -206,16 +263,20 @@ export const store = {
     return isBest;
   },
 
-  /** Solved puzzles, newest first: {code, ms, hints, date, kind, tl} (tl: the timelapse id, if kept). */
+  /**
+   * Solved puzzles, newest first: {code, ms, hints, date, kind, tl, clean} (tl: the timelapse id, if kept; clean: the
+   * win got the Clean stamp, saved since 2026-11-30, so older rows are never clean). A line is
+   * code|ms|hints|date|kind[|tl[|c]].
+   */
   get history() {
     return (get('history', '') || '').split('\n').map(line => {
       const f = line.split('|');
       if (f.length < 5) return null;
-      return { code: f[0], ms: +f[1] || 0, hints: +f[2] || 0, date: f[3], kind: f[4], tl: f[5] || '' };
+      return { code: f[0], ms: +f[1] || 0, hints: +f[2] || 0, date: f[3], kind: f[4], tl: f[5] || '', clean: f[6] === 'c' };
     }).filter(Boolean);
   },
-  addHistory(code, ms, hints, kind, tl = '') {
-    const line = `${code}|${ms}|${hints}|${today()}|${kind}` + (tl ? `|${tl}` : '');
+  addHistory(code, ms, hints, kind, tl = '', clean = false) {
+    const line = `${code}|${ms}|${hints}|${today()}|${kind}` + (tl || clean ? `|${tl}` : '') + (clean ? '|c' : '');
     const rest = (get('history', '') || '').split('\n').filter(l => l.trim()).slice(0, HISTORY_MAX - 1);
     set('history', [line, ...rest].join('\n'));
   },

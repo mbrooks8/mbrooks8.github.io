@@ -3,7 +3,7 @@
 import { isApp } from './native.js';
 import { crashKeys, breadcrumb } from './crash.js';
 import { Edge, Shape, Boards, dailySeed, PuzzleCode, Tutorial, Game } from './core.js';
-import { store, formatTime } from './store.js';
+import { store, formatTime, slotFor } from './store.js';
 import { el, onThemeChange, dialog, theme, text, button, sk, myLook } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
@@ -21,13 +21,18 @@ import { Recorder, Kind, keepTimelapse, newTimelapseId } from './timelapse.js';
 import { timelapseRow } from './timelapse-row.js';
 import { leaveGame, setScreen, showMenu, soloBoard } from './app.js';
 import * as ads from './ads.js';
+import { pause } from './testing.js';
 import { recordScores } from './leaderboards.js';
 import * as stats from './stats.js';
-import { winPoints, boardOf, coopShare } from './points.js';
+import { winPoints, boardOf, cleanBonus } from './points.js';
+import { watchTaps, creditBoard, counts, isClean, knobs, packTaps, unpackTaps } from './taps.js';
+import { stampClean, clearClean } from './clean.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
+/** Wider than tall: the tools go down the side (the same test as the @media rule in style.css). */
+const wide = () => !!(window.matchMedia && window.matchMedia('(min-aspect-ratio: 6/5)').matches);
 
 export function showGame(opts) {
   let mode = opts.mode, step = opts.step || 0;
@@ -37,6 +42,9 @@ export function showGame(opts) {
   let game = null, resumedAt = 0, winShown = false, winCard = null, guide = [], guideAt = 0, disposed = false;
   // Every move, for the timelapse in Stats (timelapse.js). resumeTl: the saved one, when continuing.
   let rec = null, resumeTl = null;
+  // Guesses (Pen: Guess) in the saved game, put back when it opens.
+  let resumeGuess = null;
+  let rained = false; // this daily's streak lived through a missed day (store.rainCovers)
   // Hints taken on this puzzle, and videos watched for more (ads.js: only the production app limits hints).
   let hintsTaken = 0, hintVideos = 0;
   const hintsOff = () => store.noHints && mode !== 'tutorial';
@@ -85,9 +93,11 @@ export function showGame(opts) {
   // A finished puzzle stays finished: undo would un-solve a win that is already counted.
   const undoBtn = tool('undo', '', 'Undo', () => { if (!game || game.isSolved()) return; if (game.canUndo) play('flick'); track(); game.undo(); track(Kind.UNDO); board.clearHighlights(); refresh(); save(); tourEvent('undo'); });
   const redoBtn = tool('redo', '', 'Redo', () => { if (!game || game.isSolved()) return; if (game.canRedo) play('flick'); game.redo(); board.clearHighlights(); refresh(); save(); tourEvent('redo'); });
-  // Pen: Fence -> X -> Draw (drag from dot to dot) -> Fence.
+  // Pen: Fence -> X -> Draw (drag from dot to dot) -> Guess (solo boards, not lessons) -> Fence.
+  const guessOk = () => mode !== 'mp' && mode !== 'tutorial';
   const penBtn = tool('pen', 'Fence', 'Pen: Fence', () => {
-    if (board.drawPen) { board.drawPen = false; board.crossPen = false; }
+    if (board.guessPen) board.guessPen = false;
+    else if (board.drawPen) { board.drawPen = false; board.crossPen = false; board.guessPen = guessOk(); }
     else if (board.crossPen) { board.crossPen = false; board.drawPen = true; }
     else board.crossPen = true;
     refresh();
@@ -121,7 +131,25 @@ export function showGame(opts) {
   pingBtn.addEventListener('contextmenu', e => e.preventDefault());
   // A hold opens the note instead of arming the ping (capture: runs before the button's own click).
   pingBtn.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); } else if (pickerOpen) closePicker(); }, true);
-  const bar = el('div', { class: 'bottombar tools' }, picker, undoBtn, redoBtn, pingBtn, penBtn);
+  // Pen: Guess: try an idea in faint pencil, then keep it or rub it all out in one go (one Undo brings it back).
+  const liveGuesses = () => (game ? [...board.guess].filter(e => game.marks[e] !== Edge.UNKNOWN && !game.hinted[e]) : []);
+  const keepGuess = () => { board.guess.clear(); board.guessPen = false; refresh(); save(); };
+  const eraseGuess = () => {
+    if (!game || game.isSolved()) return;
+    const es = liveGuesses();
+    track();
+    game.beginStroke();
+    for (const e of es) game.setMark(e, Edge.UNKNOWN);
+    game.endStroke();
+    board.guess.clear(); board.guessPen = false;
+    if (es.length) play('erase');
+    track(); board.clearHighlights(); refresh(); save();
+  };
+  const guessNote = el('div', { class: 'guessnote', hidden: true },
+    el('button', { type: 'button', class: 'tool', 'aria-label': 'Keep guess', onclick: () => keepGuess() }, icon('check', 24), el('span', { class: 'word', text: 'Keep' })),
+    el('button', { type: 'button', class: 'tool', 'aria-label': 'Erase guess', onclick: () => eraseGuess() }, icon('eraser', 24), el('span', { class: 'word', text: 'Erase' })));
+  const guessText = () => liveGuesses().join('.');
+  const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, undoBtn, redoBtn, pingBtn, penBtn);
   const playersText = el('div', { class: 'players', hidden: true });
   const root = el('div', { class: 'game' }, top, playersText, appLink, note, boardFrame, bar);
 
@@ -166,14 +194,12 @@ export function showGame(opts) {
     bankTime();
     game.elapsedMs = Math.round(game.elapsedMs);
     if (mode === 'mp' && !(soloGame && game === soloGame)) return;
-    if (game.isSolved()) {
-      const s = store.savedGame;
-      if (s && s.startsWith(game.puzzle.encode(true))) { store.savedGame = null; store.savedTimelapse = null; }
-      return;
-    }
-    store.savedGame = game.saveString();
-    store.savedMode = mode === 'mp' ? soloFrom : mode;
-    store.savedTimelapse = rec ? game.puzzle.encode(true) + '\n' + rec.encode() : null;
+    const key = game.puzzle.encode(true);
+    if (game.isSolved()) { store.clearSlotsFor(key); return; }
+    // Each kind of game has its own slot (store.slot): a daily never wipes a free puzzle or a lesson.
+    const m = mode === 'mp' ? soloFrom : mode;
+    store.writeSlot(slotFor(m), { game: game.saveString(), mode: m, tl: rec ? key + '\n' + rec.encode() : null,
+      taps: key + '\n' + packTaps(game), guess: guessText() });
   };
   const onVis = () => {
     if (document.visibilityState === 'hidden') { save(); }
@@ -197,7 +223,9 @@ export function showGame(opts) {
     const over = game.isSolved();
     undoBtn.classList.toggle('dim', over || !game.canUndo);
     redoBtn.classList.toggle('dim', over || !game.canRedo);
-    const pen = board.drawPen ? ['draw', 'Draw'] : board.crossPen ? ['x', 'X'] : ['pen', 'Fence'];
+    if (!guessOk() || over) { board.guessPen = false; if (board.guess.size) board.guess.clear(); } // co-op: a guess is just a fence
+    guessNote.hidden = !board.guess.size || !liveGuesses().length;
+    const pen = board.guessPen ? ['guess', 'Guess'] : board.drawPen ? ['draw', 'Draw'] : board.crossPen ? ['x', 'X'] : ['pen', 'Fence'];
     if (penBtn._mode !== pen[1]) { penBtn._mode = pen[1]; penBtn._set(pen[0], pen[1], 'Pen: ' + pen[1]); }
     pingBtn.hidden = !board.onPing;
     pingBtn.classList.toggle('on', board.pingArmed);
@@ -213,6 +241,8 @@ export function showGame(opts) {
     winShown = false;
     game = g;
     hintsTaken = 0; hintVideos = 0;
+    watchTaps(g); // taps, credit and % right for the clean bonus and the finish screens (taps.js)
+    clearClean();
     const p = g.puzzle;
     if (p) { crashKeys({ mode, shape: p.shape.name, size: `${p.width}x${p.height}`, difficulty: p.difficulty || '' }); breadcrumb(`board ${mode} ${p.shape.name} ${p.width}x${p.height}`); }
     statStart(g);
@@ -228,6 +258,7 @@ export function showGame(opts) {
     g.autoCross = store.autoCross;
     applySettings();
     board.setGame(g);
+    board.guess = resumeGuess || new Set(); resumeGuess = null;
     // No headline (the board says what it is; the code lives in Share), except which lesson this is.
     const head = mode === 'tutorial' ? `Lesson ${step + 1} of ${Tutorial.steps.length}` : '';
     title.replaceChildren(head ? el('div', { class: 'head', text: head }) : '');
@@ -321,7 +352,7 @@ export function showGame(opts) {
       // Their turn: nothing glows and every gap works. Help comes back only after a quiet while.
       board.setGuide([], false);
       if (guideShown !== guideAt) setNote(s.text);
-      nudge = setTimeout(nudgeFree, (window.__fenceline && window.__fenceline.nudgeMs) || NUDGE_MS);
+      nudge = setTimeout(nudgeFree, (window.__fenceline && window.__fenceline.nudgeMs) || pause(NUDGE_MS)); // (quicker in fast tests)
     } else {
       board.setGuide(s.edges.filter(e => g.marks[e] !== s.value), true, s.value === Edge.CROSS, s);
       setNote(s.text);
@@ -509,15 +540,16 @@ export function showGame(opts) {
     ), { closeX: false });
   };
 
-  /** Points for a finished Play together game. Co-op: nothing for someone who drew no piece of the loop. */
+  /** The board's points for a finished Play together game (co-op shares them out in play.js, by credit). */
   const mpPoints = g => {
-    const r = mp.room;
     const p = g.puzzle;
-    const total = winPoints({ ...boardOf(p), difficulty: p.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
-    if (mp.mpMode !== Mode.COOP || !r || r.me < 0) return total;
-    let mine = 0, all = 0;
-    for (let e = 0; e < g.grid.edgeCount; e++) if (g.marks[e] === Edge.LINE) { all++; if (g.owner[e] === r.me) mine++; }
-    return coopShare(total, mine, all);
+    return winPoints({ ...boardOf(p), difficulty: p.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
+  };
+
+  /** The clean bonus for this finished board (0 when not clean or nothing was paid), docs/scoring.md. */
+  const cleanFor = (g, paid) => {
+    const k = knobs();
+    return paid > 0 && isClean(counts(g).pct, k.cutoff) ? cleanBonus(paid, true, k.part) : 0;
   };
 
   const onSolved = alreadyDone => {
@@ -536,33 +568,46 @@ export function showGame(opts) {
     const daily = mode === 'daily' && isTodaysDaily(g.puzzle); // a daily finished after midnight is just a puzzle
     const kind = daily ? 'daily' : mode !== 'mp' ? '' : mp.mpMode === Mode.COOP ? 'coop' : 'versus';
     const tl = !alreadyDone && mode !== 'tutorial' && code ? keepRecording(g) : '';
-    if (!alreadyDone && mode !== 'tutorial' && code) store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, kind, tl);
+    // The Clean stamp shows on the finish screen for a clean win on a board not paid before (every mode); history keeps it.
+    const cleanWin = !alreadyDone && mode !== 'tutorial' && !!code && !store.isPaid(code) && isClean(counts(g).pct, knobs().cutoff);
+    if (!alreadyDone && mode !== 'tutorial' && code) store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, kind, tl, cleanWin);
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
-    if (mode === 'mp') { // Play together: versus gives every finisher the puzzle's points (the winner more, in play.js); co-op splits them by who drew the loop
-      let got = 0;
+    if (mode === 'mp') { // Play together: versus pays every finisher the board (the winner more, in play.js); co-op shares it out by credit (play.js)
       const repeat = !alreadyDone && store.isPaid(code); // same board paid for before: nothing again
-      if (!alreadyDone) { board.buzz(40); got = repeat ? 0 : mpPoints(g); store.addPoints(got); if (got > 0) store.markPaid(code); }
-      if (!alreadyDone) statEnd(g, { points: got, repeat });
-      mp.mpSolved(g, showMs, got, tlEntry, repeat);
+      const board0 = alreadyDone || repeat ? 0 : mpPoints(g);
+      if (!alreadyDone) board.buzz(40);
+      if (mp.mpMode === Mode.COOP) {
+        // Co-op points wait for everyone's credit; play.js calls pay once they are in.
+        const pay = n => { if (alreadyDone) return; store.addPoints(n); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: isClean(counts(g).pct, knobs().cutoff) }); };
+        mp.mpSolved(g, showMs, board0, tlEntry, repeat, { pay });
+        return;
+      }
+      const clean = cleanFor(g, board0);
+      if (!alreadyDone) { store.addPoints(board0 + clean); if (board0 > 0) store.markPaid(code); statEnd(g, { points: board0 + clean, repeat, clean: clean > 0 }); }
+      mp.mpSolved(g, showMs, board0, tlEntry, repeat, { clean });
       return;
     }
     if (!alreadyDone && mode !== 'tutorial') ads.noteWin();
     const p = g.puzzle;
     const size = Boards.key(p.shape, p.width, p.height);
     const repeat = !alreadyDone && mode !== 'tutorial' && store.isPaid(code); // solved on this device before: no points, no count
+    rained = !alreadyDone && daily && !store.dailyDoneToday && store.rainCovers && store.dailyStreak > 0; // yesterday's miss is this week's rain day
     const best = !alreadyDone && mode !== 'tutorial' ? store.recordWin(size, p.difficulty || 'EASY', g.elapsedMs, g.hintsUsed, daily, repeat) : false;
-    const earned = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
+    const boardPts = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
+    const clean = mode !== 'tutorial' ? cleanFor(g, boardPts) : 0; // played clean: a bonus on top (docs/scoring.md)
+    if (clean) store.addPoints(clean);
+    const earned = boardPts + clean;
     if (!alreadyDone && mode !== 'tutorial') store.markPaid(code);
     if (!alreadyDone && mode !== 'tutorial') {
-      statEnd(g, { points: earned, repeat, new_best: best, streak: daily ? store.dailyStreak : undefined });
+      statEnd(g, { points: earned, repeat, new_best: best, streak: daily ? store.dailyStreak : undefined, clean: clean > 0 });
       const solved = store.solved('EASY') + store.solved('MEDIUM') + store.solved('HARD');
       if (solved === 1 && !repeat) stats.track('first_solve', { mode: statMode(), ...stats.boardParams(p), hints: g.hintsUsed, time: stats.timeBucket(g.elapsedMs) });
       stats.userProp('solved', solved < 1 ? '0' : solved < 5 ? '1_4' : solved < 20 ? '5_19' : solved < 100 ? '20_99' : '100_plus');
     }
     if (!alreadyDone && mode === 'tutorial') stats.track('tutorial_complete', { lesson: step + 1, last: step + 1 >= Tutorial.steps.length });
-    store.savedGame = null;
+    store.clearSlotsFor(g.puzzle.encode(true));
     if (!alreadyDone) board.buzz(40);
-    setTimeout(() => { if (!disposed) showWin(g, best, earned, tlEntry, repeat); }, showMs);
+    setTimeout(() => { if (!disposed) showWin(g, best, earned, tlEntry, repeat, clean); }, pause(showMs)); // (quicker in fast tests)
   };
 
   /** Keeps this game's timelapse (co-op: with everyone's pencil and name); returns its id for the history. */
@@ -582,12 +627,15 @@ export function showGame(opts) {
   const makeRoom = () => requestAnimationFrame(() => {
     const card = document.querySelector('.overlay.place-bottom .card');
     if (!card || disposed || !winCard) return;
-    root.style.setProperty('--wonPad', Math.round(card.getBoundingClientRect().height) - bar.getBoundingClientRect().height + 8 + 'px');
+    // Wider than tall: the card sits to the right (style.css), so the board makes room on that side instead.
+    if (wide()) root.style.setProperty('--wonSide', Math.max(0, Math.round(card.getBoundingClientRect().width) - bar.getBoundingClientRect().width + 8) + 'px');
+    else root.style.setProperty('--wonPad', Math.round(card.getBoundingClientRect().height) - bar.getBoundingClientRect().height + 8 + 'px');
     root.classList.add('won');
   });
 
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
-  const showWin = (g, newBest, earned = 0, tlEntry = null, repeat = false) => {
+  const showWin = (g, newBest, earned = 0, tlEntry = null, repeat = false, clean = 0) => {
+    if (clean) stampClean(ms => board.buzz(ms));
     let d;
     const cheers = ['Lovely loop!', 'Neatly fenced!', 'All closed up!', 'Beautifully done!', "That's the one!"];
     const seed = g.puzzle.seed == null ? 0n : BigInt(g.puzzle.seed);
@@ -596,9 +644,10 @@ export function showGame(opts) {
     const line = el('div', { class: 'line' }, `${formatTime(g.elapsedMs)} · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`);
     if (mode === 'daily' && isTodaysDaily(g.puzzle)) line.append(' · ', icon('candle', 16, 'var(--hint)'), String(store.dailyStreak));
     kids.push(line);
+    if (rained) kids.push(text('Yesterday was a rain day: your candle stayed lit.', { size: 15, color: 'inkSoft', cls: 'center' }));
     const pts = n => `+${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
     if (earned > 0) {
-      const ptsText = text(pts(earned), { size: 16, color: 'inkSoft', cls: 'center' });
+      const ptsText = text(pts(earned) + (clean ? `, ${clean} for playing clean` : ''), { size: 16, color: 'inkSoft', cls: 'center' });
       kids.push(ptsText);
       // With ads (production app, website), solo: a short video doubles this win's points (a few a day).
       // The button appears only once a video is ready, under the points.
@@ -646,7 +695,7 @@ export function showGame(opts) {
     const tlr = timelapseRow(tlEntry);
     if (tlr) kids.unshift(tlr); // watch / save / share the timelapse sit at the top of the card
     kids.push(el('div', { class: 'links' }, ...links));
-    const unshrink = () => { root.classList.remove('won'); root.style.removeProperty('--wonPad'); };
+    const unshrink = () => { root.classList.remove('won'); root.style.removeProperty('--wonPad'); root.style.removeProperty('--wonSide'); };
     d = dialog(el('div', { class: 'col wincard', style: 'gap:6px' }, ...kids), { place: 'bottom', closeX: false, onClose: unshrink });
     winCard = d;
     makeRoom();
@@ -662,6 +711,7 @@ export function showGame(opts) {
     get disposed() { return disposed; },
   };
   const mp = createPlay(ctx);
+  if (window.__fenceline) window.__fenceline.mp = mp; // tests wait for mp.countingDown instead of a fixed pause
 
   setScreen('game', root, () => {
     statQuit();
@@ -673,6 +723,7 @@ export function showGame(opts) {
     window.removeEventListener('pagehide', save);
     onThemeChange.delete(onTheme);
     mp.dispose();
+    clearClean();
     board.destroy();
     keepAwake(false);
   });
@@ -681,15 +732,22 @@ export function showGame(opts) {
 
   // What to play.
   // Today's daily already under way: the Daily button picks it up where it was left (like Continue), not from scratch.
-  if (mode === 'daily' && !store.dailyDoneToday && store.savedMode === 'daily') {
-    try { const s = store.savedGame && Game.load(store.savedGame); if (s && !s.isSolved() && isTodaysDaily(s.puzzle)) mode = 'continue'; } catch (e) { /* start a fresh one */ }
+  let slot = opts.slot || 'free';
+  if (mode === 'daily' && !store.dailyDoneToday) {
+    const sd = store.slot('daily');
+    try { const s = sd && Game.load(sd.game); if (s && !s.isSolved() && isTodaysDaily(s.puzzle)) { mode = 'continue'; slot = 'daily'; } } catch (e) { /* start a fresh one */ }
   }
   if (mode === 'continue') {
+    const saved = store.slot(slot);
     let g = null;
-    try { g = store.savedGame ? Game.load(store.savedGame) : null; } catch (e) { g = null; }
-    const tl = store.savedTimelapse, key = g ? g.puzzle.encode(true) + '\n' : null;
+    try { g = saved ? Game.load(saved.game) : null; } catch (e) { g = null; }
+    const tl = saved && saved.tl, key = g ? g.puzzle.encode(true) + '\n' : null;
     if (g && tl && tl.startsWith(key)) { try { resumeTl = Recorder.decode(tl.slice(key.length), g.grid.edgeCount); } catch (e) { resumeTl = null; } }
-    mode = store.savedMode;
+    // Taps so far (taps.js); an older save without them: the fence on the board counts as this player's.
+    const tp = saved && saved.taps;
+    if (g && !(tp && tp.startsWith(key) && unpackTaps(g, tp.slice(key.length)))) creditBoard(g);
+    if (g && saved.guess) resumeGuess = new Set(saved.guess.split('.').map(Number).filter(e => e >= 0 && e < g.grid.edgeCount && g.marks[e] !== Edge.UNKNOWN));
+    mode = saved ? saved.mode : 'free';
     if (mode === 'daily' && g && !isTodaysDaily(g.puzzle)) mode = 'free'; // yesterday's daily doesn't count for today
     step = store.tutorialStep;
     const oldLesson = mode === 'tutorial' && (step < 0 || step >= Tutorial.steps.length || !g || g.puzzle.encode(false) !== Tutorial.puzzle(step).encode(false));

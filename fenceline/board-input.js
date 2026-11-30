@@ -65,6 +65,24 @@ export class BoardInput {
     this.offX += newLeft - left; this.offY += newTop - top;
   }
 
+  /**
+   * Drags the board. It moves by whole device pixels from the saved picture's spot, so each frame slides that
+   * picture and paints only the strip that came into view (board-layers.js): the real board, at full speed.
+   */
+  panBy(dx, dy) {
+    // A board drawn in full each frame (a hint or glow is showing) still slides a picture while it is slow.
+    if (!this.lastLayered) this.moved();
+    else this.snap = null; // a pinch's picture: draw for real from here on
+    this.offX += dx; this.offY += dy;
+    this.clampPan();
+    const L = this.layer, d = this.dpr;
+    if (L && L.scale === this.scale) {
+      this.offX = L.offX + Math.round((this.offX - L.offX) * d) / d;
+      this.offY = L.offY + Math.round((this.offY - L.offY) * d) / d;
+    }
+    this.invalidate();
+  }
+
   zoomAt(fx, fy, factor) {
     const ns = Math.max(this.fitScale, Math.min(this.fitScale * 4, this.scale * factor));
     const k = ns / this.scale;
@@ -90,8 +108,16 @@ export class BoardInput {
     if (this.onlyGuided && this.guideCross && !long && !this.crossPen) { this.onGuideHold && this.onGuideHold(); return; }
     // Tap draws a fence or clears the gap (with Pen: X, an X); long-press always makes an X (or clears it).
     const was = gm.marks[edge];
+    gm.beginStroke();
+    const changed = gm.pending;
     if (long || this.crossPen) gm.setMark(edge, was === Edge.CROSS ? Edge.UNKNOWN : Edge.CROSS);
     else gm.setMark(edge, was === Edge.UNKNOWN ? Edge.LINE : Edge.UNKNOWN);
+    // Pen: Guess: everything this tap put down (its auto X marks too) is a guess until Keep or Erase;
+    // any other pen makes the piece a real one.
+    for (const ch of changed) {
+      if (this.guessPen && ch.after !== Edge.UNKNOWN) this.guess.add(ch.edge); else this.guess.delete(ch.edge);
+    }
+    gm.endStroke();
     if (this.sounds) {
       const now = gm.marks[edge];
       play(now === Edge.LINE ? 'fence' : now === Edge.CROSS ? 'cross' : 'erase');
@@ -174,6 +200,7 @@ export class BoardInput {
         const [mx, my, dist] = mid();
         this.offX += mx - lastX; this.offY += my - lastY;
         lastX = mx; lastY = my;
+        this.moved();
         if (pinchDist > 0 && dist > 0) this.zoomAt(mx, my, dist / pinchDist);
         pinchDist = dist;
         this.clampPan(); this.invalidate();
@@ -185,10 +212,7 @@ export class BoardInput {
           const step = g ? Math.max(4, g.edgeLength * this.scale * 0.2) : 8;
           const n = Math.max(1, Math.ceil(Math.hypot(x - lastX, y - lastY) / step));
           for (let i = 1; i <= n; i++) drawTo(lastX + (x - lastX) * i / n, lastY + (y - lastY) * i / n);
-        } else if (moved) {
-          this.offX += x - lastX; this.offY += y - lastY;
-          this.clampPan(); this.invalidate();
-        }
+        } else if (moved) this.panBy(x - lastX, y - lastY);
         lastX = x; lastY = y;
       }
     });
@@ -200,6 +224,7 @@ export class BoardInput {
         return;
       }
       cancelLong();
+      this.stopMoving();
       const drew = drawing && moved;
       endDraw();
       if (e.type === 'pointercancel' || multi || moved || longFired || drew) return;
@@ -231,8 +256,9 @@ export class BoardInput {
       e.preventDefault();
       this.zoomStart = 0;
       const [x, y] = pos(e);
+      this.moved(); // stops by itself once the wheel is still
       if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) this.zoomAt(x, y, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
-      else { this.offX -= e.deltaX; this.clampPan(); this.invalidate(); }
+      else this.panBy(-e.deltaX, 0);
     }, { passive: false });
   }
 }

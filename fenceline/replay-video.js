@@ -39,7 +39,8 @@ export const canShareVideo = () => {
  */
 export function drawVideoFrame(ctx, boardCanvas, { title, clock, note, noteColor, look }) {
   const { pal, font } = look;
-  paintPaper(ctx, W, H, look.paper || null, pal, { k: 1.6, t: look.t == null ? null : look.t });
+  const b = { left: BOARD.x / 1.6, top: BOARD.y / 1.6, right: (BOARD.x + BOARD.size) / 1.6, bottom: (BOARD.y + BOARD.size) / 1.6, width: BOARD.size / 1.6 };
+  paintPaper(ctx, W, H, look.paper || null, pal, { k: 1.6, t: look.t == null ? null : look.t, rect: b });
   ctx.drawImage(boardCanvas, BOARD.x, BOARD.y, BOARD.size, BOARD.size);
   ctx.textBaseline = 'middle';
   ctx.font = `30px ${font}`;

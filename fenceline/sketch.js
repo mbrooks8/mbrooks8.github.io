@@ -21,7 +21,7 @@ export const LINE_STYLES = ['solid', 'dashed', 'dotted', 'zigzag'];
 const extra = i => extraPencil(i);
 
 export const DAY = {
-  paper: '#F5EDDC', paperShade: '#EDE2CC', ink: '#4A4641', inkSoft: '#9A8F80', done: '#6A9A5B',
+  paper: '#F5EDDC', paperShade: '#EDE2CC', ink: '#4A4641', inkSoft: '#766B5D', done: '#6A9A5B',
   error: '#D1495B', hint: '#E0A030', ruling: 'rgba(91,136,181,0.165)', card: '#FBF6EA',
 };
 const DAY_BASE = { ...DAY };
@@ -35,7 +35,6 @@ const NIGHT_BASE = { ...NIGHT };
 export function setPaper(day, night) {
   Object.assign(DAY, DAY_BASE, day || {});
   Object.assign(NIGHT, NIGHT_BASE, night || {});
-  for (const k of Object.keys(paperCache)) delete paperCache[k];
 }
 
 /** Pencil colour for a pencil number. Past 6 the colours repeat (with a new line style, see pencilStyle);
@@ -205,18 +204,19 @@ export function pencilHatch(ctx, l, t, r, b, color, gap, seed) {
   ctx.restore();
 }
 
-/** Procedural paper grain, made once per theme and tiled behind everything. */
-const paperCache = {};
-export function paperTexture(night) {
-  const key = night ? 'n' : 'd';
-  if (paperCache[key]) return paperCache[key];
+/**
+ * Procedural paper grain (a data URL), tiled behind everything over the paper colour. It is see-through, so the
+ * one picture serves day, night and every paper. Made once: drawing and packing it costs a phone about 25 ms,
+ * so the menu shows first and the grain follows (whenPaperGrain).
+ */
+let grainUrl = null;
+export function paperTexture() {
+  if (grainUrl) return grainUrl;
   const size = 384;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
   const rnd = rng(1234);
-  g.fillStyle = night ? NIGHT.paper : DAY.paper;
-  g.fillRect(0, 0, size, size);
   for (let i = 0; i < 5000; i++) {
     const dark = rnd() < 0.5;
     g.fillStyle = dark ? `rgba(60,45,30,${(6 + rnd() * 12) / 255})` : `rgba(255,255,245,${(10 + rnd() * 20) / 255})`;
@@ -231,7 +231,14 @@ export function paperTexture(night) {
     g.quadraticCurveTo(x + len / 2 * Math.cos(ang) + rnd() * 3, y + len / 2 * Math.sin(ang), x + len * Math.cos(ang), y + len * Math.sin(ang));
     g.stroke();
   }
-  return (paperCache[key] = c.toDataURL('image/png'));
+  return (grainUrl = c.toDataURL('image/png'));
+}
+
+/** Calls [use] with the grain: now if it is made, else once the page has drawn and is idle. */
+export function whenPaperGrain(use) {
+  if (grainUrl) { use(grainUrl); return; }
+  const later = window.requestIdleCallback ? f => window.requestIdleCallback(f, { timeout: 500 }) : f => setTimeout(f, 60);
+  later(() => use(paperTexture()));
 }
 
 /** Draws a wobbly hand-drawn box (button / card) to fill a canvas of css size w x h. */

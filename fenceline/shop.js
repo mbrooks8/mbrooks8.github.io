@@ -10,7 +10,7 @@ import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from 
 import { store, shopOn } from './store.js';
 import * as stats from './stats.js';
 import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
-import { drawFx, isAnimated } from './linefx.js';
+import { drawFx, isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById } from './cosmetics.js';
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
@@ -23,35 +23,40 @@ const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-m
 
 /**
  * A pencil line drawn through [pts] on a small canvas, in pencil [i]'s look. Still by default (shelves stay quiet);
- * `live(true)` lets a moving line move (about 18 frames a second, only while on screen, never with reduced motion).
+ * `live(true)` lets a moving line move (about 18 frames a second, only while on screen, never with reduced motion), and
+ * a draw-in pencil draws its line in piece by piece, once, as if just drawn.
  */
 function pencilCanvas(i, W, H, pts, { closed = false, dots = null, w = 3.4, cls = '' } = {}) {
   const c = el('canvas', { 'aria-hidden': 'true', class: cls, style: `width:${W}px;height:${H}px;display:block` });
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
   const ctx = c.getContext('2d');
-  let pencil = i, want = false, timer = 0;
+  let pencil = i, want = false, timer = 0, start = 0;
+  const STEP = 90; // ms between pieces when a draw-in pencil is tried on
+  const n = closed ? pts.length : pts.length - 1;
+  const drawingIn = t => t != null && drawsIn(pencilFx(pencil)) && t - start < n * STEP + DRAW_IN_MS;
   const draw = t => {
     const col = pencilColor(pencil, theme.night), fx = pencilFx(pencil), accent = pencilAccent(pencil);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     if (dots) { ctx.fillStyle = theme.pal.inkSoft; for (const [x, y] of dots) { ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill(); } }
-    const n = closed ? pts.length : pts.length - 1;
     for (let k = 0; k < n; k++) {
       const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length];
-      if (fx) drawFx(ctx, fx, ax, ay, bx, by, col, w, pencil * 9 + k, t, accent, theme.night);
+      const age = drawingIn(t) ? t - start - k * STEP : Infinity;
+      if (age < 0) continue; // not drawn yet
+      if (fx) drawFx(ctx, fx, ax, ay, bx, by, col, w, pencil * 9 + k, t, accent, theme.night, age);
       else pencilLine(ctx, ax, ay, bx, by, col, w, pencil * 9 + k, 2);
     }
   };
-  const moving = () => want && isAnimated(pencilFx(pencil)) && !calm();
+  const moving = () => want && !calm() && (isAnimated(pencilFx(pencil)) || drawingIn(performance.now()));
   let seen = false; // once on screen, taking it off stops it for good
   const tick = () => {
     timer = 0;
     if (!moving()) return draw(null);
     if (!c.isConnected) { if (!seen) timer = setTimeout(tick, 100); return; }
-    seen = true; draw(performance.now()); timer = setTimeout(tick, 55);
+    seen = true; const now = performance.now(); draw(now); timer = setTimeout(tick, drawingIn(now) ? 16 : 55);
   };
   /** Lets a moving line move (true) or holds it still (false). */
-  c.live = on => { want = !!on; clearTimeout(timer); timer = 0; if (moving()) tick(); else draw(null); return c; };
+  c.live = on => { want = !!on; start = performance.now(); clearTimeout(timer); timer = 0; if (moving()) tick(); else draw(null); return c; };
   /** Draws another pencil in the same place. */
   c.setPencil = p => { pencil = p; return c; };
   draw(null);
@@ -171,7 +176,7 @@ export function meDialog(onDone, tab = 'history') {
     const by = ['EASY', 'MEDIUM', 'HARD'].map(dd => store.solved(dd));
     return el('div', { class: 'stat3' },
       stat(String(by[0] + by[1] + by[2]), 'solved', ['easy', 'medium', 'hard'].map((w, i) => (by[i] ? `${by[i]} ${w}` : '')).filter(Boolean).join(' · ')),
-      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}`),
+      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}` + (store.dailyStreak && !store.rainCovers && store.rainReady() ? ' · 1 rain day' : '')),
       stat(num(store.points), store.points === 1 ? 'point' : 'points', shopOn() ? `${num(store.balance)} to spend` : ''));
   };
   // Leaderboards (Google Play Games, Android app only).

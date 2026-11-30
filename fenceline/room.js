@@ -38,7 +38,15 @@ export const Msg = {
       case 'BALLOT': return `BALLOT\t${m.player}\t${m.for}\t${m.yes ? 1 : 0}`; // a vote on the open question asked by seat [for]
       case 'VOTEEND': return `VOTEEND\t${m.player}\t${m.pass ? 1 : 0}`; // the asker tells everyone how it went
       case 'LOOK': return `LOOK\t${m.player}\t${m.lines}`; // versus: a racer's fence so far, for friends who finished to watch (older phones ignore it)
+      case 'TAPS': return `TAPS\t${m.player}\t${m.taps}\t${m.credit}\t${m.pct}\t${m.helper ? 1 : 0}`; // solved: this player's taps, credit, % right (-1 = none), helper (coop-score.js; older phones ignore it)
       case 'CLEARED': return `CLEARED\t${m.player}`; // co-op: Clear mistakes was used (counts as a hint; older phones ignore it)
+      // Joining a game in progress (older phones ignore these and only the host is asked, as before):
+      case 'ASKING': return 'ASKING'; // host -> the guest knocking: the others were asked, hold on
+      case 'KNOCK': return `KNOCK\t${m.id}\t${clean(m.name)}\t${m.back ? 1 : 0}`; // host -> co-op players: someone wants in, anyone may say yes
+      case 'LETIN': return `LETIN\t${m.id}`; // co-op player -> host: yes, let them in
+      case 'KNOCKED': return `KNOCKED\t${m.id}`; // host -> co-op players: that ask is over (let in, turned down or gone)
+      case 'SUM': return `SUM\t${m.check}`; // co-op host: a short check number of the board (older phones ignore it)
+      case 'RESYNC': return 'RESYNC'; // co-op guest: my board's check differs, send me the whole board
     }
     return '';
   },
@@ -79,10 +87,17 @@ export const Msg = {
         case 'REMATCH': return { t: 'REMATCH', player: int(f[1]) };
         case 'LEFT': return { t: 'LEFT', player: int(f[1]) };
         case 'CLEARED': return { t: 'CLEARED', player: int(f[1]) };
+        case 'SUM': return /^[0-9a-z]{1,13}$/.test(f[1] || '') ? { t: 'SUM', check: f[1] } : null;
+        case 'RESYNC': return { t: 'RESYNC' };
+        case 'TAPS': { const taps = int(f[2]), credit = int(f[3]), pct = int(f[4]); return taps >= 0 && credit >= 0 && pct >= -1 && pct <= 100 ? { t: 'TAPS', player: int(f[1]), taps, credit, pct, helper: f[5] === '1' } : null; }
         case 'LOOK': return /^[0-9a-f]{0,4000}$/.test(f[2] || '') ? { t: 'LOOK', player: int(f[1]), lines: f[2] || '' } : null;
         case 'VOTE': return { t: 'VOTE', player: int(f[1]), kind: f[2] === 'clear' ? 'clear' : 'hint' };
         case 'BALLOT': return { t: 'BALLOT', player: int(f[1]), for: int(f[2]), yes: f[3] === '1' };
         case 'VOTEEND': return { t: 'VOTEEND', player: int(f[1]), pass: f[2] === '1' };
+        case 'ASKING': return { t: 'ASKING' };
+        case 'KNOCK': return { t: 'KNOCK', id: int(f[1]), name: f[2] ?? '', back: f[3] === '1' };
+        case 'LETIN': return { t: 'LETIN', id: int(f[1]) };
+        case 'KNOCKED': return { t: 'KNOCKED', id: int(f[1]) };
       }
     } catch (e) { /* bad message */ }
     return null;
@@ -117,7 +132,8 @@ export function parsePuzzle(text) {
  * the room calls send(peer, text) (peer = null means everyone I'm connected to) and reports to listener.
  * Listener methods (all optional): onLobby, onMessage(room, msg), onPlayerLeft(room, p), onHostLost,
  * onHostMoving(room, from, to), onBecameHost(room, from), onJoinRequest(room, peer, name, returning),
- * onJoined(room, player, returning), onDenied.
+ * onJoined(room, player, returning), onDenied, onAsking (guest: the host was asked), onKnock(room, id, name, returning)
+ * (co-op guest: someone wants in, anyone may say yes), onKnockEnd(room, id) (that ask is over, host and guests).
  */
 export class Room {
   constructor(isHost, myName, myPencil, myId, send) {
@@ -140,11 +156,17 @@ export class Room {
     this.seatIds = new Array(SEATS).fill(null); if (isHost) this.seatIds[0] = this.myId.slice(0, 24) || null;
     this.peerPlayer = new Map();
     this.pending = new Map();
+    this.knockIds = new Map(); // host: pending peer -> the number its ask goes by on the wire
+    this.knockN = 0;
+    this.knocks = new Map();   // guest: open asks from people who want in (id -> { name, back })
     this.started = false;
     this.round = 0;
     this.current = null;
     this.dones = [];
     this.capacity = SEATS;
+    this.removedPeers = new Set(); // host: connections it took out of the room (they get nothing more)
+    this.removedIds = new Set(); // host: devices it took out of the room (they can't come back to it)
+    this.removed = false; // guest: the host took me out
   }
 
   L(name, ...args) { const f = this.listener && this.listener[name]; if (f) return f.call(this.listener, this, ...args); if (name === 'onJoinRequest') this.approve(args[0]); }
@@ -168,7 +190,7 @@ export class Room {
       this.moveHost(from);
       return;
     }
-    this.pending.delete(peer);
+    if (this.pending.delete(peer)) this.endKnock(peer);
     if (!this.peerPlayer.has(peer)) return;
     const p = this.peerPlayer.get(peer); this.peerPlayer.delete(peer);
     this.away[p] = true;
@@ -206,7 +228,8 @@ export class Room {
     this.term++;
     this.waitingFor = -1;
     this.skipped.clear();
-    this.peerPlayer.clear(); this.pending.clear();
+    this.peerPlayer.clear(); this.pending.clear(); this.removedPeers.clear(); this.knockIds.clear();
+    this.dropKnocks();
     for (const p of this.players) if (p !== this.me) this.away[p] = true;
     this.L('onBecameHost', from);
     this.L('onLobby');
@@ -246,13 +269,24 @@ export class Room {
     switch (msg.t) {
       case 'HELLO': {
         if (this.pending.has(peer)) return;
+        if (this.removedPeers.has(peer) || this.removedIds.has((msg.id || '').slice(0, 24))) { this._send(peer, Msg.encode({ t: 'DENIED' })); return; }
         if (this.peerPlayer.has(peer)) { this.peerPlayer.delete(peer); this.seat(peer, msg); return; } // reconnected: catch it up again
         if (this.isFull) { this._send(peer, Msg.encode({ t: 'DENIED' })); return; }
         // Mid-game, only the same device walks straight back in. Someone matched just by name could be
         // a different person with the same name, so the host is asked first ("Sam is back!").
         if (!this.started || this.sameDeviceSeat(msg) >= 0) { this.seat(peer, msg); return; }
         this.pending.set(peer, msg);
-        this.L('onJoinRequest', peer, (msg.name || '').trim() || 'A friend', this.returningSeat(msg) >= 0);
+        const id = ++this.knockN, name = (msg.name || '').trim() || 'A friend', back = this.returningSeat(msg) >= 0;
+        this.knockIds.set(peer, id);
+        this._send(peer, Msg.encode({ t: 'ASKING' }));
+        if (this.coopNow) this.toSeated({ t: 'KNOCK', id, name, back });
+        this.L('onJoinRequest', peer, name, back, id);
+        return;
+      }
+      case 'LETIN': {
+        // Co-op: anyone playing may let a knocking friend in.
+        if (!this.peerPlayer.has(peer) || !this.coopNow) return;
+        for (const [pp, id] of this.knockIds) if (id === msg.id) { this.approve(pp); break; }
         return;
       }
       case 'PENCIL': {
@@ -263,7 +297,7 @@ export class Room {
         this.L('onLobby');
         return;
       }
-      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'BALLOT': case 'VOTEEND': case 'LOOK': {
+      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'BALLOT': case 'VOTEEND': case 'LOOK': case 'TAPS': {
         if (!this.peerPlayer.has(peer)) return;
         const from = this.peerPlayer.get(peer);
         let fixed = { ...msg, player: from };
@@ -273,7 +307,30 @@ export class Room {
         this.L('onMessage', fixed);
         return;
       }
+      case 'RESYNC': { // only the host answers it, with the whole board, to that one guest (play.js)
+        if (this.peerPlayer.has(peer)) this.L('onMessage', { t: 'RESYNC', player: this.peerPlayer.get(peer), peer });
+        return;
+      }
     }
+  }
+
+  /**
+   * Host, in the lobby: take player [seat] out of the room. Their phone is told no (an older phone shows
+   * "not now"), gets nothing more from here, and that device can't join this room again.
+   */
+  remove(seat) {
+    if (!this.isHost || seat === this.me || seat < 0 || seat >= SEATS || this.names[seat] == null) return false;
+    for (const [peer, s] of [...this.peerPlayer]) {
+      if (s !== seat) continue;
+      this._send(peer, Msg.encode({ t: 'DENIED' }));
+      this.peerPlayer.delete(peer);
+      this.removedPeers.add(peer);
+    }
+    if (this.seatIds[seat]) this.removedIds.add(this.seatIds[seat]);
+    this.names[seat] = null; this.seatIds[seat] = null; this.away[seat] = false;
+    this.broadcast(this.lobby());
+    this.L('onLobby');
+    return true;
   }
 
   placed(d) {
@@ -283,14 +340,44 @@ export class Room {
     return out;
   }
 
+  /** A co-op round is on (asks to join go to everyone, and anyone may say yes). */
+  get coopNow() { return !!this.current && this.current.mode === Mode.COOP; }
+
+  /** Host: sends to every seated player (not to people still knocking). */
+  toSeated(msg) { const text = Msg.encode(msg); for (const pp of this.peerPlayer.keys()) this._send(pp, text); }
+
+  /** Host: the ask from [peer] is over; everyone's card for it goes away. */
+  endKnock(peer) {
+    const id = this.knockIds.get(peer);
+    if (id == null) return;
+    this.knockIds.delete(peer);
+    this.toSeated({ t: 'KNOCKED', id });
+    this.L('onKnockEnd', id);
+  }
+
+  /** Guest: forget every open ask (hosting moved: the new host never heard them). */
+  dropKnocks() { const ids = [...this.knocks.keys()]; this.knocks.clear(); for (const id of ids) this.L('onKnockEnd', id); }
+
+  /** Answer an ask to join by its number: the host lets in or turns down; a co-op guest's yes goes to the host (a no just hides the card). */
+  answerKnock(id, yes) {
+    if (this.isHost) {
+      for (const [pp, k] of this.knockIds) if (k === id) { if (yes) this.approve(pp); else this.deny(pp); return; }
+      return;
+    }
+    if (!this.knocks.delete(id)) return;
+    if (yes) this.broadcast({ t: 'LETIN', id });
+    this.L('onKnockEnd', id);
+  }
+
   approve(peer) {
     const hello = this.pending.get(peer); if (!hello) return;
     this.pending.delete(peer);
+    this.endKnock(peer);
     if (this.isFull) { this._send(peer, Msg.encode({ t: 'DENIED' })); return; }
     this.seat(peer, hello);
   }
 
-  deny(peer) { if (this.pending.delete(peer)) this._send(peer, Msg.encode({ t: 'DENIED' })); }
+  deny(peer) { if (this.pending.delete(peer)) { this.endKnock(peer); this._send(peer, Msg.encode({ t: 'DENIED' })); } }
 
   seat(peer, hello) {
     const back = this.returningSeat(hello);
@@ -316,6 +403,11 @@ export class Room {
       this._send(peer, Msg.encode(this.current));
       for (const d of this.dones) this._send(peer, Msg.encode(d));
     }
+    // Co-op: asks still open go to the newcomer too, so they can say yes.
+    if (this.coopNow) for (const [pp, id] of this.knockIds) {
+      const h = this.pending.get(pp);
+      if (h) this._send(peer, Msg.encode({ t: 'KNOCK', id, name: (h.name || '').trim() || 'A friend', back: this.returningSeat(h) >= 0 }));
+    }
     this.L('onLobby');
     if (this.current) this.L('onJoined', seat, back >= 0);
   }
@@ -323,9 +415,23 @@ export class Room {
   guestReceive(msg) {
     switch (msg.t) {
       case 'WELCOME': this.me = msg.player; this.waitingFor = -1; this.skipped.clear(); return;
-      case 'DENIED': this.L('onDenied'); return;
+      case 'ASKING': if (this.me < 0) this.L('onAsking'); return;
+      case 'KNOCK':
+        if (this.me < 0 || this.knocks.has(msg.id)) return;
+        this.knocks.set(msg.id, { name: msg.name, back: msg.back });
+        this.L('onKnock', msg.id, (msg.name || '').trim() || 'A friend', msg.back);
+        return;
+      case 'KNOCKED': if (this.knocks.delete(msg.id)) this.L('onKnockEnd', msg.id); return;
+      case 'DENIED': {
+        // Already seated: the host took me out of the room. Forget the room, so losing the connection isn't a host move.
+        if (this.me >= 0) { this.removed = true; this.me = -1; this.roomId = ''; }
+        this.L('onDenied', this.removed);
+        return;
+      }
       case 'LOBBY': {
+        if (this.removed) return;
         if (msg.term < this.term && msg.room === this.roomId) return;
+        if (msg.term > this.term) this.dropKnocks(); // a new host: the old one's asks are gone
         this.roomId = msg.room; this.term = msg.term; this.hostSeat = msg.host;
         if (msg.setup) this._setup = msg.setup;
         this.background = msg.bg || '';
@@ -392,7 +498,12 @@ export class Room {
   }
 
   // ---- local actions ----
-  broadcast(msg) { this._send(null, Msg.encode(msg)); }
+  broadcast(msg) {
+    const text = Msg.encode(msg);
+    // Someone was taken out but may still be connected: send to the others one by one.
+    if (this.isHost && this.removedPeers.size) { for (const p of new Set([...this.peerPlayer.keys(), ...this.pending.keys()])) this._send(p, text); return; }
+    this._send(null, text);
+  }
 
   finish(ms, hints) {
     if (!this.isHost) { this.broadcast({ t: 'DONE', player: this.me, ms, hints, place: 0 }); return null; }
@@ -413,10 +524,27 @@ export class Room {
   }
 }
 
-/** Keeps one shared co-op Game in step with the room: local edits go out, remote ones come in. */
+/** A short check number for a board state (FNV-1a, base 36): the same board gives the same number on every phone. */
+export function boardCheck(text) {
+  let h = 0x811c9dc5;
+  const s = String(text);
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36) + s.length.toString(36);
+}
+
+/** How often the host still sends the whole co-op board to everyone, when it changed (for phones that don't know SUM). */
+export const FULL_SYNC_MS = 30000;
+
+/**
+ * Keeps one shared co-op Game in step with the room: local edits go out, remote ones come in.
+ * The host sends a short check number every few seconds (SUM); a guest whose board differs asks for the
+ * whole board (RESYNC) and only that guest gets it. The whole board still goes to everyone now and then,
+ * and only if it changed, for older phones.
+ */
 export class CoopBoard {
   constructor(game, room) {
     this.game = game; this.room = room;
+    this.lastFull = null; this.lastFullAt = -Infinity;
     game.localPlayer = room.me;
     game.onLocalChange = (e, v, h) => room.broadcast({ t: 'MARK', player: room.me, edge: e, value: v, hint: h });
   }
@@ -431,6 +559,24 @@ export class CoopBoard {
   }
   /** Tell everyone this phone used Clear mistakes (a hint for the whole team). */
   clearedMistakes() { this.room.broadcast({ t: 'CLEARED', player: this.room.me }); }
-  syncAll() { if (this.room.isHost) this.room.broadcast({ t: 'STATE', board: this.game.boardState() }); }
+  syncAll(now = Date.now()) {
+    if (!this.room.isHost) return;
+    const board = this.game.boardState();
+    this.room.broadcast({ t: 'STATE', board });
+    this.lastFull = board; this.lastFullAt = now;
+  }
+  /** Host, every few seconds: the check number for everyone, and the whole board only now and then, if it changed. */
+  tick(now = Date.now()) {
+    if (!this.room.isHost) return;
+    const board = this.game.boardState();
+    if (board !== this.lastFull && now - this.lastFullAt >= FULL_SYNC_MS) { this.syncAll(now); return; }
+    this.room.broadcast({ t: 'SUM', check: boardCheck(board) });
+  }
+  /** Guest: true if the host's check number says my board is not the same as theirs. */
+  differs(msg) { return !this.room.isHost && msg.t === 'SUM' && msg.check !== boardCheck(this.game.boardState()); }
+  /** Guest: ask the host for the whole board. */
+  askFull() { if (!this.room.isHost) this.room.broadcast({ t: 'RESYNC' }); }
+  /** Host: the whole board to one guest who asked. */
+  sendTo(peer) { if (this.room.isHost) this.room._send(peer, Msg.encode({ t: 'STATE', board: this.game.boardState() })); }
   detach() { this.game.onLocalChange = null; }
 }

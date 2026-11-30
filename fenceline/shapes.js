@@ -1,6 +1,7 @@
 // The shape pickers: one cell of each board shape, and each board outline, drawn in pencil and ringed when picked.
 import { Shape, Grid } from './core.js';
 import { OUTLINES } from './outlines.js';
+import { outlineLines } from './outline-lines.js';
 import { el, theme } from './ui.js';
 import { pencilLine, pencilCircle } from './sketch.js';
 
@@ -44,35 +45,6 @@ export function shapeChip(shape, selected, onClick) {
   };
   new ResizeObserver(draw).observe(b);
   return b;
-}
-
-/** Outline of a whole board (plain square when outline is null), as [x0, y0, x1, y1] lines in -0.5..0.5. */
-function outlineLines(outline) {
-  const n = 24;
-  if (!outline) return [[-0.5, -0.5, 0.5, -0.5], [0.5, -0.5, 0.5, 0.5], [0.5, 0.5, -0.5, 0.5], [-0.5, 0.5, -0.5, -0.5]];
-  const g = Grid.create(Shape.with(Shape.SQUARE, outline), n, n);
-  // Border sides, joined into longer straight runs so the pencil doesn't stutter.
-  const segs = [];
-  for (let e = 0; e < g.edgeCount; e++) if (g.edgeCells[e].length === 1) {
-    const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
-    segs.push([g.vx[a], g.vy[a], g.vx[b], g.vy[b]]);
-  }
-  const key = s2 => s2.join(',');
-  const set = new Set(segs.map(key));
-  const out = [];
-  for (const [x0, y0, x1, y1] of segs) {
-    const hz = y0 === y1, lo = hz ? Math.min(x0, x1) : Math.min(y0, y1);
-    const prev = hz ? [lo - 1, y0, lo, y0] : [x0, lo - 1, x0, lo];
-    if (set.has(key(prev)) || set.has(key([prev[2], prev[3], prev[0], prev[1]]))) continue; // not the start of a run
-    let end = lo + 1;
-    for (;;) {
-      const nx = hz ? [end, y0, end + 1, y0] : [x0, end, x0, end + 1];
-      if (!set.has(key(nx)) && !set.has(key([nx[2], nx[3], nx[0], nx[1]]))) break;
-      end++;
-    }
-    out.push(hz ? [lo, y0, end, y0] : [x0, lo, x0, end]);
-  }
-  return out.map(l => l.map(v => v / n - 0.5));
 }
 
 /** Picks a board outline (null = plain): the picture drawn in pencil, ringed when picked. */

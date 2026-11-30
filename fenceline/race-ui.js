@@ -8,7 +8,8 @@ import { unpackLines, ordinal } from './race.js';
 /**
  * The versus results card, top part: who won, the places and times so far, and (once you are done) the friends
  * still racing to watch. o: r (room), finished (seat -> [ms, hints, place]), progress, nameOf, colorOf, dotLine,
- * watch, solved (this phone is done), earned / bonus / repeat (points line; bonus = the winner's share of it).
+ * watch, solved (this phone is done), earned / bonus / clean / repeat (points line; bonus = the winner's share of it, clean = the clean bonus),
+ * tapsOf(p) (the line under a finisher: taps and % right; '' until their taps are in).
  */
 export function versusCard(o) {
   const { r, finished, progress, nameOf } = o;
@@ -19,7 +20,7 @@ export function versusCard(o) {
   const h = text(winner == null ? 'Race on!' : (r && winner === r.me) ? 'You win!' : `${nameOf(winner)} wins!`, { size: 30, bold: true, cls: 'center' });
   h.style.color = winner != null ? o.colorOf(winner) : theme.accent;
   kids.push(h);
-  if (o.earned) kids.push(text(`+${o.earned} point${o.earned === 1 ? '' : 's'}${o.bonus ? `, ${o.bonus} for finishing first` : ''}`, { size: 15, color: 'inkSoft', cls: 'center' }));
+  if (o.earned) kids.push(text(`+${o.earned} point${o.earned === 1 ? '' : 's'}${o.bonus ? `, ${o.bonus} for finishing first` : ''}${o.clean ? `, ${o.clean} for playing clean` : ''}`, { size: 15, color: 'inkSoft', cls: 'center' }));
   else if (o.repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
   const players = r ? r.players : [];
   const pct = p => Math.floor((progress.get(p) || 0) * 100);
@@ -29,8 +30,8 @@ export function versusCard(o) {
     const f = finished.get(p);
     const line = f ? `${f[2] > 0 ? ordinal(f[2]) + ' ' : ''}${nameOf(p)}: ${formatTime(f[0])} · ` + (f[1] === 0 ? 'no hints' : `${f[1]} hint${f[1] === 1 ? '' : 's'}`)
       : r.away[p] ? `${nameOf(p)}: left` : `${nameOf(p)}: still drawing (${pct(p)}%)`;
-    return o.dotLine(p, line);
-  })));
+    return [o.dotLine(p, line), o.tapsOf ? o.tapsOf(p) : ''];
+  }).flat()));
   // Done: watch the friends still racing (tap one for a bigger look). Racers don't get to peek.
   const racing = order.filter(p => !finished.has(p) && !r.away[p]);
   if (o.solved && racing.length) kids.push(el('div', { class: 'racers' }, ...racing.map(p => o.watch.card(p))));

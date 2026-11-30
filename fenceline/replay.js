@@ -10,6 +10,7 @@ import { factory, diffLabel } from './common.js';
 import { Recorder, Kind, findTimelapse, playbackTimes, videoTimes, hintEvents } from './timelapse.js';
 import { canMakeVideo, canShareVideo, makeVideo as encodeVideo, drawVideoFrame, saveVideo, shareVideo, BOARD, FPS } from './replay-video.js';
 import { loadPaper, paintPaper } from './replay-paper.js';
+import { FAST, pause as testPause } from './testing.js';
 
 /** How long a video stays on the finished board: the win glow and shading, then a moment to look. */
 export const END_MS = 4200;
@@ -106,12 +107,14 @@ export function replayDialog(entry, opts = {}) {
 
   // Save as video: the whole game again on a board of its own, drawn picture by picture (replay-video.js),
   // in your pencil on your paper, sped up like the replay on screen (5 to 20 seconds), then a few seconds on the finished loop.
+  // The board on screen follows along (mirror), so the player watches the game while it saves.
   const makeVideo = async (kind = 'save') => {
     if (!game || cap) return;
     cap = { kind };
     pause();
     if (saveBtn) saveBtn.disabled = true;
     if (shareBtn) shareBtn.disabled = true;
+    playBtn.disabled = true; // the board plays by itself while the video is made
     status = 'Making the video…'; showNote();
     const vt = videoTimes(rec.moves);
     const vgame = new Game(puzzle);
@@ -140,7 +143,9 @@ export function replayDialog(entry, opts = {}) {
         if (mv.kind === Kind.HINT && mv.value) vgame.hinted[mv.edge] = 1;
       }
       vb.clock = t;
-      if (vi >= vt.at.length && !solved && t >= vt.total) { solved = true; if (vgame.isSolved()) vb.playSolved({ celebrate: false }); }
+      const ending = vi >= vt.at.length && !solved && t >= vt.total;
+      if (ending) { solved = true; if (vgame.isSolved()) vb.playSolved({ celebrate: false }); }
+      mirror(vi, vt.total > 0 ? Math.min(1, t / vt.total) : 1, ending);
       vb.draw();
       const done = vi >= vt.at.length;
       const h = hintNote(t, vt.at);
@@ -159,14 +164,30 @@ export function replayDialog(entry, opts = {}) {
     } catch (e) { res = null; }
     vb.destroy();
     if (closed || res === 'cancelled') return;
+    if (idx < at.length) mirror(at.length, 1, true); // (a video that gave up early still leaves the finished board)
     if (!res) status = "Couldn't make a video here.";
     else {
       status = 'Saving…'; showNote();
       const name = `fenceline-${new Date().toISOString().slice(0, 10)}-${code.width}x${code.height}.${res.ext}`;
       try { status = kind === 'share' ? await shareVideo(res.blob, name) : await saveVideo(res.blob, name); } catch (e) { status = "Couldn't save the video."; }
     }
-    cap = null; if (saveBtn) saveBtn.disabled = false; if (shareBtn) shareBtn.disabled = false;
+    cap = null; playBtn.disabled = false; if (saveBtn) saveBtn.disabled = false; if (shareBtn) shareBtn.disabled = false;
     if (!closed) showNote();
+  };
+  /**
+   * While the video is made, the board on screen shows the same moment as the picture being drawn
+   * (first [n] moves, [f] of the way along the line), so the player watches the replay it records.
+   * [end] = the last move is in: the win glow, and Watch again once it's saved.
+   */
+  const mirror = (n, f, end) => {
+    if (closed) return;
+    if (idx > n) { board.clearCelebration(); rewind(); ended = false; setIcon('play'); }
+    while (idx < n) apply(rec.moves[idx++]);
+    pos = total * f;
+    clock.textContent = formatTime(idx >= at.length ? entry.ms || rec.lastT : idx ? rec.moves[idx - 1].t : 0);
+    board.invalidate();
+    drawLine();
+    if (end) { ended = true; setIcon('restart'); if (game.isSolved()) board.playSolved({ celebrate: false }); }
   };
   if (saveBtn) saveBtn.addEventListener('click', () => makeVideo('save'));
   if (shareBtn) shareBtn.addEventListener('click', () => makeVideo('share'));
@@ -179,7 +200,7 @@ export function replayDialog(entry, opts = {}) {
   const tick = now => {
     raf = 0;
     if (closed || !playing) return;
-    pos += now - lastFrame; lastFrame = now;
+    pos += (now - lastFrame) * (FAST ? 20 : 1); lastFrame = now; // (fast tests watch it 20 times quicker)
     showAt(pos);
     if (pos >= total) { finish(); return; }
     raf = requestAnimationFrame(tick);
@@ -254,7 +275,7 @@ export function replayDialog(entry, opts = {}) {
     showAt(0);
     showPaper();
     if ((opts.auto === 'save' && saveBtn) || (opts.auto === 'share' && shareBtn)) { makeVideo(opts.auto); return; }
-    setTimeout(() => { if (!closed && !playing && pos === 0) start(); }, 400);
+    setTimeout(() => { if (!closed && !playing && pos === 0) start(); }, testPause(400));
   }, () => { loading.textContent = "Oops, that puzzle wouldn't draw."; });
   return d;
 }

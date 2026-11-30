@@ -1,0 +1,18 @@
+// Test-only helpers. Players never see a difference: everything here does nothing unless a test set
+// window.FENCELINE_TEST before the page loaded, e.g. addInitScript(() => { window.FENCELINE_TEST = { fast: true }; }).
+//   fast:   the app's own waits (countdowns, timers, animations, replay pacing) run about 20 times quicker.
+// signal(): tells a test that something happened, so it can wait for it instead of guessing a time:
+//   await page.waitForFunction(() => window.__fencelineSignals?.includes('ads-started'));
+const T = (typeof window !== 'undefined' && window.FENCELINE_TEST) || null;
+
+/** True only in tests that asked for it. */
+export const FAST = !!(T && T.fast);
+
+/** A pause the app makes, in ms: as written for players, about 20 times shorter in fast tests. */
+export const pause = (ms) => (FAST ? Math.ceil(ms / 20) : ms);
+
+/** Something a test may want to wait for happened (only recorded when a test is watching). */
+export function signal(name) {
+  if (!T) return;
+  (window.__fencelineSignals = window.__fencelineSignals || []).push(name);
+}
