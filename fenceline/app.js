@@ -15,7 +15,7 @@ import { rollBoard, cellsOf } from './random-board.js';
 import { icon } from './icons.js';
 import { cleanCode } from './net.js';
 import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
-import { settingsDialog, joinDialog, codeDialog, playTogetherDialog, sizePicks } from './dialogs.js';
+import { settingsDialog, joinDialog, playTogetherDialog, sizePicks } from './dialogs.js';
 import { learnDialog } from './learn.js';
 import { meDialog } from './shop.js';
 import { showGame } from './game.js';
@@ -55,7 +55,9 @@ export function showMenu() {
   let nextRandom = null; // with a die picked: the board Start drawing opens (rolled each time home is drawn, and warmed up)
   const build = () => {
     const kids = [];
-    kids.push(el('h1', { class: 'title', text: 'Fenceline' }));
+    // Settings is a small gear beside the name (the home row keeps room for more).
+    kids.push(el('div', { class: 'titlerow' }, el('h1', { class: 'title', text: 'Fenceline' }),
+      iconButton('gear', '', () => settingsDialog(build), { aria: 'Settings', size: 24, cls: 'titlegear' })));
 
     // Daily, with the streak as a little candle.
     const streak = store.dailyStreak;
@@ -104,10 +106,8 @@ export function showMenu() {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
     }
     kids.push(el('div', { class: 'homefoot' },
-      iconButton('hash', 'Code', () => codeDialog(), { aria: 'Enter a code' }),
       iconButton('book', 'Learn', () => learnDialog()),
-      meButton(build),
-      iconButton('gear', 'Settings', () => settingsDialog(build))));
+      meButton(build)));
     col.replaceChildren(...kids);
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);

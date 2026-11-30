@@ -85,6 +85,7 @@ export const ACHIEVEMENTS = [
   A('full_table', 'Full table', 2, 'Finish a co-op game with 4 or more players', 1, 40, 'fullTable'),
   A('big_coop', 'Big board, many hands', 2, 'Finish one of the big co-op sizes', 1, 60, 'bigCoop'),
   A('five_friends', 'Five friends', 2, 'Play with 5 different friends', 5, 60, '#friends'),
+  A('social_butterfly', 'Social butterfly', 3, 'Play with 100 different people', 100, 300, '#friends'), // Michael, 2026-11-30
   A('pull_up_chair', 'Pull up a chair', 1, 'Invite friends to a board you started alone', 1, 15, 'invites'),
   A('pings_100', 'Chatty', 2, 'Send 100 pings', 100, 40, 'pings'),
   A('all_feelings', 'All the feelings', 2, 'Send every ping feeling', PING_SLOTS.length, 40, '#feelings'),
@@ -216,7 +217,7 @@ export function weeklyTasks(week = weekOf()) {
 
 // ---- saved progress ----
 const KEY = 'fenceline.goals';
-const fresh = () => ({ c: {}, s: {}, got: [], day: { k: '', c: {}, s: {}, got: [], bonus: 0, swap: null }, week: { k: '', c: {}, s: {}, got: [], bonus: 0 }, seeded: 0 });
+const fresh = () => ({ c: {}, s: {}, got: [], day: { k: '', c: {}, s: {}, got: [], bonus: 0, swap: null }, week: { k: '', c: {}, s: {}, got: [], bonus: 0 }, seeded: 0, shelf: [] });
 let mem = null;
 function load() {
   let o = null;
@@ -426,7 +427,20 @@ export function achievements(st = state()) {
   return ACHIEVEMENTS.map(a => { const [n, target] = progress(a, st); return { a, n, target, reward: rewardOf(a), done: n >= target, got: st.got.includes(a.id) }; })
     .filter(r => !r.a.hidden || r.done);
 }
-/** "14 of 64": collected, out of the achievements that count. */
+/** The badges a player picked to show on their shelf (at most SHELF, collected ones only). */
+export const SHELF = 5;
+export const shelfIds = (st = state()) => st.shelf.filter(id => st.got.includes(id));
+/** Puts a collected badge on the shelf, or takes it off. Returns whether it is on the shelf now. */
+export function pin(id) {
+  const st = state();
+  if (!st.got.includes(id)) return false;
+  const on = st.shelf.includes(id);
+  st.shelf = on ? st.shelf.filter(x => x !== id) : [...shelfIds(st), id].slice(-SHELF);
+  save(st);
+  return !on;
+}
+
+/** "14 of 65": collected, out of the achievements that count. */
 export const allCount = () => ACHIEVEMENTS.filter(a => !a.hidden).length;
 
 /** How many things are ready to collect (the dot on the Me icon). */
@@ -511,6 +525,7 @@ export function mergeGoals(textA, textB) {
   return JSON.stringify({
     c: maxObj(a.c, b.c), s: joinSets(a.s, b.s), got: [...new Set([...(a.got || []), ...(b.got || [])])],
     day: mergeScope(a.day, b.day), week: mergeScope(a.week, b.week), seeded: Math.max(a.seeded || 0, b.seeded || 0),
+    shelf: (a.shelf && a.shelf.length ? a.shelf : b.shelf) || [],
   });
 }
 

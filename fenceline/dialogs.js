@@ -84,7 +84,7 @@ export function settingsDialog(onDone) {
 }
 
 /**
- * One box for any code a friend sent: a puzzle code (F1-…) opens that puzzle, a 4-letter room code joins that game
+ * One box for any code a friend sent (Play together's Join; home has no Code button, puzzles arrive as links): a puzzle code (F1-…) opens that puzzle, a 4-letter room code joins that game
  * (then your name shows too, and the button says Join). [rooms]: also list the open rooms (Play together's Join, invite links).
  */
 export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {

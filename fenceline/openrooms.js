@@ -110,7 +110,9 @@ function ask(p, id, timeout) {
       try { if (conn) conn.close(); } catch (_) {}
       fn(v);
     };
-    const onErr = (e) => { if (e && e.type === 'peer-unavailable' && String(e.message || '').includes(id)) finish(reject, new Error('free')); };
+    // The message ends with the id it is about. Match it whole: "…open-1" is also the start of "…open-15",
+    // and a free 15 must not hide a room listed on 1.
+    const onErr = (e) => { if (e && e.type === 'peer-unavailable' && String(e.message || '').split(' ').pop() === id) finish(reject, new Error('free')); };
     p.on('error', onErr);
     timer = setTimeout(() => finish(reject, new Error('no answer')), timeout);
     try { conn = p.connect(id, { reliable: true, serialization: 'raw' }); } catch (_) { finish(reject, new Error('no answer')); return; }

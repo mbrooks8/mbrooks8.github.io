@@ -6,6 +6,7 @@ import { el, text, button, dialog } from './ui.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
 import * as goals from './goals.js';
+import { badgeIcon } from './badges.js';
 
 const num = n => n.toLocaleString('en-US');
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,13 +44,31 @@ function bonusRow(words, t, kind, redraw) {
   return el('div', { class: 'goalbonus' }, b);
 }
 
-/** A round badge: its stars, ringed when earned, wobbling when ready to collect, faint when not yet. */
-function badge(r, onTap) {
-  const cls = r.got ? 'got' : r.done ? 'ready' : 'off';
-  const b = el('button', { type: 'button', class: 'goalbadge ' + cls, 'aria-label': `${r.a.name}: ${r.a.goal}${r.got ? ', collected' : r.done ? ', ready to collect' : ''}` },
-    el('span', { text: r.done || r.got ? '★'.repeat(r.a.tier) : '?' }));
-  b.addEventListener('click', () => onTap(r, b));
+/**
+ * A badge: the achievement's picture in a round frame, its name underneath. Collected: drawn in full, the rim by
+ * how big a goal it was (one ring, two rings, gold). Ready: green, "Collect +N" underneath. Not yet: faint, the rim
+ * filling in pencil as you get closer.
+ */
+export function badge(r, onTap, size = 'm') {
+  const cls = r.got ? `got t${r.a.tier}` : r.done ? 'ready' : 'off';
+  const pct = r.got || r.done ? 100 : Math.round(100 * Math.min(1, r.n / r.target));
+  const ring = el('span', { class: 'goalring' }, el('span', {}, badgeIcon(r.a.id, size === 'l' ? 40 : 26)));
+  ring.style.setProperty('--p', pct + '%');
+  const under = r.done && !r.got ? `Collect +${num(r.reward)}` : r.a.name;
+  const b = el(onTap ? 'button' : 'div', { type: onTap ? 'button' : null, class: `goalbadge ${size} ${cls}`, 'aria-label': `${r.a.name}: ${r.a.goal}${r.got ? ', collected' : r.done ? ', ready to collect' : `, ${num(r.n)} of ${num(r.target)}`}` },
+    ring, size === 'm' ? el('span', { class: 'goalbname', text: under }) : null);
+  if (onTap) b.addEventListener('click', () => onTap(r, b));
   return b;
+}
+
+/** The shelf: anything ready to collect, then the badges you picked to show (or your latest), then the closest still to do. */
+function shelfRows(all) {
+  const by = Object.fromEntries(all.map(r => [r.a.id, r]));
+  const ready = all.filter(r => r.done && !r.got);
+  const picked = goals.shelfIds().map(id => by[id]).filter(Boolean);
+  const shown = picked.length ? picked : goals.state().got.slice().reverse().map(id => by[id]).filter(Boolean);
+  const near = all.filter(r => !r.done).sort((a, b) => b.n / b.target - a.n / a.target);
+  return [...ready, ...shown, ...near].filter((r, i, l) => l.indexOf(r) === i).slice(0, goals.SHELF);
 }
 
 /**
@@ -77,11 +96,10 @@ export function goalsSection(onChange = () => {}) {
     // Achievements: what's ready first, then the closest ones still to do.
     const all = goals.achievements();
     const got = all.filter(r => r.got && !r.a.hidden).length;
-    const near = all.filter(r => !r.got).sort((a, b) => (b.done - a.done) || (b.n / b.target - a.n / a.target));
     const seeAll = el('button', { type: 'button', class: 'goalall', text: `${got} of ${goals.allCount()} · see all` });
     seeAll.addEventListener('click', () => allDialog(redraw));
     kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'Achievements' }), seeAll));
-    kids.push(el('div', { class: 'goalshelf' }, ...near.slice(0, 5).map(r => badge(r, (x, b) => tapBadge(x, b, redraw)))));
+    kids.push(el('div', { class: 'goalshelf' }, ...shelfRows(all).map(r => badge(r, (x, b) => tapBadge(x, b, redraw)))));
     if (ready > 1) {
       const all2 = button('Collect all', () => { const p = goals.collectAll(); if (p) { pop(all2, p); redraw(); } }, { size: 16, kind: 'link', cls: 'collectall' });
       kids.push(el('div', { class: 'center gap8' }, all2));
@@ -92,27 +110,30 @@ export function goalsSection(onChange = () => {}) {
   return box;
 }
 
-/** Tapping a badge: ready ones collect; others say what they ask for. */
+/** Tapping a badge: ready ones collect; others open their card. */
 function tapBadge(r, b, redraw) {
   if (r.done && !r.got) { const p = goals.collect('ach', r.a.id); if (p) { pop(b, p); redraw(); } return; }
-  achCard(r);
+  achCard(r, redraw);
 }
 
-function achCard(r) {
-  const d = dialog(el('div', { class: 'col center' },
-    el('div', { class: 'goalstars', text: '★'.repeat(r.a.tier) }),
-    text(r.a.name, { size: 24, bold: true }),
-    text(r.a.goal, { size: 17 }),
+/** One achievement's card: its badge, what it asks for, how far along; collected ones can go on your shelf. */
+function achCard(r, redraw, after = () => {}) {
+  const kids = [badge(r, null, 'l'), text(r.a.name, { size: 24, bold: true }), text(r.a.goal, { size: 17 }),
     text(r.got ? 'Collected' : `${num(r.n)} of ${num(r.target)}`, { size: 15, color: 'inkSoft' }),
-    text(`+${num(r.reward)} points${r.a.gift ? ' and a gift' : ''}`, { size: 15, color: 'inkSoft' }),
-  ), { closeX: true });
+    text(`+${num(r.reward)} points${r.a.gift ? ' and a gift' : ''}`, { size: 15, color: 'inkSoft' })];
+  let d = null;
+  if (r.got) {
+    const on = goals.shelfIds().includes(r.a.id);
+    kids.push(button(on ? 'Take off my shelf' : 'Show on my shelf', () => { goals.pin(r.a.id); d?.close(); redraw(); after(); },
+      { size: 16, kind: on ? 'link' : 'primary', cls: 'goalpin' }));
+  }
+  d = dialog(el('div', { class: 'col center gap8' }, ...kids), { closeX: true });
   return d;
 }
 
 /** Every achievement: ready to collect, then still to do (closest first), then collected. Hidden ones only once earned. */
 function allDialog(redraw) {
   const col = el('div', { class: 'col goallist' });
-  let d = null;
   const fill = () => {
     const all = goals.achievements();
     const order = r => (r.done && !r.got ? 0 : !r.got ? 1 : 2);
@@ -123,14 +144,14 @@ function allDialog(redraw) {
           : el('span', { class: 'goalpts', text: `+${num(r.reward)}` });
       const bar = el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * r.n / r.target) + '%' } }));
       return el('div', { class: 'goalrow' },
-        el('div', { class: 'goalwords' + (r.got ? ' got' : '') },
-          el('span', { class: 'goalname', text: `${r.a.name} ` }), el('span', { class: 'goalstars', text: '★'.repeat(r.a.tier) }),
+        badge(r, () => achCard(r, redraw, fill), 's'),
+        el('div', { class: 'goalwords' },
+          el('span', { class: 'goalname', text: r.a.name }),
           el('div', { class: 'goalgoal', text: r.a.target > 1 && !r.got ? `${r.a.goal} · ${num(r.n)}/${num(r.target)}` : r.a.goal }),
           r.got ? null : bar),
         right);
     }));
   };
   fill();
-  d = dialog(el('div', { class: 'col' }, el('div', { class: 'goalscroll' }, col)), { closeX: true });
-  return d;
+  return dialog(el('div', { class: 'col' }, el('div', { class: 'goalscroll' }, col)), { closeX: true });
 }
