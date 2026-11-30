@@ -489,3 +489,35 @@ body.hasadbar .game { padding-bottom: 6px; }
 .streakgift svg { transform-origin: 50% 90%; animation: candleflicker 1.4s ease-in-out 3; }
 @keyframes candleflicker { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg) scale(1.08); } 50% { transform: rotate(4deg) scale(.96); } 75% { transform: rotate(-3deg) scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .streakgift svg { animation: none; } }
+
+/* Goals on the Me tab (goals-ui.js): Today, This week, achievements. */
+.goals { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 6px; }
+.goalhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 12px 0 2px; font-size: 19px; color: var(--inkSoft); }
+.goalhead i { font-style: normal; font-size: 13.5px; }
+.goalrow { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 15.5px; }
+.goalwords { flex: 1; min-width: 0; }
+.goalwords.got > span:first-child { color: var(--inkSoft); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.goalbar { height: 6px; border-radius: 4px; background: var(--paperShade); margin-top: 4px; overflow: hidden; }
+.goalbar i { display: block; height: 100%; background: var(--done); border-radius: 4px; }
+.goalpts { font-size: 15px; color: var(--inkSoft); white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; }
+.goalrow .collect, .goalbonus .collect { white-space: nowrap; animation: goalwob 1.6s ease-in-out 3; }
+.goalbonus { font-size: 14px; color: var(--inkSoft); text-align: right; padding: 2px 0 4px; }
+.goalbonus.got { color: var(--done); }
+.goalswap { border: 0; background: none; color: var(--inkSoft); padding: 0 4px; min-width: 32px; min-height: 28px; vertical-align: middle; cursor: pointer; }
+.goalall { border: 0; background: none; color: var(--inkSoft); font: inherit; font-size: 13.5px; min-height: 36px; cursor: pointer; text-decoration: underline dotted; }
+.goalshelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.goalbadge { aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--ink); background: var(--card); color: var(--ink); font: inherit; font-size: 15px; letter-spacing: -1px; min-height: 44px; cursor: pointer; }
+.goalbadge.off { border-style: dashed; border-color: var(--inkSoft); color: var(--inkSoft); opacity: .7; }
+.goalbadge.ready { border-color: var(--done); color: var(--done); animation: goalwob 1.6s ease-in-out 3; }
+.goalstars { color: var(--hint); letter-spacing: 1px; }
+.goalgoal { font-size: 13.5px; color: var(--inkSoft); }
+.goalscroll { max-height: 70vh; overflow-y: auto; min-width: min(340px, 80vw); }
+.goaldone { margin-top: 2px; }
+.goalpop { position: fixed; z-index: 60; transform: translate(-50%, 0); display: flex; align-items: center; gap: 2px; color: var(--hint); font-size: 18px; pointer-events: none; animation: goalpop .9s ease-out forwards; }
+@keyframes goalwob { 50% { transform: rotate(-2deg) scale(1.03); } }
+@keyframes goalpop { from { opacity: 1; transform: translate(-50%, 0) scale(.6); } 30% { transform: translate(-50%, -18px) scale(1.15); } to { opacity: 0; transform: translate(-50%, -46px) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .goalrow .collect, .goalbonus .collect, .goalbadge.ready { animation: none; } }
+/* The dot on the Me icon: something is ready to collect. Quiet, no number. */
+.medot { position: absolute; top: 2px; left: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--done); box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
+.goalrow > .btn, .goalbonus > .btn, .goalrow .collect { flex: 0 0 auto; width: auto; min-width: 0; margin: 0; padding: 4px 12px; }
+.goalbonus > .btn { display: inline-flex; }

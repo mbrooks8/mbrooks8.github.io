@@ -8,6 +8,7 @@ import { BoardView } from './board.js';
 import { pencilColor, pencilStyle, pencilSwatch, pencilLine, pencilCircle, pencilFx, pencilAccent } from './sketch.js';
 import { factory, diffLabel } from './common.js';
 import { Recorder, Kind, findTimelapse, playbackTimes, videoTimes, hintEvents } from './timelapse.js';
+import * as goals from './goals.js';
 import { canMakeVideo, canShareVideo, makeVideo as encodeVideo, drawVideoFrame, saveVideo, shareVideo, BOARD, FPS } from './replay-video.js';
 import { loadPaper, paintPaper } from './replay-paper.js';
 import { FAST, pause as testPause } from './testing.js';
@@ -20,6 +21,7 @@ export const END_MS = 4200;
  * [opts.auto] 'save' or 'share' records the video straight away (the win card's Save and Share).
  */
 export function replayDialog(entry, opts = {}) {
+  goals.note('replay');
   const code = PuzzleCode.find(entry.code || '');
   const data = findTimelapse(entry.tl);
   if (!code || !data) return false;
@@ -169,7 +171,7 @@ export function replayDialog(entry, opts = {}) {
     else {
       status = 'Saving…'; showNote();
       const name = `fenceline-${new Date().toISOString().slice(0, 10)}-${code.width}x${code.height}.${res.ext}`;
-      try { status = kind === 'share' ? await shareVideo(res.blob, name) : await saveVideo(res.blob, name); } catch (e) { status = "Couldn't save the video."; }
+      try { status = kind === 'share' ? await shareVideo(res.blob, name) : await saveVideo(res.blob, name); goals.note('video'); } catch (e) { status = "Couldn't save the video."; }
     }
     cap = null; playBtn.disabled = false; if (saveBtn) saveBtn.disabled = false; if (shareBtn) shareBtn.disabled = false;
     if (!closed) showNote();

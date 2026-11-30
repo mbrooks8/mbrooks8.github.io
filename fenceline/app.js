@@ -1,6 +1,7 @@
 // Fenceline: start-up, the main menu, and moving between screens (menu <-> game, with the Back button).
 // The game screen is game.js, play together is play.js, dialogs are dialogs.js, shared helpers are common.js.
 // native.js comes first: inside the Android app it imports the old app's data before anything reads it.
+import * as goals from './goals.js';
 import './compat.js';
 import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
@@ -43,6 +44,8 @@ function meButton(rebuild) {
   const pts = shopOn() ? store.balance : 0; // the web has no store: nothing to spend
   const b = iconButton('me', 'Me', () => meDialog(rebuild), { aria: pts > 0 ? `Me, ${pts} point${pts === 1 ? '' : 's'}` : 'Me' });
   if (pts > 0) b.prepend(el('span', { class: 'pts', 'aria-hidden': 'true', text: pts > 9999 ? '9999+' : String(pts) }));
+  // Something to collect (a finished task or achievement, goals.js): a quiet green dot, no number, no pop-up.
+  if (goals.readyCount() > 0) { b.prepend(el('span', { class: 'medot', 'aria-hidden': 'true' })); b.setAttribute('aria-label', b.getAttribute('aria-label') + ', something to collect'); }
   return b;
 }
 

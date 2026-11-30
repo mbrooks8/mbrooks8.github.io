@@ -7,6 +7,7 @@ import { RematchClock } from './rematch.js';
 import { PingLimiter, pingFrom, pingGlyph, pingWord } from './pings.js';
 import { store, formatTime } from './store.js';
 import { winnerBonus, winPoints, boardOf } from './points.js';
+import * as goals from './goals.js';
 import { theme, el, text, button, dialog, setRoomPaper } from './ui.js';
 import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
 import { Mode, CoopBoard, SEATS, parsePuzzle as roomParse } from './room.js';
@@ -518,7 +519,7 @@ export function createPlay(ctx) {
       const send = g.onLocalChange;
       g.onLocalChange = (e, v, h) => { lastLocalEdit = performance.now(); if (send) send(e, v, h); };
       board.ownerColors = Array.from({ length: SEATS }, (_, i) => colorOf(i)); board.ownerStyles = Array.from({ length: SEATS }, (_, i) => styleOf(i)); setFx();
-      board.onPing = (v, x, y, kind, pack) => { board.showPing(v, colorOf(r.me), x, y, kind, styleOf(r.me), pack); if (room) room.broadcast({ t: 'PING', player: room.me, vertex: v, x, y, ...(kind ? { kind } : {}), ...(kind && pack ? { pack } : {}) }); };
+      board.onPing = (v, x, y, kind, pack) => { goals.note('ping', 1, kind || ''); board.showPing(v, colorOf(r.me), x, y, kind, styleOf(r.me), pack); if (room) room.broadcast({ t: 'PING', player: room.me, vertex: v, x, y, ...(kind ? { kind } : {}), ...(kind && pack ? { pack } : {}) }); };
     } else {
       board.ownerColors = null; board.ownerStyles = null; board.ownerFx = null; board.ownerAccents = null;
       board.onPing = null;
@@ -619,6 +620,7 @@ export function createPlay(ctx) {
   const payWinner = () => {
     if (mpMode !== Mode.VERSUS || mpBonus || mpRepeat) return;
     mpBonus = winnerBonus(mpEarned);
+    if (ctx.game) goals.note('raceWin', 1, ctx.game.puzzle.difficulty || 'EASY'); // goals.js: versus wins
     if (!mpBonus) return;
     store.addPoints(mpBonus);
     mpEarned += mpBonus;

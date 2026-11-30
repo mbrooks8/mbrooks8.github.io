@@ -8,6 +8,7 @@ import { SHARE_BASE, shareText, diffLabel, factory } from './common.js';
 import { thumb } from './thumb.js';
 import { openGame } from './app.js';
 import { replayDialog } from './replay.js';
+import * as goals from './goals.js';
 import { timelapseIds } from './timelapse.js';
 
 /** A one-line date like "Nov 27" (or "Today"). */
@@ -47,7 +48,7 @@ export function historyRows(close) {
     const watch = watchable.has(hh.tl) ? el('button', { type: 'button', 'aria-label': 'Watch ' + what }, icon('play', 22)) : null;
     if (watch) watch.addEventListener('click', () => replayDialog(hh));
     const replay = el('button', { type: 'button', 'aria-label': 'Play ' + what + ' again' }, icon('restart', 22));
-    replay.addEventListener('click', () => { close(); openGame({ mode: 'code', code: code.toString() }); });
+    replay.addEventListener('click', () => { goals.note('again'); close(); openGame({ mode: 'code', code: code.toString() }); });
     const share = el('button', { type: 'button', 'aria-label': 'Share ' + what }, icon('share', 22));
     share.addEventListener('click', () => shareText(`Try this ${board} Fenceline puzzle! I did it in ${formatTime(hh.ms)}.\n${SHARE_BASE}${code}\nCode: ${code}`, s => { note.textContent = s; }));
     kids.push(el('div', { class: 'rowitem' }, pic,

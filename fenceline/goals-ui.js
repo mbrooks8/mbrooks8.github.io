@@ -1,0 +1,136 @@
+// The goals part of the Me tab (Michael picked the sketch, 2026-11-30; docs/goals.md): Today (four tasks, new at
+// midnight), This week (three, new on Monday), then a short shelf of achievements with "see all". Each row is the
+// task's words, a thin pencil bar and, on the right, its points, a shaded Collect button, or a tick once collected.
+// Collect counts the points into your total with a small pencil star and the stamp's thunk. No pop-ups, no reminders.
+import { el, text, button, dialog } from './ui.js';
+import { icon } from './icons.js';
+import { play } from './sound.js';
+import * as goals from './goals.js';
+
+const num = n => n.toLocaleString('en-US');
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A little pencil star that pops up from [from] and fades (the collect celebration). */
+function pop(from, pts) {
+  play('stamp');
+  if (calm() || !from || !from.isConnected) return;
+  const r = from.getBoundingClientRect();
+  const s = el('div', { class: 'goalpop', 'aria-hidden': 'true' }, icon('star', 26, 'var(--hint)', 2), el('span', { text: pts > 1 ? `+${num(pts)}` : '' }));
+  s.style.left = Math.round(r.left + r.width / 2) + 'px';
+  s.style.top = Math.round(r.top) + 'px';
+  document.body.append(s);
+  s.addEventListener('animationend', () => s.remove());
+}
+
+/** One task row: words + bar, then points / Collect / tick. */
+function taskRow(r, kind, redraw, swapBtn = null) {
+  const bar = el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * r.n / r.target) + '%' } }));
+  const words = r.target > 1 && !r.got ? `${r.task.words} · ${num(r.n)}/${num(r.target)}` : r.task.words;
+  const left = el('div', { class: 'goalwords' + (r.got ? ' got' : '') }, el('span', { text: words }), swapBtn, bar);
+  let right;
+  if (r.got) right = el('span', { class: 'goalpts', 'aria-label': 'Collected' }, icon('check', 18, 'var(--done)', 2.2), ' ' + num(r.reward));
+  else if (r.done) {
+    right = button(`Collect +${num(r.reward)}`, () => { const p = goals.collect(kind, r.task.id); if (p) { pop(right, p); redraw(); } }, { size: 16, kind: 'primary', cls: 'collect' });
+  } else right = el('span', { class: 'goalpts', text: `+${num(r.reward)}` });
+  return el('div', { class: 'goalrow' }, left, right);
+}
+
+/** The "3 of 4" / "all three" bonus row. */
+function bonusRow(words, t, kind, redraw) {
+  if (!t.bonusReady && !t.bonusGot) return el('div', { class: 'goalbonus', text: `${words}: +${num(t.bonus)}` });
+  if (t.bonusGot) return el('div', { class: 'goalbonus got' }, icon('check', 16, 'var(--done)', 2.2), ` ${words}: +${num(t.bonus)}`);
+  const b = button(`${words}: collect +${num(t.bonus)}`, () => { const p = goals.collect(kind); if (p) { pop(b, p); redraw(); } }, { size: 16, kind: 'primary', cls: 'collect' });
+  return el('div', { class: 'goalbonus' }, b);
+}
+
+/** A round badge: its stars, ringed when earned, wobbling when ready to collect, faint when not yet. */
+function badge(r, onTap) {
+  const cls = r.got ? 'got' : r.done ? 'ready' : 'off';
+  const b = el('button', { type: 'button', class: 'goalbadge ' + cls, 'aria-label': `${r.a.name}: ${r.a.goal}${r.got ? ', collected' : r.done ? ', ready to collect' : ''}` },
+    el('span', { text: r.done || r.got ? '★'.repeat(r.a.tier) : '?' }));
+  b.addEventListener('click', () => onTap(r, b));
+  return b;
+}
+
+/**
+ * The Me tab's goals: Today, This week and the achievements shelf. [onChange] runs after anything is collected
+ * (the points number above goes up).
+ */
+export function goalsSection(onChange = () => {}) {
+  const box = el('div', { class: 'goals' });
+  const redraw = () => { fill(); onChange(); };
+  const fill = () => {
+    const t = goals.today4(), w = goals.week3();
+    const kids = [];
+    const ready = goals.readyCount();
+    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'Today' }), el('i', { text: `new in ${t.hours} h` })));
+    t.list.forEach((r, i) => {
+      const canSwap = i > 0 && !t.swapUsed && !r.done && !r.got;
+      const sw = canSwap ? el('button', { type: 'button', class: 'goalswap', 'aria-label': 'Swap this task (once a day)' }, icon('restart', 15)) : null;
+      if (sw) sw.addEventListener('click', () => { if (goals.swap(i)) fill(); });
+      kids.push(taskRow(r, 'day', redraw, sw));
+    });
+    kids.push(bonusRow('Any 3 of 4', t, 'dayBonus', redraw));
+    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'This week' }), el('i', { text: 'new on Monday' })));
+    for (const r of w.list) kids.push(taskRow(r, 'week', redraw));
+    kids.push(bonusRow('All three', w, 'weekBonus', redraw));
+    // Achievements: what's ready first, then the closest ones still to do.
+    const all = goals.achievements();
+    const got = all.filter(r => r.got && !r.a.hidden).length;
+    const near = all.filter(r => !r.got).sort((a, b) => (b.done - a.done) || (b.n / b.target - a.n / a.target));
+    const seeAll = el('button', { type: 'button', class: 'goalall', text: `${got} of ${goals.allCount()} · see all` });
+    seeAll.addEventListener('click', () => allDialog(redraw));
+    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'Achievements' }), seeAll));
+    kids.push(el('div', { class: 'goalshelf' }, ...near.slice(0, 5).map(r => badge(r, (x, b) => tapBadge(x, b, redraw)))));
+    if (ready > 1) {
+      const all2 = button('Collect all', () => { const p = goals.collectAll(); if (p) { pop(all2, p); redraw(); } }, { size: 16, kind: 'link', cls: 'collectall' });
+      kids.push(el('div', { class: 'center gap8' }, all2));
+    }
+    box.replaceChildren(...kids);
+  };
+  fill();
+  return box;
+}
+
+/** Tapping a badge: ready ones collect; others say what they ask for. */
+function tapBadge(r, b, redraw) {
+  if (r.done && !r.got) { const p = goals.collect('ach', r.a.id); if (p) { pop(b, p); redraw(); } return; }
+  achCard(r);
+}
+
+function achCard(r) {
+  const d = dialog(el('div', { class: 'col center' },
+    el('div', { class: 'goalstars', text: '★'.repeat(r.a.tier) }),
+    text(r.a.name, { size: 24, bold: true }),
+    text(r.a.goal, { size: 17 }),
+    text(r.got ? 'Collected' : `${num(r.n)} of ${num(r.target)}`, { size: 15, color: 'inkSoft' }),
+    text(`+${num(r.reward)} points${r.a.gift ? ' and a gift' : ''}`, { size: 15, color: 'inkSoft' }),
+  ), { closeX: true });
+  return d;
+}
+
+/** Every achievement: ready to collect, then still to do (closest first), then collected. Hidden ones only once earned. */
+function allDialog(redraw) {
+  const col = el('div', { class: 'col goallist' });
+  let d = null;
+  const fill = () => {
+    const all = goals.achievements();
+    const order = r => (r.done && !r.got ? 0 : !r.got ? 1 : 2);
+    const rows = all.slice().sort((a, b) => order(a) - order(b) || (order(a) === 1 ? b.n / b.target - a.n / a.target : 0));
+    col.replaceChildren(...rows.map(r => {
+      const right = r.got ? el('span', { class: 'goalpts' }, icon('check', 18, 'var(--done)', 2.2))
+        : r.done ? button(`Collect +${num(r.reward)}`, () => { const p = goals.collect('ach', r.a.id); if (p) { pop(right, p); fill(); redraw(); } }, { size: 15, kind: 'primary', cls: 'collect' })
+          : el('span', { class: 'goalpts', text: `+${num(r.reward)}` });
+      const bar = el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * r.n / r.target) + '%' } }));
+      return el('div', { class: 'goalrow' },
+        el('div', { class: 'goalwords' + (r.got ? ' got' : '') },
+          el('span', { class: 'goalname', text: `${r.a.name} ` }), el('span', { class: 'goalstars', text: '★'.repeat(r.a.tier) }),
+          el('div', { class: 'goalgoal', text: r.a.target > 1 && !r.got ? `${r.a.goal} · ${num(r.n)}/${num(r.target)}` : r.a.goal }),
+          r.got ? null : bar),
+        right);
+    }));
+  };
+  fill();
+  d = dialog(el('div', { class: 'col' }, el('div', { class: 'goalscroll' }, col)), { closeX: true });
+  return d;
+}

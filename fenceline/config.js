@@ -36,6 +36,16 @@ export const PARAMS = {
   streak_gift_14: { def: 20, min: 0, max: 10000 },   // on day 14
   streak_gift_30: { def: 50, min: 0, max: 10000 },   // on day 30, and again every streak_gift_every days after
   streak_gift_every: { def: 30, min: 0, max: 365 },  // 0 = no gifts after day 30
+  // Daily and weekly tasks and achievements (goals.js, docs/goals.md). Points.
+  task_friends: { def: 10, min: 0, max: 10000 },     // daily: the game with friends
+  task_small: { def: 5, min: 0, max: 10000 },        // daily: the small task
+  task_middle: { def: 8, min: 0, max: 10000 },       // daily: the middle task
+  task_bigger: { def: 12, min: 0, max: 10000 },      // daily: the bigger task
+  task_day_bonus: { def: 5, min: 0, max: 10000 },    // any 3 of the 4 daily tasks
+  task_week_bonus: { def: 30, min: 0, max: 10000 },  // all three weekly tasks
+  goal_points: { def: 100, min: 0, max: 1000 },      // weekly task and achievement rewards x this %
+  // Per-goal changes as JSON: {"hard_300": 600} sets a reward, {"w_fence": [400, 40]} a target and a reward.
+  goals_tune: { def: '', text: 2000 },
   // A short line on the Buy tab (Play Store app only), e.g. "Weekend: Remove ads is on sale". Empty = none.
   buy_note: { def: '', text: 90 },
 };

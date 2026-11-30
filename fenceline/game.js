@@ -25,7 +25,9 @@ import { pause } from './testing.js';
 import { recordScores } from './leaderboards.js';
 import * as stats from './stats.js';
 import { winPoints, boardOf, cleanBonus } from './points.js';
-import { watchTaps, creditBoard, counts, isClean, knobs, packTaps, unpackTaps } from './taps.js';
+import { watchTaps, creditBoard, counts, isClean, knobs, packTaps, unpackTaps, tapHooks } from './taps.js';
+import * as goals from './goals.js';
+import { GROUP_SIZES } from './common.js';
 import { stampClean, clearClean } from './clean.js';
 import { streakPoints, streakWords, giftWords } from './streak.js';
 import { pencilFx, pencilAccent } from './sketch.js';
@@ -134,7 +136,11 @@ export function showGame(opts) {
   pingBtn.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); } else if (pickerOpen) closePicker(); }, true);
   // Pen: Guess: try an idea in faint pencil, then keep it or rub it all out in one go (one Undo brings it back).
   const liveGuesses = () => (game ? [...board.guess].filter(e => game.marks[e] !== Edge.UNKNOWN && !game.hinted[e]) : []);
-  const keepGuess = () => { board.guess.clear(); board.guessPen = false; refresh(); save(); };
+  const keepGuess = () => {
+    const kept = game ? liveGuesses().filter(e => game.marks[e] === Edge.LINE) : [];
+    if (kept.length && kept.every(e => game.solution[e])) goals.note('goodGuess'); // "Good guess" (goals.js)
+    board.guess.clear(); board.guessPen = false; refresh(); save();
+  };
   const eraseGuess = () => {
     if (!game || game.isSolved()) return;
     const es = liveGuesses();
@@ -243,6 +249,7 @@ export function showGame(opts) {
     game = g;
     hintsTaken = 0; hintVideos = 0;
     watchTaps(g); // taps, credit and % right for the clean bonus and the finish screens (taps.js)
+    tapHooks.placed = n => { if (mode !== 'tutorial') goals.note('fence', n); }; // "Draw 500 fence pieces" (goals.js)
     clearClean();
     const p = g.puzzle;
     if (p) { crashKeys({ mode, shape: p.shape.name, size: `${p.width}x${p.height}`, difficulty: p.difficulty || '' }); breadcrumb(`board ${mode} ${p.shape.name} ${p.width}x${p.height}`); }
@@ -468,7 +475,7 @@ export function showGame(opts) {
     const brag = timeMs != null ? ` I did it in ${formatTime(timeMs)}.` : '';
     return `Try ${what} Fenceline puzzle!${brag}\n${SHARE_BASE}${code}\nCode: ${code}`;
   };
-  const sharePuzzle = timeMs => { const t = shareMsg(timeMs); if (t) { stats.track('share', { content_type: 'puzzle', solved: timeMs != null }); shareText(t, setNote); } };
+  const sharePuzzle = timeMs => { const t = shareMsg(timeMs); if (t) { stats.track('share', { content_type: 'puzzle', solved: timeMs != null }); if (timeMs != null) goals.note('challenge'); shareText(t, setNote); } };
 
   /** The ⋯ menu: a sticky note under the button. */
   const menuDialog = () => {
@@ -510,7 +517,7 @@ export function showGame(opts) {
     soloFrom = was; soloGame = g;
     let code = '';
     try { code = await mp.hostFromSolo(open); } finally { if (!code && mode !== 'mp') { soloFrom = ''; soloGame = null; } }
-    if (code) { ads.banner(false); refresh(); save(); }
+    if (code) { ads.banner(false); refresh(); save(); goals.note('invite'); }
     return code;
   });
 
@@ -553,6 +560,16 @@ export function showGame(opts) {
     return paid > 0 && isClean(counts(g).pct, k.cutoff) ? cleanBonus(paid, true, k.part) : 0;
   };
 
+  /** What goals.js needs to know about this finished board (docs/goals.md). */
+  const goalInfo = (g, extra) => {
+    const p = g.puzzle;
+    let crosses = 0;
+    for (let e = 0; e < g.marks.length; e++) if (g.marks[e] === Edge.CROSS) crosses++;
+    return { shape: p.shape, w: p.width, h: p.height, difficulty: p.difficulty || 'EASY', hints: g.hintsUsed,
+      clean: isClean(counts(g).pct, knobs().cutoff), crosses, drawPen: !!board.drawPen, ...extra };
+  };
+  let goalsDone = []; // daily / weekly tasks this win finished: one quiet line on the win card
+
   const onSolved = alreadyDone => {
     const g = game;
     if (!g) return;
@@ -573,6 +590,12 @@ export function showGame(opts) {
     const cleanWin = !alreadyDone && mode !== 'tutorial' && !!code && !store.isPaid(code) && isClean(counts(g).pct, knobs().cutoff);
     if (!alreadyDone && mode !== 'tutorial' && code) store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, kind, tl, cleanWin);
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
+    if (mode === 'mp' && !alreadyDone) {
+      const r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
+      goals.won(goalInfo(g, { mode: coop ? 'coop' : 'versus', repeat: store.isPaid(code), players: r ? r.players.length : 0,
+        friends: r ? r.players.filter(x => x !== r.me).map(x => r.names[x]) : [],
+        bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) }));
+    }
     if (mode === 'mp') { // Play together: versus pays every finisher the board (the winner more, in play.js); co-op shares it out by credit (play.js)
       const repeat = !alreadyDone && store.isPaid(code); // same board paid for before: nothing again
       const board0 = alreadyDone || repeat ? 0 : mpPoints(g);
@@ -594,7 +617,12 @@ export function showGame(opts) {
     const repeat = !alreadyDone && mode !== 'tutorial' && store.isPaid(code); // solved on this device before: no points, no count
     const streakUp = !alreadyDone && daily && !store.dailyDoneToday; // today's daily, first time: the streak grows
     rained = streakUp && store.rainCovers && store.dailyStreak > 0; // yesterday's miss is this week's rain day
+    const goalsBefore = !alreadyDone && mode !== 'tutorial' ? goals.snapshot() : null;
     const best = !alreadyDone && mode !== 'tutorial' ? store.recordWin(size, p.difficulty || 'EASY', g.elapsedMs, g.hintsUsed, daily, repeat) : false;
+    if (goalsBefore) {
+      goals.won(goalInfo(g, { mode: daily ? 'daily' : mode, daily, repeat, rained, dice: mode === 'free' && !!soloBoard(p.shape) }));
+      goalsDone = goals.newlyDone(goalsBefore);
+    } else goalsDone = [];
     const boardPts = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
     const clean = mode !== 'tutorial' ? cleanFor(g, boardPts) : 0; // played clean: a bonus on top (docs/scoring.md)
     if (clean) store.addPoints(clean);
@@ -677,6 +705,7 @@ export function showGame(opts) {
       }
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
+    if (goalsDone.length) kids.push(text(`Task done: ${goalsDone.join(', ')}`, { size: 14, color: 'inkSoft', cls: 'center goaldone' }));
     const links = [];
     if (mode === 'tutorial') {
       store.markLessonDone(step);

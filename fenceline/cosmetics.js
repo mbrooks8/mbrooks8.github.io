@@ -114,6 +114,13 @@ export const BACKGROUNDS = priced([
   { id: 'lanterns', name: 'Lanterns', rarity: 'legendary', motif: 'lanterns',
     day: { paper: '#F7EDDF', paperShade: '#EFDFCB', card: '#FCF6EE', ruling: 'rgba(190,110,60,0.15)' },
     night: { paper: '#241E1C', paperShade: '#2E2623', card: '#342B27', ruling: 'rgba(232,160,112,0.11)' } },
+  // Earned only (goals.js achievements), never sold.
+  { id: 'candlelight', name: 'Candlelight', rarity: 'legendary', motif: 'lanterns', earned: 'streak_100',
+    day: { paper: '#F8EAD2', paperShade: '#F0DBBA', card: '#FCF4E6', ruling: 'rgba(200,120,40,0.16)' },
+    night: { paper: '#221A12', paperShade: '#2C2218', card: '#33281C', ruling: 'rgba(245,180,90,0.12)' } },
+  { id: 'patchwork', name: 'Patchwork', rarity: 'epic', motif: 'washi', earned: 'shapes_25',
+    day: { paper: '#F4EEE4', paperShade: '#EAE0D0', card: '#FBF8F2', ruling: 'rgba(90,120,160,0.15)' },
+    night: { paper: '#24252B', paperShade: '#2D2F36', card: '#33353D', ruling: 'rgba(170,190,225,0.12)' } },
 ]);
 
 /** The seven feelings every ping set says, in the picker's order. Only the key goes over the wire (with the sender's set),
@@ -142,10 +149,10 @@ export const RETIRED = { 'pings-treats': 75, 'pings-sky': 30, 'pings-space': 180
 export const retiredRefund = s => [...new Set(String(s || '').split(','))].reduce((n, id) => n + (RETIRED[id] || 0), 0);
 
 /** Pencils: the number is what Play together sends (see room.js EXTRA_PENCIL_BASE). */
-export const PENCIL_GOODS = priced(EXTRA_PENCILS.map((p, i) => ({ id: 'pencil-' + p.name.toLowerCase().replace(/ /g, '-'), pencil: 100 + i, name: p.name, rarity: p.rarity })));
+export const PENCIL_GOODS = priced(EXTRA_PENCILS.map((p, i) => ({ id: 'pencil-' + p.name.toLowerCase().replace(/ /g, '-'), pencil: 100 + i, name: p.name, rarity: p.rarity, ...(p.earned ? { earned: p.earned } : {}) })));
 
 /** Everything for sale, as { id, kind: 'background' | 'pings' | 'pencil', name, price }. */
-const good = (id, kind, g) => withPrice({ id, kind, name: g.name, rarity: g.rarity });
+const good = (id, kind, g) => withPrice({ id, kind, name: g.name, rarity: g.rarity, ...(g.earned ? { earned: g.earned } : {}) });
 export const GOODS = [
   ...BACKGROUNDS.filter(b => b.rarity).map(b => good('bg-' + b.id, 'background', b)),
   ...PING_PACKS.filter(p => p.rarity).map(p => good('pings-' + p.id, 'pings', p)),
@@ -166,6 +173,7 @@ export function canBuy(id, balance, owned) {
   const g = goodById(id);
   if (!g) return { ok: false, why: 'unknown' };
   if (owned.includes(id)) return { ok: false, why: 'owned' };
+  if (g.earned) return { ok: false, why: 'earned' }; // only an achievement gives it (goals.js)
   if (balance < g.price) return { ok: false, why: 'short', need: g.price - balance };
   return { ok: true };
 }

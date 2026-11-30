@@ -71,6 +71,9 @@ export const EXTRA_PENCILS = [
   { name: 'Bunting', day: '#7A5A44', night: '#D6A98A', style: 'solid', fx: 'bunting', rarity: 'epic' },
   { name: 'Lantern parade', day: '#5A3E2B', night: '#E2B98E', style: 'solid', fx: 'lanterns', accent: '#F2A23D', rarity: 'legendary' },
   { name: 'Ripple', day: '#2A8AB8', night: '#8AD0F0', style: 'solid', fx: 'ripple', accent: '#7FD3E8', rarity: 'legendary' },
+  // Earned only (goals.js achievements), never sold: `earned` is the achievement that gives it.
+  { name: 'Golden loop', day: '#9C6B00', night: '#F0C64E', style: 'solid', fx: 'sparkle', accent: '#FFF1B8', rarity: 'legendary', earned: 'solve_1000' },
+  { name: 'Racing stripe', day: '#C0392B', night: '#FF8A7A', style: 'solid', fx: 'double', rarity: 'rare', earned: 'race_25' },
 ];
 
 /** The store pencil for a wire number, or null (a number from a newer app, or a plain pencil). */

@@ -18,6 +18,8 @@ import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
 import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
 import { tune } from './config.js';
+import * as goals from './goals.js';
+import { goalsSection } from './goals-ui.js';
 import { nextDailyWords } from './streak.js';
 
 const num = n => n.toLocaleString('en-US');
@@ -233,6 +235,9 @@ export function meDialog(onDone, tab = 'me') {
       else if (tune('buy_note')) kids.push(text(tune('buy_note'), { size: 15, color: 'inkSoft', cls: 'center' }));
       kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => { restore(); note = 'Asked Google Play again.'; update(); }, { size: 15, kind: 'link' })));
       kids.push(text('Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
+    } else if (g && g.earned) { // never sold: an achievement gives it (goals.js)
+      const a = goals.ACHIEVEMENTS.find(x => x.id === g.earned);
+      kids.push(text(a ? `A gift for the achievement ${a.name}: ${a.goal.toLowerCase()}.` : 'A gift for an achievement.', { size: 15, color: 'inkSoft', cls: 'center' }));
     } else if (g) {
       const can = canBuy(g.id, store.balance, store.owned);
       const buy = button(g.kind === 'pings' ? `Buy · ${g.price}` : `Buy ${g.name} · ${g.price}`, () => {
@@ -268,8 +273,8 @@ export function meDialog(onDone, tab = 'me') {
       it.node.classList.toggle('sel', use);
       it.node.classList.toggle('trying', trying);
       it.node.setAttribute('aria-pressed', use || trying ? 'true' : 'false');
-      it.node.setAttribute('aria-label', `${it.name}, ${owned ? (use ? 'in use' : 'yours') : it.g.price + ' points'}${trying ? ', trying on' : ''}`);
-      it.price.textContent = owned ? (use ? 'in use' : 'yours') : String(it.g.price);
+      it.node.setAttribute('aria-label', `${it.name}, ${owned ? (use ? 'in use' : 'yours') : it.g.earned ? 'from an achievement' : it.g.price + ' points'}${trying ? ', trying on' : ''}`);
+      it.price.textContent = owned ? (use ? 'in use' : 'yours') : it.g.earned ? '★' : String(it.g.price);
     }
     setPreviewPaper(trial && trial.paper ? trial.paper : '');
     showStage(trial);
@@ -287,8 +292,11 @@ export function meDialog(onDone, tab = 'me') {
   };
 
   /** The Me tab: the numbers, Leaderboards (Android, signed in to Play Games), and Buy points (Play Store app only). */
-  const meTab = () => [el('div', { class: 'col metab' }, numbers(), ...(leaderboardsOn() ? [lb] : []),
+  const meTab = () => {
+    const nums = el('div', { class: 'metabnums' }, numbers());
+    return [el('div', { class: 'col metab' }, nums, goalsSection(() => nums.replaceChildren(numbers())), ...(leaderboardsOn() ? [lb] : []),
     ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []))];
+  };
   const openTab = k => {
     tab = k; selected = ''; note = '';
     // Ringed words; the Buy page counts as Me (you get there from Me).

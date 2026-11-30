@@ -14,6 +14,9 @@ import { tune } from './config.js';
 /** The scoring knobs from Remote Config (config.js), as fractions. */
 export const knobs = () => ({ cutoff: tune('clean_cutoff'), part: tune('clean_bonus') / 100, factor: tune('coop_factor') / 100, cap: tune('coop_cap') / 100 });
 
+/** placed(n): this player put down [n] fence pieces (any game; goals.js counts them for "Draw 500 fence pieces"). */
+export const tapHooks = { placed: null };
+
 /**
  * Starts counting this player's moves on [game] (once per game; calling again just swaps onTap).
  * onTap(n) gets the fence pieces each move put down or took away. Returns the counter.
@@ -25,15 +28,17 @@ export function watchTaps(game, onTap = null) {
     const before = game.marks.slice();
     const out = fn(...args);
     const sol = game.solution;
-    let n = 0;
+    let n = 0, put = 0;
     for (let e = 0; e < before.length; e++) {
       const was = before[e] === Edge.LINE, now = game.marks[e] === Edge.LINE;
       if (game.hinted[e] || was === now) continue;
       n++;
+      if (now) put++;
       if (now) w.drawn.add(e);
       if (now === !!sol[e]) w.right++; else w.wrong++;
     }
     if (n) { w.taps += n; if (w.onTap) w.onTap(n); }
+    if (put && tapHooks.placed) tapHooks.placed(put);
     return out;
   };
   game.setMark = counted(game.setMark.bind(game));

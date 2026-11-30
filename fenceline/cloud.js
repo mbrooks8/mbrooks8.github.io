@@ -11,6 +11,7 @@
 import * as stats from './stats.js';
 import { native, isApp, gamesSignedIn, onNative, progressEntries, onProgressChanged, backupNow } from './native.js';
 import { pause, signal } from './testing.js';
+import { mergeGoals } from './goals.js';
 
 const P = 'fenceline.';
 /** Never in the cloud: each install's own id, and the free points of tester builds. */
@@ -60,6 +61,7 @@ export function mergeProgress(local, cloud) {
     else if (k === 'paid') v = joinList(b, a, ' ', PAID_MAX).join(' ');
     else if (k === 'buyTokens') v = joinList(b, a, ' ', BUY_TOKENS_MAX).join(' ');
     else if (k === 'history') v = mergeHistory(a, b);
+    else if (k === 'goals') v = mergeGoals(a, b);
     else if (k === 'dailyStreak' || k === 'dailyLast' || k === 'rainDay') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];
     else v = a;
     if (has(v)) out[key] = v;

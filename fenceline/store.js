@@ -229,6 +229,15 @@ export const store = {
     if (back) { set('spent', Math.max(0, this.spent - back)); set('owned', parseOwned(raw).join(',')); }
     return parseOwned(raw);
   },
+  /** Gives a good for free (an achievement's gift, goals.js). */
+  grant(id) {
+    if (!id || !goodById(id)) return false;
+    const owned = parseOwned(get('owned', ''));
+    if (!owned.includes(id)) set('owned', [...owned, id].join(','));
+    return true;
+  },
+  /** Something saved outside these keys changed (goals.js): back it up and send it to the cloud. */
+  touch() { progressChanged(); },
   /** Buys a good with points. Returns true when bought. */
   buy(id) {
     if (!shopOn()) return false;
