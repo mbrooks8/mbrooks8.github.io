@@ -19,6 +19,8 @@ import { meDialog } from './shop.js';
 import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
 import './cloud.js';
+import { startReminders } from './reminders.js';
+import * as stats from './stats.js';
 import { startAds } from './ads.js';
 
 const app = document.getElementById('app');
@@ -165,7 +167,7 @@ function boot() {
   // iOS: stop page-level pinch zoom; the board has its own.
   document.addEventListener('gesturestart', e => e.preventDefault());
   const params = new URLSearchParams(location.search);
-  const hasLink = params.has('p') || params.has('code') || params.has('join');
+  const hasLink = params.has('p') || params.has('code') || params.has('join') || params.has('daily');
   const startUrl = location.href;
   if (hasLink) {
     // Keep the address clean, so a reload or a home-screen launch opens the menu.
@@ -182,6 +184,7 @@ function boot() {
   }
   // Progress came back from Play Games (cloud.js): show it, unless a game is being played.
   window.addEventListener('fenceline-restored', () => { applyTheme(); if (screen && screen.name === 'menu') showMenu(); });
+  startReminders();
   if (isApp) {
     // Android app: links tapped while it's open, and the back button.
     onNative('open-url', e => { if (e && e.url) openLinkUrl(e.url); });
@@ -210,6 +213,15 @@ function openLinkUrl(url) {
     document.title = 'Fenceline puzzle ' + code;
     openGame({ mode: 'code', code: code.toString() });
     setTimeout(() => { document.title = 'Fenceline'; }, 4000);
+    return true;
+  }
+  if (l.daily) {
+    // A reminder was tapped: today's daily, unless it's solved already or a game is open (that game stays).
+    store.seenIntro = true;
+    stats.track('notification_opened', { kind: String(l.daily).replace(/[^a-z]/g, '').slice(0, 12) || 'daily' });
+    if (screen && screen.name === 'game') return true;
+    closeAllDialogs();
+    if (!store.dailyDoneToday) openGame({ mode: 'daily' });
     return true;
   }
   if (joinCode) {

@@ -22,6 +22,7 @@ import { timelapseRow } from './timelapse-row.js';
 import { leaveGame, setScreen, showMenu } from './app.js';
 import * as ads from './ads.js';
 import { recordScores } from './leaderboards.js';
+import { canRemind, enableReminders, syncReminders } from './reminders.js';
 import * as stats from './stats.js';
 import { winPoints, boardOf, coopShare } from './points.js';
 import { pencilFx, pencilAccent } from './sketch.js';
@@ -543,6 +544,7 @@ export function showGame(opts) {
       if (!alreadyDone) { board.buzz(40); got = repeat ? 0 : mpPoints(g); store.addPoints(got); if (got > 0) store.markPaid(code); }
       if (!alreadyDone) statEnd(g, { points: got, repeat });
       mp.mpSolved(g, showMs, got, tlEntry, repeat);
+      syncReminders();
       return;
     }
     if (!alreadyDone && mode !== 'tutorial') ads.noteWin();
@@ -620,6 +622,22 @@ export function showGame(opts) {
       }
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
+    if (mode !== 'tutorial') syncReminders(); // played today: today's reminder goes, tomorrow's may change
+    // Android app, the first real solve: offer reminders once (never on first open, and only if they say yes).
+    if (mode !== 'tutorial' && !repeat && canRemind() && !store.reminders && !store.remindAsked) {
+      store.remindAsked = true;
+      stats.track('reminder_offer', { answer: 'shown' });
+      const ask = el('div', { class: 'col gap12', style: 'gap:6px' },
+        text("Want a nudge when tomorrow's daily is ready?", { size: 15, color: 'inkSoft', cls: 'center' }));
+      const yes = button('Remind me', async () => {
+        yes.disabled = true;
+        const ok = await enableReminders();
+        stats.track('reminder_offer', { answer: ok ? 'yes' : 'no' });
+        ask.replaceChildren(text(ok ? 'Okay! Change it any time in Settings.' : "No problem. It's in Settings if you change your mind.", { size: 15, color: 'inkSoft', cls: 'center' }));
+      }, { size: 17 });
+      ask.append(yes);
+      kids.push(ask);
+    }
     const links = [];
     if (mode === 'tutorial') {
       store.markLessonDone(step);

@@ -211,7 +211,7 @@ win.fencelineBack = () => {
 // ---- links ----
 
 /**
- * What a link asks for: { code } for a shared puzzle, { join } for a room invite, or null.
+ * What a link asks for: { code } for a shared puzzle, { join } for a room invite, { daily } from a reminder, or null.
  * Understands ?p=CODE, ?join=CODE, /fenceline/p/CODE and fenceline://p/CODE.
  */
 export function parseLink(url) {
@@ -220,6 +220,7 @@ export function parseLink(url) {
   try { q = new URL(s, 'https://mbrooks8.github.io/fenceline/').search; } catch (e) { q = ''; }
   const params = new URLSearchParams(q);
   if (params.get('join')) return { join: params.get('join') };
+  if (params.has('daily') || /^fenceline:\/\/daily/i.test(s)) return { daily: params.get('daily') || params.get('from') || 'daily' }; // a reminder was tapped (its kind)
   if (params.get('p') || params.get('code')) return { code: params.get('p') || params.get('code') };
   const m = s.match(/(?:\/p\/|fenceline:\/\/p\/)([^?#\s]+)/i);
   if (m) { try { return { code: decodeURIComponent(m[1]) }; } catch (e) { return { code: m[1] }; } }
