@@ -68,7 +68,8 @@ export class Listing {
   }
 }
 
-function tryPeer(Peer, id) {
+/** A peer with this id (undefined = any), or null when the server is out of reach or the id is taken. */
+export function tryPeer(Peer, id) {
   return new Promise((resolve) => {
     let p;
     try { p = new Peer(id, peerOptions()); } catch (_) { resolve(null); return; }

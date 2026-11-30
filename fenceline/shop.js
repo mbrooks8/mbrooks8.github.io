@@ -5,7 +5,8 @@
 // In the Play Store app only, Buy points on the Me tab opens the Buy page (points packs and Remove ads through Google
 // Play, purchases.js); it has no word of its own in the row (a fifth won't fit a small phone with large text).
 // Everywhere else (web, iPhone, testers) it doesn't show.
-import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange, setPreviewPaper, myLook } from './ui.js';
+import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange, setPreviewPaper, myLook, nameField } from './ui.js';
+import { defaultName } from './common.js';
 import { icon } from './icons.js';
 import { historyRows } from './history.js';
 import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
@@ -294,7 +295,7 @@ export function meDialog(onDone, tab = 'me') {
   /** The Me tab: the numbers, Leaderboards (Android, signed in to Play Games), and Buy points (Play Store app only). */
   const meTab = () => {
     const nums = el('div', { class: 'metabnums' }, numbers());
-    return [el('div', { class: 'col metab' }, nums, goalsSection(() => nums.replaceChildren(numbers())), ...(leaderboardsOn() ? [lb] : []),
+    return [el('div', { class: 'col metab' }, nameField(defaultName()), nums, goalsSection(() => nums.replaceChildren(numbers())), ...(leaderboardsOn() ? [lb] : []),
     ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []))];
   };
   const openTab = k => {

@@ -1,7 +1,7 @@
 // Small Play together cards: lost connection (guest), and Invite friends from a solo game. (Asks to join are corner notes: knock-ui.js.)
 import { boardPicks } from './board-picks.js';
 import { store } from './store.js';
-import { el, dialog, text, button, pick, sk } from './ui.js';
+import { el, dialog, text, button, pick, nameField, needsName } from './ui.js';
 import { JOIN_BASE, shareText, defaultName } from './common.js';
 
 /** Guest: the host's phone went away. */
@@ -29,11 +29,12 @@ export const shareRoom = (code, note) => {
 export function inviteSoloCard(go) {
   let d, open = false, busy = false, status = '';
   const col = el('div', { class: 'col' });
-  const name = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false' });
-  name.value = defaultName();
+  // The name lives on the Me tab; asked here only until one is set.
+  const nameRow = needsName() ? nameField(defaultName()) : null;
+  const keepName = () => { if (nameRow && !store.playerName) store.playerName = defaultName(); };
   const fill = () => col.replaceChildren(
     text('Draw this board with friends. Your fences and time come along.', { size: 16, cls: 'center' }),
-    sk(el('div', { class: 'field gap8' }, name), { kind: 'under', stroke: 'inkSoft' }),
+    ...(nameRow ? [nameRow] : []),
     el('div', { class: 'picks around gap12' },
       pick('Private', !open, () => { open = false; fill(); }),
       pick('Open room', open, () => { open = true; fill(); })),
@@ -43,7 +44,7 @@ export function inviteSoloCard(go) {
   );
   const make = async () => {
     if (busy) return;
-    store.playerName = name.value.trim();
+    keepName();
     busy = true; status = ''; fill();
     let code = '';
     try { code = await go(open); } catch (e) { status = (e && e.message) || 'Something went wrong. Try again.'; }
@@ -60,7 +61,7 @@ export function inviteSoloCard(go) {
     shown();
   };
   fill();
-  d = dialog(col, { onClose: () => { if (!busy) store.playerName = name.value.trim(); } });
+  d = dialog(col, { onClose: () => { if (!busy) keepName(); } });
   return d;
 }
 

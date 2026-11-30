@@ -36,6 +36,9 @@ export const PARAMS = {
   streak_gift_14: { def: 20, min: 0, max: 10000 },   // on day 14
   streak_gift_30: { def: 50, min: 0, max: 10000 },   // on day 30, and again every streak_gift_every days after
   streak_gift_every: { def: 30, min: 0, max: 365 },  // 0 = no gifts after day 30
+  // Friends (friends.js, docs/friends.md).
+  friends_max: { def: 50, min: 1, max: 500 },        // most friends (and asks out) one player can have
+  friends_poll_s: { def: 60, min: 15, max: 3600 },   // how often an open app tries to hand over asks and Yeses
   // Daily and weekly tasks and achievements (goals.js, docs/goals.md). Points.
   task_friends: { def: 10, min: 0, max: 10000 },     // daily: the game with friends
   task_small: { def: 5, min: 0, max: 10000 },        // daily: the small task

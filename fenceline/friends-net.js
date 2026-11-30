@@ -1,0 +1,190 @@
+// Friends between phones (docs/friends.md), with no server of our own: the same PeerJS signalling server as
+// online play. While the game is open (and this player has played with someone), it holds the id
+// "fenceline-v1-f-<friend key>". Another phone that knows the key dials it, says hi (friends.js hiFor),
+// gets a hi back, and hangs up. That one exchange hands over an ask, a Yes, a removal, or says "I'm here".
+// An invite ('inv') is a hi with a room code. When either phone is closed nothing gets through: asks and
+// Yeses wait on the phone and are tried again every friends_poll_s while the app is open.
+import { loadPeerJS } from './net.js';
+import { tryPeer } from './openrooms.js';
+import { createFriends, validKey, cleanName } from './friends.js';
+import { store } from './store.js';
+import { defaultName } from './common.js';
+import { tune } from './config.js';
+
+const PREFIX = 'fenceline-v1-f-';
+/** How long one dial may take (a phone that isn't on is reported missing in about 5 s). */
+export const DIAL_MS = 6000;
+/** While the Friends card is open, friends are checked this often. */
+export const LOOK_MS = 20000;
+/** Taking our id failed (still held by the last visit, or offline): try again after this long. */
+const RETRY_MS = 5000;
+/** Phones dialled at once. */
+const AT_ONCE = 6;
+
+/** The friends book for this phone (friends.js), saved in localStorage. */
+export const friends = createFriends({
+  read: () => store.friendsRaw,
+  write: v => { store.friendsRaw = v; },
+  now: () => Date.now(),
+  name: () => defaultName() || 'A friend',
+  pencil: () => store.pencil,
+});
+
+const listeners = { asked: new Set(), invited: new Set(), change: new Set() };
+/** fn(person) when someone asks to be friends; fn(person, code) when a friend asks you to play. */
+export const onAsked = fn => { listeners.asked.add(fn); return () => listeners.asked.delete(fn); };
+export const onInvited = fn => { listeners.invited.add(fn); return () => listeners.invited.delete(fn); };
+/** Anything that changes what the cards show (lists, who is here). */
+export const onFriendsChange = fn => { listeners.change.add(fn); return () => listeners.change.delete(fn); };
+const emit = (set, ...args) => { for (const f of [...set]) { try { f(...args); } catch (_) { /* a card went away */ } } };
+friends.onChange(() => emit(listeners.change));
+
+let peer = null, starting = null, pollTimer = 0, lookTimer = 0, looking = 0, started = false;
+const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+
+/** Only plain fields from another phone. */
+function cleanMsg(raw) {
+  let m;
+  try { m = typeof raw === 'string' ? JSON.parse(raw) : null; } catch (_) { return null; }
+  if (!m || typeof m !== 'object' || (m.t !== 'hi' && m.t !== 'inv') || !validKey(m.k)) return null;
+  const out = { t: m.t, k: m.k, n: cleanName(m.n), p: m.p };
+  for (const f of ['f', 'ask', 'no', 'wait']) if (m[f]) out[f] = 1;
+  if (m.t === 'inv') { const r = String(m.r || '').toLowerCase(); if (!/^[a-z0-9]{4}$/.test(r)) return null; out.r = r; }
+  return out;
+}
+
+/** What a hi from another phone means here: tell the cards and notes (exported for screenshots and tests). */
+export function heard(m) {
+  const what = friends.meet(m);
+  if (what === 'asked') emit(listeners.asked, { k: m.k, n: m.n, p: m.p });
+  if (m.t === 'inv' && friends.isFriend(m.k)) emit(listeners.invited, { k: m.k, n: m.n, p: m.p }, m.r);
+  emit(listeners.change);
+  return what;
+}
+
+/** Holds our own id so friends can reach us. Resolves with the peer, or null (offline, or the id is busy in another tab). */
+function open() {
+  if (peer && !peer.destroyed) return Promise.resolve(peer);
+  if (starting) return starting;
+  starting = (async () => {
+    const Peer = await loadPeerJS().catch(() => null);
+    if (!Peer || !visible()) return null;
+    const p = await tryPeer(Peer, PREFIX + friends.key);
+    if (!p) { retryLater(); return null; }
+    if (!visible() || !started) { try { p.destroy(); } catch (_) { /* gone */ } return null; }
+    p.on('connection', conn => {
+      conn.on('data', d => {
+        const m = cleanMsg(d);
+        if (!m) { try { conn.close(); } catch (_) { /* gone */ } return; }
+        heard(m);
+        try { conn.send(JSON.stringify(friends.hiFor(m.k))); } catch (_) { /* gone */ }
+        setTimeout(() => { try { conn.close(); } catch (_) { /* gone */ } }, 3000); // the caller hangs up first
+      });
+      conn.on('error', () => {});
+    });
+    p.on('disconnected', () => { if (!p.destroyed && visible()) { try { p.reconnect(); } catch (_) { /* try later */ } } });
+    p.on('error', () => {});
+    peer = p;
+    return p;
+  })().finally(() => { starting = null; });
+  return starting;
+}
+
+/** Our id may still be held by this player's last visit for a few seconds: try again soon. */
+let retryTimer = 0;
+function retryLater() {
+  if (retryTimer) return;
+  retryTimer = setTimeout(() => { retryTimer = 0; if (started && visible() && friends.active) open(); }, RETRY_MS);
+}
+
+function close() {
+  clearTimeout(retryTimer); retryTimer = 0;
+  try { if (peer) peer.destroy(); } catch (_) { /* gone */ }
+  peer = null;
+}
+
+/**
+ * Says hi to phone [k] (or sends an invite to room [room]). Resolves with what happened (friends.meet), or null
+ * when that phone isn't on.
+ */
+export async function dial(k, room = '') {
+  const p = await open();
+  if (!p) return null;
+  const id = PREFIX + k;
+  return new Promise(resolve => {
+    let done = false, conn = null;
+    const finish = v => {
+      if (done) return; done = true; clearTimeout(timer); p.off('error', onErr);
+      try { if (conn) conn.close(); } catch (_) { /* gone */ }
+      resolve(v);
+    };
+    const onErr = e => { if (e && e.type === 'peer-unavailable' && String(e.message || '').includes(id)) finish(null); };
+    const timer = setTimeout(() => finish(null), DIAL_MS);
+    p.on('error', onErr);
+    try { conn = p.connect(id, { reliable: true, serialization: 'raw' }); } catch (_) { finish(null); return; }
+    conn.on('open', () => {
+      const hi = friends.hiFor(k);
+      try { conn.send(JSON.stringify(room ? { ...hi, t: 'inv', r: room } : hi)); } catch (_) { finish(null); }
+    });
+    conn.on('data', d => { const m = cleanMsg(d); if (m && m.k === k) finish(heard(m)); });
+    conn.on('error', () => finish(null));
+  });
+}
+
+/** Dials these phones, a few at a time. */
+async function dialAll(keys) {
+  const list = [...new Set(keys)];
+  const one = async () => { while (list.length) { const k = list.shift(); await dial(k).catch(() => null); } };
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, list.length) }, one));
+  emit(listeners.change);
+}
+
+/** Hands over asks and Yeses still waiting (each friends_poll_s while the app is open). */
+async function poll() {
+  clearTimeout(pollTimer); pollTimer = 0;
+  if (!started || !visible()) return;
+  if (friends.active) {
+    await open();
+    const news = friends.newsKeys();
+    if (news.length) await dialAll(news);
+  }
+  if (started && visible()) pollTimer = setTimeout(poll, tune('friends_poll_s') * 1000);
+}
+
+/** The Friends card is open: check who is here now and every LOOK_MS. Returns a function that stops it. */
+export function lookForFriends() {
+  looking++;
+  const tick = async () => {
+    clearTimeout(lookTimer); lookTimer = 0;
+    if (!looking || !visible()) return;
+    await dialAll([...friends.friendKeys(), ...friends.newsKeys(), ...friends.askedKeys()]);
+    if (looking) lookTimer = setTimeout(tick, LOOK_MS);
+  };
+  if (looking === 1) tick();
+  return () => { looking = Math.max(0, looking - 1); if (!looking) { clearTimeout(lookTimer); lookTimer = 0; } };
+}
+
+/** Asks [k] to be friends, and tries to hand it over now. */
+export function askFriend(k) { const ok = friends.ask(k); if (ok) dial(k).catch(() => {}); return ok; }
+/** Answers an ask; a Yes is handed over now if they are still on. */
+export function answerFriend(k, yes) { const ok = friends.answer(k, yes); if (ok) dial(k).catch(() => {}); return ok; }
+/** Invites friend [k] to online room [code]. Resolves true when their phone got it. */
+export async function inviteFriend(k, code) { return (await dial(k, code).catch(() => null)) !== null; }
+
+/** Start once at app start: holds our id while the app is open and has friends business, and lets it go in the background. */
+export function startFriends() {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+  const wake = () => {
+    if (visible()) { if (friends.active) open(); poll(); }
+    else { clearTimeout(pollTimer); pollTimer = 0; clearTimeout(lookTimer); lookTimer = 0; close(); }
+  };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('online', wake);
+  window.addEventListener('fenceline-restored', () => { friends.reload(); wake(); });
+  friends.onChange(() => { if (friends.active && !peer && !starting && visible()) open(); });
+  wake();
+}
+
+/** Tests: forget everything this module started. */
+export function stopFriends() { started = false; looking = 0; clearTimeout(pollTimer); clearTimeout(lookTimer); close(); }

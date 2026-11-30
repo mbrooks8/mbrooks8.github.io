@@ -1,0 +1,231 @@
+// Friends (docs/friends.md): who you played with, who you asked, who asked you, and your friends. No server of our own:
+// everything is kept on this phone (and in the cloud save), and phones tell each other news only when both are on
+// (friends-net.js). This file is only the bookkeeping, so it can be tested without a network.
+//
+// Each player has a random friend key (`me`). It goes to everyone in a game you finish together (room.js FKEY), and
+// is how phones find each other later. Being friends always takes both: you ask, they say Yes. A friend who removes
+// you is gone from your list too, the next time your phones meet. Pure apart from `load`/`save` (store.friendsRaw).
+import { tune } from './config.js';
+
+/** A friend counts as here when we heard from them this recently. */
+export const HERE_MS = 50000;
+/** Ask again only after this long once someone said Not now. */
+export const NO_DAYS = 30;
+/** How many people you played with are remembered (the list shows the newest). */
+export const MET_MAX = 200;
+/** Asks waiting for your answer, at most. */
+export const IN_MAX = 20;
+const DAY = 86400000;
+
+const KEY_RE = /^[a-z0-9]{8,24}$/;
+export const validKey = k => typeof k === 'string' && KEY_RE.test(k);
+export function newKey() {
+  const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
+  let s = '';
+  const r = new Uint32Array(16);
+  try { crypto.getRandomValues(r); } catch (_) { for (let i = 0; i < r.length; i++) r[i] = Math.floor(Math.random() * 2 ** 32); }
+  for (const x of r) s += abc[x % abc.length];
+  return s;
+}
+/** A name from another phone: plain characters only, short. */
+export const cleanName = v => [...String(v == null ? '' : v)].filter(ch => { const c = ch.charCodeAt(0); return c >= 32 && c !== 127 && c !== 0x2028 && c !== 0x2029; }).join('').trim().slice(0, 20) || 'A friend';
+const cleanPencil = v => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 && n < 1000 ? n : 0; };
+
+/** How many different people you finished games with, from the saved text (goals.js Social butterfly). */
+export const metCount = raw => Object.keys(parse(raw).met).length;
+
+const empty = () => ({ me: '', f: {}, out: {}, in: {}, met: {}, gone: {}, no: {} });
+
+/** Reads the saved text (anything odd is dropped, never thrown). */
+export function parse(raw) {
+  const d = empty();
+  let o = null;
+  try { o = raw ? JSON.parse(raw) : null; } catch (_) { o = null; }
+  if (!o || typeof o !== 'object') return d;
+  if (validKey(o.me)) d.me = o.me;
+  for (const part of ['f', 'out', 'in', 'met']) {
+    const src = o[part];
+    if (!src || typeof src !== 'object') continue;
+    for (const [k, v] of Object.entries(src)) {
+      if (!validKey(k) || k === d.me || !v || typeof v !== 'object') continue;
+      d[part][k] = { n: cleanName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}) };
+    }
+  }
+  for (const part of ['gone', 'no']) {
+    const src = o[part];
+    if (src && typeof src === 'object') for (const [k, v] of Object.entries(src)) if (validKey(k)) d[part][k] = +v || 0;
+  }
+  return d;
+}
+
+/**
+ * Two copies into one (cloud save): everyone from both, a removal or a Not now wins over anything older,
+ * and the friend key of the copy with more friends (so the friends who know it still find this player).
+ */
+export function merge(rawA, rawB) {
+  const a = parse(rawA), b = parse(rawB);
+  const n = d => Object.keys(d.f).length;
+  const out = empty();
+  out.me = (n(b) > n(a) && b.me) || a.me || b.me;
+  for (const part of ['gone', 'no']) for (const d of [a, b]) for (const [k, t] of Object.entries(d[part])) out[part][k] = Math.max(out[part][k] || 0, t);
+  for (const part of ['met', 'f', 'out', 'in']) {
+    for (const d of [a, b]) for (const [k, v] of Object.entries(d[part])) {
+      if (k === out.me) continue;
+      const have = out[part][k];
+      out[part][k] = have ? { ...(have.at >= v.at ? have : v), g: Math.max(have.g, v.g) } : v;
+    }
+  }
+  // A friendship removed after it began is over; an ask answered Not now is over.
+  for (const [k, v] of Object.entries(out.f)) if ((out.gone[k] || 0) > v.at) delete out.f[k];
+  for (const k of Object.keys(out.f)) { delete out.out[k]; delete out.in[k]; }
+  for (const [k, v] of Object.entries(out.in)) if ((out.no[k] || 0) > v.at) delete out.in[k];
+  return JSON.stringify(out);
+}
+
+/**
+ * The friends book. io: { read() -> saved text, write(text), now() -> ms, name() -> my name, pencil() -> my pencil }.
+ * Everything that changes the lists calls the listeners (the cards redraw).
+ */
+export function createFriends(io) {
+  let d = parse(io.read());
+  const here = new Map(); // friend key -> when we last heard from them (ms; this visit only)
+  const listeners = new Set();
+  const now = () => io.now();
+  const max = () => tune('friends_max');
+  const save = () => { io.write(JSON.stringify(d)); for (const f of [...listeners]) { try { f(); } catch (_) { /* a card went away */ } } };
+  const reload = () => { d = parse(io.read()); };
+  const person = (hi, old = {}) => ({ ...old, n: cleanName(hi.n), p: cleanPencil(hi.p) });
+
+  const book = {
+    onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    /** Read again from storage (the cloud save brought another copy). */
+    reload() { reload(); save(); },
+    /** My friend key (made the first time it is needed). */
+    get key() { if (!d.me) { d.me = newKey(); save(); } return d.me; },
+    isFriend: k => !!d.f[k],
+    /** Anything to talk about with other phones? (No games together yet: stay off the network.) */
+    get active() { return ['f', 'out', 'in', 'met'].some(p => Object.keys(d[p]).length > 0); },
+    isHere: k => !!d.f[k] && now() - (here.get(k) || -1e15) < HERE_MS,
+    /** For the cards: friends (here first, then most recent), asks to me, my asks, and people I played with. */
+    lists() {
+      const arr = part => Object.entries(d[part]).map(([k, v]) => ({ k, ...v }));
+      const recent = (x, y) => y.at - x.at;
+      const friends = arr('f').map(x => ({ ...x, here: book.isHere(x.k) })).sort((x, y) => (y.here - x.here) || recent(x, y));
+      const asks = arr('in').sort(recent);
+      const asked = arr('out').sort(recent);
+      const met = arr('met').filter(x => !d.f[x.k] && !d.out[x.k] && !d.in[x.k]).sort(recent);
+      return { friends, asks, asked, met };
+    },
+    hereCount() { return Object.keys(d.f).filter(book.isHere).length; },
+    /** Friend keys to check on, and keys with news for them (an ask to hand over, a Yes to tell). */
+    friendKeys: () => Object.keys(d.f),
+    newsKeys: () => [...Object.keys(d.out).filter(k => !d.out[k].sent), ...Object.keys(d.f).filter(k => d.f[k].tell)],
+    askedKeys: () => Object.keys(d.out),
+    /**
+     * A game together just finished: people = [{ k, n, p }] (not me). Remembered under Played with
+     * (or their name and pencil brought up to date if they are friends already). Returns how many were new.
+     */
+    played(people) {
+      let fresh = 0;
+      const t = now();
+      for (const x of people) {
+        if (!x || !validKey(x.k) || x.k === d.me) continue;
+        const old = d.met[x.k];
+        if (!old) fresh++;
+        d.met[x.k] = { ...person(x, old), at: t, g: (old ? old.g : 0) + 1 };
+        if (d.f[x.k]) d.f[x.k] = { ...person(x, d.f[x.k]), g: (d.f[x.k].g || 0) + 1, at: t };
+      }
+      const keys = Object.keys(d.met).sort((x, y) => d.met[y].at - d.met[x].at);
+      for (const k of keys.slice(MET_MAX)) delete d.met[k];
+      save();
+      return fresh;
+    },
+    /** How many different people you finished games with (achievements). */
+    metCount: () => Object.keys(d.met).length,
+    /** Ask [k] (from Played with) to be friends. False when the list is full. */
+    ask(k) {
+      if (!d.met[k] || d.f[k] || d.out[k]) return false;
+      if (Object.keys(d.f).length + Object.keys(d.out).length >= max()) return false;
+      if (d.in[k]) return book.answer(k, true); // they asked first: that's a Yes
+      d.out[k] = { n: d.met[k].n, p: d.met[k].p, at: now(), g: 0 };
+      save();
+      return true;
+    },
+    /** Take back my ask. */
+    cancel(k) { if (d.out[k]) { delete d.out[k]; save(); } },
+    /** Answer an ask to me. Yes makes us friends (their phone hears it next time we meet). */
+    answer(k, yes) {
+      const a = d.in[k];
+      if (!a) return false;
+      delete d.in[k];
+      if (yes && Object.keys(d.f).length < max()) { d.f[k] = { n: a.n, p: a.p, at: now(), g: d.met[k] ? d.met[k].g : 0, tell: 1 }; delete d.gone[k]; }
+      else d.no[k] = now();
+      save();
+      return true;
+    },
+    /** Stop being friends. Their phone takes me off its list next time we meet. */
+    remove(k) {
+      if (!d.f[k]) return false;
+      delete d.f[k]; here.delete(k);
+      d.gone[k] = now();
+      save();
+      return true;
+    },
+    /** What I tell phone [k] about us: f = we're friends, ask = I'm asking, no = I said Not now, wait = your ask is here. */
+    hiFor(k) {
+      const msg = { t: 'hi', k: book.key, n: io.name(), p: io.pencil() };
+      if (d.f[k]) msg.f = 1;
+      else if (d.out[k]) msg.ask = 1;
+      else if (d.in[k]) msg.wait = 1;
+      else if (d.no[k] && now() - d.no[k] < NO_DAYS * DAY) msg.no = 1;
+      return msg;
+    },
+    /**
+     * Another phone told us about itself (a 'hi', or an 'inv' with the same fields). Returns what happened:
+     * 'asked' (a new ask for me), 'friends' (we just became friends), 'removed' (they took me off), 'here', or ''.
+     */
+    meet(hi) {
+      const k = hi && hi.k;
+      if (!validKey(k) || k === d.me) return '';
+      const t = now();
+      if (d.f[k]) {
+        if (hi.f || hi.ask) {
+          here.set(k, t);
+          const f = d.f[k], next = person(hi, f);
+          if (hi.f) delete next.tell; // they know
+          d.f[k] = next;
+          if (next.n !== f.n || next.p !== f.p || !!next.tell !== !!f.tell) save();
+          return 'here';
+        }
+        // Their phone answered but has no friendship or ask for me (they removed me, or took their ask back).
+        delete d.f[k]; here.delete(k); d.gone[k] = t; save();
+        return 'removed';
+      }
+      if (d.out[k]) {
+        if (hi.f || hi.ask) { // both want it
+          const o = d.out[k]; delete d.out[k];
+          if (Object.keys(d.f).length >= max()) { save(); return ''; }
+          d.f[k] = { ...person(hi, o), at: t, g: d.met[k] ? d.met[k].g : 0, ...(hi.f ? {} : { tell: 1 }) };
+          delete d.gone[k]; here.set(k, t);
+          save();
+          return 'friends';
+        }
+        if (hi.no) { delete d.out[k]; save(); return ''; }
+        if (hi.wait && !d.out[k].sent) { d.out[k] = { ...d.out[k], sent: 1 }; save(); }
+        return '';
+      }
+      if (hi.ask) {
+        if (d.no[k] && t - d.no[k] < NO_DAYS * DAY) return '';
+        if (d.in[k]) { d.in[k] = person(hi, d.in[k]); return ''; }
+        if (Object.keys(d.in).length >= IN_MAX || Object.keys(d.f).length >= max()) return '';
+        d.in[k] = { ...person(hi), at: t, g: d.met[k] ? d.met[k].g : 0 };
+        save();
+        return 'asked';
+      }
+      return '';
+    },
+    /** Test hooks. */
+    get data() { return JSON.parse(JSON.stringify(d)); },
+  };
+  return book;
+}

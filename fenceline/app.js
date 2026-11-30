@@ -20,6 +20,7 @@ import { learnDialog } from './learn.js';
 import { meDialog } from './shop.js';
 import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
+import { startFriendNotes } from './friends-ui.js';
 import './cloud.js';
 import { startAds } from './ads.js';
 import { pause, signal } from './testing.js';
@@ -215,6 +216,7 @@ function boot() {
     store.seenIntro = true;
     openGame({ mode: 'tutorial', step: 0 });
   }
+  setTimeout(() => startFriendNotes(), pause(2000)); // friends (friends-ui.js): only goes online after games together
   // Progress came back from Play Games (cloud.js): show it, unless a game is being played.
   window.addEventListener('fenceline-restored', () => { applyTheme(); if (screen && screen.name === 'menu') showMenu(); });
   if (isApp) {

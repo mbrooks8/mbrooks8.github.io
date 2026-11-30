@@ -1,0 +1,127 @@
+// The Friends card (from Play together and the room's lobby) and the small notes when someone asks to be friends
+// or a friend asks you to play (docs/friends.md). The card: asks to you, your friends (here now first, with Invite),
+// your own asks still waiting, and the people you played with, each with Add.
+import { el, text, button, chip, dialog, sk, theme, closeAllDialogs } from './ui.js';
+import { pencilSwatch } from './sketch.js';
+import { store } from './store.js';
+import { Mode } from './room.js';
+import { openGame } from './app.js';
+import { friends, onAsked, onInvited, onFriendsChange, lookForFriends, askFriend, answerFriend, inviteFriend, startFriends } from './friends-net.js';
+import { currentRoom } from './friends-room.js';
+import { tune } from './config.js';
+import * as stats from './stats.js';
+
+/** "today", "yesterday", "3 days ago". */
+export function whenText(at, now = Date.now()) {
+  const day = t => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const n = Math.round((day(now) - day(at)) / 86400000);
+  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 60 ? `${n} days ago` : 'a while ago';
+}
+const games = g => (g === 1 ? '1 game' : `${g || 0} games`);
+const who = x => el('span', { class: 'pl frname' }, pencilSwatch(x.p || 0, theme.night), x.n);
+
+/** Hosts a private co-op room on your home picks and invites friend [k] once it has a code. */
+function hostFor(k) {
+  const [w, h] = String(store.lastSize).split('x').map(Number);
+  closeAllDialogs();
+  openGame({ mode: 'mp', role: 'host', mpMode: Mode.COOP, w, h, d: store.lastDifficulty, shape: store.lastShape,
+    rand: { tiling: store.randomTiling, outline: store.randomOutline }, via: 'online', open: false, invite: [k] });
+}
+
+/** The Friends card. */
+export function friendsDialog() {
+  startFriends();
+  const col = el('div', { class: 'col frcol' });
+  const sent = new Map(); // friend key -> 'Asked!' / 'Not on' after Invite
+  let removing = '';
+  const fill = () => {
+    const { friends: fs, asks, asked, met } = friends.lists();
+    const kids = [];
+    for (const a of asks) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('wants to be friends', { size: 14, color: 'inkSoft' })),
+      el('div', { class: 'frbtns' }, chip('Not now', false, () => answerFriend(a.k, false), { size: 15 }), chip('Yes', false, () => answerFriend(a.k, true), { size: 15 }))));
+    for (const f of fs) {
+      if (removing === f.k) {
+        kids.push(el('div', { class: 'frrow' }, text(`Remove ${f.n}?`, { size: 16 }),
+          el('div', { class: 'frbtns' }, chip('No', false, () => { removing = ''; fill(); }, { size: 15 }), chip('Remove', false, () => { removing = ''; friends.remove(f.k); }, { size: 15 }))));
+        continue;
+      }
+      const note = sent.get(f.k);
+      const right = [];
+      if (note) right.push(text(note, { size: 14, color: 'inkSoft' }));
+      else if (f.here) right.push(chip('Invite', false, () => invite(f), { size: 15 }));
+      right.push(el('button', { type: 'button', class: 'plx', 'aria-label': `Remove ${f.n}`, onclick: () => { removing = f.k; fill(); } }, '×'));
+      kids.push(el('div', { class: 'frrow' + (f.here ? ' here' : '') },
+        el('div', { class: 'frwho' }, who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' })),
+        el('div', { class: 'frbtns' }, ...right)));
+    }
+    for (const a of asked) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('asked', { size: 14, color: 'inkSoft' })),
+      el('div', { class: 'frbtns' }, el('button', { type: 'button', class: 'plx', 'aria-label': `Take back the ask to ${a.n}`, onclick: () => friends.cancel(a.k) }, '×'))));
+    if (!fs.length && !asks.length && !asked.length) kids.push(text(met.length ? 'Add people you played with. They get asked next time you’re both on.' : 'Play a game together, then add friends here.', { size: 15, color: 'inkSoft', cls: 'center' }));
+    if (met.length) {
+      kids.push(el('hr', { class: 'divider' }), text('Played with', { size: 14, color: 'inkSoft' }));
+      const full = fs.length + asked.length >= tune('friends_max');
+      for (const m of met.slice(0, 20)) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(m), text(`${games(m.g)} · ${whenText(m.at)}`, { size: 14, color: 'inkSoft' })),
+        el('div', { class: 'frbtns' }, full ? null : chip('Add', false, () => { if (askFriend(m.k)) stats.track('friend_asked', {}); }, { size: 15 }))));
+    }
+    col.replaceChildren(...kids);
+  };
+  const invite = async f => {
+    const room = currentRoom();
+    if (!room) { hostFor(f.k); return; }
+    sent.set(f.k, 'Inviting…'); fill();
+    const ok = await inviteFriend(f.k, room);
+    sent.set(f.k, ok ? 'Asked!' : 'Not on now'); fill();
+    stats.track('friend_invited', { ok: ok ? 1 : 0 });
+  };
+  const off = onFriendsChange(fill);
+  const stop = lookForFriends();
+  fill();
+  dialog(col, { onClose: () => { off(); stop(); } });
+}
+
+/** The Friends button on the Play together card: says how many are here, or that someone asked. */
+export function friendsButton(onOpen) {
+  const label = () => {
+    const asks = friends.lists().asks.length, here = friends.hereCount();
+    return asks ? `Friends (${asks} new)` : here ? `Friends (${here} here)` : 'Friends';
+  };
+  const b = button(label(), () => { if (onOpen) onOpen(); friendsDialog(); }, { size: 17, kind: 'link' });
+  const off = onFriendsChange(() => { if (!b.isConnected) { off(); return; } b.querySelector('.lbltext').textContent = label(); });
+  return b;
+}
+
+// ---- notes: someone asks to be friends, or a friend asks you to play ----
+
+let box = null;
+const notes = new Map();
+function note(id, title, no, yes, yesLabel, ms = 0) {
+  if (notes.has(id)) return;
+  if (!box) { box = el('div', { class: 'knocks frnotes' }); document.body.append(box); }
+  const done = () => { const c = notes.get(id); if (c) { c.remove(); notes.delete(id); } if (!notes.size && box) { box.remove(); box = null; } };
+  const card = sk(el('div', { class: 'knockcard', role: 'status' },
+    el('div', { class: 'knocktitle', text: title }),
+    el('div', { class: 'row gap6 voterow' },
+      chip('Not now', false, () => { done(); no(); }, { size: 15 }),
+      chip(yesLabel, false, () => { done(); yes(); }, { size: 15 }))), { stroke: 'inkSoft', width: 1.6 });
+  notes.set(id, card);
+  box.append(card);
+  if (ms) setTimeout(done, ms);
+}
+
+/** At app start: notes for asks and invites that come in while the game is open. */
+export function startFriendNotes() {
+  onAsked(p => note('ask:' + p.k, `${p.n} wants to be friends.`, () => answerFriend(p.k, false), () => answerFriend(p.k, true), 'Yes'));
+  onInvited((p, code) => note('inv:' + p.k + code, `${p.n} asks you to play.`, () => {}, () => {
+    if (currentRoom() === code) return;
+    closeAllDialogs();
+    stats.track('friend_joined', {});
+    openGame({ mode: 'mp', role: 'join', code });
+  }, 'Join', 120000));
+  // An ask answered on the Friends card (or on another phone's merge) loses its note.
+  onFriendsChange(() => {
+    const open = new Set(friends.lists().asks.map(a => 'ask:' + a.k));
+    for (const [id, c] of [...notes]) if (id.startsWith('ask:') && !open.has(id)) { c.remove(); notes.delete(id); }
+    if (!notes.size && box) { box.remove(); box = null; }
+  });
+  startFriends();
+}

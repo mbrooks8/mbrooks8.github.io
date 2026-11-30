@@ -184,6 +184,21 @@ export function chip(label, selected, onClick, { size = 16 } = {}) {
   return sk(b, { fill: selected ? 'accentTint' : 'card', stroke: selected ? 'accent' : 'inkSoft', width: selected ? 2.4 : 1.6 });
 }
 
+/**
+ * "Your name", what other players see (Me tab; Play together only until a name is set). Saved as it is typed.
+ * [value]: what to show at first (common.js defaultName). [onSave]: called after each save.
+ */
+export function nameField(value, onSave) {
+  const input = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false' });
+  input.value = value || '';
+  const save = () => { store.playerName = input.value.trim(); if (onSave) onSave(); };
+  input.addEventListener('input', save);
+  input.addEventListener('change', save);
+  return sk(el('div', { class: 'field gap8' }, input), { kind: 'under', stroke: 'inkSoft' });
+}
+/** Asks for a name on Play together cards only while none was ever set (after that it lives on the Me tab). */
+export const needsName = () => !store.playerName.trim();
+
 export function row(...kids) { return el('div', { class: 'row' }, ...kids); }
 
 // ---- dialogs ----

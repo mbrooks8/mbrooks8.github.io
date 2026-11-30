@@ -7,7 +7,7 @@ import { crashOn, crashEnabled, setCrashEnabled } from './crash.js';
 import { webStatsOn, webStatsEnabled, setWebStatsEnabled } from './firebase-web.js';
 import { PuzzleCode } from './core.js';
 import { store } from './store.js';
-import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider } from './ui.js';
+import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider, nameField, needsName } from './ui.js';
 import { pencilLine, drawBox } from './sketch.js';
 import { icon } from './icons.js';
 import { applyVolumes, unlockSound } from './sound.js';
@@ -18,6 +18,7 @@ import { sizePicks, boardPicks } from './board-picks.js';
 import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
+import { friendsButton } from './friends-ui.js';
 import * as stats from './stats.js';
 
 /** A hand-drawn tick box. */
@@ -94,13 +95,14 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   input.value = String(prefill || '').toUpperCase();
   const name = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false' });
   name.value = defaultName();
+  const askName = needsName(); // the name lives on the Me tab; asked here only until one is set
   const nameRow = sk(el('div', { class: 'field' }, name), { kind: 'under', stroke: 'inkSoft' });
   const error = text('', { size: 15, color: 'error', cls: 'center' });
   /** A room code: exactly 4 letters or digits and not a puzzle code. */
   const roomCode = () => (!PuzzleCode.find(input.value) && input.value.replace(/[^a-z0-9]/gi, '').length === 4 ? cleanCode(input.value) : '');
   const stop = new AbortController();
   const join = (code, fromList = false) => {
-    store.playerName = name.value.trim();
+    if (askName) store.playerName = name.value.trim();
     stop.abort(); d.close();
     openGame({ mode: 'mp', role: 'join', code, ...(fromList ? { fromList: true } : {}) });
   };
@@ -114,7 +116,7 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   const shape = () => {
     const room = !!roomCode();
     if (room) warmUp(); // reach the play-together service while the name is typed, so Join starts at once
-    nameRow.hidden = !room;
+    nameRow.hidden = !room || !askName;
     goBtn.querySelector('.lbltext').textContent = room ? 'Join' : 'Play';
     error.textContent = '';
   };
@@ -186,9 +188,9 @@ export function playTogetherDialog() {
   let open = store.mpOpen, explain = false;
   // In the Android app, also offer same-room play over Nearby (no internet).
   let via = isApp ? store.mpVia : 'online';
-  const name = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false' });
-  name.value = defaultName();
-  const saveName = () => { store.playerName = name.value.trim(); };
+  // The name lives on the Me tab; asked here only until one is set (what's shown at first is kept on close).
+  const nameRow = needsName() ? nameField(defaultName()) : null;
+  const saveName = () => { if (nameRow && !store.playerName) store.playerName = defaultName(); };
   const fill = () => {
     const kids = [];
     if (isApp) {
@@ -200,7 +202,7 @@ export function playTogetherDialog() {
       el('div', { class: 'choices' },
         choice('Co-op', 'one shared loop', 'pen', coop, () => { coop = true; fill(); }),
         choice('Versus', 'first loop wins', 'arrow', !coop, () => { coop = false; fill(); })),
-      sk(el('div', { class: 'field gap8' }, name), { kind: 'under', stroke: 'inkSoft' }),
+      ...(nameRow ? [nameRow] : []),
       el('hr', { class: 'divider' }),
       ...boardPicks(board, coop, fill),
     );
@@ -224,6 +226,7 @@ export function playTogetherDialog() {
     kids.push(el('div', { class: 'row gap16' },
       button('Host', () => go('host'), { size: 22, kind: 'primary' }),
       button('Join', () => go('join'), { size: 22, kind: 'outline' })));
+    if (via === 'online') kids.push(el('div', { class: 'center' }, friendsButton(saveName)));
     col.replaceChildren(...kids);
   };
   fill();

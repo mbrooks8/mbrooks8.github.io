@@ -373,6 +373,15 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .voting .note.float { top: calc(190px + var(--sat)); }
 /* Someone wants into the game: notes floating at the top right, out of the board's way (knock-ui.js). */
 .knocks { position: absolute; right: 10px; top: calc(60px + var(--sat)); z-index: 5; width: min(210px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px; }
+.frnotes { position: fixed; z-index: 20; }
+.frcol { min-width: min(300px, calc(100vw - 72px)); }
+.frrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.frbtns { flex: none; display: flex; align-items: center; gap: 6px; }
+.frbtns > * { flex: none; width: auto; }
+.frbtns .chip { padding: 8px 12px; white-space: nowrap; }
+.frwho { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.frname { font-size: 17px; white-space: normal; overflow-wrap: anywhere; }
+.frhere { font-size: 14px; color: var(--accent); font-weight: bold; }
 .knockcard { padding: 10px 12px; background: var(--note); box-shadow: 0 2px 8px var(--shadow); font-size: 15px; }
 .knocktitle { margin-bottom: 6px; overflow-wrap: anywhere; }
 .knocking .note.float { top: calc(150px + var(--sat)); } /* a floating note drops below the ask */

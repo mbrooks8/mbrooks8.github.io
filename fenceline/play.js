@@ -28,6 +28,8 @@ import { createWatch, versusCard } from './race-ui.js';
 import { createScores } from './coop-score.js';
 import { stampClean } from './clean.js';
 import { pause } from './testing.js';
+import { createFriendTie } from './friends-room.js';
+import { friendsDialog } from './friends-ui.js';
 
 export function createPlay(ctx) {
   const { opts, board, title, loading, noteText, playersText, setNote, showLoading, refresh, start } = ctx;
@@ -45,6 +47,7 @@ export function createPlay(ctx) {
   const progress = new Map(), finished = new Map(); // finished: player -> [ms, hints, place]
   const wantsRematch = new Set(); // players who asked for another round
   const scores = createScores({ room: () => room, onChange: () => fillResults() }); // taps, credit, co-op shares (coop-score.js)
+  const tie = createFriendTie(opts.invite); // friend keys, Played with, invites (friends-room.js)
 
   // ---- play together (online) ----------------------------------------------
 
@@ -118,6 +121,7 @@ export function createPlay(ctx) {
     onLobby(r) {
       applyPaper();
       if (!r.isHost && r.me >= 0) { if (lobbyStatus === 'Asking to join…') lobbyStatus = ''; stopWaiting(); }
+      tie.lobby(r, nearby ? '' : r.roomId);
       fillLobby(); updatePlayers();
     },
     onMessage(r, msg) {
@@ -139,6 +143,7 @@ export function createPlay(ctx) {
         }
         case 'PROG': if (msg.player !== r.me) { progress.set(msg.player, msg.fraction); updatePlayers(); fillResults(); watch.relabel(); } break;
         case 'TAPS': scores.onMessage(msg); break;
+        case 'FKEY': tie.message(msg); break;
         case 'LOOK': if (mpMode === Mode.VERSUS && msg.player !== r.me && !finished.has(msg.player)) watch.set(msg.player, msg.lines); break;
         case 'DONE': {
           const first = !finished.size, fresh = msg.player !== r.me && !finished.has(msg.player);
@@ -308,7 +313,8 @@ export function createPlay(ctx) {
         if (ctx.disposed || link !== myLink) { myLink.close(); return; }
         room.setup = setupText(); applyPaper();
         if (!nearby) roomCode = room.roomId;
-        lobbyStatus = nearby ? 'Visible to nearby phones.' : 'Send your friends the code.';
+        tie.lobby(room, nearby ? '' : roomCode); // invites the Friends card asked for go out now
+        lobbyStatus = nearby ? 'Visible to nearby phones.' : '';
         stats.track('room_hosted', { via: nearby ? 'nearby' : 'online', mode: statMode(), open: !!opts.open });
       } else if (nearby) {
         room = await link.look(myName || '', store.pencil, store.installId);
@@ -434,7 +440,7 @@ export function createPlay(ctx) {
       if (label) kids.push(text(label, { size: 15, color: 'inkSoft' }));
       if (r.isHost && !nearby) {
         kids.push(el('div', { class: 'roomcode' }, el('div', { class: 'lbl2', text: 'Room code' }), el('div', { class: 'big', text: r.roomId.toUpperCase() })));
-        kids.push(button('Share invite', shareInvite, { size: 16 }));
+        kids.push(el('div', { class: 'row gap14' }, button('Share invite', shareInvite, { size: 16 }), button('Friends', () => friendsDialog(), { size: 16 })));
       }
       kids.push(el('div', { class: 'plist' }, ...shownPlayers(r).map(p => {
         const line = dotLine(p, star(p) + (p === r.me ? `${r.names[p]} (you)` : r.names[p] || '') + (r.away[p] ? ' (away)' : ''));
@@ -446,7 +452,6 @@ export function createPlay(ctx) {
         const b = button('Start', () => { if (r.here.length >= 2 || mpMode === Mode.COOP) launchRound(); }, { size: 20, kind: 'primary' });
         b.classList.toggle('dim', !ready);
         kids.push(el('div', { class: 'gap8' }, b));
-        if (alone && ready) kids.push(text('Start now if you like. Friends can still join.', { size: 14, color: 'inkSoft' }));
       } else kids.push(text('The host starts the game.', { size: 15, color: 'inkSoft' }));
     }
     if (lobbyStatus) kids.push(text(lobbyStatus, { size: 15, color: 'inkSoft' }));
@@ -637,6 +642,7 @@ export function createPlay(ctx) {
     mpTl = tl;
     const r = room;
     scores.send(g); // our taps, credit and % right, for everyone's results card
+    tie.solved(r);
     if (mpMode === Mode.COOP && extra.pay) scores.payWhenReady(boardWorth(g), repeat || !earned, n => { extra.pay(n); mpEarned = n; });
     if (mpMode === Mode.VERSUS) {
       if (r && r.me >= 0) {
@@ -742,7 +748,7 @@ export function createPlay(ctx) {
       clearTimeout(awayTimer);
       votes.dispose(); knocks.clear(); stopWaiting();
       clearTimeout(syncTimer); clearTimeout(countTimer); clearTimeout(progTimer); clearTimeout(soonTimer);
-      scores.clear();
+      scores.clear(); tie.dispose();
       if (coop) coop.detach();
       if (link) link.close();
       link = null; room = null; applyPaper();

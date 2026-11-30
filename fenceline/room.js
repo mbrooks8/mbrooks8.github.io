@@ -46,6 +46,7 @@ export const Msg = {
       case 'LETIN': return `LETIN\t${m.id}`; // co-op player -> host: yes, let them in
       case 'KNOCKED': return `KNOCKED\t${m.id}`; // host -> co-op players: that ask is over (let in, turned down or gone)
       case 'SUM': return `SUM\t${m.check}`; // co-op host: a short check number of the board (older phones ignore it)
+      case 'FKEY': return `FKEY\t${m.player}\t${m.key}`; // my friend key, for friends.js (older phones ignore it)
       case 'RESYNC': return 'RESYNC'; // co-op guest: my board's check differs, send me the whole board
     }
     return '';
@@ -98,6 +99,7 @@ export const Msg = {
         case 'KNOCK': return { t: 'KNOCK', id: int(f[1]), name: f[2] ?? '', back: f[3] === '1' };
         case 'LETIN': return { t: 'LETIN', id: int(f[1]) };
         case 'KNOCKED': return { t: 'KNOCKED', id: int(f[1]) };
+        case 'FKEY': return /^[a-z0-9]{8,24}$/.test(f[2] || '') ? { t: 'FKEY', player: int(f[1]), key: f[2] } : null;
       }
     } catch (e) { /* bad message */ }
     return null;
@@ -297,7 +299,7 @@ export class Room {
         this.L('onLobby');
         return;
       }
-      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'BALLOT': case 'VOTEEND': case 'LOOK': case 'TAPS': {
+      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'BALLOT': case 'VOTEEND': case 'LOOK': case 'TAPS': case 'FKEY': {
         if (!this.peerPlayer.has(peer)) return;
         const from = this.peerPlayer.get(peer);
         let fixed = { ...msg, player: from };

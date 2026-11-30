@@ -125,6 +125,8 @@ export const store = {
   get mpOpen() { return get('mpOpen', 'true') !== 'false'; }, set mpOpen(v) { set('mpOpen', v ? 'true' : 'false'); },
   get mpVia() { return get('mpVia', 'online') === 'nearby' ? 'nearby' : 'online'; }, set mpVia(v) { set('mpVia', v === 'nearby' ? 'nearby' : 'online'); },
   get playerName() { return (get('playerName', '') || '').slice(0, 20); }, set playerName(v) { set('playerName', String(v || '').slice(0, 20)); },
+  /** Friends, asks and people you played with (friends.js keeps it; JSON). */
+  get friendsRaw() { return get('friends', '') || ''; }, set friendsRaw(v) { set('friends', v); },
   /** Random id for this browser, so a host can give a returning player their seat back. */
   get installId() {
     // Kept in memory too, so it stays the same for this visit even where storage is blocked.
