@@ -13,9 +13,16 @@ export const SLOTS = 24;
  * reported missing after the signalling server's ~5 s timeout, so stop waiting for those sooner. Rooms show as they answer.
  */
 export const ASK_MS = 3000;
+/**
+ * A place whose host has already answered the handshake is taken: on a slow phone or network the room's card can still
+ * be on its way when ASK_MS runs out, so wait this much longer for it rather than leave the room out of the list.
+ */
+export const LATE_MS = 7000;
 /** The most rooms ever shown. */
 const SHOWN = 12;
 const slotId = (n) => `${PREFIX}${n}`;
+/** What a finder sends to ask a listed room for its card, and how often it asks again until the card comes. */
+const CARD_PLEASE = '?', ASK_AGAIN_MS = 700;
 const peerOptions = () => Object.assign({ debug: 0 }, (typeof window !== 'undefined' && window.FENCELINE_PEER) || {});
 
 /** Keeps only what a listing may say, so a stranger's card can never be more than a few plain words. */
@@ -48,8 +55,13 @@ export class Listing {
       if (this.closed) { try { p.destroy(); } catch (_) {} return false; }
       this.peer = p; this.slot = n;
       p.on('connection', (conn) => {
+        // The card goes out as the channel opens, and again each time the finder asks (a message sent the moment a
+        // channel opens can be lost on a busy phone). A few answers at most per finder.
+        let sent = 0;
+        const sendCard = () => { if (sent++ < 12) try { conn.send(makeCard(this.info())); } catch (_) {} };
+        conn.on('data', sendCard);
         conn.on('open', () => {
-          try { conn.send(makeCard(this.info())); } catch (_) {}
+          sendCard();
           setTimeout(() => { try { conn.close(); } catch (_) {} }, 4000); // the finder hangs up first; this is only a safety net
         });
         conn.on('error', () => {});
@@ -82,7 +94,8 @@ export function tryPeer(Peer, id) {
 
 /**
  * Guest side: asks every listing id at once and calls onRoom(card) for each room as it answers.
- * Resolves with all the rooms (in the order they came) once every id has answered or ASK_MS has passed.
+ * Resolves with all the rooms (in the order they came) once every id has answered or ASK_MS has passed
+ * (LATE_MS more for a place whose host is there but slow).
  * Pass an existing connected `peer` to reuse it, or leave it out to make (and close) one.
  */
 export async function findOpenRooms(Peer, { onRoom, timeout = ASK_MS, peer = null, signal = null } = {}) {
@@ -105,9 +118,9 @@ export async function findOpenRooms(Peer, { onRoom, timeout = ASK_MS, peer = nul
 /** Dials one listing id and resolves with the card text it sends (rejects when nobody answers). */
 function ask(p, id, timeout) {
   return new Promise((resolve, reject) => {
-    let done = false, timer = 0, conn = null;
+    let done = false, timer = 0, asking = 0, conn = null;
     const finish = (fn, v) => {
-      if (done) return; done = true; clearTimeout(timer); p.off('error', onErr);
+      if (done) return; done = true; clearTimeout(timer); clearInterval(asking); p.off('error', onErr);
       try { if (conn) conn.close(); } catch (_) {}
       fn(v);
     };
@@ -115,9 +128,24 @@ function ask(p, id, timeout) {
     // and a free 15 must not hide a room listed on 1.
     const onErr = (e) => { if (e && e.type === 'peer-unavailable' && String(e.message || '').split(' ').pop() === id) finish(reject, new Error('free')); };
     p.on('error', onErr);
-    timer = setTimeout(() => finish(reject, new Error('no answer')), timeout);
+    // The host's answer to the handshake sets the remote description; a free place never answers.
+    const answered = () => { try { return !!(conn && conn.peerConnection && conn.peerConnection.remoteDescription); } catch (_) { return false; } };
+    let late = false;
+    const giveUp = () => {
+      if (!late && answered()) { late = true; timer = setTimeout(giveUp, LATE_MS); return; }
+      finish(reject, new Error('no answer'));
+    };
+    timer = setTimeout(giveUp, timeout);
     try { conn = p.connect(id, { reliable: true, serialization: 'raw' }); } catch (_) { finish(reject, new Error('no answer')); return; }
     conn.on('data', (d) => { if (typeof d === 'string') finish(resolve, d); });
+    // Ask for the card once our side is open too, and again now and then until it comes
+    // (a room on an older version just sends it once, and ignores this).
+    conn.on('open', () => {
+      if (done) return;
+      const please = () => { try { conn.send(CARD_PLEASE); } catch (_) {} };
+      please();
+      asking = setInterval(please, ASK_AGAIN_MS);
+    });
     conn.on('error', () => finish(reject, new Error('no answer')));
   });
 }
