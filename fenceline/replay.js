@@ -105,7 +105,7 @@ export function replayDialog(entry, opts = {}) {
   };
 
   // Save as video: the whole game again on a board of its own, drawn picture by picture (replay-video.js),
-  // in your pencil on your paper, sped up to fit 10 to 30 seconds, then a few seconds on the finished loop.
+  // in your pencil on your paper, sped up like the replay on screen (5 to 20 seconds), then a few seconds on the finished loop.
   const makeVideo = async (kind = 'save') => {
     if (!game || cap) return;
     cap = { kind };

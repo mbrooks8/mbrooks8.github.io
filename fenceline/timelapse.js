@@ -156,6 +156,9 @@ export function findTimelapse(id) {
 
 export const newTimelapseId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
+/** The replay's length limits: about 0.12 s per move, at least 5 s, at most 20 s (never slower than real time). */
+export const VIDEO_MIN_MS = 5000, VIDEO_MAX_MS = 20000;
+
 /**
  * Playback times: long pauses are cut to [maxGap] ms, then everything is sped up so the whole game
  * plays in about [target] ms (never slower than real time). Returns {at: ms per move, total}.
@@ -164,26 +167,14 @@ export function playbackTimes(moves, { maxGap = 1500, target = null } = {}) {
   const at = new Array(moves.length);
   let p = 0, prev = 0;
   moves.forEach((m, i) => { p += Math.min(maxGap, Math.max(0, m.t - prev)); prev = m.t; at[i] = p; });
-  const goal = target != null ? target : Math.min(20000, Math.max(5000, moves.length * 120));
+  const goal = target != null ? target : Math.min(VIDEO_MAX_MS, Math.max(VIDEO_MIN_MS, moves.length * 120));
   const speed = Math.max(1, p / goal);
   for (let i = 0; i < at.length; i++) at[i] /= speed;
   return { at, total: p / speed };
 }
 
-/** A saved video's length limits: short games get at least 10 s, long ones are sped up to fit 30 s. */
-export const VIDEO_MIN_MS = 10000, VIDEO_MAX_MS = 30000;
-
 /**
- * Playback times for a saved video: the whole game, long pauses cut to [maxGap] ms, fitted between
- * VIDEO_MIN_MS and VIDEO_MAX_MS (a quick game plays at most 2x slower than real time, so it never crawls).
- * Returns {at: ms per move, total}.
+ * Playback times for a saved video: the same sped-up timing as the replay on screen, so a long solve
+ * becomes a short clip (5-20 s) and the video holds the whole game. Returns {at: ms per move, total}.
  */
-export function videoTimes(moves, { maxGap = 1500 } = {}) {
-  const at = new Array(moves.length);
-  let p = 0, prev = 0;
-  moves.forEach((m, i) => { p += Math.min(maxGap, Math.max(0, m.t - prev)); prev = m.t; at[i] = p; });
-  const goal = Math.min(VIDEO_MAX_MS, Math.max(p, Math.min(VIDEO_MIN_MS, p * 2)));
-  const k = p > 0 ? goal / p : 1;
-  for (let i = 0; i < at.length; i++) at[i] *= k;
-  return { at, total: p * k };
-}
+export const videoTimes = (moves, opts = {}) => playbackTimes(moves, { maxGap: opts.maxGap == null ? 1500 : opts.maxGap });
