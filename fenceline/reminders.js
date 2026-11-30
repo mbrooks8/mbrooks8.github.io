@@ -96,6 +96,7 @@ export function enableReminders() {
     const done = ok => {
       waiting = null;
       store.reminders = !!ok;
+      setNews(!!ok);
       syncReminders();
       res(!!ok);
     };
@@ -104,7 +105,9 @@ export function enableReminders() {
     try { native.remindersAsk(); } catch (e) { done(false); }
   });
 }
-export function disableReminders() { store.reminders = false; syncReminders(); }
+export function disableReminders() { store.reminders = false; setNews(false); syncReminders(); }
+/** News from Fenceline (now and then, sent by hand from the Firebase console) come with Reminders: the app joins or leaves its topic. */
+function setNews(on) { if (typeof native.newsSetOn === 'function') { try { native.newsSetOn(!!on); } catch (e) { /* older app */ } } }
 /** The phone has notifications for Fenceline turned off (so the switch can say where to turn them on). */
 export const notificationsBlocked = () => canRemind() && typeof native.remindersAllowed === 'function' && native.remindersAllowed() === false;
 /** Opens the phone's notification settings for Fenceline. */
@@ -114,6 +117,7 @@ export function openNotificationSettings() { if (canRemind() && typeof native.re
 export function startReminders() {
   if (!canRemind()) return;
   onNative('reminders-permission', e => { if (waiting) waiting(!!(e && e.granted)); });
+  setNews(store.reminders); // keeps the app's topic in step (and players who turned reminders on before news existed join)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') syncReminders(); });
   syncReminders();
 }
