@@ -3,6 +3,7 @@
 // They are taped paper cards with no titles: you tapped the button, so you know where you are.
 import { privacyChoicesNeeded, privacyChoices } from './ads.js';
 import { isApp, canKeepAwake, canVibrate, canReadClipboard, readClipboard } from './native.js';
+import { crashOn, crashEnabled, setCrashEnabled } from './crash.js';
 import { Shape, Boards, PuzzleCode } from './core.js';
 import { store } from './store.js';
 import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider } from './ui.js';
@@ -58,11 +59,12 @@ export function settingsDialog(onDone) {
   const col = el('div', { class: 'col', style: 'gap:0' });
   let d;
   // [flip]: the tick shows the opposite of the saved setting ("Fade finished numbers" is ticked while plainNumbers is off).
-  const toggle = (label, key, flip = false) => {
-    const on = store[key] !== flip;
+  // [get]/[put]: a switch kept somewhere else than store (crash reports: the app keeps it).
+  const toggle = (label, key, flip = false, get = () => store[key], put = v => { store[key] = v; }) => {
+    const on = get() !== flip;
     const t = el('button', { type: 'button', class: 'tick' + (on ? '' : ' off'), role: 'switch', 'aria-checked': on ? 'true' : 'false' });
     t.append(tickBox(on), el('span', { text: label }));
-    t.addEventListener('click', () => { store[key] = !store[key]; if (key === 'sound') { applyVolumes(); unlockSound(); } build(); });
+    t.addEventListener('click', () => { put(!get()); if (key === 'sound') { applyVolumes(); unlockSound(); } build(); });
     return t;
   };
   const build = () => {
@@ -74,6 +76,8 @@ export function settingsDialog(onDone) {
       ...(store.sound ? [volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')] : []),
       ...(canVibrate() ? [toggle('Vibrate', 'haptics')] : []),
       ...(canKeepAwake() ? [toggle('Keep screen on', 'keepAwake')] : []),
+      // Android app built with Firebase only: errors go to the developer, with nothing personal in them.
+      ...(crashOn() ? [toggle('Send crash reports', 'crash', false, crashEnabled, setCrashEnabled)] : []),
       el('hr', { class: 'divider' }),
       toggle('No hints', 'noHints'),
       toggle('Fade finished numbers', 'plainNumbers', true),

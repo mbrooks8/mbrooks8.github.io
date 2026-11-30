@@ -2,6 +2,7 @@
 import { share as nativeShare, deviceName, keepScreenOn } from './native.js';
 import { dailySeed, PuzzleCode, Shape, Puzzle, PuzzleGenerator } from './core.js';
 import { store } from './store.js';
+import { report } from './crash.js';
 
 export const SHARE_BASE = 'https://mbrooks8.github.io/fenceline/?p=';
 export const JOIN_BASE = 'https://mbrooks8.github.io/fenceline/?join=';
@@ -45,6 +46,7 @@ export const factory = {
     w.onerror = ev => {
       // A worker that can't start (old browser): finish its jobs here instead.
       ev.preventDefault && ev.preventDefault();
+      report('worker', ev.message || 'worker failed to start');
       this.noWorker = true;
       for (const [id, job] of this.pending) if (job.kind === kind) { this.pending.delete(id); this.local(job); }
       try { w.terminate(); } catch (e) { /* ignore */ }

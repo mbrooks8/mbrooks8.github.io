@@ -3,6 +3,7 @@
 // native.js comes first: inside the Android app it imports the old app's data before anything reads it.
 import './compat.js';
 import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.js';
+import { report, crashKeys, breadcrumb } from './crash.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
@@ -28,6 +29,7 @@ export function setScreen(name, node, dispose) {
   closeAllDialogs();
   app.replaceChildren(node);
   screen = { name, dispose };
+  crashKeys({ screen: name }); breadcrumb('screen ' + name);
   window.scrollTo(0, 0);
 }
 
@@ -121,6 +123,7 @@ export function openGame(opts) {
  */
 function cantOpen(e) {
   console.error('game screen', e);
+  report('game.open', e);
   const say = () => {
     let d;
     d = dialog(el('div', { class: 'col' },

@@ -17,6 +17,7 @@ import { createVotes } from './vote-ui.js';
 import { diffLabel, factory, defaultName } from './common.js';
 import { timelapseRow } from './timelapse-row.js';
 import { leaveGame } from './app.js';
+import { report, crashKeys, breadcrumb } from './crash.js';
 import { joinRequestCard, lostCard, shareRoom, nextBoardCard } from './play-cards.js';
 import { packLines, lastCallDue, ordinal } from './race.js';
 import { createWatch, versusCard } from './race-ui.js';
@@ -206,7 +207,7 @@ export function createPlay(ctx) {
     },
     onDenied() { lobbyStatus = 'The host said not now, or the game is full.'; fillLobby(); },
     onHostsChanged() { fillLobby(); },
-    onError(t) { lobbyStatus = t; fillLobby(); if (!lobbyD) setNote(t); },
+    onError(t) { report('room.error', t); lobbyStatus = t; fillLobby(); if (!lobbyD) setNote(t); },
     onStatus(t) {
       if (ctx.game && ctx.mode === 'mp') {
         if (t) { laterNote(t); statusNote = noteText.textContent; }
@@ -253,6 +254,7 @@ export function createPlay(ctx) {
     showLobby();
     const myLink = link;
     const myName = defaultName();
+    crashKeys({ room: nearby ? 'nearby' : 'online', role }); breadcrumb(`room ${role} ${nearby ? 'nearby' : 'online'}`);
     try {
       if (role === 'host') {
         prepareNextPuzzle();
@@ -274,6 +276,7 @@ export function createPlay(ctx) {
       }
     } catch (e) {
       if (ctx.disposed || link !== myLink) return;
+      report(`room.${role}`, e);
       lobbyStatus = (e && e.message) || 'Something went wrong. Try again.';
       try { link.close(); } catch (_) { /* ignore */ }
       link = null; room = null;

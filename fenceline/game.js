@@ -1,6 +1,7 @@
 // The game screen: one puzzle (free play, daily, lessons, a shared code, or play together).
 // Layout, timer, autosave, hints, the ⋯ menu, lessons and the win card. Play together is in play.js.
 import { isApp } from './native.js';
+import { crashKeys, breadcrumb } from './crash.js';
 import { Edge, Shape, Boards, dailySeed, PuzzleCode, Tutorial, Game } from './core.js';
 import { store, formatTime } from './store.js';
 import { el, onThemeChange, dialog, theme, text, button, sk, myLook } from './ui.js';
@@ -208,6 +209,8 @@ export function showGame(opts) {
     winShown = false;
     game = g;
     hintsTaken = 0; hintVideos = 0;
+    const p = g.puzzle;
+    if (p) { crashKeys({ mode, shape: p.shape.name, size: `${p.width}x${p.height}`, difficulty: p.difficulty || '' }); breadcrumb(`board ${mode} ${p.shape.name} ${p.width}x${p.height}`); }
     ads.banner(mode !== 'tutorial' && mode !== 'mp');
     rec = resumeTl && resumeTl.seen.length === g.grid.edgeCount ? resumeTl : new Recorder(g.grid.edgeCount);
     resumeTl = null;

@@ -6,6 +6,7 @@
 // the id the next host will take, and reconnects to it.
 import { Room } from './room.js';
 import { Listing, findOpenRooms } from './openrooms.js';
+import { breadcrumb } from './crash.js';
 
 const PREFIX = 'fenceline-v1-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
@@ -177,7 +178,7 @@ export class Link {
     p.on('open', () => { n = 0; clearTimeout(t); if (wasDown) { wasDown = false; if (onBack) onBack(); } });
     p.on('error', (e) => {
       if (e && SIGNAL_ERRORS.has(e.type)) retry(false);
-      else if (e && e.type !== 'peer-unavailable') console.warn('play together:', e.type, e.message);
+      else if (e && e.type !== 'peer-unavailable') { console.warn('play together:', e.type, e.message); breadcrumb(`peer ${e.type}`); }
     });
   }
 
