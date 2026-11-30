@@ -220,7 +220,7 @@ canvas.board {
 .iconlink:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
 .iconlink:active { opacity: .6; }
 .iconlink { position: relative; }
-.iconlink .pts { position: absolute; top: 0; right: -2px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--accentTint, var(--card)); color: var(--ink); border: 1.2px solid var(--inkSoft); }
+.iconlink .mecount { position: absolute; top: 0; right: -2px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--accentTint, var(--card)); color: var(--ink); border: 1.2px solid var(--inkSoft); }
 
 /* home */
 .home { min-height: 100%; display: flex; flex-direction: column; }
@@ -542,7 +542,5 @@ body.hasadbar .game { padding-bottom: 6px; }
 @keyframes goalwob { 50% { transform: rotate(-2deg) scale(1.03); } }
 @keyframes goalpop { from { opacity: 1; transform: translate(-50%, 0) scale(.6); } 30% { transform: translate(-50%, -18px) scale(1.15); } to { opacity: 0; transform: translate(-50%, -46px) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .goalrow .collect, .goalbonus .collect, .goalbadge.ready { animation: none; } }
-/* The dot on the Me icon: something is ready to collect. Quiet, no number. */
-.medot { position: absolute; top: 2px; left: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--done); box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
 .goalrow > .btn, .goalbonus > .btn, .goalrow .collect { flex: 0 0 auto; width: auto; min-width: 0; margin: 0; padding: 4px 12px; }
 .goalbonus > .btn { display: inline-flex; }

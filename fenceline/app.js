@@ -8,7 +8,7 @@ import { report, crashKeys, breadcrumb } from './crash.js';
 import { webScreen } from './firebase-web.js';
 import { appReady } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
-import { store, formatTime, shopOn, SLOTS } from './store.js';
+import { store, formatTime, SLOTS } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
@@ -40,13 +40,14 @@ export function setScreen(name, node, dispose) {
   window.scrollTo(0, 0);
 }
 
-/** Me on the home row: your numbers, history, pencils, paper and pings in one card. The points you can spend show as a small number on it. */
+/**
+ * Me on the home row: your numbers, history, pencils, paper and pings in one card. Its little bubble counts the things
+ * waiting for you there (finished tasks and achievements to collect, goals.js). Points show where you spend them.
+ */
 function meButton(rebuild) {
-  const pts = shopOn() ? store.balance : 0; // the web has no store: nothing to spend
-  const b = iconButton('me', 'Me', () => meDialog(rebuild), { aria: pts > 0 ? `Me, ${pts} point${pts === 1 ? '' : 's'}` : 'Me' });
-  if (pts > 0) b.prepend(el('span', { class: 'pts', 'aria-hidden': 'true', text: pts > 9999 ? '9999+' : String(pts) }));
-  // Something to collect (a finished task or achievement, goals.js): a quiet green dot, no number, no pop-up.
-  if (goals.readyCount() > 0) { b.prepend(el('span', { class: 'medot', 'aria-hidden': 'true' })); b.setAttribute('aria-label', b.getAttribute('aria-label') + ', something to collect'); }
+  const n = goals.readyCount();
+  const b = iconButton('me', 'Me', () => meDialog(rebuild), { aria: n ? `Me, ${n} to collect` : 'Me' });
+  if (n) b.prepend(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) }));
   return b;
 }
 

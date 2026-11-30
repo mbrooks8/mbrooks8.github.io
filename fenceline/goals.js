@@ -34,7 +34,7 @@ const minOf = (st, keys) => Math.min(...keys.map(k => st.c[k] || 0));
 export const ACHIEVEMENTS = [
   // Getting started
   A('first_loop', 'First loop', 1, 'Solve any puzzle', 1, 10, 'solve'),
-  A('lessons', 'Good student', 1, 'Finish the 3 lessons', 3, 10, () => [0, 1, 2].filter(i => store.lessonDone(i)).length),
+  A('lessons', 'Good student', 1, 'Finish the tutorial (all 3 lessons)', 3, 100, () => [0, 1, 2].filter(i => store.lessonDone(i)).length),
   A('first_daily', 'Daily start', 1, 'Solve a daily puzzle', 1, 10, 'dailies'),
   A('first_clean', 'Clean sheet', 1, 'Finish clean', 1, 10, 'clean'),
   A('first_hard', 'Brave pencil', 1, 'Solve a Hard puzzle', 1, 20, 'HARD'),
@@ -444,7 +444,7 @@ export function pin(id) {
 /** "14 of 65": collected, out of the achievements that count. */
 export const allCount = () => ACHIEVEMENTS.filter(a => !a.hidden).length;
 
-/** How many things are ready to collect (the dot on the Me icon). */
+/** How many things are ready to collect (the number on the Me icon). */
 export function readyCount(st = state()) {
   const t = today4(st), w = week3(st);
   return t.list.filter(r => r.done && !r.got).length + (t.bonusReady ? 1 : 0)
