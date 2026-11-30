@@ -14,7 +14,7 @@ import { applyVolumes, unlockSound } from './sound.js';
 import { Mode } from './room.js';
 import { cleanCode, Link, warmUp } from './net.js';
 import { defaultName } from './common.js';
-import { sizePicks, boardPicks } from './board-picks.js';
+import { sizePicks, choice } from './board-picks.js';
 import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
@@ -161,7 +161,8 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   }
   d = dialog(el('div', { class: 'col' }, ...kids), { onClose: () => stop.abort() });
   shape();
-  setTimeout(() => (roomCode() ? name : input).focus(), 50);
+  // Join (rooms) doesn't pop the keyboard up: most people pick an open room or paste a link (Michael 2026-11-30).
+  if (!withRooms) setTimeout(() => (roomCode() ? name : input).focus(), 50);
 }
 
 /** Joining a game (Play together's Join, or an invite link with its room code filled in): the code box with the open rooms under it. */
@@ -169,22 +170,9 @@ export const joinDialog = prefill => codeDialog(prefill, { rooms: true });
 
 // ---- play together ----
 
-/** A big choice button (Online / Same room, Co-op / Versus): shaded in when picked, with a short line under it. */
-function choice(label, sub, ic, selected, onClick) {
-  const b = el('button', { type: 'button', class: 'choice' + (selected ? ' sel' : ''), 'aria-label': label, 'aria-pressed': selected ? 'true' : 'false' });
-  if (ic) b.append(icon(ic, 22));
-  b.append(el('span', { text: label }), el('span', { class: 'sub', text: sub }));
-  b.addEventListener('click', onClick);
-  return selected ? sk(b, { kind: 'shaded', fill: 'accent', stroke: 'accent' }) : sk(b, { stroke: 'inkSoft', width: 1.6 });
-}
-
-/** Pick how to connect, co-op or versus and a board, then host or join. The board starts as your last solo picks. */
 export function playTogetherDialog() {
   let d;
   const col = el('div', { class: 'col' });
-  let coop = true; // co-op first (Michael)
-  // The board picks start as your last solo picks; rand = the dice (a different board each round).
-  const board = { shape: store.lastShape, size: store.lastSize, diff: store.lastDifficulty, rand: { tiling: store.randomTiling, outline: store.randomOutline } };
   let open = store.mpOpen, explain = false;
   // In the Android app, also offer same-room play over Nearby (no internet).
   let via = isApp ? store.mpVia : 'online';
@@ -198,14 +186,8 @@ export function playTogetherDialog() {
         choice('Online', 'friends anywhere', 'people', via === 'online', () => { via = 'online'; store.mpVia = via; fill(); }),
         choice('Same room', 'phones nearby', 'ping', via === 'nearby', () => { via = 'nearby'; store.mpVia = via; fill(); })));
     }
-    kids.push(
-      el('div', { class: 'choices' },
-        choice('Co-op', 'one shared loop', 'pen', coop, () => { coop = true; fill(); }),
-        choice('Versus', 'first loop wins', 'arrow', !coop, () => { coop = false; fill(); })),
-      ...(nameRow ? [nameRow] : []),
-      el('hr', { class: 'divider' }),
-      ...boardPicks(board, coop, fill),
-    );
+    // Co-op / Versus and the board are picked on the waiting page, once the room is made (Michael 2026-11-30): joiners never see them.
+    if (nameRow) kids.push(nameRow);
     // Online rooms can be open (listed for anyone to join) or private (code only). Same-room play is always visible to phones nearby.
     if (via === 'online') kids.push(el('div', { class: 'picks around gap12' },
       pick('Open room', open, () => { open = true; store.mpOpen = true; explain = true; fill(); }),
@@ -220,8 +202,9 @@ export function playTogetherDialog() {
         else joinDialog('');
         return;
       }
-      const [w, h] = board.size.split('x').map(Number);
-      openGame({ mode: 'mp', role: 'host', mpMode: coop ? Mode.COOP : Mode.VERSUS, w, h, d: board.diff, shape: board.shape, rand: board.rand, via, open: via === 'online' && open });
+      // The room starts as co-op on your last home picks; the host changes them on the waiting page.
+      const [w, h] = store.lastSize.split('x').map(Number);
+      openGame({ mode: 'mp', role: 'host', mpMode: Mode.COOP, w, h, d: store.lastDifficulty, shape: store.lastShape, rand: { tiling: store.randomTiling, outline: store.randomOutline }, via, open: via === 'online' && open });
     };
     kids.push(el('div', { class: 'row gap16' },
       button('Host', () => go('host'), { size: 22, kind: 'primary' }),

@@ -22,6 +22,7 @@ import { leaveGame } from './app.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
 import * as stats from './stats.js';
 import { lostCard, shareRoom, nextBoardCard } from './play-cards.js';
+import { boardPicks, choice } from './board-picks.js';
 import { createKnocks } from './knock-ui.js';
 import { packLines, lastCallDue, ordinal } from './race.js';
 import { createWatch, versusCard } from './race-ui.js';
@@ -40,6 +41,8 @@ export function createPlay(ctx) {
   // The dice from the Play together card: each round a different shape / outline, about [mpCells] cells (host rolls, everyone gets that board).
   let mpRand = { tiling: !!(opts.rand && opts.rand.tiling), outline: !!(opts.rand && opts.rand.outline) };
   let mpCells = cellsOf(mpShape, mpW, mpH);
+  // The host's picks on the waiting page (the dice may roll a different board from them each round).
+  let picks = opts.role === 'host' ? { shape: mpShape, size: `${mpW}x${mpH}`, diff: mpDiff, rand: { ...mpRand } } : null;
   let lobbyD = null, lobbyCol = null, lobbyStatus = '', resultsD = null, resultsCol = null;
   let countingDown = false, hostPuzzle = null, startWhenReady = false, lastSentProgress = -1, lastProgAt = 0, progTimer = 0;
   let lastLocalEdit = -Infinity, round = 0, syncTimer = 0, countTimer = 0, soonTimer = 0, soonText = null, roomCode = opts.code || '';
@@ -367,6 +370,28 @@ export function createPlay(ctx) {
     fillLobby();
   };
 
+  /** Host, before Start: Co-op / Versus and the board picks. Friends in the room see the new board line at once (LOBBY). */
+  const lobbyPicks = () => {
+    if (!picks) picks = { shape: mpShape, size: `${mpW}x${mpH}`, diff: mpDiff, rand: { ...mpRand } }; // took over hosting
+    const coopOn = mpMode === Mode.COOP;
+    const changed = () => {
+      const [w, h] = picks.size.split('x').map(Number);
+      mpShape = picks.shape; mpW = w; mpH = h; mpDiff = picks.diff; mpRand = { ...picks.rand }; mpCells = cellsOf(mpShape, w, h);
+      if (room && room.isHost) room.setup = setupText();
+      prepareNextPuzzle(); // (the dice roll here)
+      if (nearby && link && link.retitle) link.retitle(mpMode === Mode.COOP, `${mpW}x${mpH} ${diffLabel(mpDiff)}`);
+      fillLobby();
+    };
+    // Versus has no big group sizes: boardPicks puts the size back in range before the board is made.
+    const mode = m => () => { if (mpMode !== m) { mpMode = m; boardPicks(picks, m === Mode.COOP, () => {}); changed(); } };
+    return [
+      el('div', { class: 'choices gap8' },
+        choice('Co-op', 'one shared loop', 'pen', coopOn, mode(Mode.COOP)),
+        choice('Versus', 'first loop wins', 'arrow', !coopOn, mode(Mode.VERSUS))),
+      ...boardPicks(picks, coopOn, changed),
+    ];
+  };
+
   const shareInvite = () => shareRoom(room ? room.roomId : roomCode, t => { lobbyStatus = t; fillLobby(); });
 
   /**
@@ -435,19 +460,22 @@ export function createPlay(ctx) {
       const alone = r.here.length < 2, ready = !alone || mpMode === Mode.COOP;
       kids.push(text(r.isHost ? (!alone ? 'Ready when you are!' : 'Waiting for friends…') : "You're in!", { size: 24, bold: true }));
       let setup = r.isHost ? null : r.setup.split('|');
-      const label = r.isHost ? `${mpMode === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(mpShape, mpW, mpH, mpDiff)}`
+      // Friends see the host's board as one line that changes with the host's picks. The host sees the picks
+      // themselves, and the line only when the dice rolled a board.
+      const label = r.isHost ? (randomOn() ? `${mpMode === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(mpShape, mpW, mpH, mpDiff)}` : '')
         : setup && setup.length >= 5 ? `${setup[0] === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(Shape.fromName(setup[1]), setup[2], setup[3], setup[4])}` : '';
-      if (label) kids.push(text(label, { size: 15, color: 'inkSoft' }));
       if (r.isHost && !nearby) {
         kids.push(el('div', { class: 'roomcode' }, el('div', { class: 'lbl2', text: 'Room code' }), el('div', { class: 'big', text: r.roomId.toUpperCase() })));
         kids.push(el('div', { class: 'row gap14' }, button('Share invite', shareInvite, { size: 16 }), button('Friends', () => friendsDialog(), { size: 16 })));
       }
+      if (label) kids.push(text(label, { size: 15, color: 'inkSoft' }));
       kids.push(el('div', { class: 'plist' }, ...shownPlayers(r).map(p => {
         const line = dotLine(p, star(p) + (p === r.me ? `${r.names[p]} (you)` : r.names[p] || '') + (r.away[p] ? ' (away)' : ''));
         // The host can take someone out of the room (a stranger from Open rooms, say): a small × beside the name.
         if (r.isHost && p !== r.me) line.append(el('button', { type: 'button', class: 'plx', 'aria-label': `Take ${r.names[p] || 'this player'} out`, onclick: () => { if (room && room.remove(p)) { board.dropFriend(p); play('leave'); } } }, '×'));
         return line;
       })));
+      if (r.isHost) kids.push(el('hr', { class: 'divider' }), ...lobbyPicks()); // (who's here stays near the top)
       if (r.isHost) {
         const b = button('Start', () => { if (r.here.length >= 2 || mpMode === Mode.COOP) launchRound(); }, { size: 20, kind: 'primary' });
         b.classList.toggle('dim', !ready);

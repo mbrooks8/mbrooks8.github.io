@@ -1,7 +1,9 @@
-// The board picks shared by the Play together card and the host's Next board card (and the size row on home):
+// The board picks shared by the host's waiting page and Next board card (and the size row on home),
+// plus the big choice buttons (Online / Same room, Co-op / Versus):
 // tile shape doodles (+ die), outline doodles (+ die), sizes, difficulty. One piece so the cards stay the same.
 import { Shape, Boards } from './core.js';
-import { el, pick } from './ui.js';
+import { el, pick, sk } from './ui.js';
+import { icon } from './icons.js';
 import { GROUP_SIZES, cap } from './common.js';
 import { shapeRow, outlineRow } from './shapes.js';
 
@@ -40,3 +42,14 @@ export function boardPicks(board, coop, refill) {
     el('div', { class: 'picks around gap12' }, ...['EASY', 'MEDIUM', 'HARD'].map(dd => pick(cap(dd), board.diff === dd, () => { board.diff = dd; refill(); }))),
   ];
 }
+
+/** A big choice button (Online / Same room, Co-op / Versus): shaded in when picked, with a short line under it. */
+export function choice(label, sub, ic, selected, onClick) {
+  const b = el('button', { type: 'button', class: 'choice' + (selected ? ' sel' : ''), 'aria-label': label, 'aria-pressed': selected ? 'true' : 'false' });
+  if (ic) b.append(icon(ic, 22));
+  b.append(el('span', { text: label }), el('span', { class: 'sub', text: sub }));
+  b.addEventListener('click', onClick);
+  return selected ? sk(b, { kind: 'shaded', fill: 'accent', stroke: 'accent' }) : sk(b, { stroke: 'inkSoft', width: 1.6 });
+}
+
+/** Pick how to connect, co-op or versus and a board, then host or join. The board starts as your last solo picks. */

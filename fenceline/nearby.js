@@ -105,6 +105,14 @@ export class NearbyLink {
     native.nearbyAdvertise(hostName(this.coop, this.board, this.myName, this.room.roomId, this.room.term));
   }
 
+  /** Host changed Co-op / Versus or the board on the waiting page: show the new one to phones nearby. */
+  retitle(coop, board) {
+    if (this.coop === !!coop && this.board === board) return;
+    this.coop = !!coop; this.board = board;
+    try { native.nearbyStopAdvertising(); } catch (e) { /* ignore */ }
+    this.advertise();
+  }
+
   /** The host left and this phone hosts now: stop looking and show up for the others. */
   takeOver() {
     // A guest taking over advertises the first host's game (Room keeps its setup "MODE|SHAPE|w|h|DIFF").
