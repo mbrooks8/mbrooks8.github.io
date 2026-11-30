@@ -8,7 +8,7 @@
 // - New values are fetched in the background and used from the next start, so nothing changes mid-game
 //   (only the very first fetch on a fresh install is used right away).
 // - The board's points and the points total (leaderboards) are never tuned here; only the scoring knobs below (co-op
-//   factor and cap, clean bonus) are.
+//   factor and cap, clean bonus, daily streak bonus) are.
 import { native, onNative } from './native.js';
 
 /** Every tunable value, its default (what the game does with no Remote Config) and what is allowed. */
@@ -29,6 +29,13 @@ export const PARAMS = {
   clean_bonus: { def: 25, min: 0, max: 100 },        // the clean bonus, % of the board's points (rounded up)
   coop_factor: { def: 85, min: 10, max: 200 },       // co-op points x this
   coop_cap: { def: 200, min: 100, max: 400 },        // co-op: most one player gets, % of the board (before the factor)
+  // The daily streak bonus (points.js streakBonus, docs/scoring.md).
+  streak_per_day: { def: 1, min: 0, max: 100 },      // points per day of the streak on each daily...
+  streak_cap: { def: 10, min: 0, max: 1000 },        // ...but never more than this a day
+  streak_gift_7: { def: 10, min: 0, max: 10000 },    // a gift on day 7 of a streak
+  streak_gift_14: { def: 20, min: 0, max: 10000 },   // on day 14
+  streak_gift_30: { def: 50, min: 0, max: 10000 },   // on day 30, and again every streak_gift_every days after
+  streak_gift_every: { def: 30, min: 0, max: 365 },  // 0 = no gifts after day 30
   // A short line on the Buy tab (Play Store app only), e.g. "Weekend: Remove ads is on sale". Empty = none.
   buy_note: { def: '', text: 90 },
 };

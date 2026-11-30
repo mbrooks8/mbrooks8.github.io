@@ -16,6 +16,7 @@ import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
 import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
 import { tune } from './config.js';
+import { nextDailyWords } from './streak.js';
 
 const num = n => n.toLocaleString('en-US');
 
@@ -176,7 +177,7 @@ export function meDialog(onDone, tab = 'history') {
     const by = ['EASY', 'MEDIUM', 'HARD'].map(dd => store.solved(dd));
     return el('div', { class: 'stat3' },
       stat(String(by[0] + by[1] + by[2]), 'solved', ['easy', 'medium', 'hard'].map((w, i) => (by[i] ? `${by[i]} ${w}` : '')).filter(Boolean).join(' · ')),
-      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}` + (store.dailyStreak && !store.rainCovers && store.rainReady() ? ' · 1 rain day' : '')),
+      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}` + (store.dailyStreak && !store.rainCovers && store.rainReady() ? ' · 1 rain day' : '') + (nextDailyWords(store.dailyStreak) ? '\n' + nextDailyWords(store.dailyStreak) : '')),
       stat(num(store.points), store.points === 1 ? 'point' : 'points', shopOn() ? `${num(store.balance)} to spend` : ''));
   };
   // Leaderboards (Google Play Games, Android app only).

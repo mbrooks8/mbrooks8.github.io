@@ -27,6 +27,7 @@ import * as stats from './stats.js';
 import { winPoints, boardOf, cleanBonus } from './points.js';
 import { watchTaps, creditBoard, counts, isClean, knobs, packTaps, unpackTaps } from './taps.js';
 import { stampClean, clearClean } from './clean.js';
+import { streakPoints, streakWords, giftWords } from './streak.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
@@ -591,12 +592,15 @@ export function showGame(opts) {
     const p = g.puzzle;
     const size = Boards.key(p.shape, p.width, p.height);
     const repeat = !alreadyDone && mode !== 'tutorial' && store.isPaid(code); // solved on this device before: no points, no count
-    rained = !alreadyDone && daily && !store.dailyDoneToday && store.rainCovers && store.dailyStreak > 0; // yesterday's miss is this week's rain day
+    const streakUp = !alreadyDone && daily && !store.dailyDoneToday; // today's daily, first time: the streak grows
+    rained = streakUp && store.rainCovers && store.dailyStreak > 0; // yesterday's miss is this week's rain day
     const best = !alreadyDone && mode !== 'tutorial' ? store.recordWin(size, p.difficulty || 'EASY', g.elapsedMs, g.hintsUsed, daily, repeat) : false;
     const boardPts = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
     const clean = mode !== 'tutorial' ? cleanFor(g, boardPts) : 0; // played clean: a bonus on top (docs/scoring.md)
     if (clean) store.addPoints(clean);
-    const earned = boardPts + clean;
+    const streak = streakUp ? streakPoints(store.dailyStreak) : null; // the streak bonus (streak.js), after recordWin
+    if (streak) store.addPoints(streak.bonus + streak.gift);
+    const earned = boardPts + clean + (streak ? streak.bonus + streak.gift : 0);
     if (!alreadyDone && mode !== 'tutorial') store.markPaid(code);
     if (!alreadyDone && mode !== 'tutorial') {
       statEnd(g, { points: earned, repeat, new_best: best, streak: daily ? store.dailyStreak : undefined, clean: clean > 0 });
@@ -607,7 +611,7 @@ export function showGame(opts) {
     if (!alreadyDone && mode === 'tutorial') stats.track('tutorial_complete', { lesson: step + 1, last: step + 1 >= Tutorial.steps.length });
     store.clearSlotsFor(g.puzzle.encode(true));
     if (!alreadyDone) board.buzz(40);
-    setTimeout(() => { if (!disposed) showWin(g, best, earned, tlEntry, repeat, clean); }, pause(showMs)); // (quicker in fast tests)
+    setTimeout(() => { if (!disposed) showWin(g, best, earned, tlEntry, repeat, clean, streak); }, pause(showMs)); // (quicker in fast tests)
   };
 
   /** Keeps this game's timelapse (co-op: with everyone's pencil and name); returns its id for the history. */
@@ -634,7 +638,7 @@ export function showGame(opts) {
   });
 
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
-  const showWin = (g, newBest, earned = 0, tlEntry = null, repeat = false, clean = 0) => {
+  const showWin = (g, newBest, earned = 0, tlEntry = null, repeat = false, clean = 0, streak = null) => {
     if (clean) stampClean(ms => board.buzz(ms));
     let d;
     const cheers = ['Lovely loop!', 'Neatly fenced!', 'All closed up!', 'Beautifully done!', "That's the one!"];
@@ -646,20 +650,23 @@ export function showGame(opts) {
     kids.push(line);
     if (rained) kids.push(text('Yesterday was a rain day: your candle stayed lit.', { size: 15, color: 'inkSoft', cls: 'center' }));
     const pts = n => `+${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
+    if (giftWords(streak)) kids.push(el('div', { class: 'streakgift' }, icon('candle', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })));
     if (earned > 0) {
-      const ptsText = text(pts(earned) + (clean ? `, ${clean} for playing clean` : ''), { size: 16, color: 'inkSoft', cls: 'center' });
+      const parts = [clean ? `${clean} for playing clean` : '', streakWords(streak)].filter(Boolean);
+      const ptsText = text(pts(earned) + parts.map(w => ', ' + w).join(''), { size: 16, color: 'inkSoft', cls: 'center' });
       kids.push(ptsText);
+      const own = earned - (streak ? streak.bonus + streak.gift : 0); // a 2x video doubles the puzzle's points, not the streak's
       // With ads (production app, website), solo: a short video doubles this win's points (a few a day).
       // The button appears only once a video is ready, under the points.
       if (mode !== 'tutorial') {
-        ads.doubleOffer(earned).then(offer => {
+        if (own > 0) ads.doubleOffer(own).then(offer => {
           if (!offer || disposed || winCard !== d || !ptsText.isConnected) return;
           const dbl = button('Watch a video for 2× points', async () => {
             dbl.disabled = true;
             if (await ads.watchForDouble(offer)) {
-              store.addPoints(earned);
-              stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: earned, source: 'double_video' });
-              ptsText.textContent = `${pts(earned * 2)}, doubled!`;
+              store.addPoints(own);
+              stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: own, source: 'double_video' });
+              ptsText.textContent = `${pts(earned + own)}, doubled!`;
               dbl.remove();
             } else if (offer.again) dbl.disabled = false;
             else dbl.remove(); // a web video can be shown once

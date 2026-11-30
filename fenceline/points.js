@@ -52,6 +52,26 @@ export function coopPoints({ board, credit, credits, helper, factor = 0.85, cap 
   return Math.max(1, Math.round(factor * raw));
 }
 
+/** Streak gift days: day 7, 14 and 30, then every [every] days after 30 (the last gift again). */
+export const STREAK_GIFT_DAYS = [7, 14, 30];
+
+/**
+ * The daily streak bonus (Michael, 2026-11-30; docs/scoring.md): solving the daily on day [streak] of a streak adds
+ * [perDay] points for each day, up to [cap], and on gift days (7, 14, 30, then every [every] days) a gift on top.
+ * `gifts` are the gifts for days 7, 14 and 30. Returns { bonus, gift } (both 0 for no streak).
+ */
+export function streakBonus(streak, { perDay = 1, cap = 10, gifts = [10, 20, 50], every = 30 } = {}) {
+  const n = Math.max(0, Math.floor(streak) || 0);
+  if (!n) return { bonus: 0, gift: 0 };
+  const bonus = Math.max(0, Math.min(cap, perDay * n));
+  const last = STREAK_GIFT_DAYS[STREAK_GIFT_DAYS.length - 1];
+  let gift = 0;
+  const i = STREAK_GIFT_DAYS.indexOf(n);
+  if (i >= 0) gift = gifts[i] || 0;
+  else if (n > last && every > 0 && (n - last) % every === 0) gift = gifts[STREAK_GIFT_DAYS.length - 1] || 0;
+  return { bonus, gift: Math.max(0, gift) };
+}
+
 /** The clean bonus, every mode: a part of the board's points (0.25 = a quarter, rounded up) when % right reaches the cutoff. */
 export function cleanBonus(board, clean, part = 0.25) {
   return clean && board > 0 ? Math.ceil(board * part) : 0;

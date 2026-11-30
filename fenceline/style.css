@@ -279,7 +279,7 @@ canvas.board {
 .metabs { margin: 6px 0 2px; display: flex; flex-wrap: wrap; gap: 6px; }
 .metabs .chip { white-space: nowrap; padding: 8px 4px; flex: 1 1 auto; }
 .stat3 .k { font-size: 15px; color: var(--inkSoft); }
-.stat3 .s { font-size: 13px; color: var(--inkSoft); }
+.stat3 .s { font-size: 13px; color: var(--inkSoft); white-space: pre-line; }
 .rowitem { display: flex; align-items: center; gap: 14px; padding: 7px 0; font-size: 18px; width: 100%; background: none; border: 0; color: var(--ink); text-align: left; }
 .rowitem + .rowitem { border-top: 1px dashed rgba(128,118,104,.3); }
 .rowitem .grow { flex: 1; min-width: 0; }
@@ -477,3 +477,8 @@ body.hasadbar .game { padding-bottom: 6px; }
   .bottombar.tools .tool .ring { width: 48px; height: 48px; }
   .topbar { min-height: 44px; }
 }
+/* A streak gift day on the daily's win card (streak.js): a candle that flickers a little. */
+.streakgift { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 17px; -webkit-text-stroke: .35px currentColor; color: var(--hint); }
+.streakgift svg { transform-origin: 50% 90%; animation: candleflicker 1.4s ease-in-out 3; }
+@keyframes candleflicker { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg) scale(1.08); } 50% { transform: rotate(4deg) scale(.96); } 75% { transform: rotate(-3deg) scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .streakgift svg { animation: none; } }
