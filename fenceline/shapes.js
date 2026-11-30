@@ -101,8 +101,41 @@ export function outlineChip(outline, selected, onClick) {
   return b;
 }
 
-/** The outline picks: plain, then each picture. */
-export function outlineRow(current, onPick) {
-  return el('div', { class: 'row shapes outlines' }, outlineChip(null, !current, () => onPick(null)),
-    ...OUTLINES.map(o => outlineChip(o, current === o, () => onPick(o))));
+/** A pencil die: "a different one each game". [small] for the outline row. */
+export function diceChip(label, selected, onClick, small = false) {
+  const b = el('button', { type: 'button', class: 'shapechip dicechip' + (small ? ' outlinechip' : '') + (selected ? ' sel' : ''), 'aria-label': label, 'aria-pressed': selected ? 'true' : 'false' });
+  const c = el('canvas');
+  b.append(c);
+  b.addEventListener('click', onClick);
+  const draw = () => {
+    const r = b.getBoundingClientRect();
+    if (r.width < 2) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const m = Math.min(r.width, r.height), half = m * (small ? 0.27 : 0.2);
+    const cx = r.width / 2, cy = r.height / 2;
+    const stroke = selected ? theme.accent : theme.pal.inkSoft;
+    const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [cx + x * half, cy + y * half]);
+    for (let i = 0; i < 4; i++) pencilLine(ctx, P[i][0], P[i][1], P[(i + 1) % 4][0], P[(i + 1) % 4][1], stroke, small ? 1.6 : 1.9, 41 + i, 1);
+    const pip = half * 0.5;
+    for (const [x, y] of [[-1, -1], [0, 0], [1, 1], [1, -1], [-1, 1]]) pencilCircle(ctx, cx + x * pip, cy + y * pip, Math.max(1.2, half * 0.11), stroke, 1.6, 7 + x * 3 + y);
+    if (selected) pencilCircle(ctx, cx, cy, m * (small ? 0.46 : 0.44), theme.accent, 2, 63);
+  };
+  new ResizeObserver(draw).observe(b);
+  return b;
+}
+
+/** The tile shape picks, then the die (a different shape each game). */
+export function shapeRow(current, random, onPick, onRandom) {
+  return el('div', { class: 'row shapes' }, ...Shape.entries.map(sh => shapeChip(sh, !random && current.tiling === sh, () => onPick(sh))),
+    diceChip('Any shape', random, onRandom));
+}
+
+/** The outline picks: plain, then each picture, then the die (a different outline each game, when [onRandom] is given). */
+export function outlineRow(current, onPick, random = false, onRandom = null) {
+  return el('div', { class: 'row shapes outlines' }, outlineChip(null, !random && !current, () => onPick(null)),
+    ...OUTLINES.map(o => outlineChip(o, !random && current === o, () => onPick(o))),
+    ...(onRandom ? [diceChip('Any outline', random, onRandom, true)] : []));
 }

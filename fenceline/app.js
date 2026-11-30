@@ -9,7 +9,8 @@ import { appReady } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime, shopOn } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
-import { shapeChip, outlineRow } from './shapes.js';
+import { shapeRow, outlineRow } from './shapes.js';
+import { rollBoard, cellsOf } from './random-board.js';
 import { icon } from './icons.js';
 import { cleanCode } from './net.js';
 import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
@@ -47,6 +48,7 @@ function meButton(rebuild) {
 export function showMenu() {
   const col = el('div', { class: 'menu home' });
   let showAll = false; // "more" sizes open
+  let nextRandom = null; // with a die picked: the board Start drawing opens (rolled each time home is drawn, and warmed up)
   const build = () => {
     const kids = [];
     kids.push(el('h1', { class: 'title', text: 'Fenceline' }));
@@ -79,16 +81,20 @@ export function showMenu() {
 
     // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves.
     const cur = store.lastShape;
-    kids.push(el('div', { class: 'row shapes' }, ...Shape.entries.map(sh =>
-      shapeChip(sh, cur.tiling === sh, () => { store.lastShape = Shape.with(sh, cur.outline); build(); }))));
-    kids.push(outlineRow(cur.outline, o => { store.lastShape = Shape.with(cur.tiling, o); build(); }));
+    // The dice: a different shape / outline each game (Start drawing and Next puzzle), about the picked size.
+    kids.push(shapeRow(cur, store.randomTiling, sh => { store.lastShape = Shape.with(sh, cur.outline); store.randomTiling = false; build(); },
+      () => { store.randomTiling = !store.randomTiling; build(); }));
+    kids.push(outlineRow(cur.outline, o => { store.lastShape = Shape.with(cur.tiling, o); store.randomOutline = false; build(); },
+      store.randomOutline, () => { store.randomOutline = !store.randomOutline; build(); }));
     kids.push(...sizePicks(Boards.sizes(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
       () => showAll, v => { showAll = v; build(); }));
     kids.push(el('div', { class: 'picks around gap16' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>
       pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); }))));
     kids.push(el('div', { class: 'gap26' }, button('Start drawing', () => {
       const [w, h] = store.lastSize.split('x').map(Number);
-      openGame({ mode: 'free', w, h, d: store.lastDifficulty, shape: store.lastShape });
+      const b = nextRandom || { shape: store.lastShape, w, h };
+      if (nextRandom) lastRolled = nextRandom.shape;
+      openGame({ mode: 'free', w: b.w, h: b.h, d: store.lastDifficulty, shape: b.shape });
     }, { size: 23, kind: 'primary' })));
     kids.push(el('div', { class: 'gap14' }, button('Play together', () => playTogetherDialog(), { size: 23, kind: 'outline', icon: 'people' })));
     if (isIOS && !standalone) {
@@ -102,7 +108,9 @@ export function showMenu() {
     col.replaceChildren(...kids);
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);
-    factory.prefetch(w, h, store.lastDifficulty, store.lastShape);
+    nextRandom = soloBoard(null);
+    if (nextRandom) factory.prefetch(nextRandom.w, nextRandom.h, store.lastDifficulty, nextRandom.shape);
+    else factory.prefetch(w, h, store.lastDifficulty, store.lastShape);
   };
   build();
   const onTheme = () => build();
@@ -110,6 +118,14 @@ export function showMenu() {
   setScreen('menu', el('div', { class: 'scroll' }, col), () => onThemeChange.delete(onTheme));
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
 }
+
+/** With a die picked on home: the next solo board ({ shape, w, h }, never [prev] again), about the picked size. Else null. */
+export function soloBoard(prev) {
+  if (!store.randomTiling && !store.randomOutline) return null;
+  const base = store.lastShape, [w, h] = store.lastSize.split('x').map(Number);
+  return rollBoard({ base, tiling: store.randomTiling, outline: store.randomOutline, cells: cellsOf(base, w, h), prev: prev || lastRolled });
+}
+let lastRolled = null; // the last random solo board, so Start drawing doesn't repeat it either
 
 // ---- game screen ----
 

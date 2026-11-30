@@ -5,7 +5,7 @@ import { privacyChoicesNeeded, privacyChoices, adSound } from './ads.js';
 import { isApp, canKeepAwake, canVibrate, canReadClipboard, readClipboard } from './native.js';
 import { crashOn, crashEnabled, setCrashEnabled } from './crash.js';
 import { webStatsOn, webStatsEnabled, setWebStatsEnabled } from './firebase-web.js';
-import { Shape, Boards, PuzzleCode } from './core.js';
+import { PuzzleCode } from './core.js';
 import { store } from './store.js';
 import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider } from './ui.js';
 import { pencilLine, drawBox } from './sketch.js';
@@ -13,32 +13,12 @@ import { icon } from './icons.js';
 import { applyVolumes, unlockSound } from './sound.js';
 import { Mode } from './room.js';
 import { cleanCode, Link } from './net.js';
-import { defaultName, GROUP_SIZES, cap } from './common.js';
-import { shapeChip, outlineRow } from './shapes.js';
+import { defaultName } from './common.js';
+import { sizePicks, boardPicks } from './board-picks.js';
 import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
 import * as stats from './stats.js';
-
-const FIRST = 5; // sizes shown before "more"
-
-/** Size picks: the first few, then "more" opens the rest (and stays open while a hidden size is picked). */
-export function sizePicks(sizes, current, onPick, isOpen, setOpen) {
-  const open = isOpen() || sizes.indexOf(current) >= FIRST;
-  const shown = open ? sizes : sizes.slice(0, FIRST);
-  const rows = [];
-  const per = open ? 4 : FIRST;
-  for (let i = 0; i < shown.length; i += per) {
-    rows.push(el('div', { class: 'picks gap16' }, ...shown.slice(i, i + per).map(s =>
-      pick(s.replace('x', '×'), current === s, () => onPick(s), { size: 19 }))));
-  }
-  if (sizes.length > FIRST) {
-    const more = pick(open ? 'less ▴' : 'more ▾', false, () => setOpen(!open), { size: 15, aria: open ? 'Fewer sizes' : 'More sizes' });
-    if (open) rows.push(el('div', { class: 'more' }, more));
-    else rows[rows.length - 1].append(more);
-  }
-  return rows;
-}
 
 /** A hand-drawn tick box. */
 function tickBox(on) {
@@ -56,6 +36,8 @@ function tickBox(on) {
   });
   return c;
 }
+
+export { sizePicks };
 
 export function settingsDialog(onDone) {
   const col = el('div', { class: 'col', style: 'gap:0' });
@@ -197,10 +179,8 @@ export function playTogetherDialog() {
   let d;
   const col = el('div', { class: 'col' });
   let coop = true; // co-op first (Michael)
-  let shape = store.lastShape;
-  let size = store.lastSize;
-  let diff = store.lastDifficulty;
-  let showAll = false;
+  // The board picks start as your last solo picks; rand = the dice (a different board each round).
+  const board = { shape: store.lastShape, size: store.lastSize, diff: store.lastDifficulty, rand: { tiling: store.randomTiling, outline: store.randomOutline } };
   let open = store.mpOpen, explain = false;
   // In the Android app, also offer same-room play over Nearby (no internet).
   let via = isApp ? store.mpVia : 'online';
@@ -208,8 +188,6 @@ export function playTogetherDialog() {
   name.value = defaultName();
   const saveName = () => { store.playerName = name.value.trim(); };
   const fill = () => {
-    const sizes = Boards.sizes(shape).concat(coop && !shape.outline ? GROUP_SIZES[shape.name] : []);
-    if (!sizes.includes(size)) size = Boards.defaultSize ? Boards.defaultSize(shape) : Boards.sizes(shape)[1];
     const kids = [];
     if (isApp) {
       kids.push(el('div', { class: 'choices' },
@@ -222,10 +200,7 @@ export function playTogetherDialog() {
         choice('Versus', 'first loop wins', 'arrow', !coop, () => { coop = false; fill(); })),
       sk(el('div', { class: 'field gap8' }, name), { kind: 'under', stroke: 'inkSoft' }),
       el('hr', { class: 'divider' }),
-      el('div', { class: 'row shapes' }, ...Shape.entries.map(sh => shapeChip(sh, shape.tiling === sh, () => { shape = Shape.with(sh, shape.outline); fill(); }))),
-      outlineRow(shape.outline, o => { shape = Shape.with(shape.tiling, o); fill(); }),
-      ...sizePicks(sizes, size, s => { size = s; fill(); }, () => showAll, v => { showAll = v; fill(); }),
-      el('div', { class: 'picks around gap12' }, ...['EASY', 'MEDIUM', 'HARD'].map(dd => pick(cap(dd), diff === dd, () => { diff = dd; fill(); }))),
+      ...boardPicks(board, coop, fill),
     );
     // Online rooms can be open (listed for anyone to join) or private (code only). Same-room play is always visible to phones nearby.
     if (via === 'online') kids.push(el('div', { class: 'picks around gap12' },
@@ -241,8 +216,8 @@ export function playTogetherDialog() {
         else joinDialog('');
         return;
       }
-      const [w, h] = size.split('x').map(Number);
-      openGame({ mode: 'mp', role: 'host', mpMode: coop ? Mode.COOP : Mode.VERSUS, w, h, d: diff, shape, via, open: via === 'online' && open });
+      const [w, h] = board.size.split('x').map(Number);
+      openGame({ mode: 'mp', role: 'host', mpMode: coop ? Mode.COOP : Mode.VERSUS, w, h, d: board.diff, shape: board.shape, rand: board.rand, via, open: via === 'online' && open });
     };
     kids.push(el('div', { class: 'row gap16' },
       button('Host', () => go('host'), { size: 22, kind: 'primary' }),

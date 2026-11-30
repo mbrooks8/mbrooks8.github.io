@@ -1,9 +1,8 @@
 // Small Play together cards: a join request (host), lost connection (guest), and Invite friends from a solo game.
-import { Shape, Boards } from './core.js';
-import { outlineRow } from './shapes.js';
+import { boardPicks } from './board-picks.js';
 import { store } from './store.js';
-import { el, dialog, text, button, pick, chip, sk } from './ui.js';
-import { JOIN_BASE, GROUP_SIZES, cap, shareText, defaultName } from './common.js';
+import { el, dialog, text, button, pick, sk } from './ui.js';
+import { JOIN_BASE, shareText, defaultName } from './common.js';
 
 /** Host: someone wants into the running game. */
 export function joinRequestCard(r, peer, name, returning) {
@@ -77,33 +76,20 @@ export function inviteSoloCard(go) {
   return d;
 }
 
-/** Host, after a round: pick the shape, size and difficulty of the next board; [onStart(shape, w, h, diff)]. */
+/** Host, after a round: pick the shape, size and difficulty of the next board; [onStart(shape, w, h, diff, rand)]; rand: which of shape / outline are rolled each round. */
 export function nextBoardCard(now, onStart) {
   let d;
-  let shape = now.shape, size = `${now.w}x${now.h}`, diff = now.diff;
+  // The same picks as the Play together card (board-picks.js), started at this room's board and dice.
+  const board = { shape: now.shape, size: `${now.w}x${now.h}`, diff: now.diff, rand: { tiling: !!(now.rand && now.rand.tiling), outline: !!(now.rand && now.rand.outline) } };
   const col = el('div', { class: 'col' });
   const fill = () => {
-    const sizes = Boards.sizes(shape).concat(now.coop && !shape.outline ? GROUP_SIZES[shape.name] || [] : []);
-    if (!sizes.includes(size)) size = Boards.defaultSize ? Boards.defaultSize(shape) : sizes[1];
-    const kids = [
-      text('Next board', { size: 26, bold: true }),
-      el('div', { class: 'row gap6' }, ...Shape.entries.map(sh => chip(sh.label, shape.tiling === sh, () => { shape = Shape.with(sh, shape.outline); fill(); }, { size: 13 }))),
-      outlineRow(shape.outline, o => { shape = Shape.with(shape.tiling, o); fill(); }),
-      text(`${shape.outline ? `${shape.tiling.label} ${shape.label.toLowerCase()}` : shape.label} board`, { size: 15, color: 'inkSoft' }),
-    ];
-    for (let i = 0; i < sizes.length; i += 4) {
-      kids.push(el('div', { class: 'row gap6' }, ...sizes.slice(i, i + 4).map(s =>
-        chip(s.replace('x', '×'), size === s, () => { size = s; fill(); }))));
-    }
-    kids.push(el('div', { class: 'row gap6' }, ...['EASY', 'MEDIUM', 'HARD'].map(dd => chip(cap(dd), diff === dd, () => { diff = dd; fill(); }))));
-    kids.push(el('div', { class: 'row gap14' },
-      button('Back', () => d.close(), { size: 17 }),
+    col.replaceChildren(...boardPicks(board, now.coop, fill), el('div', { class: 'row gap16' },
+      button('Back', () => d.close(), { size: 22, kind: 'outline' }),
       button('Start', () => {
         d.close();
-        const [w, h] = size.split('x').map(Number);
-        onStart(shape, w, h, diff);
-      }, { size: 18, kind: 'primary' })));
-    col.replaceChildren(...kids);
+        const [w, h] = board.size.split('x').map(Number);
+        onStart(board.shape, w, h, board.diff, { ...board.rand });
+      }, { size: 22, kind: 'primary' })));
   };
   fill();
   d = dialog(col);

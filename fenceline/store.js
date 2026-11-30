@@ -67,6 +67,9 @@ export const store = {
   set theme(v) { set('theme', v); },
   get lastShape() { return Shape.fromName(get('lastShape', 'SQUARE')); },
   set lastShape(v) { set('lastShape', v.name); },
+  /** Play again with a random tile shape / outline (the dice picks on home). lastShape + lastSize stay the size to aim for. */
+  get randomTiling() { return bool('randTiling', false); }, set randomTiling(v) { set('randTiling', v); },
+  get randomOutline() { return bool('randOutline', false); }, set randomOutline(v) { set('randOutline', v); },
   get lastSize() {
     const sh = this.lastShape;
     const k = sh === Shape.SQUARE ? 'lastSize' : 'lastSize_' + sh.name;

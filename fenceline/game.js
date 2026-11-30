@@ -19,7 +19,7 @@ import { inviteSoloCard, shareRoom } from './play-cards.js';
 import { showGoal } from './learn.js';
 import { Recorder, Kind, keepTimelapse, newTimelapseId } from './timelapse.js';
 import { timelapseRow } from './timelapse-row.js';
-import { leaveGame, setScreen, showMenu } from './app.js';
+import { leaveGame, setScreen, showMenu, soloBoard } from './app.js';
 import * as ads from './ads.js';
 import { recordScores } from './leaderboards.js';
 import * as stats from './stats.js';
@@ -462,7 +462,8 @@ export function showGame(opts) {
     if ((mode === 'free' || mode === 'code') && game && !game.isSolved()) item('invite', 'Invite friends', inviteFriends);
     if (mode === 'free') item('newp', 'New puzzle', () => {
       const p = game && game.puzzle;
-      if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); newPuzzle(p.width, p.height, p.difficulty || 'EASY', null, p.shape); }
+      const b = p && soloBoard(p.shape);
+      if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); newPuzzle(b ? b.w : p.width, b ? b.h : p.height, p.difficulty || 'EASY', null, b ? b.shape : p.shape); }
     });
     if (multi) item('leave', 'Leave game', () => leaveGame());
     // A lesson that asked for Hint or Clear mistakes: closing the menu without it glows ⋯ again (never a dead end).
@@ -635,9 +636,9 @@ export function showGame(opts) {
         d.close();
         await ads.betweenPuzzles(); // now and then a short video (when this player has ads)
         if (disposed) return;
-        const p = g.puzzle;
+        const p = g.puzzle, b = soloBoard(p.shape); // a die picked on home: a different board each time
         stats.track('play_again', { from: 'win_card', ...stats.boardParams(p) });
-        newPuzzle(p.width, p.height, p.difficulty || 'EASY', null, p.shape);
+        newPuzzle(b ? b.w : p.width, b ? b.h : p.height, p.difficulty || 'EASY', null, b ? b.shape : p.shape);
       }, { size: 21, kind: 'primary' })));
     }
     if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle)) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));

@@ -14,7 +14,8 @@ import { Link } from './net.js';
 import { NearbyLink } from './nearby.js';
 import { play } from './sound.js';
 import { createVotes } from './vote-ui.js';
-import { diffLabel, factory, defaultName } from './common.js';
+import { diffLabel, factory, defaultName, GROUP_SIZES } from './common.js';
+import { rollBoard, cellsOf, randFlags, readFlags } from './random-board.js';
 import { timelapseRow } from './timelapse-row.js';
 import { leaveGame } from './app.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
@@ -29,6 +30,9 @@ export function createPlay(ctx) {
   let link = null, room = null, coop = null;
   const pingIn = {}; // per player: pings we've let through lately (a flood from one phone is ignored)
   let mpMode = opts.mpMode || Mode.VERSUS, mpW = opts.w || 7, mpH = opts.h || 7, mpDiff = opts.d || 'EASY', mpShape = opts.shape || Shape.SQUARE;
+  // The dice from the Play together card: each round a different shape / outline, about [mpCells] cells (host rolls, everyone gets that board).
+  let mpRand = { tiling: !!(opts.rand && opts.rand.tiling), outline: !!(opts.rand && opts.rand.outline) };
+  let mpCells = cellsOf(mpShape, mpW, mpH);
   let lobbyD = null, lobbyCol = null, lobbyStatus = '', resultsD = null, resultsCol = null;
   let countingDown = false, hostPuzzle = null, startWhenReady = false, lastSentProgress = -1, lastProgAt = 0, progTimer = 0;
   let lastLocalEdit = -Infinity, round = 0, syncTimer = 0, countTimer = 0, soonTimer = 0, soonText = null, roomCode = opts.code || '';
@@ -226,7 +230,8 @@ export function createPlay(ctx) {
     code: room ? room.roomId : roomCode, coop: mpMode === Mode.COOP, board: boardLabelOf(mpShape, mpW, mpH, mpDiff),
     host: room ? (room.names[room.me] || 'Host') : 'Host', players: room ? Math.max(1, room.here.length) : 1, playing: !!room && room.round > 0,
   });
-  const setupText = () => `${mpMode}|${mpShape.name}|${mpW}|${mpH}|${mpDiff}`;
+  const randomOn = () => mpRand.tiling || mpRand.outline;
+  const setupText = () => `${mpMode}|${mpShape.name}|${mpW}|${mpH}|${mpDiff}` + (randomOn() ? `|${randFlags(mpRand)}|${mpCells}` : '');
   /** A new host carries on with the first host's settings (for the next puzzle). */
   const loadSetup = setup => {
     const f = String(setup || '').split('|');
@@ -236,6 +241,8 @@ export function createPlay(ctx) {
     mpW = parseInt(f[2], 10) || mpW;
     mpH = parseInt(f[3], 10) || mpH;
     if (['EASY', 'MEDIUM', 'HARD'].includes(f[4])) mpDiff = f[4];
+    mpRand = readFlags(f[5]);
+    mpCells = parseInt(f[6], 10) || cellsOf(mpShape, mpW, mpH);
   };
 
   const startMultiplayer = async () => {
@@ -296,6 +303,11 @@ export function createPlay(ctx) {
   /** Host: start building the next puzzle now so Start (or Rematch) is quick, even on big boards. */
   const prepareNextPuzzle = () => {
     hostPuzzle = null;
+    if (randomOn()) { // a different board from the one just played
+      const b = rollBoard({ base: mpShape, ...mpRand, cells: mpCells, prev: mpShape, bigSizes: sh => (mpMode === Mode.COOP && GROUP_SIZES[sh.name]) || [] });
+      mpShape = b.shape; mpW = b.w; mpH = b.h;
+      if (room && room.isHost) room.setup = setupText();
+    }
     const want = setupText();
     factory.request(mpW, mpH, mpDiff, PuzzleCode.randomSeed(), mpShape).then(p => {
       if (ctx.disposed || want !== setupText()) return;
@@ -336,6 +348,9 @@ export function createPlay(ctx) {
     if (ctx.disposed || link !== myLink || ctx.game !== g || g.isSolved()) { myLink.close(); if (link === myLink) link = null; return ''; }
     room = r;
     mpMode = Mode.COOP; mpShape = p.shape; mpW = p.width; mpH = p.height; mpDiff = p.difficulty || 'EASY';
+    // A free board played with the dice on keeps them for Play again.
+    mpRand = ctx.mode === 'free' ? { tiling: store.randomTiling, outline: store.randomOutline } : { tiling: false, outline: false };
+    mpCells = cellsOf(mpShape, mpW, mpH);
     room.setup = setupText(); applyPaper();
     roomCode = room.roomId;
     for (let e = 0; e < g.grid.edgeCount; e++) g.owner[e] = room.me; // everything drawn so far is the host's
@@ -627,8 +642,9 @@ export function createPlay(ctx) {
   };
 
   /** Host, after a round: pick the shape, size and difficulty of the next one, then start it. */
-  const nextBoardDialog = () => nextBoardCard({ shape: mpShape, w: mpW, h: mpH, diff: mpDiff, coop: mpMode === Mode.COOP }, (shape, w, h, diff) => {
-    const changed = shape !== mpShape || w !== mpW || h !== mpH || diff !== mpDiff;
+  const nextBoardDialog = () => nextBoardCard({ shape: mpShape, w: mpW, h: mpH, diff: mpDiff, coop: mpMode === Mode.COOP, rand: mpRand }, (shape, w, h, diff, rand) => {
+    const changed = shape !== mpShape || w !== mpW || h !== mpH || diff !== mpDiff || randFlags(rand) !== randFlags(mpRand);
+    if (changed) { mpRand = rand; mpCells = cellsOf(shape, w, h); }
     mpShape = shape; mpW = w; mpH = h; mpDiff = diff;
     if (changed) {
       if (room) room.setup = setupText();
