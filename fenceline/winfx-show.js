@@ -20,6 +20,8 @@ const SHOWS = {
   butterfly: { ms: 6500, still: 3200 },
   fireworks: { ms: 6000, still: 2300 },
   fishjump: { ms: 6000, still: 2000 },
+  lanterns: { ms: 7000, still: 3600 },
+  fireflies: { ms: 7000, still: 3400 },
 };
 export const showMs = id => (SCENES[id] || SHOWS[id] || SHOWS.confetti).ms;
 /** With reduced motion: the show's one still picture fades in, stays, and fades out over this long. */
@@ -253,12 +255,29 @@ const DRAW = {
     ctx.fillStyle = env.night ? '#CFE6F5' : '#7FB6E0'; ctx.globalAlpha = Math.max(0, 1 - k * 2.5) * 0.8 * alpha;
     for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-u * (2.6 + i * 0.9 + k * 3), (i % 2 ? 1 : -1) * u * (0.4 + i * 0.25 + k * 2), u * 0.16, 0, 6.2832); ctx.fill(); }
   },
+  lanterns(ctx, p, age, alpha, env) {
+    const u = p.w * 1.2, flick = 0.82 + 0.18 * Math.sin(age / 90 + p.flip) * Math.sin(age / 37 + p.rot);
+    ctx.rotate(Math.sin(age / 1100 + p.flip) * 0.1);
+    ctx.fillStyle = '#FFB648';
+    for (let i = 0; i < 3; i++) { ctx.globalAlpha = (env.night ? 0.13 : 0.09) * flick * alpha; ctx.beginPath(); ctx.arc(0, 0, u * (2.6 - i * 0.6), 0, 6.2832); ctx.fill(); } // its light
+    ctx.beginPath(); ctx.moveTo(-u * 0.55, u * 0.8); ctx.lineTo(-u * 0.8, -u * 0.5); ctx.quadraticCurveTo(0, -u * 1.25, u * 0.8, -u * 0.5); ctx.lineTo(u * 0.55, u * 0.8); ctx.closePath();
+    cut(ctx, '#F2A04E', alpha);
+    ctx.globalAlpha = 0.85 * flick * alpha; ctx.fillStyle = '#FFE9A8'; ctx.beginPath(); ctx.ellipse(0, u * 0.2, u * 0.36, u * 0.5, 0, 0, 6.2832); ctx.fill(); // the flame showing through
+    ctx.globalAlpha = 0.7 * alpha; ctx.strokeStyle = '#8A4A24'; ctx.lineWidth = Math.max(1, u * 0.1); ctx.beginPath(); ctx.moveTo(-u * 0.55, u * 0.8); ctx.lineTo(u * 0.55, u * 0.8); ctx.stroke();
+  },
+  fireflies(ctx, p, age, alpha, env) {
+    const u = p.w * 0.5, lit = Math.pow(0.5 + 0.5 * Math.sin(age / (260 + part(p, 4) * 240) + p.flip), 2); // each blinks in its own time
+    ctx.fillStyle = env.night ? '#E9F58A' : '#D3DE3A';
+    for (let i = 0; i < 3; i++) { ctx.globalAlpha = 0.2 * lit * alpha; ctx.beginPath(); ctx.arc(0, 0, u * (2.4 - i * 0.7), 0, 6.2832); ctx.fill(); }
+    ctx.globalAlpha = (0.45 + 0.55 * lit) * alpha; ctx.fillStyle = env.night ? '#FBFFD0' : '#8A8F1E'; ctx.beginPath(); ctx.arc(0, 0, u * 0.45, 0, 6.2832); ctx.fill();
+  },
 };
 const TOSS = {
   stars: { topOnly: true, count: 0.45 }, snow: { topOnly: true, count: 0.4, slow: 0.7 }, hearts: { count: 0.75 },
   bubbles: { topOnly: true, count: 0.28, spread: 3400 }, leaves: { topOnly: true, count: 0.3 }, balloons: { topOnly: true, count: 0.1, spread: 2400 },
   planes: { topOnly: true, count: 0.06, spread: 3000 }, dandelion: { topOnly: true, count: 0.28, spread: 3400 }, stickers: { topOnly: true, count: 0.13, spread: 2800 },
   shooting: { topOnly: true, count: 0.5, spread: 4600 }, butterfly: { topOnly: true, count: 0.11, spread: 2800 },
+  lanterns: { topOnly: true, count: 0.1, spread: 3200 }, fireflies: { topOnly: true, count: 0.3, spread: 900 },
   fireworks: { topOnly: true, count: 0.13, spread: 3700 }, fishjump: { topOnly: true, count: 0.1, spread: 3900 },
 };
 /** A number from 0 to 1 that belongs to the bit (for where it starts, how fast it is). */
@@ -293,6 +312,15 @@ const MOVE = {
   fishjump: (p, age, env) => {
     const j = jump(p, env), k = age / j.T;
     return k > 1 ? null : [p.x + (p.seed % 2 ? 1 : -1) * j.span * (k - 0.5), env.h + p.w - (j.H + p.w) * 4 * k * (1 - k)];
+  },
+  lanterns: (p, age, env) => [p.x + Math.sin(age / 1300 + p.flip) * p.w * 1.2 + age * 0.004 * (part(p, 3) - 0.5) * p.w, env.h + p.w * 3 - age * (env.h * 0.9) / (5200 + part(p, 1) * 2600)],
+  fireflies: (p, age, env) => {
+    // Scattered at first, they drift together into a ring over the board, hold it, and wander off again.
+    const m = Math.min(env.w, env.h), a = part(p, 1) * 6.2832, ring = [env.w / 2 + Math.cos(a) * m * 0.3, env.h * 0.45 + Math.sin(a) * m * 0.3];
+    const home = [p.x, env.h * (0.08 + part(p, 2) * 0.84)], t = age + p.delay; // (the show's own time: they gather together)
+    const g = Math.max(0, Math.min(1, (t - 1300) / 1700)) * (1 - Math.max(0, Math.min(1, (t - 4800) / 1500))), k = g * g * (3 - 2 * g);
+    const wob = p.w * (1.6 - k * 1.1);
+    return [home[0] + (ring[0] - home[0]) * k + Math.sin(age / 500 + p.flip) * wob, home[1] + (ring[1] - home[1]) * k + Math.cos(age / 430 + p.rot) * wob];
   },
   butterfly: (p, age, env) => [p.x + Math.sin(age / 1100 + p.flip) * env.w * 0.12, env.h + p.w * 2 - age * (env.h + p.w * 4) / (4800 + part(p, 1) * 2400) + Math.sin(age / 400 + p.flip) * p.w * 0.7],
 };
@@ -329,7 +357,7 @@ export function drawShow(ctx, id, e, env) {
   return true;
 }
 
-const ICON_SIZE = { fishjump: 0.45, fireworks: 0.45, balloons: 0.55, planes: 0.5, stickers: 0.75, bubbles: 0.8, butterfly: 0.8, shooting: 0.8 }; // big things, drawn smaller on the shelf
+const ICON_SIZE = { lanterns: 0.5, fireflies: 0.9, fishjump: 0.45, fireworks: 0.45, balloons: 0.55, planes: 0.5, stickers: 0.75, bubbles: 0.8, butterfly: 0.8, shooting: 0.8 }; // big things, drawn smaller on the shelf
 /** A small still picture of show [id] for its shelf: three of its bits, big enough to tell apart. */
 export function showIcon(ctx, id, w, h, colors, night) {
   if (SCENES[id]) { ctx.save(); SCENES[id].draw(ctx, SCENES[id].still, { w, h, colors, night, small: true, seed: 3 }, 1); ctx.restore(); return; }

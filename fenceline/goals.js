@@ -106,7 +106,7 @@ export const ACHIEVEMENTS = [
   A('streak_7', 'One week', 1, 'Daily streak of 7', 7, 10, () => store.bestStreak, { hidden: true }),
   A('streak_30', 'One month', 2, 'Daily streak of 30', 30, 30, () => store.bestStreak, { hidden: true }),
   A('streak_100', 'Hundred days', 3, 'Daily streak of 100', 100, 150, () => store.bestStreak, { hidden: true, gift: 'bg-candlelight' }),
-  A('streak_365', 'A whole year', 3, 'Daily streak of 365', 365, 1000, () => store.bestStreak, { hidden: true }),
+  A('streak_365', 'A whole year', 3, 'Daily streak of 365', 365, 1000, () => store.bestStreak, { hidden: true, gift: 'show-sunrise' }),
   A('dailies_100', 'Hundred dailies', 2, 'Solve 100 daily puzzles', 100, 150, 'dailies', { hidden: true }),
   A('dailies_300', 'Daily habit', 3, 'Solve 300 daily puzzles', 300, 400, 'dailies', { hidden: true }),
   A('task_days_30', 'Busy month', 2, 'Finish your daily tasks on 30 days', 30, 80, 'taskDays', { hidden: true }),

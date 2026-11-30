@@ -12,9 +12,9 @@ const offMiddle = (rnd, l, t, w, h) => {
 
 /**
  * Fills one cell. [box] = { l, t, r, b } of the cell on screen, [color] the player's pencil, [gap] the space between
- * shading lines (about a sixth of a side), [seed] the cell's own.
+ * shading lines (about a sixth of a side), [seed] the cell's own, [night] the dark theme.
  */
-export function fillCell(ctx, id, box, color, gap, seed) {
+export function fillCell(ctx, id, box, color, gap, seed, night = false) {
   const { l, t, r, b } = box;
   if (id === 'cross') { // shading one way, then the other, a little lighter each
     ctx.save(); ctx.globalAlpha = 0.6;
@@ -118,5 +118,71 @@ export function fillCell(ctx, id, box, color, gap, seed) {
       ctx.fill();
     }
     ctx.restore();
+  } else if (id === 'nightsky') {
+    // Deep blue with a few far stars; the near ones twinkle (fillLive).
+    const rnd = rng(seed), w = r - l, h = b - t, m = Math.min(w, h);
+    ctx.save(); ctx.fillStyle = night ? '#5568B8' : '#2E3F7A'; ctx.globalAlpha = night ? 0.4 : 0.42; ctx.fillRect(l, t, w, h);
+    ctx.fillStyle = '#FFFFFF'; ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) { const x = l + rnd() * w, y = t + rnd() * h; ctx.moveTo(x, y); ctx.arc(x, y, Math.max(0.6, m * 0.022), 0, 6.2832); }
+    ctx.fill();
+    ctx.restore();
+  } else if (id === 'goldfish') {
+    // Clear water; the goldfish swim over it (fillLive).
+    const rnd = rng(seed), w = r - l, h = b - t, m = Math.min(w, h);
+    ctx.save(); ctx.fillStyle = '#8CC4E4'; ctx.globalAlpha = 0.28; ctx.fillRect(l, t, w, h);
+    ctx.strokeStyle = '#FFFFFF'; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(0.8, m * 0.03); ctx.lineCap = 'round';
+    const [x, y] = offMiddle(rnd, l, t, w, h); ctx.beginPath(); ctx.ellipse(x, y, m * 0.14, m * 0.05, 0, 3.4, 6); ctx.stroke();
+    ctx.restore();
+  } else if (id === 'sunbeam') {
+    // Warm light; it shimmers across the loop and dust floats up in it (fillLive).
+    ctx.save(); ctx.fillStyle = '#F5CF55'; ctx.globalAlpha = 0.22; ctx.fillRect(l, t, r - l, b - t); ctx.restore();
   } else pencilHatch(ctx, l, t, r, b, color, gap, seed);
+}
+
+const LIVE = new Set(['nightsky', 'goldfish', 'sunbeam']);
+/** True for a fill with a part that keeps moving on the finished board (drawn by fillLive, never kept in a picture). */
+export const fillMoves = id => LIVE.has(id);
+
+/**
+ * The moving part of one cell of fill [id], at [clock] ms: it stays inside the circle of radius [inr] round the
+ * cell's middle (cx, cy), so nothing has to be cut to the cell's shape. With reduced motion the caller hands over a
+ * clock of 0 and draws it once.
+ */
+export function fillLive(ctx, id, cx, cy, inr, clock, seed, night = false) {
+  const rnd = rng(seed + 17);
+  ctx.save();
+  if (id === 'nightsky') {
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#FFF3C4'; ctx.lineWidth = Math.max(0.8, inr * 0.07);
+    for (let i = 0; i < 2; i++) {
+      const a = rnd() * 6.2832, d = inr * (0.55 + rnd() * 0.3), tw = 0.5 + 0.5 * Math.sin(clock / (500 + rnd() * 500) + rnd() * 6.28), q = inr * (0.08 + 0.15 * tw);
+      const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+      ctx.globalAlpha = 0.35 + 0.65 * tw;
+      ctx.beginPath(); ctx.moveTo(x - q, y); ctx.lineTo(x + q, y); ctx.moveTo(x, y - q); ctx.lineTo(x, y + q); ctx.stroke();
+    }
+  } else if (id === 'goldfish') {
+    if (rnd() < 0.42) { // a fish in about two cells of five, each circling its number
+      const dir = rnd() < 0.5 ? 1 : -1, a = dir * clock / (900 + rnd() * 500) + rnd() * 6.28, R = inr * 0.66, s = inr * 0.2, white = rnd() < 0.4;
+      ctx.translate(cx + Math.cos(a) * R, cy + Math.sin(a) * R * 0.85); ctx.rotate(a + dir * 1.5708);
+      const wag = Math.sin(clock / 130 + seed) * 0.4;
+      ctx.globalAlpha = 0.95; ctx.fillStyle = '#F08A2E';
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.4, s * 0.75, 0, 0, 6.2832);
+      ctx.moveTo(-s * 1.1, 0); ctx.lineTo(-s * 2.5, -s * (0.9 + wag)); ctx.lineTo(-s * 2.1, 0); ctx.lineTo(-s * 2.5, s * (0.9 - wag)); ctx.closePath(); ctx.fill();
+      if (white) { ctx.fillStyle = '#FFF6E5'; ctx.beginPath(); ctx.ellipse(-s * 0.2, 0, s * 0.55, s * 0.6, 0, 0, 6.2832); ctx.fill(); }
+      ctx.fillStyle = '#2B2B2B'; ctx.beginPath(); ctx.arc(s * 0.8, -s * 0.2, s * 0.16, 0, 6.2832); ctx.fill();
+    }
+  } else if (id === 'sunbeam') {
+    // A slow wave of light from the top left, and two specks of dust floating up.
+    const glow = Math.pow(Math.max(0, Math.sin((cx * 0.9 + cy * 0.5) / (inr * 7) - clock / 900)), 2);
+    ctx.fillStyle = night ? '#FFE9A8' : '#FFC83D';
+    for (let i = 0; i < 3 && glow > 0.02; i++) { ctx.globalAlpha = (night ? 0.06 : 0.11) * glow; ctx.beginPath(); ctx.arc(cx, cy, inr * (0.95 - i * 0.25), 0, 6.2832); ctx.fill(); }
+    ctx.fillStyle = '#FFFFFF';
+    for (let i = 0; i < 2; i++) {
+      const life = (clock / (3600 + rnd() * 2400) + rnd()) % 1, off = (rnd() - 0.5) * 1.3;
+      const x = cx + inr * off + Math.sin(clock / 700 + i * 2 + seed) * inr * 0.08, y = cy + inr * (0.75 - life * 1.5);
+      ctx.globalAlpha = 0.85 * Math.sin(life * Math.PI);
+      ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, inr * 0.055), 0, 6.2832); ctx.fill();
+    }
+  }
+  ctx.restore();
 }

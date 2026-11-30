@@ -6,6 +6,7 @@ import { playWin } from './sound.js';
 import { pause } from './testing.js';
 import { PLAIN_WIN } from './wins.js';
 import { traceTimeAt } from './winfx-trace.js';
+import { fillMoves, fillLive } from './winfx-fill.js';
 
 /** Zoomed in when the loop closes? The board first eases back out to show it all, for this long. */
 export const ZOOM_OUT_MS = 650;
@@ -120,6 +121,20 @@ export class BoardCelebrate {
   }
 
   /** Cells inside the drawn loop: everything not reachable from the border without crossing fence. */
+  /**
+   * The part of the win's Fill that keeps moving on the finished board (winfx-fill.js fillLive: twinkling stars,
+   * goldfish), cell by cell, over everything else in the cells. Returns true while something moves.
+   */
+  drawLiveFill(ctx, st, view) {
+    const fill = (this.winLook || PLAIN_WIN).fill;
+    if (!st.hatch || st.fxClock == null || !fillMoves(fill)) return false;
+    const { g, gm } = st, inside = this.insideCells(gm), limit = g.minY + (g.maxY - g.minY) * this.solvedReveal;
+    for (let c = 0; c < g.cellCount; c++) {
+      if (inside[c] && g.cellCenterY[c] <= limit + 0.5 && view.cellSeen(c)) fillLive(ctx, fill, this.cx(g, c), this.cy(g, c), st.inr, st.fxClock, c * 131, this.night);
+    }
+    return true;
+  }
+
   insideCells(gm) {
     const g = gm.grid;
     const outside = new Uint8Array(g.cellCount);

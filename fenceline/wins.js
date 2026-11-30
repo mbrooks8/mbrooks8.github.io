@@ -15,6 +15,9 @@ export const WIN_TRACES = [
   { id: 'rocket', name: 'Rocket', rarity: 'epic' },
   { id: 'fish', name: 'Fish school', rarity: 'epic' },
   { id: 'gold', name: 'Golden glow', rarity: 'legendary', earned: 'solve_1750' },
+  { id: 'train', name: 'Little train', rarity: 'legendary' },
+  { id: 'catwalk', name: 'Cat walk', rarity: 'legendary' },
+  { id: 'chase', name: 'Rainbow chase', rarity: 'legendary' },
 ];
 export const WIN_FILLS = [
   { id: 'hatch', name: 'Pencil shading', rarity: '' },
@@ -28,6 +31,9 @@ export const WIN_FILLS = [
   { id: 'meadow', name: 'Meadow', rarity: 'epic' },
   { id: 'pond', name: 'Pond', rarity: 'epic' },
   { id: 'pine', name: 'Pine wood', rarity: 'epic' },
+  { id: 'nightsky', name: 'Night sky', rarity: 'legendary' },
+  { id: 'goldfish', name: 'Goldfish', rarity: 'legendary' },
+  { id: 'sunbeam', name: 'Sunbeam', rarity: 'legendary' },
 ];
 export const WIN_SHOWS = [
   { id: 'confetti', name: 'Paper confetti', rarity: '' },
@@ -49,6 +55,10 @@ export const WIN_SHOWS = [
   { id: 'cats', name: 'Peeking cats', rarity: 'epic' },
   { id: 'hands', name: 'Holding hands', rarity: 'epic', earned: 'coop_100' },
   { id: 'finish', name: 'Finish ribbon', rarity: 'epic', earned: 'race_100' },
+  { id: 'lanterns', name: 'Lantern release', rarity: 'legendary' },
+  { id: 'fireflies', name: 'Firefly gathering', rarity: 'legendary' },
+  { id: 'birds', name: 'Bird flock', rarity: 'legendary' },
+  { id: 'sunrise', name: 'Sunrise', rarity: 'legendary', earned: 'streak_365' },
 ];
 /** The three shelves, in the order they play: [slot, the word on the shelf, its list]. A good's id is `slot-id`. */
 export const WIN_SLOTS = [['trace', 'Trace', WIN_TRACES], ['fill', 'Fill', WIN_FILLS], ['show', 'Show', WIN_SHOWS]];

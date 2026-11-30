@@ -42,6 +42,7 @@ const twinkle = (ctx, x, y, q, style, width) => {
   ctx.beginPath(); ctx.moveTo(x - q, y); ctx.lineTo(x + q, y); ctx.moveTo(x, y - q); ctx.lineTo(x, y + q); ctx.stroke();
 };
 
+const WAGONS = ['#5B8FD9', '#6FA36A', '#F2C84B'], BOW = ['#D9503F', '#E8943A', '#F2C84B', '#6FA36A', '#5B8FD9', '#8E7CC3'];
 const BEADS = ['#E26D5A', '#F2B134', '#5FA8A0', '#8E7CC3', '#F08FB0'], CAPS = ['#D9503F', '#E8A23A', '#B86FA8'];
 const TRACES = {
   glow(ctx, env, upto, id) {
@@ -127,6 +128,68 @@ const TRACES = {
       ctx.fillStyle = '#D9503F'; ctx.beginPath(); ctx.moveTo(m * 1.25, -m * 0.72); ctx.quadraticCurveTo(m * 2.8, 0, m * 1.25, m * 0.72); ctx.fill(); // the nose
       dot(ctx, m * 0.1, 0, m * 0.45, '#6E94D6');
     });
+  },
+  /** A little train runs the loop on its own track: an engine puffing steam and three wagons. */
+  train(ctx, env, upto) {
+    const { pt, n, fade, lineW } = env, steam = env.night ? '#E6E6E6' : '#B9B2A6';
+    line(ctx, pt, 0, upto, rgba(env.night ? '#C9BDAA' : '#7A6A58', 0.7 * fade), Math.max(1, lineW * 0.35));
+    ctx.strokeStyle = rgba(env.night ? '#C9BDAA' : '#7A6A58', 0.7 * fade); ctx.lineWidth = Math.max(1, lineW * 0.4);
+    for (let j = 1; j * 0.25 < upto && j < n * 4; j++) along(ctx, pt, j * 0.25, () => { ctx.beginPath(); ctx.moveTo(0, -lineW * 0.9); ctx.lineTo(0, lineW * 0.9); ctx.stroke(); }); // sleepers
+    for (let j = 0; j * 0.6 < upto; j++) { // steam left behind, drifting up and thinning
+      const age = upto - j * 0.6, a = (1 - age / 5) * 0.75;
+      if (a > 0) { const [x, y] = posAt(pt, j * 0.6); dot(ctx, x + Math.sin(j * 2.1) * lineW * 0.5, y - lineW * (1.6 + age * 0.9), lineW * (0.5 + age * 0.22), rgba(steam, a * fade)); }
+    }
+    ctx.globalAlpha = fade;
+    for (let k = 3; k >= 0; k--) {
+      const u = upto - k * 0.8;
+      if (u <= 0) continue;
+      along(ctx, pt, Math.min(u, n - 0.001), () => {
+        const m = lineW * 1.35;
+        ctx.fillStyle = k ? WAGONS[k - 1] : '#D9503F'; ctx.strokeStyle = rgba('#3B2A20', 0.7); ctx.lineWidth = Math.max(0.7, lineW * 0.18);
+        ctx.beginPath(); ctx.rect(-m * 1.25, -m * 0.95, m * 2.5, m * 1.9); ctx.fill(); ctx.stroke();
+        if (!k) { // the engine, seen from above: boiler, funnel, cab roof
+          ctx.fillStyle = '#3B2A20'; ctx.beginPath(); ctx.arc(m * 0.75, 0, m * 0.42, 0, 6.2832); ctx.fill();
+          ctx.fillStyle = '#F2C84B'; ctx.beginPath(); ctx.rect(-m * 1.25, -m * 0.95, m * 0.9, m * 1.9); ctx.fill(); ctx.stroke();
+        } else { ctx.fillStyle = rgba('#FFFFFF', 0.45); ctx.beginPath(); ctx.rect(-m * 0.8, -m * 0.5, m * 1.6, m); ctx.fill(); }
+      });
+    }
+    ctx.globalAlpha = 1;
+  },
+  /** A cat walks the loop, tail up, leaving paw prints. */
+  catwalk(ctx, env, upto) {
+    const { pt, n, fade, lineW } = env, ink = env.night ? '#E9DCC8' : '#5A4632';
+    for (let j = 1; j * 0.5 < upto - 0.4 && j < n * 2; j++) along(ctx, pt, j * 0.5, () => { // paw prints, left and right in turn
+      const m = lineW * 0.5, side = j % 2 ? 1 : -1;
+      ctx.globalAlpha = Math.max(0.25, 1 - (upto - j * 0.5) / 14) * 0.8 * fade; ctx.fillStyle = ink;
+      ctx.beginPath(); ctx.arc(0, side * lineW * 1.05, m, 0, 6.2832);
+      for (const d of [-0.8, 0, 0.8]) { ctx.moveTo(m * 1.5, side * lineW * 1.05 + d * m * 0.9); ctx.arc(m * 1.3 - Math.abs(d) * m * 0.4, side * lineW * 1.05 + d * m * 0.9, m * 0.42, 0, 6.2832); }
+      ctx.fill();
+    });
+    ctx.globalAlpha = fade;
+    along(ctx, pt, Math.min(upto, n - 0.001), () => { // the cat, seen from above
+      const m = lineW * 1.7, step = Math.sin(upto * 9), col = '#E39A4B';
+      ctx.strokeStyle = col; ctx.lineWidth = m * 0.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-m * 1.5, 0); ctx.quadraticCurveTo(-m * 2.6, step * m * 0.9, -m * 3.3, -step * m * 0.5); ctx.stroke(); // tail
+      ctx.fillStyle = col;
+      for (const [x, y] of [[0.9, 1], [0.9, -1], [-0.9, 1], [-0.9, -1]]) dot(ctx, m * (x + (y * x > 0 ? step : -step) * 0.35), y * m * 0.95, m * 0.34, col); // paws stepping
+      ctx.beginPath(); ctx.ellipse(0, 0, m * 1.6, m * 0.95, 0, 0, 6.2832); ctx.fill();
+      ctx.beginPath(); ctx.arc(m * 1.75, 0, m * 0.8, 0, 6.2832);
+      for (const s of [-1, 1]) { ctx.moveTo(m * 1.5, s * m * 0.45); ctx.lineTo(m * 1.9, s * m * 1.25); ctx.lineTo(m * 2.3, s * m * 0.5); }
+      ctx.fill();
+      ctx.strokeStyle = rgba('#8A4E1C', 0.7); ctx.lineWidth = Math.max(0.7, m * 0.2);
+      ctx.beginPath(); for (const x of [-0.7, 0, 0.7]) { ctx.moveTo(m * x, -m * 0.6); ctx.lineTo(m * x, m * 0.6); } ctx.stroke(); // stripes
+    });
+    ctx.globalAlpha = 1;
+  },
+  /** The whole loop lights up in rainbow colours that chase each other round, and keep running as it fades. */
+  chase(ctx, env, upto) {
+    const { pt, n, f, fade, lineW } = env, shift = Math.floor(upto * 1.5 + (1 - fade) * 10);
+    for (let i = 0; i < Math.min(n, Math.ceil(upto)); i++) {
+      const col = BOW[(((i - shift) % BOW.length) + BOW.length) % BOW.length], u1 = Math.min(i + 1, upto);
+      line(ctx, pt, i, u1, rgba(col, 0.28 * fade), lineW * 3.6);
+      line(ctx, pt, i, u1, rgba(col, 0.9 * fade), lineW * 1.5);
+    }
+    if (f < 1) { const [hx, hy] = posAt(pt, upto); dot(ctx, hx, hy, lineW * 1.3, '#FFFFFF'); twinkle(ctx, hx, hy, lineW * 3, rgba('#FFFFFF', 0.9), Math.max(1, lineW * 0.4)); }
   },
   /** A school of little fish swims the loop, nose to tail, with bubbles left on the dots. */
   fish(ctx, env, upto) {

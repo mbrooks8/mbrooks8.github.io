@@ -1,7 +1,7 @@
 // Drawing the board: paper, dots, clues, fences, X marks, highlights, pings. Called once per frame.
 import { PLAIN_WIN } from './wins.js';
 import { drawTrace, traceEase, GLOW_FADE_MS } from './winfx-trace.js';
-import { fillCell } from './winfx-fill.js';
+import { fillCell, fillMoves, fillLive } from './winfx-fill.js';
 import { drawShow } from './winfx-show.js';
 import { Edge } from './core.js';
 import { pingGlyph } from './pings.js';
@@ -265,6 +265,7 @@ export class BoardDraw {
 
     this.drawDots(ctx, st, view, null);
     this.drawClues(ctx, st, view);
+    if (this.drawLiveFill(ctx, st, view)) fxMoving = true;
     if (this.drawPings(ctx, st)) animate = true;
 
     // Co-op: where friends last drew, and arrows to pings off the screen (board-friends.js).
@@ -410,7 +411,10 @@ export class BoardDraw {
         ctx.clip();
         let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
         for (const v of vs) { const x = this.sx(g, v), y = this.sy(g, v); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
-        fillCell(ctx, (this.winLook || PLAIN_WIN).fill, { l, t, r, b }, this.pencilColor, unit / 6, c * 131);
+        const fill = (this.winLook || PLAIN_WIN).fill;
+        fillCell(ctx, fill, { l, t, r, b }, this.pencilColor, unit / 6, c * 131, this.night);
+        // Nothing moves (reduced motion, the small overview): a fill's moving part is simply drawn once, here.
+        if (st.fxClock == null && fillMoves(fill)) fillLive(ctx, fill, this.cx(g, c), this.cy(g, c), st.inr, 0, c * 131, this.night);
         ctx.restore();
       }
     }

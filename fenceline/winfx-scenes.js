@@ -120,6 +120,39 @@ export const SCENES = {
       ctx.beginPath(); ctx.arc(x, y - u * 1.3, u * 0.42 * k, 0, 6.2832); ctx.fill(); edge(ctx, col, 0.95 * fade);
     }
   } },
+  /** A flock of birds crosses the board in a V, wings beating, a few stragglers behind. */
+  birds: { ms: 6200, still: 2600, draw(ctx, t, env, fade) {
+    const { w, h } = env, u = unit(env) * (env.small ? 0.55 : 1), r = rng(env.seed + 21), k = t / 5200;
+    const lx = -w * 0.25 + k * w * 1.6, ly = h * 0.62 - k * h * 0.42 + Math.sin(t / 900) * u; // the leader, climbing left to right
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = env.night ? '#E9E6DE' : '#4A443E';
+    for (let i = 0; i < (env.small ? 7 : 13); i++) {
+      const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1, lag = i > 10 ? 3 + r() * 3 : 0; // the last two fall behind
+      const x = lx - (row * 1.9 + lag) * u + r() * u * 0.5, y = ly + side * row * 1.25 * u + lag * u * 0.8 + Math.sin(t / 600 + i) * u * 0.25;
+      const flap = Math.sin(t / 130 + i * 1.7), s = u * (0.85 + r() * 0.3);
+      ctx.globalAlpha = 0.9 * fade; ctx.lineWidth = Math.max(1.2, u * 0.16);
+      ctx.beginPath(); ctx.moveTo(x - s, y - flap * s * 0.55); ctx.quadraticCurveTo(x - s * 0.45, y - s * 0.35 - flap * s * 0.2, x, y); ctx.quadraticCurveTo(x + s * 0.45, y - s * 0.35 - flap * s * 0.2, x + s, y - flap * s * 0.55); ctx.stroke();
+    }
+  } },
+  /** The gift for a whole year of dailies: the sun comes up behind the board, rays turning slowly, a few birds across it. */
+  sunrise: { ms: 7000, still: 3800, draw(ctx, t, env, fade) {
+    const { w, h } = env, R = Math.min(w, h) * (env.small ? 0.42 : 0.3), up = ease(t / 2600), cx = w / 2, cy = h + R - up * R * (env.small ? 1.5 : 1.25);
+    ctx.fillStyle = '#F2A04E'; ctx.globalAlpha = 0.03 * up * fade;
+    for (let i = 0; i < 9; i++) ctx.fillRect(0, h * (0.28 + i * 0.08), w, h); // the sky warming, more towards the ground
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#F2B134';
+    for (let i = 0; i < 16; i++) { // rays
+      const a = i * 0.3927 + t / 5200, c = Math.cos(a), s = Math.sin(a), far = R * (i % 2 ? 1.9 : 1.55) * (0.6 + 0.4 * up);
+      ctx.globalAlpha = 0.5 * up * fade; ctx.lineWidth = Math.max(1.5, R * 0.05);
+      ctx.beginPath(); ctx.moveTo(cx + c * R * 1.15, cy + s * R * 1.15); ctx.lineTo(cx + c * far, cy + s * far); ctx.stroke();
+    }
+    for (let i = 0; i < 3; i++) { ctx.globalAlpha = (i ? 0.16 : 0.82) * fade; ctx.fillStyle = i ? '#FFD45A' : '#F7C948'; disc(ctx, cx, cy, R * (1 + i * 0.13)); }
+    ctx.globalAlpha = 0.5 * fade; ctx.strokeStyle = '#E39A2D'; ctx.lineWidth = Math.max(1, R * 0.03); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.stroke();
+    ctx.strokeStyle = env.night ? '#E9E6DE' : '#4A443E'; ctx.lineWidth = Math.max(1.2, R * 0.035); ctx.lineJoin = 'round';
+    for (let i = 0; i < 3; i++) { // three birds across the sun
+      const x = cx - R * 1.6 + (t / 6000) * R * 3 + i * R * 0.55, y = cy - R * 1.5 + i * R * 0.22 + Math.sin(t / 700 + i) * R * 0.05, s = R * 0.16, flap = Math.sin(t / 150 + i * 2);
+      ctx.globalAlpha = 0.85 * up * fade;
+      ctx.beginPath(); ctx.moveTo(x - s, y - flap * s * 0.5); ctx.quadraticCurveTo(x - s * 0.45, y - s * 0.4, x, y); ctx.quadraticCurveTo(x + s * 0.45, y - s * 0.4, x + s, y - flap * s * 0.5); ctx.stroke();
+    }
+  } },
   /** The finish ribbon is stretched across the board, breaks in the middle, and its two halves swing away. */
   finish: { ms: 5200, still: 1500, draw(ctx, t, env, fade) {
     const { w, h, colors } = env, u = unit(env), y0 = h * 0.42, half = w / 2, bw = u * 0.9, tau = t - 500;

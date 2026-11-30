@@ -10,6 +10,8 @@
 // tests/board-layers.test.mjs compares it with a full draw pixel by pixel (tiles are shifted by whole pixels, so
 // only the odd pixel where a stroke crosses a tile's or the screen's edge is smoothed a hair differently).
 import { Edge } from './core.js';
+import { PLAIN_WIN } from './wins.js';
+import { fillMoves } from './winfx-fill.js';
 import { isAnimated, drawsIn, movesOnTop, DRAW_IN_MS } from './linefx.js';
 
 /** More changed gaps than this at once (an undo of many, a co-op sync): draw the picture again instead. */
@@ -75,6 +77,8 @@ export class BoardLayers {
       moving = true;
       skipV[g.edgeVertices[2 * e]] = 1; skipV[g.edgeVertices[2 * e + 1]] = 1;
     }
+    const liveFill = st.hatch && st.fxClock != null && fillMoves((this.winLook || PLAIN_WIN).fill); // a Fill with a moving part
+    if (liveFill) moving = true;
     const pst = { ...st, lineOnly };
     const key = this.layerKey(st);
     let full = L.key !== key || L.game !== gm || !L.look || L.look.length !== look.length;
@@ -171,6 +175,7 @@ export class BoardLayers {
     const c = top ? top.getContext('2d') : ctx;
     if (top) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.setTransform(d, 0, 0, d, 0, 0); this.topUsed = true; }
     const view = this.inBox(g);
+    if (liveFill) this.drawLiveFill(c, st, view);
     const ends = new Uint8Array(g.vertexCount);
     for (let e = 0; e < g.edgeCount; e++) {
       if (!(skipE[e] || lineOnly[e]) || !view.edgeSeen(e)) continue;

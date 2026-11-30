@@ -193,6 +193,9 @@ const TRACE_VOICE = {
   rocket: { gain: 0.08, dur: 0.3, bright: 0.5, also(c, t, span) { scratch(c, t, { dur: span, freq: 300, q: 0.9, gain: 0.09, sweep: 5, grain: 1, hp: 120 }); } }, // climbing roar
   fish: { gain: 0.1, dur: 0.22, bright: 0, mul: 2, also(c, t, span) { for (let i = 0; i < span * 5; i++) note(c, t + i / 5 + Math.random() * 0.1, 900 + Math.random() * 900, { gain: 0.02, dur: 0.06, bright: 0 }); } }, // bubbles
   gold: { gain: 0.12, dur: 1.3, bright: 0.6, mul: 2 }, // bright bells
+  train: { gain: 0.1, dur: 0.25, bright: 0.3, also(c, t, span) { for (let i = 0; i < span * 6; i++) scratch(c, t + i / 6, { dur: 0.09, freq: i % 2 ? 900 : 1300, q: 0.7, gain: 0.09, grain: 2, hp: 300 }); note(c, t + span * 0.85, 698, { gain: 0.07, dur: 0.5, bright: 0 }); note(c, t + span * 0.85, 880, { gain: 0.07, dur: 0.5, bright: 0 }); } }, // chuff chuff, toot
+  catwalk: { gain: 0.11, dur: 0.18, bright: 0.02, also(c, t, span) { note(c, t + span, SCALE[4] * 2, { gain: 0.04, dur: 0.16, bright: 0.02 }); note(c, t + span + 0.11, SCALE[6] * 2, { gain: 0.045, dur: 0.2, bright: 0.02 }); note(c, t + span + 0.24, SCALE[5] * 2, { gain: 0.035, dur: 0.3, bright: 0.02 }); } }, // soft steps, then a mew
+  chase: { gain: 0.1, dur: 0.45, bright: 0.45, mul: 2, also(c, t, span) { for (let i = 0; i < 8; i++) note(c, t + span + 0.15 + i * 0.07, SCALE[i % 6 + 2] * 2, { gain: 0.03, dur: 0.25, bright: 0.4 }); } }, // a run of bells after
 };
 const FILL_SOUND = {
   hatch(c, t) { scratch(c, t, { dur: 0.3, freq: 2500, gain: 0.1, grain: 14 }); },
@@ -205,6 +208,9 @@ const FILL_SOUND = {
   meadow(c, t) { for (let i = 0; i < 6; i++) scratch(c, t + i * 0.07 + Math.random() * 0.03, { dur: 0.07, freq: 2600 + Math.random() * 900, q: 0.8, gain: 0.07, grain: 3, hp: 1200 }); }, // grass
   pond(c, t) { for (let i = 0; i < 3; i++) { note(c, t + i * 0.22, 1300 - i * 180, { gain: 0.06, dur: 0.07, bright: 0 }); note(c, t + i * 0.22 + 0.05, 1900 - i * 180, { gain: 0.05, dur: 0.09, bright: 0 }); } }, // drips
   pine(c, t) { scratch(c, t, { dur: 0.8, freq: 700, q: 0.4, gain: 0.07, grain: 1, hp: 250 }); for (let i = 0; i < 3; i++) tap(c, t + 0.15 + i * 0.16, { gain: 0.1, freq: 600 }); }, // wind and a woodpecker
+  nightsky(c, t) { for (let i = 0; i < 5; i++) note(c, t + i * 0.22 + Math.random() * 0.1, SCALE[[7, 4, 8, 5, 6][i]] * 2, { gain: 0.028, dur: 0.9, bright: 0.5 }); }, // far little bells
+  goldfish(c, t) { for (let i = 0; i < 4; i++) note(c, t + i * 0.17 + Math.random() * 0.06, 700 + Math.random() * 900, { gain: 0.05, dur: 0.07, bright: 0 }); scratch(c, t, { dur: 0.5, freq: 900, q: 0.4, gain: 0.05, grain: 1, hp: 300 }); }, // bloops in water
+  sunbeam(c, t) { [SCALE[0], SCALE[2], SCALE[4], SCALE[5]].forEach((f, i) => note(c, t + i * 0.05, f, { gain: 0.04, dur: 1.8, bright: 0.05 })); }, // a warm chord opening
   yarn(c, t) { for (let i = 0; i < 4; i++) scratch(c, t + i * 0.13, { dur: 0.1, freq: 1200, q: 0.8, gain: 0.08, grain: 1, sweep: 1.3 }); },
 };
 const SHOW_SOUND = {
@@ -226,6 +232,10 @@ const SHOW_SOUND = {
   cats(c, t) { for (let i = 0; i < 2; i++) { const at = t + 0.5 + i * 1.3; note(c, at, SCALE[4] * 2, { gain: 0.04, dur: 0.16, bright: 0.02 }); note(c, at + 0.11, SCALE[6] * 2, { gain: 0.045, dur: 0.2, bright: 0.02 }); note(c, at + 0.24, SCALE[5] * 2, { gain: 0.035, dur: 0.3, bright: 0.02 }); } }, // mew
   hands(c, t) { for (let i = 0; i < 6; i++) tap(c, t + i * 0.12, { gain: 0.1, freq: 1900 }); [SCALE[0], SCALE[2], SCALE[4]].forEach((f, i) => note(c, t + 0.8 + i * 0.03, f, { gain: 0.06, dur: 1.2, bright: 0.1 })); }, // unfolding, then together
   finish(c, t) { tap(c, t + 0.5, { gain: 0.35, freq: 2200 }); SOUNDS.rustle(c, t + 0.52); [SCALE[2], SCALE[4], SCALE[7]].forEach((f, i) => note(c, t + 0.7 + i * 0.13, f, { gain: 0.07, dur: 0.5, bright: 0.4 })); }, // snap, and a little fanfare
+  lanterns(c, t) { for (let i = 0; i < 5; i++) note(c, t + 0.3 + i * 0.55, SCALE[[0, 2, 4, 2, 5][i]] / 2, { gain: 0.07, dur: 1.8, bright: 0.02 }); }, // slow, low and warm
+  fireflies(c, t) { for (let i = 0; i < 12; i++) note(c, t + 0.2 + i * 0.28 + Math.random() * 0.15, SCALE[(i * 5) % 9] * 2, { gain: 0.018, dur: 0.35, bright: 0.2 }); }, // tiny lights
+  birds(c, t) { for (let i = 0; i < 7; i++) { const at = t + 0.3 + i * 0.35 + Math.random() * 0.15, f = 2200 + Math.random() * 900; note(c, at, f, { gain: 0.025, dur: 0.07, bright: 0 }); note(c, at + 0.06, f * 1.25, { gain: 0.025, dur: 0.09, bright: 0 }); } }, // chirps
+  sunrise(c, t) { [0, 2, 4, 5, 7].forEach((s, i) => note(c, t + i * 0.42, SCALE[s], { gain: 0.07, dur: 2.6, bright: 0.12 })); [SCALE[0] / 2, SCALE[4] / 2].forEach(f => note(c, t + 2.2, f, { gain: 0.07, dur: 3, bright: 0.02 })); }, // rising, then full
   butterfly(c, t) { for (let i = 0; i < 10; i++) scratch(c, t + i * 0.06 + Math.random() * 0.02, { dur: 0.03, freq: 3000, q: 1, gain: 0.05, grain: 1, hp: 1500 }); }, // wings
 };
 /** The parts that have a sound of their own (tests check every part in wins.js is here). */
