@@ -308,7 +308,8 @@ export class Room {
     this.seatIds[seat] = (hello.id || '').slice(0, 24) || null;
     // Fold away any leftover duplicate seats of the people who are here (this one and the rest).
     for (const p of this.players) if (!this.away[p]) this.dropDuplicates(p, { id: this.seatIds[p], name: this.names[p] });
-    if (back < 0) this.pencils[seat] = this.freePencil(hello.pencil, seat);
+    // A returning player brings the pencil they use now (they may have picked another on the Me card while away).
+    this.pencils[seat] = this.freePencil(hello.pencil, seat, back >= 0 ? this.pencils[seat] : -1);
     this._send(peer, Msg.encode({ t: 'WELCOME', player: seat }));
     this.broadcast(this.lobby());
     if (this.current) {
