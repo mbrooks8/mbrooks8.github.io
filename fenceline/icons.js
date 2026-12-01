@@ -41,6 +41,9 @@ const PATHS = {
   paste: 'M9 4 H15 V7 H9 Z M7 5.5 H5 V21 H19 V5.5 H17 M8.5 13 H15.5 M8.5 17 H13',
 };
 
+/** An icon's path (24-unit box), for drawing it on a canvas with Path2D (share-daily.js). */
+export const iconPath = name => PATHS[name] || '';
+
 /** An icon as an SVG element. [width] is the stroke width in a 24-unit box. */
 export function icon(name, size = 24, color = 'currentColor', width = 1.8) {
   const s = document.createElementNS(NS, 'svg');

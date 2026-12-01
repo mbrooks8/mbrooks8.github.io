@@ -20,6 +20,7 @@ import { showGoal } from './learn.js';
 import { Recorder, Kind, keepTimelapse, newTimelapseId } from './timelapse.js';
 import { timelapseRow } from './timelapse-row.js';
 import { dailySolved } from './daily-remind.js';
+import { shareResult, patchPicture } from './share-daily.js';
 import { remindAsk } from './remind-ui.js';
 import { leaveGame, setScreen, showMenu, soloBoard } from './app.js';
 import * as ads from './ads.js';
@@ -500,6 +501,14 @@ export function showGame(opts) {
     const brag = timeMs != null ? ` I did it in ${formatTime(timeMs)}.` : '';
     return `Try ${what} Fenceline puzzle!${brag}\n${SHARE_BASE}${code}\nCode: ${code}`;
   };
+  /** Today's daily, solved: its result as a few lines of text with a small emoji picture of how it went (share-daily.js). */
+  const shareDaily = g => {
+    const r = { day: new Date(), ms: g.elapsedMs, hints: g.hintsUsed, clean: isClean(counts(g).pct, knobs().cutoff), streak: store.dailyStreak,
+      picture: patchPicture(g.puzzle.grid, rec && !rec.full ? rec.moves : null, g.elapsedMs) };
+    stats.track('share', { content_type: 'daily_result', solved: true });
+    goals.note('challenge');
+    shareResult(r, setNote);
+  };
   const sharePuzzle = timeMs => { const t = shareMsg(timeMs); if (t) { stats.track('share', { content_type: 'puzzle', solved: timeMs != null }); if (timeMs != null) goals.note('challenge'); shareText(t, setNote); } };
 
   /** The ⋯ menu: a sticky note under the button. */
@@ -757,7 +766,9 @@ export function showGame(opts) {
         newPuzzle(b ? b.w : p.width, b ? b.h : p.height, p.difficulty || 'EASY', null, b ? b.shape : p.shape);
       }, { size: 21, kind: 'primary' })));
     }
-    if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle)) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
+    // Today's daily: Share sends the result (time, hints, streak, Clean; never the answer: share-daily.js) instead of a challenge.
+    if (mode === 'daily' && isTodaysDaily(g.puzzle) && !repeat) { links.push(button('Share', () => shareDaily(g), { size: 17, kind: 'link' })); }
+    else if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle)) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
     links.push(button('Menu', () => { d.close(); leaveGame(); }, { size: 17, kind: 'link' }));
     const tlr = timelapseRow(tlEntry);
     if (tlr) kids.unshift(tlr); // watch / save the timelapse sit at the top of the card

@@ -1,7 +1,9 @@
-// The history of solved puzzles, newest first: a small picture, when and how long, and watch / play again / share.
+// The history of solved puzzles, newest first: a small picture, when and how long, and watch / play again / share
+// (a daily shares its result as text with a small emoji picture, share-daily.js).
 // Shown on the Me card (shop.js). A win that got the Clean stamp (clean.js) keeps a small one here.
-import { PuzzleCode, Boards } from './core.js';
-import { store, formatTime } from './store.js';
+import { PuzzleCode, Boards, Grid } from './core.js';
+import { store, formatTime, today } from './store.js';
+import { shareResult, patchPicture } from './share-daily.js';
 import { el, text } from './ui.js';
 import { icon } from './icons.js';
 import { SHARE_BASE, shareText, diffLabel, factory } from './common.js';
@@ -9,7 +11,7 @@ import { thumb } from './thumb.js';
 import { openGame } from './app.js';
 import { replayDialog } from './replay.js';
 import * as goals from './goals.js';
-import { timelapseIds } from './timelapse.js';
+import { timelapseIds, findTimelapse, Recorder } from './timelapse.js';
 
 /** A one-line date like "Nov 27" (or "Today"). */
 const shortDate = iso => {
@@ -40,17 +42,27 @@ export function historyRows(close) {
     const hints = hh.hints === 0 ? 'no hints' : `${hh.hints} hint${hh.hints === 1 ? '' : 's'}`;
     const pic = el('div', { style: 'width:54px;height:54px;flex:none' });
     // The board pictures are drawn in the background, newest first.
-    if (thumbs++ < 12) {
-      factory.gen('thumb', code.width, code.height, code.difficulty, code.seed, code.shape)
-        .then(p => pic.replaceChildren(thumb(p, { faded: false })), () => {});
-    }
+    let made = null;
+    const puzzle = () => made || (made = factory.gen('thumb', code.width, code.height, code.difficulty, code.seed, code.shape));
+    if (thumbs++ < 12) puzzle().then(p => pic.replaceChildren(thumb(p, { faded: false })), () => {});
     // Watch it again: the timelapse of every move (kept for the newest games).
     const watch = watchable.has(hh.tl) ? el('button', { type: 'button', 'aria-label': 'Watch ' + what }, icon('play', 22)) : null;
     if (watch) watch.addEventListener('click', () => replayDialog(hh));
     const replay = el('button', { type: 'button', 'aria-label': 'Play ' + what + ' again' }, icon('restart', 22));
     replay.addEventListener('click', () => { goals.note('again'); close(); openGame({ mode: 'code', code: code.toString() }); });
     const share = el('button', { type: 'button', 'aria-label': 'Share ' + what }, icon('share', 22));
-    share.addEventListener('click', () => shareText(`Try this ${board} Fenceline puzzle! I did it in ${formatTime(hh.ms)}.\n${SHARE_BASE}${code}\nCode: ${code}`, s => { note.textContent = s; }));
+    // A daily shares its result (share-daily.js: time, hints, Clean, the streak if it was today; never the answer).
+    if (hh.kind === 'daily') share.addEventListener('click', () => {
+      const r = { day: hh.date, ms: hh.ms, hints: hh.hints, clean: !!hh.clean, streak: hh.date === today() ? store.dailyStreak : 0 };
+      // The picture from its kept moves (the board's grid only: no puzzle to make, so the share sheet opens at once).
+      let picture = null;
+      try {
+        const data = findTimelapse(hh.tl), grid = data && Grid.create(code.shape, code.width, code.height), t = grid && Recorder.decode(data, grid.edgeCount);
+        if (t && !t.full) picture = patchPicture(grid, t.moves, hh.ms);
+      } catch (e) { picture = null; }
+      shareResult({ ...r, picture }, s => { note.textContent = s; });
+    });
+    else share.addEventListener('click', () => shareText(`Try this ${board} Fenceline puzzle! I did it in ${formatTime(hh.ms)}.\n${SHARE_BASE}${code}\nCode: ${code}`, s => { note.textContent = s; }));
     kids.push(el('div', { class: 'rowitem' }, pic,
       el('div', { class: 'grow' }, what, el('span', { class: 'sub', text: `${shortDate(hh.date)} · ${formatTime(hh.ms)}` }), el('span', { class: 'sub' }, hints, ...(hh.clean ? [cleanMini()] : []))),
       el('div', { class: 'acts' }, ...(watch ? [watch] : []), replay, share)));

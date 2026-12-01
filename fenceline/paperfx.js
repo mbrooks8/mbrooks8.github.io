@@ -3,8 +3,10 @@
 // board's own drawing never waits on it. Everything is worked out from the clock alone (no state from frame to frame),
 // so the replay and its video can draw any moment the same way.
 // Readability: over the board the creatures fade right down, so fences and numbers stay easy to read.
-// Battery: about 30 pictures a second (15 on a low battery), nothing while the app is hidden, and a still picture
-// for players who ask for less motion.
+// Smooth: a new picture on every frame of the screen, up to 60 a second (a 120 Hz screen shows each one twice), the
+// same on a low battery (Michael 2026-12-01: 30, and 15 on a low battery, looked choppy). Only a phone too slow to draw
+// it that often (a picture costing over SLOW_MS) gets one every other frame, about 30 a second, evenly spaced, so the
+// board never waits on the paper. Nothing while the app is hidden, and a still picture for players who ask for less motion.
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -295,6 +297,12 @@ export function drawFx(ctx, scene, t, { night = false, k = 1, rect = null } = {}
 // ---- the live layer behind the app ----
 
 let live = null;
+/** Shortest time between two pictures: every frame on a 60 Hz screen, every other one at 120 Hz (a little under 16.7 ms,
+ *  so a frame that comes a hair early still paints and the pictures stay evenly spaced). A slow phone: every other frame. */
+const GAP_MS = 15, SLOW_GAP_MS = 31;
+/** A picture that takes longer than this (smoothed, ms) leaves too little of a 60 Hz frame for the game: go to every
+ *  other frame; back to every frame once pictures take under FAST_MS. */
+const SLOW_MS = 6, FAST_MS = 4;
 /** The moment shown, held still, to players who ask for less motion (seconds). */
 const STILL_AT = 8;
 const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -315,7 +323,7 @@ export function showPaperFx(motif, night) {
   c.id = 'paperlive'; c.className = 'paperlive'; c.setAttribute('aria-hidden', 'true');
   document.body.prepend(c);
   const ctx = c.getContext('2d');
-  let scene = null, dpr = 1, rect = null, rectAt = 0, last = 0, raf = 0, low = false, stopped = false;
+  let scene = null, dpr = 1, rect = null, rectAt = 0, last = 0, raf = 0, stopped = false, cost = 0, slow = false;
   const size = () => {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = window.innerWidth, h = window.innerHeight;
@@ -331,7 +339,13 @@ export function showPaperFx(motif, night) {
   const frame = now => {
     raf = 0;
     if (stopped) return;
-    if (now - last >= (low ? 64 : 31)) { last = now; paint(now); }
+    if (now - last >= (slow ? SLOW_GAP_MS : GAP_MS)) {
+      last = now;
+      const t0 = performance.now(); paint(now);
+      cost = cost ? cost * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0;
+      if (slow ? cost < FAST_MS : cost > SLOW_MS) slow = !slow;
+      c.dataset.rate = slow ? '30' : '60';
+    }
     if (!reduced()) raf = requestAnimationFrame(frame);
   };
   const start = () => { if (!raf && !stopped) raf = requestAnimationFrame(frame); };
@@ -342,12 +356,6 @@ export function showPaperFx(motif, night) {
   if (mq && mq.addEventListener) mq.addEventListener('change', onMotion);
   // A still picture with less motion; when it moves, the board's place is picked up again when screens change.
   const still = setInterval(() => { if (reduced() && !stopped) { const r = boardRect(); if (String(r && r.top) !== String(rect && rect.top)) paint(performance.now()); } }, 1000);
-  if (navigator.getBattery) {
-    navigator.getBattery().then(b => {
-      const check = () => { low = b.level < 0.2 && !b.charging; };
-      check(); b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check);
-    }, () => {});
-  }
   size(); paint(performance.now()); start();
   live = {
     motif, night,
