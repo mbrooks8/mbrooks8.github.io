@@ -316,4 +316,4 @@ boot();
 if (document.fonts && document.fonts.load) document.fonts.load('20px "Coming Soon"').then(() => redrawBoxes(), () => {});
 
 // Test hook (used by the automated checks only).
-window.__fenceline = { factory, store };
+window.__fenceline = { factory, store, closeAllDialogs }; // closeAllDialogs: the phone smoke test (SmokeTest.kt) can't import() from evaluateJavascript
