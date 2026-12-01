@@ -19,6 +19,7 @@ import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
 import { friendsButton, friendsView } from './friends-ui.js';
+import { canGetPush, setGameInvites } from './invite-push.js';
 import * as stats from './stats.js';
 
 /** A hand-drawn tick box. */
@@ -67,6 +68,8 @@ export function settingsDialog(onDone) {
       ...(webStatsOn() ? [toggle('Send crash reports and stats', 'webStats', false, webStatsEnabled, setWebStatsEnabled)] : []),
       // Off: asks to be friends are quietly not shown, and people you play with get no Add for you (friends.js).
       toggle('Friend requests', 'friendAsks'),
+      // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
+      ...(canGetPush() ? [toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites)] : []),
       el('hr', { class: 'divider' }),
       toggle('No hints', 'noHints'),
       toggle('Fade finished numbers', 'plainNumbers', true),

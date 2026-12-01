@@ -6,7 +6,7 @@ import './compat.js';
 import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
 import { webScreen } from './firebase-web.js';
-import { appReady } from './stats.js';
+import { appReady, timedCard } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards, Edge } from './core.js';
 import { store, formatTime, SLOTS } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
@@ -23,6 +23,7 @@ import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
 import { startFriendNotes } from './friends-ui.js';
 import './cloud.js';
+import './cloud-note.js';
 import { startAds } from './ads.js';
 import { pause, signal } from './testing.js';
 
@@ -47,7 +48,7 @@ export function setScreen(name, node, dispose) {
  */
 function goalsButton(rebuild) {
   const n = goals.readyCount();
-  const b = iconButton('star', 'Goals', () => goalsDialog(rebuild), { aria: n ? `Goals, ${n} to collect` : 'Goals' });
+  const b = iconButton('star', 'Goals', timedCard('goals', () => goalsDialog(rebuild)), { aria: n ? `Goals, ${n} to collect` : 'Goals' });
   if (n) b.prepend(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) }));
   return b;
 }
@@ -60,7 +61,7 @@ export function showMenu() {
     const kids = [];
     // Settings is a small gear beside the name (the home row keeps room for more).
     kids.push(el('div', { class: 'titlerow' }, el('h1', { class: 'title', text: 'Fenceline' }),
-      iconButton('gear', '', () => settingsDialog(build), { aria: 'Settings', size: 24, cls: 'titlegear' })));
+      iconButton('gear', '', timedCard('settings', () => settingsDialog(build)), { aria: 'Settings', size: 24, cls: 'titlegear' })));
 
     // Daily, with the streak as a little candle. Done today: just the tick and the candle, on one line (no arrow).
     // The day after a missed daily that a rain day covers (store.rainCovers), a little umbrella sits by the candle: today's
@@ -110,15 +111,15 @@ export function showMenu() {
       openGame({ mode: 'free', w: b.w, h: b.h, d: store.lastDifficulty, shape: b.shape });
     };
     kids.push(el('div', { class: 'gap26' }, button('Start drawing', () => askPutAway(startNew) || startNew(), { size: 23, kind: 'primary' })));
-    kids.push(el('div', { class: 'gap14' }, button('Play together', () => playTogetherDialog(), { size: 23, kind: 'outline', icon: 'people' })));
+    kids.push(el('div', { class: 'gap14' }, button('Play together', timedCard('play_together', () => playTogetherDialog()), { size: 23, kind: 'outline', icon: 'people' })));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
     }
     kids.push(el('div', { class: 'homefoot' },
-      iconButton('book', 'Learn', () => learnDialog()),
-      iconButton('me', 'Me', () => meDialog(build)),
+      iconButton('book', 'Learn', timedCard('learn', () => learnDialog())),
+      iconButton('me', 'Me', timedCard('me', () => meDialog(build))),
       goalsButton(build),
-      iconButton('bag', 'Shop', () => shopDialog(build))));
+      iconButton('bag', 'Shop', timedCard('shop', () => shopDialog(build)))));
     col.replaceChildren(...kids);
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);

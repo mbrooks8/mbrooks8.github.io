@@ -8,15 +8,23 @@
 // with more progress), so a smaller save never wipes a bigger one. Only after that does this phone write: a few
 // seconds after each change, and when the app goes to the background. The app keeps the higher-progress snapshot
 // when two phones write at once (CloudSave.kt).
+//
+// Every entry read from the cloud is checked first (cloud-check.js): a bad one is left out and this phone's copy kept,
+// a save that can't be read counts as empty, and if merging still fails this phone keeps playing on its own copy and
+// writes nothing. A restore shows a short note (cloud-note.js). There is no question to answer: two phones' progress
+// is joined, so nothing either phone earned is ever lost.
 import * as stats from './stats.js';
 import { native, isApp, gamesSignedIn, onNative, progressEntries, onProgressChanged, backupNow } from './native.js';
 import { pause, signal } from './testing.js';
 import { merge as mergeFriends } from './friends.js';
 import { mergeGoals } from './goals.js';
+import { readCloud, fitCloud, REAL_PROGRESS } from './cloud-check.js';
+import { report } from './crash.js';
 
 const P = 'fenceline.';
 /** Never in the cloud: each install's own id, and the free points of tester builds. */
-export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints']);
+// The push address belongs to one phone's Firebase token (invite-push.js): another phone must make its own.
+export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints', P + 'pushHandle', P + 'pushFor']);
 /** Taken from the copy with more progress, even when it doesn't have them (a finished game stays finished). */
 const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedAt']
   .flatMap(k => [k, k.replace('saved', 'savedDaily'), k.replace('saved', 'savedLesson')]));
@@ -62,14 +70,17 @@ export function mergeProgress(local, cloud) {
     else if (k === 'paid') v = joinList(b, a, ' ', PAID_MAX).join(' ');
     else if (k === 'buyTokens') v = joinList(b, a, ' ', BUY_TOKENS_MAX).join(' ');
     else if (k === 'history') v = mergeHistory(a, b);
-    else if (k === 'friends') v = mergeFriends(a, b);
-    else if (k === 'goals') v = mergeGoals(a, b);
+    else if (k === 'friends') v = safely(() => mergeFriends(a, b), a);
+    else if (k === 'goals') v = safely(() => mergeGoals(a, b), a);
     else if (k === 'dailyStreak' || k === 'dailyLast' || k === 'rainDay') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];
     else v = a;
     if (has(v)) out[key] = v;
   }
   return out;
 }
+
+/** [fn]'s answer, or [fallback] when it throws (a damaged copy must never stop the rest of the merge). */
+function safely(fn, fallback) { try { const v = fn(); return typeof v === 'string' ? v : fallback; } catch (e) { return fallback; } }
 
 /** Both histories, newest first (by date, then the winner's order), each solve once. */
 function mergeHistory(a, b) {
@@ -114,23 +125,33 @@ function loadedCloud(r) {
   loading = false;
   if (loadTrace) { loadTrace.attr({ ok: !!(r && r.ok) }); loadTrace.stop({ kb: Math.round(String((r && r.data) || '').length / 1024) }); loadTrace = null; }
   if (!r || !r.ok) { stats.track('cloud_restore', { result: 'failed' }); return; } // Saved Games off or unreachable: never write over a snapshot we could not read
-  loaded = true;
-  let cloud = {};
-  try { cloud = JSON.parse(r.data || '{}') || {}; } catch (e) { cloud = {}; }
-  if (typeof cloud !== 'object' || Array.isArray(cloud)) cloud = {};
+  const read = readCloud(r.data, NOT_IN_CLOUD);
+  if (read.state === 'damaged' || read.state === 'fixed') report('cloud.read', new Error(`cloud save ${read.state}`), { dropped: read.dropped.slice(0, 5).join(' ') });
+  const cloud = read.entries;
   const local = cloudEntries();
-  const merged = mergeProgress(local, cloud);
+  let merged;
+  try { merged = mergeProgress(local, cloud); } catch (e) {
+    // Keep playing on this phone's copy, and never write over a save this phone could not merge.
+    report('cloud.merge', e);
+    stats.track('cloud_restore', { result: 'merge_failed' });
+    return;
+  }
+  loaded = true;
   let changed = false;
   try {
     for (const [k, v] of Object.entries(merged)) if (local[k] !== v) { localStorage.setItem(k, v); changed = true; }
     for (const k of Object.keys(local)) if (!(k in merged)) { localStorage.removeItem(k); changed = true; }
   } catch (e) { /* storage blocked */ }
-  stats.track('cloud_restore', { result: changed ? 'restored' : Object.keys(cloud).length ? 'same' : 'empty' });
+  const before = progressScore(local), after = progressScore(merged);
+  // 'back': a new phone or a reinstall got its progress; 'joined': this phone had its own and the cloud added more.
+  const kind = !changed || progressScore(cloud) < REAL_PROGRESS || after <= before ? '' : before < REAL_PROGRESS ? 'back' : 'joined';
+  stats.track('cloud_restore', { result: read.state === 'damaged' ? 'damaged' : changed ? 'restored' : Object.keys(cloud).length ? 'same' : 'empty' });
   if (changed) {
     backupNow();
-    try { window.dispatchEvent(new CustomEvent('fenceline-restored')); } catch (e) { /* ignore */ }
+    try { window.dispatchEvent(new CustomEvent('fenceline-restored', { detail: { kind, points: int(merged[P + 'points']) } })); } catch (e) { /* ignore */ }
   }
-  lastSent = JSON.stringify(Object.keys(cloud).sort().reduce((o, k) => { o[k] = cloud[k]; return o; }, {}));
+  // A damaged save is written over with this phone's copy straight away; a good one only when something differs.
+  lastSent = read.state === 'damaged' ? '' : JSON.stringify(Object.keys(cloud).sort().reduce((o, k) => { o[k] = cloud[k]; return o; }, {}));
   saveNow();
 }
 
@@ -141,11 +162,12 @@ export function saveNow() {
   const entries = cloudEntries();
   const json = JSON.stringify(entries);
   if (json === lastSent) return;
+  const text = fitCloud(entries); // at most Play's size: the oldest timelapses stay on this phone only
   lastSent = json;
   if (saveTrace) saveTrace.stop(); // an older write that never answered
   saveTrace = stats.startTrace('cloud_save');
-  saveTrace.kb = Math.round(json.length / 1024);
-  try { native.cloudSave(json, String(progressScore(entries))); } catch (e) { /* older app */ }
+  saveTrace.kb = Math.round(text.length / 1024);
+  try { native.cloudSave(text, String(progressScore(entries))); } catch (e) { /* older app */ }
 }
 
 function saveSoon() {

@@ -212,6 +212,7 @@ export class BoardView {
     this.frameMs = this.frameMs ? this.frameMs * 0.8 + ms * 0.2 : ms;
     // Only frames that drew the whole board count: a tap's patch is quick even on a board that is slow to move.
     if (this.frameWasFull) this.lastFullMs = performance.now() - t0;
+    if (this.onDrawn) this.onDrawn(ms, this.frameWasFull); // the board_draw speed trace (stats.js drawMeter)
     this.drawnAt = { offX: this.offX, offY: this.offY, scale: this.scale };
     // A slow board keeps a picture of itself fully zoomed out, for pinching out (board-overview.js).
     if (!this.moving && this.lastFullMs >= SLOW_DRAW_MS) this.queueOverview();

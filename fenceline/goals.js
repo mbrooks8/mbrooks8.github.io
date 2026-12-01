@@ -17,6 +17,7 @@ import { tune } from './config.js';
 import { PENCIL_GOODS, BACKGROUNDS, PING_SLOTS } from './cosmetics.js';
 import { OUTLINES } from './outlines.js';
 import { metCount } from './friends.js';
+import { track } from './stats.js';
 
 const TILINGS = ['SQUARE', 'HEX', 'TRIANGLE', 'CAIRO'];
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
@@ -492,6 +493,8 @@ export function collect(kind, id = '') {
   if (pts) store.addPoints(pts);
   if (gift) store.grant(gift);
   save(st);
+  // A goal metric for A/B tests on task rewards (docs/ab-tests.md): which kind, and how many points it paid.
+  track('goal_collected', { kind: { day: 'day_task', week: 'week_task', dayBonus: 'day_bonus', weekBonus: 'week_bonus', ach: 'achievement' }[kind], points: pts });
   return pts || (gift ? 1 : 0);
 }
 
@@ -536,23 +539,32 @@ export const snapshot = () => JSON.parse(JSON.stringify(state()));
 
 // ---- cloud save ----
 
-const maxObj = (a = {}, b = {}) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = typeof v === 'number' && typeof o[k] === 'number' ? Math.max(o[k], v) : o[k] ?? v; return o; };
-const joinSets = (a = {}, b = {}) => { const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = [...new Set([...(a[k] || []), ...(b[k] || [])])]; return o; };
+// A damaged copy (cloud-check.js only checks it is an object) must not throw here: odd parts count as empty.
+const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+const list = (x) => (Array.isArray(x) ? x : []);
+const maxObj = (a, b) => {
+  const o = {};
+  for (const src of [obj(a), obj(b)]) for (const [k, v] of Object.entries(src)) if (typeof v === 'number' && Number.isFinite(v)) o[k] = Math.max(o[k] ?? v, v);
+  return o;
+};
+const joinSets = (a, b) => { a = obj(a); b = obj(b); const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = [...new Set([...list(a[k]), ...list(b[k])])]; return o; };
 const mergeScope = (a, b) => {
-  if (!a || !a.k) return b; if (!b || !b.k) return a;
+  const ok = (x) => x && typeof x === 'object' && typeof x.k === 'string' && x.k;
+  if (!ok(a)) return ok(b) ? b : undefined; if (!ok(b)) return a;
   if (a.k !== b.k) return a.k > b.k ? a : b;
-  return { k: a.k, c: maxObj(a.c, b.c), s: joinSets(a.s, b.s), got: [...new Set([...(a.got || []), ...(b.got || [])])], bonus: Math.max(a.bonus || 0, b.bonus || 0), swap: a.swap || b.swap || null };
+  return { k: a.k, c: maxObj(a.c, b.c), s: joinSets(a.s, b.s), got: [...new Set([...list(a.got), ...list(b.got)])], bonus: Math.max(+a.bonus || 0, +b.bonus || 0), swap: a.swap || b.swap || null };
 };
 /** Two saved copies (JSON text) as one: counts keep the higher, lists join, nothing collected is lost. */
 export function mergeGoals(textA, textB) {
   let a, b;
   try { a = JSON.parse(textA); } catch (e) { a = null; }
   try { b = JSON.parse(textB); } catch (e) { b = null; }
-  if (!a || typeof a !== 'object') return textB; if (!b || typeof b !== 'object') return textA;
+  const good = (x) => x && typeof x === 'object' && !Array.isArray(x);
+  if (!good(a)) return textB; if (!good(b)) return textA;
   return JSON.stringify({
-    c: maxObj(a.c, b.c), s: joinSets(a.s, b.s), got: [...new Set([...(a.got || []), ...(b.got || [])])],
-    day: mergeScope(a.day, b.day), week: mergeScope(a.week, b.week), seeded: Math.max(a.seeded || 0, b.seeded || 0),
-    shelf: (a.shelf && a.shelf.length ? a.shelf : b.shelf) || [],
+    c: maxObj(a.c, b.c), s: joinSets(a.s, b.s), got: [...new Set([...list(a.got), ...list(b.got)])],
+    day: mergeScope(a.day, b.day), week: mergeScope(a.week, b.week), seeded: Math.max(+a.seeded || 0, +b.seeded || 0),
+    shelf: list(a.shelf).length ? list(a.shelf) : list(b.shelf),
   });
 }
 

@@ -42,6 +42,8 @@ export function showGame(opts) {
   let mode = opts.mode, step = opts.step || 0;
   // From opening this screen to the first board drawn (Firebase Performance, app only): the wait players feel.
   const paintTrace = stats.startTrace('board_first_paint');
+  // How smooth this board is to move and draw, one board_draw trace per puzzle (stats.js drawMeter).
+  const drawSpeed = stats.drawMeter();
   let painted = false;
   let game = null, resumedAt = 0, winShown = false, winCard = null, guide = [], guideAt = 0, disposed = false;
   // Every move, for the timelapse in Stats (timelapse.js). resumeTl: the saved one, when continuing.
@@ -183,6 +185,7 @@ export function showGame(opts) {
   board.onPingDone = () => { refresh(); if (!board.pingLimited) setNote(''); board.pingLimited = false; };
   board.onPingLimited = () => { board.pingLimited = true; setNote('Easy on the pings, give it a moment.'); };
   if (window.__fenceline) window.__fenceline.board = board;
+  board.onDrawn = drawSpeed.add;
   board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); };
   board.onOffGuide = () => { const s = guide[guideAt]; if (s) setNote('Try the glowing gap. ' + s.text); };
   board.onGuideHold = () => { board.buzz(8); setNote('Keep your finger on it a little longer to make an X.'); };
@@ -270,6 +273,8 @@ export function showGame(opts) {
     const p = g.puzzle;
     if (p) { crashKeys({ mode, shape: p.shape.name, size: `${p.width}x${p.height}`, difficulty: p.difficulty || '' }); breadcrumb(`board ${mode} ${p.shape.name} ${p.width}x${p.height}`); }
     statStart(g);
+    if (p) { const bp = stats.boardParams(p); drawSpeed.begin({ mode: mode === 'tutorial' ? 'tutorial' : statMode(), shape: bp.shape, size: bp.size,
+      players: stats.playersBucket(mode === 'mp' && mp.room ? mp.room.players.length : 1), fx: board.pencilFx || 'plain' }); }
     if (!painted && p) {
       painted = true;
       const waited = paintTrace.ms();
@@ -771,6 +776,7 @@ export function showGame(opts) {
 
   setScreen('game', root, () => {
     statQuit();
+    drawSpeed.end();
     disposed = true;
     ads.banner(false);
     save();

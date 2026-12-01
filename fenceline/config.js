@@ -39,6 +39,8 @@ export const PARAMS = {
   // Friends (friends.js, docs/friends.md).
   friends_max: { def: 50, min: 1, max: 500 },        // most friends (and asks out) one player can have
   friends_poll_s: { def: 60, min: 15, max: 3600 },   // how often an open app tries to hand over asks and Yeses
+  // Game invites that ring a closed Android app (invite-push.js, docs/invite-push.md): the worker's https address. Empty = off.
+  push_url: { def: '', text: 200 },
   // Co-op votes on a Hint or Clear mistakes (votes.js, vote-ui.js).
   vote_s: { def: 25, min: 5, max: 120 },             // seconds everyone has to vote (it ends early once all have)
   // Daily and weekly tasks and achievements (goals.js, docs/goals.md). Points.

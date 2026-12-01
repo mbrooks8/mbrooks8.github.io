@@ -19,6 +19,8 @@ const DAY = 86400000;
 
 const KEY_RE = /^[a-z0-9]{8,24}$/;
 export const validKey = k => typeof k === 'string' && KEY_RE.test(k);
+/** A friend's sealed push address (invite-push.js; only the invite worker can open it). */
+export const validHandle = h => typeof h === 'string' && /^v1\.[A-Za-z0-9_-]{40,700}$/.test(h);
 export function newKey() {
   const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
   let s = '';
@@ -48,7 +50,7 @@ export function parse(raw) {
     if (!src || typeof src !== 'object') continue;
     for (const [k, v] of Object.entries(src)) {
       if (!validKey(k) || k === d.me || !v || typeof v !== 'object') continue;
-      d[part][k] = { n: cleanName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}) };
+      d[part][k] = { n: cleanName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}), ...(part === 'f' && validHandle(v.ph) ? { ph: v.ph } : {}) };
     }
   }
   for (const part of ['gone', 'no']) {
@@ -84,7 +86,8 @@ export function merge(rawA, rawB) {
 
 /**
  * The friends book. io: { read() -> saved text, write(text), now() -> ms, name() -> my name, pencil() -> my pencil,
- * asksOn() -> false when Friend requests is off in Settings (optional, on by default) }.
+ * asksOn() -> false when Friend requests is off in Settings (optional, on by default), pushHandle() -> this phone's sealed
+ * push address for friends, '' for none (optional: phones without it say nothing about one) }.
  * Friend requests off (Michael, 2026-11-30, "so you don't get bothered"): asks to me are not kept or shown, and my
  * hi says nothing about them, so the asker's ask just stays waiting, as if I were never on. Asks already here hide
  * until it's on again. Friends stay friends, and I can still ask others (an ask both ways is a Yes, as always).
@@ -178,10 +181,13 @@ export function createFriends(io) {
       save();
       return true;
     },
-    /** What I tell phone [k] about us: f = we're friends, ask = I'm asking, no = I said Not now, wait = your ask is here. */
+    /**
+     * What I tell phone [k] about us: f = we're friends, ask = I'm asking, no = I said Not now, wait = your ask is here.
+     * A friend also gets ph: my push address for game invites, or '-' for none (so they forget an old one).
+     */
     hiFor(k) {
       const msg = { t: 'hi', k: book.key, n: io.name(), p: io.pencil() };
-      if (d.f[k]) msg.f = 1;
+      if (d.f[k]) { msg.f = 1; if (io.pushHandle) msg.ph = io.pushHandle() || '-'; }
       else if (d.out[k]) msg.ask = 1;
       else if (d.in[k] && asksOn()) msg.wait = 1;
       else if (d.no[k] && now() - d.no[k] < NO_DAYS * DAY) msg.no = 1;
@@ -200,8 +206,9 @@ export function createFriends(io) {
           here.set(k, t);
           const f = d.f[k], next = person(hi, f);
           if (hi.f) delete next.tell; // they know
+          if (hi.ph !== undefined) { if (validHandle(hi.ph)) next.ph = hi.ph; else delete next.ph; } // older phones say nothing
           d.f[k] = next;
-          if (next.n !== f.n || next.p !== f.p || !!next.tell !== !!f.tell) save();
+          if (next.n !== f.n || next.p !== f.p || !!next.tell !== !!f.tell || next.ph !== f.ph) save();
           return 'here';
         }
         // Their phone answered but has no friendship or ask for me (they removed me, or took their ask back).
@@ -212,7 +219,7 @@ export function createFriends(io) {
         if (hi.f || hi.ask) { // both want it
           const o = d.out[k]; delete d.out[k];
           if (Object.keys(d.f).length >= max()) { save(); return ''; }
-          d.f[k] = { ...person(hi, o), at: t, g: d.met[k] ? d.met[k].g : 0, ...(hi.f ? {} : { tell: 1 }) };
+          d.f[k] = { ...person(hi, o), at: t, g: d.met[k] ? d.met[k].g : 0, ...(hi.f ? {} : { tell: 1 }), ...(validHandle(hi.ph) ? { ph: hi.ph } : {}) };
           delete d.gone[k]; here.set(k, t);
           save();
           return 'friends';
@@ -232,6 +239,14 @@ export function createFriends(io) {
       }
       return '';
     },
+    /** My push address changed (new, or gone): tell every friend next time we meet (friends-net.js dials them). */
+    handleChanged() {
+      let any = false;
+      for (const k of Object.keys(d.f)) if (!d.f[k].tell) { d.f[k] = { ...d.f[k], tell: 1 }; any = true; }
+      if (any) save();
+    },
+    /** A friend's push address no longer works (the worker said so): forget it until they send a new one. */
+    dropHandle(k) { if (d.f[k] && d.f[k].ph) { const f = { ...d.f[k] }; delete f.ph; d.f[k] = f; save(); } },
     /** Test hooks. */
     get data() { return JSON.parse(JSON.stringify(d)); },
   };

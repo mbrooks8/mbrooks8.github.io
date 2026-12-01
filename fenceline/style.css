@@ -407,7 +407,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .voting .note.float { top: calc(190px + var(--sat)); }
 /* Someone wants into the game: notes floating at the top right, out of the board's way (knock-ui.js). */
 .knocks { position: absolute; right: 10px; top: calc(60px + var(--sat)); z-index: 5; width: min(210px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px; }
-.frnotes { position: fixed; z-index: 20; }
+.frnotes, .cloudnote { position: fixed; z-index: 20; }
 .frcol { min-width: min(300px, calc(100vw - 72px)); padding-top: 24px; }
 /* The back arrow at the top left of a card that shows another page in place (Friends). */
 .cardback { position: absolute; top: 6px; left: 6px; z-index: 3; width: 44px; height: 44px; background: none; border: 0; color: var(--inkSoft); cursor: pointer; display: flex; align-items: center; justify-content: center; }

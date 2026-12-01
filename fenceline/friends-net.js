@@ -3,10 +3,12 @@
 // "fenceline-v1-f-<friend key>". Another phone that knows the key dials it, says hi (friends.js hiFor),
 // gets a hi back, and hangs up. That one exchange hands over an ask, a Yes, a removal, or says "I'm here".
 // An invite ('inv') is a hi with a room code. When either phone is closed nothing gets through: asks and
-// Yeses wait on the phone and are tried again every friends_poll_s while the app is open.
+// Yeses wait on the phone and are tried again every friends_poll_s while the app is open. An invite to a friend
+// who isn't on goes to their phone as a push instead, when they gave us a push address (invite-push.js).
 import { loadPeerJS } from './net.js';
 import { tryPeer } from './openrooms.js';
-import { createFriends, validKey, cleanName } from './friends.js';
+import { createFriends, validKey, cleanName, validHandle } from './friends.js';
+import { sendPushInvite, startInvitePush } from './invite-push.js';
 import { store } from './store.js';
 import { defaultName } from './common.js';
 import { tune } from './config.js';
@@ -29,6 +31,7 @@ export const friends = createFriends({
   name: () => defaultName() || 'A friend',
   pencil: () => store.pencil,
   asksOn: () => store.friendAsks,
+  pushHandle: () => store.pushHandle,
 });
 
 const listeners = { asked: new Set(), invited: new Set(), change: new Set() };
@@ -50,6 +53,7 @@ function cleanMsg(raw) {
   if (!m || typeof m !== 'object' || (m.t !== 'hi' && m.t !== 'inv') || !validKey(m.k)) return null;
   const out = { t: m.t, k: m.k, n: cleanName(m.n), p: m.p };
   for (const f of ['f', 'ask', 'no', 'wait']) if (m[f]) out[f] = 1;
+  if (m.ph !== undefined) out.ph = validHandle(m.ph) ? m.ph : '-';
   if (m.t === 'inv') { const r = String(m.r || '').toLowerCase(); if (!/^[a-z0-9]{4}$/.test(r)) return null; out.r = r; }
   return out;
 }
@@ -169,8 +173,23 @@ export function lookForFriends() {
 export function askFriend(k) { const ok = friends.ask(k); if (ok) dial(k).catch(() => {}); return ok; }
 /** Answers an ask; a Yes is handed over now if they are still on. */
 export function answerFriend(k, yes) { const ok = friends.answer(k, yes); if (ok) dial(k).catch(() => {}); return ok; }
-/** Invites friend [k] to online room [code]. Resolves true when their phone got it. */
-export async function inviteFriend(k, code) { return (await dial(k, code).catch(() => null)) !== null; }
+/**
+ * Invites friend [k] to online room [code]: straight to their open game, else as a push to their phone.
+ * Resolves 'here' (their game got it), 'sent' (pushed to their phone) or '' (neither).
+ */
+export async function inviteFriend(k, code) {
+  if ((await dial(k, code).catch(() => null)) !== null) return 'here';
+  const f = friends.lists().friends.find(x => x.k === k);
+  const res = await sendPushInvite(f, friends.key, code);
+  if (res === 'gone') friends.dropHandle(k);
+  return res === 'sent' ? 'sent' : '';
+}
+
+/** An invite that came by push while the game is open: the same note as one from an open game. */
+function pushedInvite(k, code) {
+  const f = friends.lists().friends.find(x => x.k === k);
+  if (f) emit(listeners.invited, { k, n: f.n, p: f.p }, code);
+}
 
 /** Start once at app start: holds our id while the app is open and has friends business, and lets it go in the background. */
 export function startFriends() {
@@ -184,6 +203,7 @@ export function startFriends() {
   window.addEventListener('online', wake);
   window.addEventListener('fenceline-restored', () => { friends.reload(); wake(); });
   friends.onChange(() => { if (friends.active && !peer && !starting && visible()) open(); });
+  startInvitePush(friends, pushedInvite);
   wake();
 }
 

@@ -134,6 +134,13 @@ export const store = {
   get friendsRaw() { return get('friends', '') || ''; }, set friendsRaw(v) { set('friends', v); },
   /** Settings' Friend requests: off = asks to be friends aren't shown and players here get no Add for you (friends.js). */
   get friendAsks() { return bool('friendAsks', true); }, set friendAsks(v) { set('friendAsks', v); },
+  /** Settings' Game invites (Android): friends' invites ring this phone with the game closed (invite-push.js). */
+  get gameInvites() { return bool('gameInvites', true); }, set gameInvites(v) { set('gameInvites', v); },
+  /** This phone's sealed push address (given to friends only) and a short hash of the token it was made for. Per phone. */
+  get pushHandle() { return get('pushHandle', '') || ''; }, set pushHandle(v) { set('pushHandle', v || null); },
+  get pushFor() { return get('pushFor', '') || ''; }, set pushFor(v) { set('pushFor', v || null); },
+  /** The Friends page asked once whether invites may ring the phone. */
+  get pushAsked() { return bool('pushAsked', false); }, set pushAsked(v) { set('pushAsked', v); },
   /** Random id for this browser, so a host can give a returning player their seat back. */
   get installId() {
     // Kept in memory too, so it stays the same for this visit even where storage is blocked.

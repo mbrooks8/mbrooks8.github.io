@@ -11,6 +11,7 @@ import { Mode } from './room.js';
 import { openGame } from './app.js';
 import { friends, onAsked, onInvited, onFriendsChange, lookForFriends, askFriend, answerFriend, inviteFriend, startFriends } from './friends-net.js';
 import { currentRoom } from './friends-room.js';
+import { pushUrl, shouldAskPush, answerPushAsk } from './invite-push.js';
 import { tune } from './config.js';
 import * as stats from './stats.js';
 
@@ -46,6 +47,9 @@ export function friendsView(onBack) {
   const fill = () => {
     const { friends: fs, asks, asked, met } = friends.lists();
     const kids = [];
+    // Once, on Android with a friend: may friends' invites ring this phone? (Yes asks Android's own permission.)
+    if (shouldAskPush()) kids.push(el('div', { class: 'frrow' }, text('Get friends’ invites with the game closed?', { size: 15 }),
+      el('div', { class: 'frbtns' }, chip('Not now', false, () => { answerPushAsk(false); fill(); }, { size: 15 }), chip('Yes', false, () => { answerPushAsk(true); fill(); }, { size: 15 }))));
     for (const a of asks) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('wants to be friends', { size: 14, color: 'inkSoft' })),
       el('div', { class: 'frbtns' }, chip('Not now', false, () => answerFriend(a.k, false), { size: 15 }), chip('Yes', false, () => answerFriend(a.k, true), { size: 15 }))));
     for (const f of fs) {
@@ -57,7 +61,7 @@ export function friendsView(onBack) {
       const note = sent.get(f.k);
       const right = [];
       if (note) right.push(text(note, { size: 14, color: 'inkSoft' }));
-      else if (f.here) right.push(chip('Invite', false, () => invite(f), { size: 15 }));
+      else if (f.here || (f.ph && pushUrl())) right.push(chip('Invite', false, () => invite(f), { size: 15 })); // not here: it rings their phone
       right.push(el('button', { type: 'button', class: 'plx', 'aria-label': `Remove ${f.n}`, onclick: () => { removing = f.k; fill(); } }, '×'));
       kids.push(el('div', { class: 'frrow' + (f.here ? ' here' : '') },
         el('div', { class: 'frwho' }, who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' })),
@@ -78,9 +82,9 @@ export function friendsView(onBack) {
     const room = currentRoom();
     if (!room) { hostFor(f.k); return; }
     sent.set(f.k, 'Inviting…'); fill();
-    const ok = await inviteFriend(f.k, room);
-    sent.set(f.k, ok ? 'Asked!' : 'Not on now'); fill();
-    stats.track('friend_invited', { ok: ok ? 1 : 0 });
+    const res = await inviteFriend(f.k, room);
+    sent.set(f.k, res === 'here' ? 'Asked!' : res === 'sent' ? 'Sent to their phone' : 'Not on now'); fill();
+    stats.track('friend_invited', { ok: res ? 1 : 0, push: res === 'sent' ? 1 : 0 });
   };
   const off = onFriendsChange(fill);
   const stopLooking = lookForFriends();
