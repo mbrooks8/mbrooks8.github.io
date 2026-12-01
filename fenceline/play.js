@@ -21,7 +21,7 @@ import { timelapseRow } from './timelapse-row.js';
 import { leaveGame } from './app.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
 import * as stats from './stats.js';
-import { lostCard, shareRoom, nextBoardCard } from './play-cards.js';
+import { lostCard, shareRoom, nextBoardCard, scoreInfoView } from './play-cards.js';
 import { boardPicks, foldedPicks, choice } from './board-picks.js';
 import { createKnocks } from './knock-ui.js';
 import { packLines, lastCallDue, ordinal } from './race.js';
@@ -31,6 +31,7 @@ import { stampClean } from './clean.js';
 import { pause } from './testing.js';
 import { createFriendTie } from './friends-room.js';
 import { friendsView } from './friends-ui.js';
+import { icon } from './icons.js';
 
 export function createPlay(ctx) {
   const { opts, board, title, loading, noteText, playersText, setNote, showLoading, refresh, start } = ctx;
@@ -43,7 +44,7 @@ export function createPlay(ctx) {
   let mpCells = cellsOf(mpShape, mpW, mpH);
   // The host's picks on the waiting page (the dice may roll a different board from them each round).
   let picks = opts.role === 'host' ? { shape: mpShape, size: `${mpW}x${mpH}`, diff: mpDiff, rand: { ...mpRand } } : null;
-  let lobbyD = null, lobbyCol = null, lobbyStatus = '', resultsD = null, resultsCol = null, lobbyFriends = null; // lobbyFriends: the Friends page shown in the lobby card
+  let lobbyD = null, lobbyCol = null, lobbyStatus = '', resultsD = null, resultsCol = null, lobbyFriends = null, lobbyInfo = null; // lobbyFriends / lobbyInfo: the Friends or How points work page shown in the lobby card
   let countingDown = false, hostPuzzle = null, startWhenReady = false, lastSentProgress = -1, lastProgAt = 0, progTimer = 0;
   let lastLocalEdit = -Infinity, round = 0, syncTimer = 0, countTimer = 0, soonTimer = 0, soonText = null, roomCode = opts.code || '';
   const nearby = opts.via === 'nearby'; // Android app, same room over Nearby (else online)
@@ -168,7 +169,9 @@ export function createPlay(ctx) {
         case 'SUM': // co-op host's check number: ask for the whole board only if ours differs (and we haven't just drawn)
           if (coop && performance.now() - lastLocalEdit >= 1500 && coop.differs(msg)) coop.askFull();
           break;
-        case 'RESYNC': if (coop && isHost()) coop.sendTo(msg.peer); break; // a guest's board differs: the whole board, to them only
+        case 'RESYNC': // host: a guest's board differs, the whole board to them only; guest: a host without the board asks for ours
+          if (coop && isHost()) coop.sendTo(msg.peer); else if (coop) coop.giveBoard();
+          break;
         case 'MARK': case 'STATE':
           // Skip a full sync that may predate our own very latest edit; the next one catches up.
           if (msg.t === 'STATE' && performance.now() - lastLocalEdit < 1500) return;
@@ -432,12 +435,20 @@ export function createPlay(ctx) {
 
   /** Friends opens in the lobby card itself; its back arrow comes back to the lobby. */
   const showLobbyFriends = () => { lobbyFriends = friendsView(() => { closeLobbyFriends(); fillLobby(); }); fillLobby(); };
-  const closeLobbyFriends = () => { if (lobbyFriends) lobbyFriends.stop(); lobbyFriends = null; };
+  const closeLobbyFriends = () => { if (lobbyFriends) lobbyFriends.stop(); lobbyFriends = null; lobbyInfo = null; };
+  /** The (i) in the lobby: how points work, the room's mode first (play-cards.js), inside the card. */
+  const showScoreInfo = () => {
+    const setup = room && !room.isHost ? room.setup.split('|') : null;
+    const coopOn = setup && setup.length >= 5 ? setup[0] === Mode.COOP : mpMode === Mode.COOP;
+    lobbyInfo = scoreInfoView(coopOn, () => { lobbyInfo = null; fillLobby(); });
+    fillLobby();
+  };
 
   const fillLobby = () => {
     const col = lobbyCol;
     if (!col) return;
     if (lobbyFriends) { if (col.firstChild !== lobbyFriends.el) col.replaceChildren(lobbyFriends.el); return; }
+    if (lobbyInfo) { if (col.firstChild !== lobbyInfo.el) col.replaceChildren(lobbyInfo.el); return; }
     const r = room;
     const kids = [];
     if (nearby && r && !r.isHost && r.me < 0) {
@@ -464,6 +475,7 @@ export function createPlay(ctx) {
     } else {
       // Co-op can start with just the host (friends join later, with the host's OK). A race needs two.
       const alone = r.here.length < 2, ready = !alone || mpMode === Mode.COOP;
+      kids.push(el('button', { type: 'button', class: 'cardinfo', 'aria-label': 'How points work', onclick: showScoreInfo }, icon('info', 22)));
       kids.push(text(r.isHost ? (!alone ? 'Ready when you are!' : 'Waiting for friends…') : "You're in!", { size: 24, bold: true }));
       let setup = r.isHost ? null : r.setup.split('|');
       // Friends see the host's board as one line that changes with the host's picks. The host sees the picks
@@ -547,6 +559,8 @@ export function createPlay(ctx) {
     closeLobbyFriends();
     ctx.root.classList.remove('inlobby');
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
+    // Back in the same round with our board: we still know it is the room's (coop-board.js), even as a guest.
+    const knewBoard = !!(keep && coop && coop.game === ctx.game && coop.known);
     if (coop) { coop.detach(); coop = null; }
     progress.clear(); finished.clear(); wantsRematch.clear(); stopSoon(); lastSentProgress = -1;
     if (!keep) scores.clear();
@@ -555,7 +569,7 @@ export function createPlay(ctx) {
     const g = keep ? ctx.game : new Game(p);
     g.localPlayer = Math.max(0, r.me);
     if (mpMode === Mode.COOP) {
-      coop = new CoopBoard(g, r);
+      coop = new CoopBoard(g, r, r.isHost || knewBoard);
       const send = g.onLocalChange;
       g.onLocalChange = (e, v, h) => { lastLocalEdit = performance.now(); if (send) send(e, v, h); };
       board.ownerColors = Array.from({ length: SEATS }, (_, i) => colorOf(i)); board.ownerStyles = Array.from({ length: SEATS }, (_, i) => styleOf(i)); setFx();

@@ -22,6 +22,8 @@ const FIND_HOST_MS = 12000;
 const JOIN_TERMS = 6;
 /** How long a guest keeps trying its host (with the app open) before deciding the host has left. */
 const HOST_GRACE_MS = 10000;
+/** A host leaving on purpose keeps its lines open at most this long, so its goodbye (LEFT) gets there first. */
+const BYE_MS = 1500;
 /** A guest that was away this long reconnects on return, even if the old channel looks open. */
 const STALE_MS = 30000;
 /** Signalling-server trouble: never shown mid-game; the link quietly reconnects. */
@@ -130,7 +132,7 @@ export class Link {
     this.onOnline = () => this.wake(0);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVis);
     if (typeof window !== 'undefined') window.addEventListener('online', this.onOnline);
-    this.onPageHide = (e) => { if (!e.persisted) this.close(); };
+    this.onPageHide = (e) => { if (!e.persisted) { this.leaving = true; this.close(); } };
     if (typeof window !== 'undefined') window.addEventListener('pagehide', this.onPageHide);
     roomOpen(this, true);
   }
@@ -196,8 +198,8 @@ export class Link {
 
   listen(p) {
     p.on('connection', (conn) => {
-      conn.on('open', () => { this.conns.set(conn.peer, conn); this.room.connected(conn.peer); });
-      conn.on('data', (d) => { if (typeof d === 'string') this.room.received(conn.peer, d); });
+      conn.on('open', () => { if (this.closed) { try { conn.close(); } catch (_) {} return; } this.conns.set(conn.peer, conn); this.room.connected(conn.peer); });
+      conn.on('data', (d) => { if (typeof d === 'string' && !this.closed) this.room.received(conn.peer, d); });
       const gone = () => { if (this.conns.get(conn.peer) === conn) { this.conns.delete(conn.peer); this.room.disconnected(conn.peer); } };
       conn.on('close', gone); conn.on('error', gone);
       watchIce(conn, gone);
@@ -482,21 +484,39 @@ export class Link {
   }
 
   close() {
-    // Host leaving on purpose: tell everyone, so the next host takes over at once.
-    if (!this.closed && this.room && this.room.isHost) try { this.room.broadcast({ t: 'LEFT', player: this.room.me }); } catch (_) {}
+    // Host leaving on purpose: tell everyone, so the next host takes over at once (not after HOST_GRACE_MS of "Reconnecting…").
+    const bye = !this.closed && this.room && this.room.isHost && this.conns.size > 0;
+    if (bye) try { this.room.broadcast({ t: 'LEFT', player: this.room.me }); } catch (_) {}
     this.closed = true;
     roomOpen(this, false);
     clearTimeout(this.findTimer);
     clearInterval(this.healTimer);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVis);
     if (typeof window !== 'undefined') { window.removeEventListener('online', this.onOnline); window.removeEventListener('pagehide', this.onPageHide); }
-    for (const c of this.conns.values()) try { c.close(); } catch (_) {}
+    const conns = [...this.conns.values()], hostPeer = this.hostPeer;
     this.conns.clear();
     try { if (this.hostConn) this.hostConn.close(); } catch (_) {}
-    try { if (this.hostPeer) this.hostPeer.destroy(); } catch (_) {}
     try { if (this.peer) this.peer.destroy(); } catch (_) {}
     if (this.listing) { this.listing.close(); this.listing = null; }
+    const hangUp = () => {
+      for (const c of conns) try { c.close(); } catch (_) {}
+      try { if (hostPeer) hostPeer.destroy(); } catch (_) {}
+    };
+    // Hanging up at once can drop the goodbye still on its way (closing the connection throws away what it hasn't
+    // sent yet), and then the others wait out the grace before anyone hosts. So the lines stay open until it has
+    // gone out, a moment at most. (A page that is going away can't wait; its friends see the line close.)
+    if (bye && !this.leaving) waitSent(conns, BYE_MS).then(hangUp); else hangUp();
   }
+}
+
+/** Resolves once every connection has handed over what it was given to send (or after [ms]), then a breath more for it to travel. */
+function waitSent(conns, ms) {
+  const end = Date.now() + ms;
+  const queued = (c) => { const dc = c.dataChannel; return (dc && dc.readyState === 'open' && dc.bufferedAmount > 0) || (c._buffer && c._buffer.length > 0); };
+  return new Promise((resolve) => {
+    const check = () => { if (Date.now() >= end || !conns.some(queued)) setTimeout(resolve, Math.min(250, Math.max(0, end - Date.now()))); else setTimeout(check, 50); };
+    check();
+  });
 }
 
 function waitOpen(p, ms) {

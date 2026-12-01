@@ -30,7 +30,7 @@ export const Msg = {
       case 'PROG': return `PROG\t${m.player}\t${m.fraction}`;
       case 'DONE': return `DONE\t${m.player}\t${m.ms}\t${m.hints}\t${m.place || 0}`;
       case 'MARK': return `MARK\t${m.player}\t${m.edge}\t${m.value}\t${m.hint ? 1 : 0}`;
-      case 'STATE': return `STATE\t${m.board}`;
+      case 'STATE': return `STATE\t${m.board}`; // host -> guests: the whole co-op board; guest -> a host that took over without it: ours (older phones ignore that)
       case 'PING': return `PING\t${m.player}\t${m.vertex}` + (m.x != null && m.y != null ? `\t${+m.x.toFixed(3)}\t${+m.y.toFixed(3)}` + (m.kind ? `\t${m.kind}` + (m.pack ? `\t${m.pack}` : '') : '') : '');
       case 'REMATCH': return `REMATCH\t${m.player}`;
       case 'LEFT': return `LEFT\t${m.player}`;
@@ -47,7 +47,7 @@ export const Msg = {
       case 'KNOCKED': return `KNOCKED\t${m.id}`; // host -> co-op players: that ask is over (let in, turned down or gone)
       case 'SUM': return `SUM\t${m.check}`; // co-op host: a short check number of the board (older phones ignore it)
       case 'FKEY': return `FKEY\t${m.player}\t${m.key}` + (m.shy ? '\t1' : ''); // my friend key, for friends.js, then 1 = Friend requests off (older phones ignore it all)
-      case 'RESYNC': return 'RESYNC'; // co-op guest: my board's check differs, send me the whole board
+      case 'RESYNC': return 'RESYNC'; // co-op guest: my board's check differs, send me the whole board; host without the board: send me yours (coop-board.js)
     }
     return '';
   },
@@ -320,6 +320,10 @@ export class Room {
         if (this.peerPlayer.has(peer)) this.L('onMessage', { t: 'RESYNC', player: this.peerPlayer.get(peer), peer });
         return;
       }
+      case 'STATE': { // a guest's whole board, sent because a host that took over without the board asked (CoopBoard); never passed on
+        if (this.peerPlayer.has(peer)) this.L('onMessage', { t: 'STATE', board: msg.board, player: this.peerPlayer.get(peer), peer });
+        return;
+      }
     }
   }
 
@@ -533,59 +537,5 @@ export class Room {
   }
 }
 
-/** A short check number for a board state (FNV-1a, base 36): the same board gives the same number on every phone. */
-export function boardCheck(text) {
-  let h = 0x811c9dc5;
-  const s = String(text);
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(36) + s.length.toString(36);
-}
-
-/** How often the host still sends the whole co-op board to everyone, when it changed (for phones that don't know SUM). */
-export const FULL_SYNC_MS = 30000;
-
-/**
- * Keeps one shared co-op Game in step with the room: local edits go out, remote ones come in.
- * The host sends a short check number every few seconds (SUM); a guest whose board differs asks for the
- * whole board (RESYNC) and only that guest gets it. The whole board still goes to everyone now and then,
- * and only if it changed, for older phones.
- */
-export class CoopBoard {
-  constructor(game, room) {
-    this.game = game; this.room = room;
-    this.lastFull = null; this.lastFullAt = -Infinity;
-    game.localPlayer = room.me;
-    game.onLocalChange = (e, v, h) => room.broadcast({ t: 'MARK', player: room.me, edge: e, value: v, hint: h });
-  }
-  apply(msg) {
-    if (msg.t === 'MARK') { this.game.applyRemote(msg.edge, msg.value, msg.player, msg.hint); return true; }
-    if (msg.t === 'CLEARED') { this.game.applyRemoteClear(); return true; }
-    if (msg.t === 'STATE') {
-      if (!this.room.isHost && msg.board !== this.game.boardState()) { this.game.loadBoardState(msg.board); return true; }
-      return false;
-    }
-    return false;
-  }
-  /** Tell everyone this phone used Clear mistakes (a hint for the whole team). */
-  clearedMistakes() { this.room.broadcast({ t: 'CLEARED', player: this.room.me }); }
-  syncAll(now = Date.now()) {
-    if (!this.room.isHost) return;
-    const board = this.game.boardState();
-    this.room.broadcast({ t: 'STATE', board });
-    this.lastFull = board; this.lastFullAt = now;
-  }
-  /** Host, every few seconds: the check number for everyone, and the whole board only now and then, if it changed. */
-  tick(now = Date.now()) {
-    if (!this.room.isHost) return;
-    const board = this.game.boardState();
-    if (board !== this.lastFull && now - this.lastFullAt >= FULL_SYNC_MS) { this.syncAll(now); return; }
-    this.room.broadcast({ t: 'SUM', check: boardCheck(board) });
-  }
-  /** Guest: true if the host's check number says my board is not the same as theirs. */
-  differs(msg) { return !this.room.isHost && msg.t === 'SUM' && msg.check !== boardCheck(this.game.boardState()); }
-  /** Guest: ask the host for the whole board. */
-  askFull() { if (!this.room.isHost) this.room.broadcast({ t: 'RESYNC' }); }
-  /** Host: the whole board to one guest who asked. */
-  sendTo(peer) { if (this.room.isHost) this.room._send(peer, Msg.encode({ t: 'STATE', board: this.game.boardState() })); }
-  detach() { this.game.onLocalChange = null; }
-}
+// The shared co-op board (CoopBoard, its check number and sync timing) lives in coop-board.js.
+export { CoopBoard, boardCheck, FULL_SYNC_MS } from './coop-board.js';

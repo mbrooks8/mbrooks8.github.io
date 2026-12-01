@@ -1,7 +1,9 @@
-// Small Play together cards: lost connection (guest), and Invite friends from a solo game. (Asks to join are corner notes: knock-ui.js.)
+// Small Play together cards: lost connection (guest), Invite friends from a solo game, and the lobby's How points work page. (Asks to join are corner notes: knock-ui.js.)
 import { boardPicks } from './board-picks.js';
 import { store } from './store.js';
 import { el, dialog, text, button, pick, nameField, needsName } from './ui.js';
+import { icon } from './icons.js';
+import { scoreGuide } from './score-info.js';
 import { JOIN_BASE, shareText, defaultName } from './common.js';
 
 /** Guest: the host's phone went away. */
@@ -82,4 +84,27 @@ export function nextBoardCard(now, onStart) {
   };
   fill();
   d = dialog(col);
+}
+
+/**
+ * The page inside the lobby card: Co-op / Versus as ringed words (the room's mode first), then what pays and the ways
+ * to earn extra (score-info.js). [coopFirst] the room's mode; [onBack] the back arrow.
+ */
+export function scoreInfoView(coopFirst, onBack) {
+  const col = el('div', { class: 'col frcol scoreinfo' });
+  const back = el('button', { type: 'button', class: 'cardback', 'aria-label': 'Back' }, icon('back', 22));
+  back.addEventListener('click', () => onBack && onBack());
+  let coop = !!coopFirst;
+  const fill = () => {
+    const g = scoreGuide()[coop ? 'coop' : 'versus'];
+    col.replaceChildren(back,
+      el('div', { class: 'row gap8 scoretabs' },
+        pick('Co-op', coop, () => { coop = true; fill(); }, { size: 18 }),
+        pick('Versus', !coop, () => { coop = false; fill(); }, { size: 18 })),
+      ...g.main.map(t => text(t, { size: 16 })),
+      text('Extra points for:', { size: 15, color: 'inkSoft' }),
+      el('ul', { class: 'scorelist' }, ...g.extras.map(t => el('li', {}, text(t, { size: 16 })))));
+  };
+  fill();
+  return { el: col };
 }
