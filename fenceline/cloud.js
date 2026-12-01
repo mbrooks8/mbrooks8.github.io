@@ -24,7 +24,9 @@ import { report } from './crash.js';
 const P = 'fenceline.';
 /** Never in the cloud: each install's own id, and the free points of tester builds. */
 // The push address belongs to one phone's Firebase token (invite-push.js): another phone must make its own.
-export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints', P + 'pushHandle', P + 'pushFor']);
+// The daily reminder (daily-remind.js) is asked for and set up on each phone: none of it travels.
+export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints', P + 'pushHandle', P + 'pushFor',
+  ...['dailyRemind', 'dailyRemindHour', 'dailyRemindAsked', 'dailyHours', 'dailyRemindIgnored', 'dailyRemindSeen', 'dailyRemindPlan', 'dailyRemindTapped', 'dailyRemindQuiet'].map(k => P + k)]);
 /** Taken from the copy with more progress, even when it doesn't have them (a finished game stays finished). */
 const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedAt']
   .flatMap(k => [k, k.replace('saved', 'savedDaily'), k.replace('saved', 'savedLesson')]));

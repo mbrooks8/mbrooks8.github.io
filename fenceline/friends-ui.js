@@ -1,7 +1,7 @@
 // The Friends page (a tab of the Me card, and opened inside the Play together card or the room's lobby card with a back
 // arrow) and the small
 // notes when someone asks to be friends or a friend asks you to play (docs/friends.md). The page: asks to you, your
-// friends (here now first, with Invite; tap a name for their card, friend-card.js), your own asks still waiting, and the people you played with, each with Add
+// friends (here now first, each with Invite, inviteToPlay; tap a name for their card, friend-card.js), your own asks still waiting, and the people you played with, each with Add
 // (not for someone who turned Friend requests off in Settings: their phone said so in the room, FKEY).
 import { el, text, button, chip, sk, theme, closeAllDialogs } from './ui.js';
 import { icon } from './icons.js';
@@ -12,7 +12,8 @@ import { openGame } from './app.js';
 import { friends, onAsked, onInvited, onFriendsChange, lookForFriends, askFriend, answerFriend, inviteFriend, startFriends } from './friends-net.js';
 import { currentRoom } from './friends-room.js';
 import { friendCard } from './friend-card.js';
-import { pushUrl, shouldAskPush, answerPushAsk } from './invite-push.js';
+import { shouldAskPush, answerPushAsk } from './invite-push.js';
+import { shareRoom } from './play-cards.js';
 import { tune } from './config.js';
 import * as stats from './stats.js';
 
@@ -34,6 +35,22 @@ function hostFor(k) {
 }
 
 /**
+ * Invites friend [f] to play (Michael, 2026-12-01: "you can't invite your friends"): to the online room we're in, else
+ * a new private co-op room on the home picks, whose lobby says how the invite went. In a room, [show](text, room)
+ * says how it went; room is set when they couldn't be reached, so the page can offer the room's link instead.
+ */
+export async function inviteToPlay(f, show) {
+  const room = currentRoom();
+  if (!room) { stats.track('friend_invited', { ok: 1, push: 0, fresh: 1 }); hostFor(f.k); return; }
+  show('Inviting…', '');
+  const res = await inviteFriend(f.k, room);
+  show(res === 'here' ? 'Asked!' : res === 'sent' ? 'Sent to their phone' : 'Not on now', res ? '' : room);
+  stats.track('friend_invited', { ok: res ? 1 : 0, push: res === 'sent' ? 1 : 0 });
+}
+/** Sends the room's link with the phone's share sheet (or copies it); [note] says when it was copied. */
+export const sendLink = (room, note) => shareRoom(room, note);
+
+/**
  * The Friends page, shown in place of a card's content (Michael, 2026-11-30: one card, not a second one on top).
  * [onBack] goes back to what the card showed (none on the Me card's Friends tab: no back arrow). Returns { el, stop }:
  * call stop when it goes away.
@@ -43,7 +60,7 @@ export function friendsView(onBack) {
   const col = el('div', { class: 'col frcol' });
   const back = el('button', { type: 'button', class: 'cardback', 'aria-label': 'Back' }, icon('back', 22));
   back.addEventListener('click', () => onBack && onBack());
-  const sent = new Map(); // friend key -> 'Asked!' / 'Not on' after Invite
+  const sent = new Map(); // friend key -> { t: 'Asked!' / 'Not on now', room: set when Send link is offered } after Invite
   let removing = '';
   const fill = () => {
     const { friends: fs, asks, asked, met } = friends.lists();
@@ -61,13 +78,14 @@ export function friendsView(onBack) {
       }
       const note = sent.get(f.k);
       const right = [];
-      if (note) right.push(text(note, { size: 14, color: 'inkSoft' }));
-      else if (f.here || (f.ph && pushUrl())) right.push(chip('Invite', false, () => invite(f), { size: 15 })); // not here: it rings their phone
+      // Invite always shows: a friend who's here gets a note, one with the app closed a push, else you send the link.
+      if (note) right.push(note.room ? chip('Send link', false, () => sendLink(note.room, t => { sent.set(f.k, { t }); fill(); }), { size: 15 }) : text(note.t, { size: 14, color: 'inkSoft' }));
+      else right.push(chip('Invite', false, () => invite(f), { size: 15 }));
       right.push(el('button', { type: 'button', class: 'plx', 'aria-label': `Remove ${f.n}`, onclick: () => { removing = f.k; fill(); } }, '×'));
       // Tap the name: their card, in their paper and pencil (friend-card.js).
       kids.push(el('div', { class: 'frrow' + (f.here ? ' here' : '') },
-        el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}: see their card`, onclick: () => { friendCard(f); stats.track('friend_card', {}); } },
-          who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' })),
+        el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}: see their card`, onclick: () => { friendCard(f, inviteToPlay); stats.track('friend_card', {}); } },
+          who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(note && note.room ? 'not on now' : f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' })),
         el('div', { class: 'frbtns' }, ...right)));
     }
     for (const a of asked) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('asked', { size: 14, color: 'inkSoft' })),
@@ -81,14 +99,7 @@ export function friendsView(onBack) {
     }
     col.replaceChildren(...(onBack ? [back] : []), ...kids);
   };
-  const invite = async f => {
-    const room = currentRoom();
-    if (!room) { hostFor(f.k); return; }
-    sent.set(f.k, 'Inviting…'); fill();
-    const res = await inviteFriend(f.k, room);
-    sent.set(f.k, res === 'here' ? 'Asked!' : res === 'sent' ? 'Sent to their phone' : 'Not on now'); fill();
-    stats.track('friend_invited', { ok: res ? 1 : 0, push: res === 'sent' ? 1 : 0 });
-  };
+  const invite = f => inviteToPlay(f, (t, room) => { sent.set(f.k, { t, room }); fill(); });
   const off = onFriendsChange(fill);
   const stopLooking = lookForFriends();
   fill();

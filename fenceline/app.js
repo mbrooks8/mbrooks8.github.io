@@ -26,6 +26,7 @@ import './cloud.js';
 import './cloud-note.js';
 import { startAds } from './ads.js';
 import { pause, signal } from './testing.js';
+import { startReminders, reminderTapped } from './daily-remind.js';
 
 const app = document.getElementById('app');
 
@@ -250,6 +251,7 @@ function boot() {
     store.seenIntro = true;
     openGame({ mode: 'tutorial', step: 0 });
   }
+  startReminders(); // the daily reminder, if the player turned it on (Android app; daily-remind.js)
   setTimeout(() => startFriendNotes(), pause(2000)); // friends (friends-ui.js): only goes online after games together
   // Progress came back from Play Games (cloud.js): show it, unless a game is being played.
   window.addEventListener('fenceline-restored', () => { applyTheme(); if (screen && screen.name === 'menu') showMenu(); });
@@ -286,6 +288,7 @@ function openLinkUrl(url) {
   if (l.daily) {
     // A fenceline://daily link: today's daily, unless it's solved already or a game is open (that game stays).
     store.seenIntro = true;
+    if (l.daily === 'reminder') reminderTapped(); // the daily reminder was answered (daily-remind.js)
     if (screen && screen.name === 'game') return true;
     closeAllDialogs();
     if (!store.dailyDoneToday) openGame({ mode: 'daily' });

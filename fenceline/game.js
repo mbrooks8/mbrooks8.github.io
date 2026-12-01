@@ -19,6 +19,8 @@ import { inviteSoloCard, shareRoom } from './play-cards.js';
 import { showGoal } from './learn.js';
 import { Recorder, Kind, keepTimelapse, newTimelapseId } from './timelapse.js';
 import { timelapseRow } from './timelapse-row.js';
+import { dailySolved } from './daily-remind.js';
+import { remindAsk } from './remind-ui.js';
 import { leaveGame, setScreen, showMenu, soloBoard } from './app.js';
 import * as ads from './ads.js';
 import { pause } from './testing.js';
@@ -653,6 +655,7 @@ export function showGame(opts) {
     if (clean) store.addPoints(clean);
     const streak = streakUp ? streakPoints(store.dailyStreak) : null; // the streak bonus (streak.js), after recordWin
     if (streak) store.addPoints(streak.bonus + streak.gift);
+    if (streakUp) dailySolved(); // the daily reminder: today's goes, and the hour they play is noted (daily-remind.js)
     const earned = boardPts + clean + (streak ? streak.bonus + streak.gift : 0);
     if (!alreadyDone && mode !== 'tutorial') store.markPaid(code);
     if (!alreadyDone && mode !== 'tutorial') {
@@ -731,6 +734,9 @@ export function showGame(opts) {
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
     if (goalsDone.length) kids.push(winCollect(goalsDone, makeRoom)); // a Collect row per finished task (win-collect.js)
+    // Android app, the first daily: asks once whether they'd like a daily reminder (remind-ui.js).
+    const ask = mode === 'daily' && isTodaysDaily(g.puzzle) && !repeat ? remindAsk(makeRoom) : null;
+    if (ask) kids.push(ask);
     const links = [];
     if (mode === 'tutorial') {
       store.markLessonDone(step);

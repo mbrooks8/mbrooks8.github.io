@@ -6,8 +6,10 @@
 //   friends only, in the hi they swap when both are on; it is never shown, logged or put in the cloud save.
 // - Inviting a friend who isn't on sends the worker {to: their address, k: my friend key, r: room code}.
 // - The app shows an invite only from a key still on its friends list (we hand it the list, `pushFriends`), and
-//   Settings' Game invites off forgets the token and tells friends the address is gone.
-import { native, isApp, onNative } from './native.js';
+//   Settings' Game invites off drops the address, empties the app's friends list and tells friends the address is gone.
+//   (The app keeps its token: console messages use it, InvitePush.kt.)
+import { native, isApp, onNative, copyText } from './native.js';
+import { el, dialog, text, button } from './ui.js';
 import { store } from './store.js';
 import { tune, onConfig } from './config.js';
 import { validHandle } from './friends.js';
@@ -76,7 +78,7 @@ export function syncPush() {
   const want = canGetPush() && store.gameInvites && book && book.friendKeys().length > 0 && pushAllowed();
   if (!want) {
     if (store.pushHandle) setHandle('');
-    if (isApp && !store.gameInvites) call('pushStop'); // forget the token too
+    if (isApp && !store.gameInvites) call('pushStop'); // older apps forgot the token here; now it stays for console messages
     return;
   }
   call('pushStart'); // the token comes back as 'push-token'
@@ -125,6 +127,27 @@ export const shouldAskPush = () => canGetPush() && store.gameInvites && !store.p
 export function answerPushAsk(yes) {
   store.pushAsked = true;
   if (yes) { if (!pushAllowed()) call('pushAsk'); syncPush(); } else setGameInvites(false);
+}
+
+/**
+ * Settings, hold Game invites: this phone's Messaging token, to paste into the Firebase console's "Send test message".
+ * Only this player sees it (never logged or sent anywhere but the invite worker). Asks Android first when needed.
+ */
+export function pushTokenDialog() {
+  if (!isApp) return null;
+  const shown = el('p', { class: 'center', style: 'word-break:break-all;font-size:13px;user-select:text;-webkit-user-select:text' }, 'Getting this phone’s token…');
+  let token = '';
+  const note = text(pushAllowed() ? '' : 'Notifications are off for Fenceline, so nothing will show.', { size: 15, cls: 'center' });
+  const copy = button('Copy', async () => { if (token && await copyText(token)) note.textContent = 'Copied.'; }, { size: 18, kind: 'primary' });
+  copy.hidden = true;
+  const off = onNative('push-token', p => {
+    if (!p || typeof p.token !== 'string' || !p.token) return;
+    token = p.token; shown.textContent = token; copy.hidden = false;
+  });
+  const offAllowed = onNative('push-allowed', p => { if (p && p.allowed) note.textContent = ''; });
+  if (!pushAllowed()) call('pushAsk');
+  call('pushStart');
+  return dialog(el('div', { class: 'col gap12' }, shown, copy, note), { onClose: () => { off(); offAllowed(); } });
 }
 
 /** Tests. */

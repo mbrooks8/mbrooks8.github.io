@@ -41,6 +41,10 @@ export const PARAMS = {
   friends_poll_s: { def: 60, min: 15, max: 3600 },   // how often an open app tries to hand over asks and Yeses
   // Game invites that ring a closed Android app (invite-push.js, docs/invite-push.md): the worker's https address. Empty = off.
   push_url: { def: 'https://fenceline-push.penguinsoftware.workers.dev', text: 200 },
+  // The daily reminder (daily-remind.js, Android app, opt-in): the hour before the player has a usual time, and how many
+  // reminders in a row may pass unopened before it turns itself off for good.
+  remind_hour: { def: 18, min: 8, max: 21 },
+  remind_give_up: { def: 7, min: 1, max: 30 },
   // Co-op votes on a Hint or Clear mistakes (votes.js, vote-ui.js).
   vote_s: { def: 25, min: 5, max: 120 },             // seconds everyone has to vote (it ends early once all have)
   // Daily and weekly tasks and achievements (goals.js, docs/goals.md). Points.

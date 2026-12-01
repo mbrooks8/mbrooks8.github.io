@@ -19,7 +19,8 @@ import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
 import { friendsButton, friendsView } from './friends-ui.js';
-import { canGetPush, setGameInvites } from './invite-push.js';
+import { canGetPush, setGameInvites, pushTokenDialog } from './invite-push.js';
+import { remindRows } from './remind-ui.js';
 import * as stats from './stats.js';
 
 /** A hand-drawn tick box. */
@@ -40,6 +41,17 @@ function tickBox(on) {
 }
 
 export { sizePicks };
+
+/** A long press on [b] (about half a second) runs [fn] instead of the button's tap. */
+function onHold(b, fn) {
+  let timer = 0, held = false;
+  const cancel = () => { clearTimeout(timer); timer = 0; };
+  b.addEventListener('pointerdown', () => { held = false; cancel(); timer = setTimeout(() => { held = true; timer = 0; fn(); }, 550); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, cancel);
+  b.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  return b;
+}
 
 export function settingsDialog(onDone) {
   const col = el('div', { class: 'col', style: 'gap:0' });
@@ -71,7 +83,10 @@ export function settingsDialog(onDone) {
       // Off: friends who tap your name see your paper and pencil but no numbers (friend-card.js).
       toggle('Show my numbers to friends', 'shareStats'),
       // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
-      ...(canGetPush() ? [toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites)] : []),
+      // Holding it shows this phone's Messaging token, for the Firebase console's "Send test message" (Michael, 2026-12-01).
+      ...(canGetPush() ? [onHold(toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites), pushTokenDialog)] : []),
+      // Android app: the opt-in daily reminder and its time (remind-ui.js, daily-remind.js).
+      ...remindRows(toggle, () => build()),
       el('hr', { class: 'divider' }),
       toggle('No hints', 'noHints'),
       toggle('Fade finished numbers', 'plainNumbers', true),

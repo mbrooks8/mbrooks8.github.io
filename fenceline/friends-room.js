@@ -9,8 +9,14 @@ let roomNow = ''; // the online room code we're in ('' = none, or Nearby)
 /** The online room this phone is in now ('' = none). */
 export const currentRoom = () => roomNow;
 
-/** invite: friend keys to invite once the room has its code. */
-export function createFriendTie(invite = []) {
+/** What the lobby says about an invite to friend [n]: on its way, or how it went (inviteFriend's answer [res]). */
+export function inviteNote(n, res) {
+  if (res === undefined) return `Inviting ${n}…`;
+  return res === 'here' ? `Asked ${n} to play.` : res === 'sent' ? `Sent to ${n}’s phone.` : `${n} isn’t on now. Share invite sends them the link.`;
+}
+
+/** invite: friend keys to invite once the room has its code; onNote(text): what the lobby should say about them. */
+export function createFriendTie(invite = [], onNote = () => {}) {
   const keys = new Map(); // seat -> { key, shy } (shy: Friend requests is off on that phone, so no Add for them)
   let told = '';
   let toInvite = [...invite];
@@ -22,7 +28,14 @@ export function createFriendTie(invite = []) {
       const shy = !store.friendAsks;
       const here = r.here.join(',') + (shy ? '|shy' : '');
       if (here !== told) { told = here; r.broadcast({ t: 'FKEY', player: r.me, key: friends.key, ...(shy ? { shy: 1 } : {}) }); }
-      if (roomNow && toInvite.length) { const ks = toInvite; toInvite = []; for (const k of ks) inviteFriend(k, roomNow); }
+      if (roomNow && toInvite.length) {
+        const ks = toInvite; toInvite = [];
+        for (const k of ks) {
+          const n = (friends.lists().friends.find(f => f.k === k) || {}).n || 'your friend';
+          onNote(inviteNote(n));
+          inviteFriend(k, roomNow).then(res => onNote(inviteNote(n, res)), () => onNote(inviteNote(n, '')));
+        }
+      }
     },
     message(msg) { if (msg.t === 'FKEY') keys.set(msg.player, { key: msg.key, shy: !!msg.shy }); },
     /** This phone finished a game together: the others here go into Played with. */

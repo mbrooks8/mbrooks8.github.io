@@ -50,7 +50,7 @@ export function createPlay(ctx) {
   const progress = new Map(), finished = new Map(); // finished: player -> [ms, hints, place]
   const wantsRematch = new Set(); // players who asked for another round
   const scores = createScores({ room: () => room, onChange: () => fillResults() }); // taps, credit, co-op shares (coop-score.js)
-  const tie = createFriendTie(opts.invite); // friend keys, Played with, invites (friends-room.js)
+  const tie = createFriendTie(opts.invite, t => { lobbyStatus = t; fillLobby(); }); // friend keys, Played with, invites (friends-room.js)
 
   // ---- play together (online) ----------------------------------------------
 
@@ -316,8 +316,8 @@ export function createPlay(ctx) {
         if (ctx.disposed || link !== myLink) { myLink.close(); return; }
         room.setup = setupText(); applyPaper();
         if (!nearby) roomCode = room.roomId;
-        tie.lobby(room, nearby ? '' : roomCode); // invites the Friends card asked for go out now
         lobbyStatus = nearby ? 'Visible to nearby phones.' : '';
+        tie.lobby(room, nearby ? '' : roomCode); // invites the Friends page or card asked for go out now (the lobby says how they went)
         stats.track('room_hosted', { via: nearby ? 'nearby' : 'online', mode: statMode(), open: !!opts.open });
       } else if (nearby) {
         room = await link.look(myName || '', store.pencil, store.installId);

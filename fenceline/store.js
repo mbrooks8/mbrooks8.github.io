@@ -20,7 +20,7 @@ function set(k, v) {
 const bool = (k, def) => { const v = get(k, null); return v === null || v === undefined ? def : v === 'true'; };
 const int = (k, def) => { const v = parseInt(get(k, ''), 10); return Number.isFinite(v) ? v : def; };
 
-function dayString(d) {
+export function dayString(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 export function today() { return dayString(new Date()); }
@@ -143,6 +143,23 @@ export const store = {
   get pushFor() { return get('pushFor', '') || ''; }, set pushFor(v) { set('pushFor', v || null); },
   /** The Friends page asked once whether invites may ring the phone. */
   get pushAsked() { return bool('pushAsked', false); }, set pushAsked(v) { set('pushAsked', v); },
+  /**
+   * The daily reminder (daily-remind.js, Android app), all per phone (cloud.js NOT_IN_CLOUD): on (only after a yes),
+   * the hour picked in Settings ('' = when they usually play), asked once on a win card, the last daily solve hours,
+   * reminders let pass in a row, when they were last counted (ms), the last day one was tapped, the plan handed to the app, and "turned itself off".
+   * (Different keys from the reminders removed in PR #114, so those players start with it off.)
+   */
+  get dailyRemind() { return bool('dailyRemind', false); }, set dailyRemind(v) { set('dailyRemind', v); },
+  get dailyRemindHour() { return get('dailyRemindHour', '') || ''; }, set dailyRemindHour(v) { set('dailyRemindHour', v === '' || v == null ? null : v); },
+  get dailyRemindAsked() { return bool('dailyRemindAsked', false); }, set dailyRemindAsked(v) { set('dailyRemindAsked', v); },
+  get dailyHours() { try { const a = JSON.parse(get('dailyHours', '[]')); return Array.isArray(a) ? a.filter(Number.isInteger).slice(-7) : []; } catch (e) { return []; } },
+  set dailyHours(v) { set('dailyHours', JSON.stringify(v)); },
+  get dailyRemindIgnored() { return Math.max(0, int('dailyRemindIgnored', 0)); }, set dailyRemindIgnored(v) { set('dailyRemindIgnored', v); },
+  get dailyRemindSeen() { return Math.max(0, int('dailyRemindSeen', 0)); }, set dailyRemindSeen(v) { set('dailyRemindSeen', v); },
+  get dailyRemindPlan() { try { const a = JSON.parse(get('dailyRemindPlan', '[]')); return Array.isArray(a) ? a.slice(0, 31) : []; } catch (e) { return []; } },
+  set dailyRemindPlan(v) { set('dailyRemindPlan', JSON.stringify(v)); },
+  get dailyRemindTapped() { return get('dailyRemindTapped', '') || ''; }, set dailyRemindTapped(v) { set('dailyRemindTapped', v); },
+  get dailyRemindQuiet() { return bool('dailyRemindQuiet', false); }, set dailyRemindQuiet(v) { set('dailyRemindQuiet', v); },
   /** Random id for this browser, so a host can give a returning player their seat back. */
   get installId() {
     // Kept in memory too, so it stays the same for this visit even where storage is blocked.

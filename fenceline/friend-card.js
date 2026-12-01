@@ -4,13 +4,13 @@
 // line style and special look) under the name. No headings: numbers with one word under each, like the Me tab.
 // The numbers come with each hi from that friend's phone (friends.js `st`), so they are as of the last time both
 // phones were on; a friend who turned off Settings' Show my numbers to friends shows only their paper and pencil.
-import { el, text, dialog, theme } from './ui.js';
+import { el, text, button, dialog, theme } from './ui.js';
 import { icon } from './icons.js';
 import { paperColors, pencilColor } from './sketch.js';
 import { backgroundById } from './cosmetics.js';
 import { motifTile, motifCorner, tileSize } from './stationery.js';
 import { pencilCanvas } from './pencil-canvas.js';
-import { whenText } from './friends-ui.js';
+import { whenText, sendLink } from './friends-ui.js';
 
 const num = n => (n || 0).toLocaleString('en-US');
 const cell = (n, k, s = '') => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
@@ -57,9 +57,20 @@ export function friendCardContent(f, now = Date.now()) {
   return box;
 }
 
-/** Opens friend [f]'s card on top of the Friends page. Returns { close }. */
-export function friendCard(f) {
+/**
+ * Opens friend [f]'s card on top of the Friends page, with Invite to play at the bottom (Michael, 2026-12-01: "you can't
+ * invite your friends"). [invite](f, show) is friends-ui.js inviteToPlay: it says how it went, and offers the room's link
+ * when they can't be reached. Returns { close }.
+ */
+export function friendCard(f, invite) {
   const box = friendCardContent(f);
+  if (invite) {
+    const foot = el('div', { class: 'col fcinvite' });
+    const show = (t, room) => foot.replaceChildren(text(t, { size: 15, color: 'inkSoft', cls: 'center' }),
+      ...(room ? [button('Send link', () => sendLink(room, n => show(n, '')), { size: 17 })] : []));
+    foot.append(button('Invite to play', () => invite(f, show), { size: 19, kind: 'primary' }));
+    box.append(foot);
+  }
   const d = dialog(box, { onClose: () => box.stroke.live(false) });
   const card = box.closest('.card');
   if (card) { card.classList.add('friendcard'); wearPaper(card, f.bg || 'cream'); }

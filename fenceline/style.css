@@ -275,6 +275,13 @@ canvas.board {
 .tick { display: flex; align-items: center; gap: 14px; width: 100%; background: none; border: 0; cursor: pointer; padding: 8px 0; font-size: 19px; color: var(--ink); text-align: left; min-height: 44px; }
 .tick.off { color: var(--inkSoft); }
 .tick canvas { width: 24px; height: 24px; flex: none; }
+/* Settings: the daily reminder's time (remind-ui.js): Earlier · 7 PM · Later, under its switch. */
+.remindtime { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 0 0 6px 38px; }
+.remindhour { font-size: 19px; min-width: 64px; text-align: center; color: var(--ink); }
+.remindtime .btn:disabled { opacity: .35; }
+.remindask .links { align-items: center; }
+.remindask .links .btn { flex: none; width: auto; white-space: nowrap; padding-left: 18px; padding-right: 18px; }
+.inlinelink.btn { min-height: 0; padding: 10px 2px; margin: -10px 0; vertical-align: baseline; color: var(--ink); }
 .volrow { display: flex; align-items: center; gap: 14px; padding: 2px 0 2px 38px; font-size: 17px; color: var(--inkSoft); min-height: 40px; }
 .volrow span { width: 64px; flex: none; }
 .vol { flex: 1; min-width: 0; accent-color: var(--ink); height: 28px; }
@@ -641,4 +648,5 @@ body.hasadbar .game { padding-bottom: 6px; }
 .fcnums { width: 100%; }
 .fcnums .n { color: var(--fpen); }
 .fcnone { padding: 18px 0 6px; }
+.fcinvite { align-items: center; gap: 8px; padding-top: 10px; }
 .frtap { background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; align-items: flex-start; }
