@@ -5,7 +5,7 @@
 // in a moving pencil (rainbow, ember...) and pings are left out and drawn over it each frame. Where only a pencil's
 // bits move (comet, sparkles, lanterns...), its line stays in the picture and only the bits are drawn each frame.
 // Moving pieces, pings and friends' marks are drawn on a see-through canvas over the board's, so a moment where only they
-// move (fxTick, 10 a second for moving pencils) draws just that canvas again: no tiles, no draw(), the board's canvas untouched.
+// move (fxTick, about 18 a second for moving pencils) draws just that canvas again: no tiles, no draw(), the board's canvas untouched.
 // A piece in a draw-in pencil (vine, hearts...) counts as moving while it draws in, then joins the picture.
 // Used by draw() unless a hint, glow or the win show is on (those sit under the pieces, so they draw it all).
 // tests/board-layers.test.mjs compares it with a full draw pixel by pixel (tiles are shifted by whole pixels, so

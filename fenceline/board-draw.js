@@ -13,8 +13,8 @@ const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-
 
 
 const PING_MS = 2500;
-/** Moving pencils move on to their next moment this often (ms): 10 a second. */
-export const FX_STEP_MS = 100;
+/** Moving pencils move on to their next moment this often (ms): about 18 a second. */
+export const FX_STEP_MS = 55;
 /** More new fence pieces than this in one frame (a sync, a saved game) don't draw in. */
 const MAX_FRESH = 8;
 
@@ -338,7 +338,7 @@ export class BoardDraw {
   }
 
   /**
-   * Asks for the next frame: at once while something animates, 10 a second for moving pencils (fewer on a slow board).
+   * Asks for the next frame: at once while something animates, about 18 a second for moving pencils (fewer on a slow board).
    * After a frame from the saved picture, the next one only draws the layer over the board (fxTick).
    */
   afterFrame(animate, fxMoving) {
@@ -354,8 +354,8 @@ export class BoardDraw {
         document.addEventListener('visibilitychange', this.onShown);
       }
     } else if (fxMoving && !this.fxTimer) {
-      // 10 a second; fewer on a board whose moments are slow to draw, so they never take more than about 40% of the time.
-      const wait = Math.round(Math.min(200, Math.max(FX_STEP_MS, ((light ? this.tickMs : this.frameMs) || 0) * 2.5)));
+      // About 18 a second; fewer on a board whose moments are slow to draw, so they never take more than about 40% of the time.
+      const wait = Math.round(Math.min(110, Math.max(FX_STEP_MS, ((light ? this.tickMs : this.frameMs) || 0) * 2.5)));
       this.fxTimer = setTimeout(() => { this.fxTimer = 0; if (light) this.fxTick(); else this.invalidate(); }, wait);
     }
   }
