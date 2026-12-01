@@ -1,9 +1,9 @@
 // The history of solved puzzles, newest first: a small picture, when and how long, and watch / play again / share
-// (a daily shares its result as text with a small emoji picture, share-daily.js).
+// (a daily shares its result as a few lines of text, share-daily.js).
 // Shown on the Me card (shop.js). A win that got the Clean stamp (clean.js) keeps a small one here.
-import { PuzzleCode, Boards, Grid } from './core.js';
+import { PuzzleCode, Boards } from './core.js';
 import { store, formatTime, today } from './store.js';
-import { shareResult, patchPicture } from './share-daily.js';
+import { shareResult } from './share-daily.js';
 import { el, text } from './ui.js';
 import { icon } from './icons.js';
 import { SHARE_BASE, shareText, diffLabel, factory } from './common.js';
@@ -11,7 +11,7 @@ import { thumb } from './thumb.js';
 import { openGame } from './app.js';
 import { replayDialog } from './replay.js';
 import * as goals from './goals.js';
-import { timelapseIds, findTimelapse, Recorder } from './timelapse.js';
+import { timelapseIds } from './timelapse.js';
 
 /** A one-line date like "Nov 27" (or "Today"). */
 const shortDate = iso => {
@@ -54,13 +54,7 @@ export function historyRows(close) {
     // A daily shares its result (share-daily.js: time, hints, Clean, the streak if it was today; never the answer).
     if (hh.kind === 'daily') share.addEventListener('click', () => {
       const r = { day: hh.date, ms: hh.ms, hints: hh.hints, clean: !!hh.clean, streak: hh.date === today() ? store.dailyStreak : 0 };
-      // The picture from its kept moves (the board's grid only: no puzzle to make, so the share sheet opens at once).
-      let picture = null;
-      try {
-        const data = findTimelapse(hh.tl), grid = data && Grid.create(code.shape, code.width, code.height), t = grid && Recorder.decode(data, grid.edgeCount);
-        if (t && !t.full) picture = patchPicture(grid, t.moves, hh.ms);
-      } catch (e) { picture = null; }
-      shareResult({ ...r, picture }, s => { note.textContent = s; });
+      shareResult(r, s => { note.textContent = s; });
     });
     else share.addEventListener('click', () => shareText(`Try this ${board} Fenceline puzzle! I did it in ${formatTime(hh.ms)}.\n${SHARE_BASE}${code}\nCode: ${code}`, s => { note.textContent = s; }));
     kids.push(el('div', { class: 'rowitem' }, pic,

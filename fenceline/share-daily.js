@@ -1,11 +1,9 @@
-// Share your daily result (Michael, 2026-12-01): a few lines of text with a small emoji picture, the way Wordle and the
-// other daily games share, so it pastes into any chat (Android app: the share sheet; web: the Web Share API, else copied).
-// Spoiler-free: the picture is the board cut into 5 x 5 patches, each shaded by when you finished drawing there
-// (🟨 early, 🟧 middle, 🟫 late; light to dark, so it reads without colour; 💡 where a hint landed). Never a fence
-// piece, a number or the puzzle's code. The link opens today's daily (app.js ?daily).
+// Share your daily result (Michael, 2026-12-01): a few plain lines of text, the way Wordle and the other daily games
+// share, so it pastes into any chat (Android app: the share sheet; web: the Web Share API, else copied). No picture
+// and no emoji grid (Michael: "the grid makes no sense"). Never a fence piece, a number or the puzzle's code.
+// The link opens today's daily (app.js ?daily).
 import { formatTime } from './store.js';
 import { share as nativeShare } from './native.js';
-import { Kind } from './timelapse.js';
 
 export const DAILY_LINK = 'https://mbrooks8.github.io/fenceline/?daily';
 
@@ -24,58 +22,20 @@ export function dailyNumber(day) {
   return n > 0 ? n : 0;
 }
 
-export const SHADES = ['🟨', '🟧', '🟫'], HINT = '💡';
-export const PATCHES = 5;
-
-/**
- * The picture: [n] rows of [n] emoji. Each patch of the board is shaded by the time of the last move on a piece inside
- * it, as a third of the whole game ([ms]); a patch never touched counts as done at the start, so blank patches say
- * nothing about where the fence is. [moves]: the timelapse (timelapse.js Recorder.moves). Null without moves.
- */
-export function patchPicture(grid, moves, ms, n = PATCHES) {
-  if (!grid || !moves || !moves.length) return null;
-  const end = Math.max(ms || 0, moves[moves.length - 1].t, 1);
-  const w = (grid.maxX - grid.minX) || 1, h = (grid.maxY - grid.minY) || 1;
-  const at = v => [grid.vx[v], grid.vy[v]];
-  const patchOf = e => {
-    const [ax, ay] = at(grid.edgeVertices[2 * e]), [bx, by] = at(grid.edgeVertices[2 * e + 1]);
-    const c = Math.min(n - 1, Math.floor(((ax + bx) / 2 - grid.minX) / w * n)), r = Math.min(n - 1, Math.floor(((ay + by) / 2 - grid.minY) / h * n));
-    return r * n + c;
-  };
-  const last = new Array(n * n).fill(0), hinted = new Array(n * n).fill(false);
-  for (const m of moves) {
-    const p = patchOf(m.edge);
-    last[p] = Math.max(last[p], m.t);
-    if (m.kind === Kind.HINT) hinted[p] = true;
-  }
-  const rows = [];
-  for (let r = 0; r < n; r++) {
-    let s = '';
-    for (let c = 0; c < n; c++) {
-      const p = r * n + c;
-      s += hinted[p] ? HINT : SHADES[Math.min(2, Math.floor(last[p] / end * 3))];
-    }
-    rows.push(s);
-  }
-  return rows;
-}
-
 const hintWords = n => (n === 0 ? 'no hints' : `${n} hint${n === 1 ? '' : 's'}`);
 
 /**
- * The words. [r]: { day (Date or "yyyy-mm-dd"), ms, hints, clean, streak (0 when unknown), picture (patchPicture rows, or null) }.
- *   Fenceline #1 · 4:12 · Clean
- *   🟨🟨🟧🟧🟫
- *   🟨🟨🟧💡🟫        (only when the game's moves were kept)
- *   ...
- *   1 hint · 🕯️ 5 days in a row
+ * The words. [r]: { day (Date or "yyyy-mm-dd"), ms, hints, clean, streak (0 when unknown) }.
+ *   Fenceline #1 ✏️
+ *   ⏱️ 4:12 · no hints · Clean ✨
+ *   🕯️ 5 days in a row        (only from 2 days on)
  *   https://mbrooks8.github.io/fenceline/?daily
  */
 export function resultText(r) {
   const num = dailyNumber(r.day);
-  const lines = [[num ? `Fenceline #${num}` : `Fenceline daily, ${dayLabel(r.day)}`, formatTime(r.ms), ...(r.clean ? ['Clean'] : [])].join(' · ')];
-  if (r.picture && r.picture.length) lines.push(...r.picture);
-  lines.push([hintWords(r.hints), ...(r.streak > 1 ? [`🕯️ ${r.streak} days in a row`] : [])].join(' · '));
+  const lines = [`${num ? `Fenceline #${num}` : `Fenceline daily, ${dayLabel(r.day)}`} ✏️`,
+    `⏱️ ${[formatTime(r.ms), hintWords(r.hints), ...(r.clean ? ['Clean ✨'] : [])].join(' · ')}`];
+  if (r.streak > 1) lines.push(`🕯️ ${r.streak} days in a row`);
   lines.push(DAILY_LINK);
   return lines.join('\n');
 }

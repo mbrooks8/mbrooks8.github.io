@@ -20,7 +20,7 @@ import { showGoal } from './learn.js';
 import { Recorder, Kind, keepTimelapse, newTimelapseId } from './timelapse.js';
 import { timelapseRow } from './timelapse-row.js';
 import { dailySolved } from './daily-remind.js';
-import { shareResult, patchPicture } from './share-daily.js';
+import { shareResult } from './share-daily.js';
 import { remindAsk } from './remind-ui.js';
 import { leaveGame, setScreen, showMenu, soloBoard } from './app.js';
 import * as ads from './ads.js';
@@ -501,10 +501,9 @@ export function showGame(opts) {
     const brag = timeMs != null ? ` I did it in ${formatTime(timeMs)}.` : '';
     return `Try ${what} Fenceline puzzle!${brag}\n${SHARE_BASE}${code}\nCode: ${code}`;
   };
-  /** Today's daily, solved: its result as a few lines of text with a small emoji picture of how it went (share-daily.js). */
+  /** Today's daily, solved: its result as a few lines of text (share-daily.js). */
   const shareDaily = g => {
-    const r = { day: new Date(), ms: g.elapsedMs, hints: g.hintsUsed, clean: isClean(counts(g).pct, knobs().cutoff), streak: store.dailyStreak,
-      picture: patchPicture(g.puzzle.grid, rec && !rec.full ? rec.moves : null, g.elapsedMs) };
+    const r = { day: new Date(), ms: g.elapsedMs, hints: g.hintsUsed, clean: isClean(counts(g).pct, knobs().cutoff), streak: store.dailyStreak };
     stats.track('share', { content_type: 'daily_result', solved: true });
     goals.note('challenge');
     shareResult(r, setNote);
