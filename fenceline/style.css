@@ -626,3 +626,19 @@ body.hasadbar .game { padding-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { .goalrow .collect, .goalbonus .collect, .goalbadge.ready { animation: none; } }
 .goalrow > .btn, .goalbonus > .btn, .goalrow .collect { flex: 0 0 auto; width: auto; min-width: 0; margin: 0; padding: 4px 12px; }
 .goalbonus > .btn { display: inline-flex; }
+/* A friend's card (friend-card.js): their paper (colours set on the card), their name and numbers in their pencil. */
+.card.paper.friendcard {
+  background-color: var(--paper);
+  background-image: var(--motifCorner, none), var(--motifTile, none), repeating-linear-gradient(to bottom, transparent 0 31px, var(--ruling) 31px 32px);
+  background-repeat: no-repeat, repeat, repeat;
+  background-size: 110px 73px, var(--motifSize, 240px) var(--motifSize, 240px), auto;
+  background-position: right 8px bottom 8px, 0 0, 0 0;
+  max-width: 400px;
+}
+.friendcol { align-items: center; gap: 10px; min-width: min(300px, calc(100vw - 72px)); padding-bottom: 8px; }
+.fcname { font-size: 30px; color: var(--fpen); line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.fcstroke { margin-top: -6px; }
+.fcnums { width: 100%; }
+.fcnums .n { color: var(--fpen); }
+.fcnone { padding: 18px 0 6px; }
+.frtap { background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; align-items: flex-start; }

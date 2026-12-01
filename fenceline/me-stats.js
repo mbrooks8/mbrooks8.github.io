@@ -50,3 +50,17 @@ export function moreStats() {
   }
   return el('div', { class: 'col statsbox' }, ...kids);
 }
+
+/**
+ * The few numbers friends see when they tap your name (friend-card.js; sent with each hi to a friend, friends-net.js),
+ * unless Settings' Show my numbers to friends is off. Only counts, nothing about when or where you played.
+ */
+export function statsForFriends() {
+  const st = goals.state(), c = st.c;
+  return {
+    s: ['EASY', 'MEDIUM', 'HARD'].map(d => store.solved(d)),
+    d: store.dailyStreak, b: store.bestStreak, pt: store.points,
+    a: goals.achievements(st).filter(r => r.done).length,
+    dl: c.dailies || 0, cl: c.clean || 0,
+  };
+}

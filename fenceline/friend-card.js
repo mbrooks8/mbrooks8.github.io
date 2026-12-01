@@ -1,0 +1,68 @@
+// A friend's card (Michael, 2026-12-01: "I should tap on a friend to see their stats. The paper that opens could be their
+// paper and the writing can be in their pencil"). Tap a friend's name on the Friends page: a taped card in their paper
+// (colour, lines, doodles), their name and numbers written in their pencil's colour, with a stroke of that pencil (its
+// line style and special look) under the name. No headings: numbers with one word under each, like the Me tab.
+// The numbers come with each hi from that friend's phone (friends.js `st`), so they are as of the last time both
+// phones were on; a friend who turned off Settings' Show my numbers to friends shows only their paper and pencil.
+import { el, text, dialog, theme } from './ui.js';
+import { icon } from './icons.js';
+import { paperColors, pencilColor } from './sketch.js';
+import { backgroundById } from './cosmetics.js';
+import { motifTile, motifCorner, tileSize } from './stationery.js';
+import { pencilCanvas } from './pencil-canvas.js';
+import { whenText } from './friends-ui.js';
+
+const num = n => (n || 0).toLocaleString('en-US');
+const cell = (n, k, s = '') => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
+const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
+
+/** Puts friend paper [bgId] on card [card]: its colours, ruled lines and doodles (an unknown id is plain paper). */
+export function wearPaper(card, bgId, night = theme.night) {
+  const bg = backgroundById(bgId);
+  const pal = paperColors(bg, night);
+  for (const k of ['paper', 'card', 'ruling', 'paperShade']) card.style.setProperty('--' + k, pal[k]);
+  card.style.setProperty('--motifTile', motifTile(bg.motif, night));
+  card.style.setProperty('--motifCorner', motifCorner(bg.motif, night));
+  card.style.setProperty('--motifSize', tileSize(bg.motif) + 'px');
+  card.dataset.paper = bg.id;
+  return bg;
+}
+
+/** What the card says: [f] is a friend from friends.lists() ({ n, p, at, g, here, bg, st, hide }). */
+export function friendCardContent(f, now = Date.now()) {
+  const col = pencilColor(f.p || 0, theme.night);
+  // A gentle stroke of their pencil under the name: its colour, its dashes or dots, its sparkles or vines.
+  const stroke = pencilCanvas(f.p || 0, 200, 22, [[6, 14], [60, 10], [120, 13], [194, 9]], { w: 3.6, cls: 'fcstroke' });
+  const kids = [
+    el('div', { class: 'fcname', text: f.n }),
+    stroke,
+    text([f.here ? 'here now' : f.at ? `played ${whenText(f.at, now)}` : '', f.g ? `${plural(f.g, 'game', 'games')} together` : ''].filter(Boolean).join(' · '), { size: 14, color: 'inkSoft', cls: 'center' }),
+  ];
+  const st = f.st;
+  if (st) {
+    const [e, m, h] = st.s;
+    kids.push(el('div', { class: 'stat3 fcnums' },
+      cell(num(e + m + h), 'solved', [[e, 'easy'], [m, 'medium'], [h, 'hard']].filter(([n]) => n).map(([n, w]) => `${num(n)} ${w}`).join('\n')),
+      cell(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), num(st.d)), 'streak', `best ${num(st.b)}`),
+      cell(num(st.pt), st.pt === 1 ? 'point' : 'points')));
+    kids.push(el('div', { class: 'stat3 statmore fcnums' }, cell(num(st.a), 'achievements'), cell(num(st.dl), 'dailies'), cell(num(st.cl), 'clean')));
+    const when = st.at ? whenText(st.at, now) : '';
+    if (when && when !== 'today') kids.push(text(`as of ${when}`, { size: 13, color: 'inkSoft', cls: 'center' }));
+  } else {
+    kids.push(text(f.hide ? `${f.n} keeps their numbers to themselves.` : 'Their numbers show up next time you’re both on.', { size: 15, color: 'inkSoft', cls: 'center fcnone' }));
+  }
+  const box = el('div', { class: 'col friendcol', 'aria-label': `${f.n}’s card` }, ...kids);
+  box.style.setProperty('--fpen', col);
+  box.stroke = stroke;
+  return box;
+}
+
+/** Opens friend [f]'s card on top of the Friends page. Returns { close }. */
+export function friendCard(f) {
+  const box = friendCardContent(f);
+  const d = dialog(box, { onClose: () => box.stroke.live(false) });
+  const card = box.closest('.card');
+  if (card) { card.classList.add('friendcard'); wearPaper(card, f.bg || 'cream'); }
+  box.stroke.live(true); // a moving pencil moves here, as in the Shop (never with reduced motion)
+  return d;
+}

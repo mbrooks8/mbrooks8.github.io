@@ -7,7 +7,8 @@
 // who isn't on goes to their phone as a push instead, when they gave us a push address (invite-push.js).
 import { loadPeerJS } from './net.js';
 import { tryPeer } from './openrooms.js';
-import { createFriends, validKey, cleanName, validHandle } from './friends.js';
+import { createFriends, validKey, cleanName, validHandle, validPaper, cleanStats } from './friends.js';
+import { statsForFriends } from './me-stats.js';
 import { sendPushInvite, startInvitePush } from './invite-push.js';
 import { store } from './store.js';
 import { defaultName } from './common.js';
@@ -32,6 +33,8 @@ export const friends = createFriends({
   pencil: () => store.pencil,
   asksOn: () => store.friendAsks,
   pushHandle: () => store.pushHandle,
+  paper: () => store.background,
+  stats: () => (store.shareStats ? statsForFriends() : null), // Settings' Show my numbers to friends
 });
 
 const listeners = { asked: new Set(), invited: new Set(), change: new Set() };
@@ -54,6 +57,8 @@ function cleanMsg(raw) {
   const out = { t: m.t, k: m.k, n: cleanName(m.n), p: m.p };
   for (const f of ['f', 'ask', 'no', 'wait']) if (m[f]) out[f] = 1;
   if (m.ph !== undefined) out.ph = validHandle(m.ph) ? m.ph : '-';
+  if (validPaper(m.bg)) out.bg = m.bg;
+  if (m.st === '-') out.st = '-'; else { const st = cleanStats(m.st); if (st) out.st = st; }
   if (m.t === 'inv') { const r = String(m.r || '').toLowerCase(); if (!/^[a-z0-9]{4}$/.test(r)) return null; out.r = r; }
   return out;
 }

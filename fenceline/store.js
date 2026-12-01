@@ -134,6 +134,8 @@ export const store = {
   get friendsRaw() { return get('friends', '') || ''; }, set friendsRaw(v) { set('friends', v); },
   /** Settings' Friend requests: off = asks to be friends aren't shown and players here get no Add for you (friends.js). */
   get friendAsks() { return bool('friendAsks', true); }, set friendAsks(v) { set('friendAsks', v); },
+  /** Settings' Show my numbers to friends: off = friends get no numbers (they forget the ones they had; friends.js). */
+  get shareStats() { return bool('shareStats', true); }, set shareStats(v) { set('shareStats', v); },
   /** Settings' Game invites (Android): friends' invites ring this phone with the game closed (invite-push.js). */
   get gameInvites() { return bool('gameInvites', true); }, set gameInvites(v) { set('gameInvites', v); },
   /** This phone's sealed push address (given to friends only) and a short hash of the token it was made for. Per phone. */

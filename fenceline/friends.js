@@ -32,6 +32,25 @@ export function newKey() {
 /** A name from another phone: plain characters only, short. */
 export const cleanName = v => [...String(v == null ? '' : v)].filter(ch => { const c = ch.charCodeAt(0); return c >= 32 && c !== 127 && c !== 0x2028 && c !== 0x2029; }).join('').trim().slice(0, 20) || 'A friend';
 const cleanPencil = v => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 && n < 1000 ? n : 0; };
+/** A paper id from another phone (cosmetics.js BACKGROUNDS; one this app doesn't know shows as plain paper). */
+export const validPaper = v => typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v);
+
+/**
+ * A friend's numbers, the small snapshot their phone sends with each hi (Michael, 2026-12-01: "tap on a friend to see
+ * their stats"). Only these whole numbers; anything else (or a missing field) is dropped, never thrown.
+ * s = solved [easy, medium, hard], d = daily streak, b = best streak, pt = points, a = achievements, dl = dailies, cl = clean wins.
+ */
+export const STAT_KEYS = ['d', 'b', 'pt', 'a', 'dl', 'cl'];
+const statNum = v => { const n = Math.floor(+v); return Number.isFinite(n) && n >= 0 ? Math.min(n, 99999999) : 0; };
+export function cleanStats(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || !Array.isArray(v.s)) return null;
+  const out = { s: [0, 1, 2].map(i => statNum(v.s[i])) };
+  for (const k of STAT_KEYS) out[k] = statNum(v[k]);
+  return out;
+}
+const sameStats = (x, y) => !!x && !!y && x.s.join() === y.s.join() && STAT_KEYS.every(k => x[k] === y[k]);
+/** A stored snapshot keeps when it came ([at], this phone's clock). Brought up to date at most this often when unchanged. */
+const STATS_FRESH_MS = 3600000;
 
 /** How many different people you finished games with, from the saved text (goals.js Social butterfly). */
 export const metCount = raw => Object.keys(parse(raw).met).length;
@@ -51,6 +70,12 @@ export function parse(raw) {
     for (const [k, v] of Object.entries(src)) {
       if (!validKey(k) || k === d.me || !v || typeof v !== 'object') continue;
       d[part][k] = { n: cleanName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}), ...(part === 'f' && validHandle(v.ph) ? { ph: v.ph } : {}) };
+      if (part === 'f') { // what a friend shares: their paper, their numbers (and when they came), or that they keep them to themselves
+        const st = cleanStats(v.st);
+        if (validPaper(v.bg)) d.f[k].bg = v.bg;
+        if (st) d.f[k].st = { ...st, at: +v.st.at || 0 };
+        else if (v.hide) d.f[k].hide = 1;
+      }
     }
   }
   for (const part of ['gone', 'no']) {
@@ -87,7 +112,8 @@ export function merge(rawA, rawB) {
 /**
  * The friends book. io: { read() -> saved text, write(text), now() -> ms, name() -> my name, pencil() -> my pencil,
  * asksOn() -> false when Friend requests is off in Settings (optional, on by default), pushHandle() -> this phone's sealed
- * push address for friends, '' for none (optional: phones without it say nothing about one) }.
+ * push address for friends, '' for none (optional: phones without it say nothing about one), paper() -> my paper id and
+ * stats() -> my numbers for friends, or null when Settings' Show my numbers is off (both optional) }.
  * Friend requests off (Michael, 2026-11-30, "so you don't get bothered"): asks to me are not kept or shown, and my
  * hi says nothing about them, so the asker's ask just stays waiting, as if I were never on. Asks already here hide
  * until it's on again. Friends stay friends, and I can still ask others (an ask both ways is a Yes, as always).
@@ -103,6 +129,18 @@ export function createFriends(io) {
   const save = () => { io.write(JSON.stringify(d)); for (const f of [...listeners]) { try { f(); } catch (_) { /* a card went away */ } } };
   const reload = () => { d = parse(io.read()); };
   const person = (hi, old = {}) => ({ ...old, n: cleanName(hi.n), p: cleanPencil(hi.p) });
+  /**
+   * A friend's hi may carry their paper (bg) and numbers (st; '-' = they keep them to themselves). Older phones send
+   * neither, and what we had stays. The same numbers again only refresh [at] once an hour (no saving every 20 s).
+   */
+  const shared = (f, hi, t) => {
+    if (validPaper(hi.bg)) f.bg = hi.bg;
+    if (hi.st === '-') { delete f.st; f.hide = 1; } else {
+      const st = cleanStats(hi.st);
+      if (st) { delete f.hide; if (!sameStats(st, f.st) || t - (f.st.at || 0) > STATS_FRESH_MS) f.st = { ...st, at: t }; }
+    }
+    return f;
+  };
 
   const book = {
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -187,7 +225,12 @@ export function createFriends(io) {
      */
     hiFor(k) {
       const msg = { t: 'hi', k: book.key, n: io.name(), p: io.pencil() };
-      if (d.f[k]) { msg.f = 1; if (io.pushHandle) msg.ph = io.pushHandle() || '-'; }
+      if (d.f[k]) {
+        msg.f = 1; if (io.pushHandle) msg.ph = io.pushHandle() || '-';
+        // Only friends see my paper and numbers; '-' = I keep my numbers to myself (they forget the old ones).
+        if (io.paper) msg.bg = io.paper();
+        if (io.stats) msg.st = io.stats() || '-';
+      }
       else if (d.out[k]) msg.ask = 1;
       else if (d.in[k] && asksOn()) msg.wait = 1;
       else if (d.no[k] && now() - d.no[k] < NO_DAYS * DAY) msg.no = 1;
@@ -207,8 +250,9 @@ export function createFriends(io) {
           const f = d.f[k], next = person(hi, f);
           if (hi.f) delete next.tell; // they know
           if (hi.ph !== undefined) { if (validHandle(hi.ph)) next.ph = hi.ph; else delete next.ph; } // older phones say nothing
+          shared(next, hi, t);
           d.f[k] = next;
-          if (next.n !== f.n || next.p !== f.p || !!next.tell !== !!f.tell || next.ph !== f.ph) save();
+          if (next.n !== f.n || next.p !== f.p || !!next.tell !== !!f.tell || next.ph !== f.ph || next.bg !== f.bg || next.st !== f.st || !!next.hide !== !!f.hide) save();
           return 'here';
         }
         // Their phone answered but has no friendship or ask for me (they removed me, or took their ask back).
@@ -219,7 +263,7 @@ export function createFriends(io) {
         if (hi.f || hi.ask) { // both want it
           const o = d.out[k]; delete d.out[k];
           if (Object.keys(d.f).length >= max()) { save(); return ''; }
-          d.f[k] = { ...person(hi, o), at: t, g: d.met[k] ? d.met[k].g : 0, ...(hi.f ? {} : { tell: 1 }), ...(validHandle(hi.ph) ? { ph: hi.ph } : {}) };
+          d.f[k] = shared({ ...person(hi, o), at: t, g: d.met[k] ? d.met[k].g : 0, ...(hi.f ? {} : { tell: 1 }), ...(validHandle(hi.ph) ? { ph: hi.ph } : {}) }, hi, t);
           delete d.gone[k]; here.set(k, t);
           save();
           return 'friends';

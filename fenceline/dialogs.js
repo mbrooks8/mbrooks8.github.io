@@ -68,6 +68,8 @@ export function settingsDialog(onDone) {
       ...(webStatsOn() ? [toggle('Send crash reports and stats', 'webStats', false, webStatsEnabled, setWebStatsEnabled)] : []),
       // Off: asks to be friends are quietly not shown, and people you play with get no Add for you (friends.js).
       toggle('Friend requests', 'friendAsks'),
+      // Off: friends who tap your name see your paper and pencil but no numbers (friend-card.js).
+      toggle('Show my numbers to friends', 'shareStats'),
       // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
       ...(canGetPush() ? [toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites)] : []),
       el('hr', { class: 'divider' }),

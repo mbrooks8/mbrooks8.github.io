@@ -37,6 +37,9 @@ export function setPaper(day, night) {
   Object.assign(NIGHT, NIGHT_BASE, night || {});
 }
 
+/** The colours of paper [bg] (an entry of cosmetics.js BACKGROUNDS) without putting it on: someone else's paper (friend-card.js). */
+export const paperColors = (bg, night) => ({ ...(night ? NIGHT_BASE : DAY_BASE), ...((bg && (night ? bg.night : bg.day)) || {}) });
+
 /** Pencil colour for a pencil number. Past 6 the colours repeat (with a new line style, see pencilStyle);
  *  past 18 they also get a shade darker (day) or lighter (night). */
 export function pencilColor(index, night) {

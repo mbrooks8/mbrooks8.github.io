@@ -48,6 +48,7 @@
   <li><b>Online:</b> players connect directly to each other. To help them find each other, the game uses PeerJS, a free public connection service, which sees your device's internet address and a random room ID while you play. If a direct connection isn't possible, game moves may pass through a relay server. Fenceline doesn't use these services for anything else.</li>
   <li><b>Game invites (Android):</b> so a friend's invite can reach your phone while Fenceline is closed, the app gets a push token from Firebase Cloud Messaging, a Google service. Our small invite service (running on Cloudflare) locks the token so only it can read it, and the locked copy goes only to your friends' phones. When a friend invites you, the service passes the invite (their random friend ID and the room code) to Firebase, which delivers it; it keeps nothing. Your phone shows only invites from people on your friends list. Fenceline sends no other notifications. Turn it off in Settings (Game invites), which deletes the token.</li>
   <li><b>What other players see:</b> the name you type (or your device's name if you leave it blank), your pencil colour, and your moves in that game. A random ID lets you get your seat back if you drop out.</li>
+  <li><b>Friends:</b> people you both added as friends also see your paper and a few of your numbers (puzzles solved, streak, points, achievements), sent straight from your phone to theirs when both games are open. Nobody else gets them, and we never do. Turn it off in Settings (Show my numbers to friends).</li>
 </ul>
 
 <h2>Ads</h2>

@@ -1,7 +1,7 @@
 // The Friends page (a tab of the Me card, and opened inside the Play together card or the room's lobby card with a back
 // arrow) and the small
 // notes when someone asks to be friends or a friend asks you to play (docs/friends.md). The page: asks to you, your
-// friends (here now first, with Invite), your own asks still waiting, and the people you played with, each with Add
+// friends (here now first, with Invite; tap a name for their card, friend-card.js), your own asks still waiting, and the people you played with, each with Add
 // (not for someone who turned Friend requests off in Settings: their phone said so in the room, FKEY).
 import { el, text, button, chip, sk, theme, closeAllDialogs } from './ui.js';
 import { icon } from './icons.js';
@@ -11,6 +11,7 @@ import { Mode } from './room.js';
 import { openGame } from './app.js';
 import { friends, onAsked, onInvited, onFriendsChange, lookForFriends, askFriend, answerFriend, inviteFriend, startFriends } from './friends-net.js';
 import { currentRoom } from './friends-room.js';
+import { friendCard } from './friend-card.js';
 import { pushUrl, shouldAskPush, answerPushAsk } from './invite-push.js';
 import { tune } from './config.js';
 import * as stats from './stats.js';
@@ -63,8 +64,10 @@ export function friendsView(onBack) {
       if (note) right.push(text(note, { size: 14, color: 'inkSoft' }));
       else if (f.here || (f.ph && pushUrl())) right.push(chip('Invite', false, () => invite(f), { size: 15 })); // not here: it rings their phone
       right.push(el('button', { type: 'button', class: 'plx', 'aria-label': `Remove ${f.n}`, onclick: () => { removing = f.k; fill(); } }, '×'));
+      // Tap the name: their card, in their paper and pencil (friend-card.js).
       kids.push(el('div', { class: 'frrow' + (f.here ? ' here' : '') },
-        el('div', { class: 'frwho' }, who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' })),
+        el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}: see their card`, onclick: () => { friendCard(f); stats.track('friend_card', {}); } },
+          who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' })),
         el('div', { class: 'frbtns' }, ...right)));
     }
     for (const a of asked) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('asked', { size: 14, color: 'inkSoft' })),
