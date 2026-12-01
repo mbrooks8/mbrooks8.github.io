@@ -208,6 +208,15 @@ export function setBackHandler(fn) { backHandler = fn; }
 win.fencelineBack = () => {
   try { return !!(backHandler && backHandler()); } catch (e) { console.error(e); return false; }
 };
+// ---- going to the background (MainActivity.onStop) ----
+
+const liveRooms = new Set();
+/** A play-together link is open (on) or closed (off). While one is open the app keeps running a while in the background. */
+export function roomOpen(link, on) { if (on) liveRooms.add(link); else liveRooms.delete(link); }
+/** Asked by the app when it leaves the screen: true keeps the page's timers going for a few minutes, so a short
+ *  trip to another app doesn't drop a game with friends; otherwise everything pauses at once (battery). */
+win.fencelineBusy = () => liveRooms.size > 0;
+
 // ---- links ----
 
 /**

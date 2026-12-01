@@ -2,7 +2,7 @@
 // through the app's bridge. A port of the 1.x app's NearbyLink.kt with the same advert names, so
 // this app and 1.x phones can see and join each other. The Room logic is room.js, as online.
 import { Room } from './room.js';
-import { native, onNative } from './native.js';
+import { native, onNative, roomOpen } from './native.js';
 
 /** How long a guest looks for the new host before trying the next player (GameActivity used 12 s). */
 const FIND_HOST_MS = 12000;
@@ -46,6 +46,7 @@ export class NearbyLink {
       onNative('nearby-message', e => { if (this.room && typeof e.text === 'string') this.room.received(e.id, e.text); }),
       onNative('nearby-error', e => this.emit('onError', e.text || "Couldn't reach Nearby. Are Bluetooth and Location on?")),
     ];
+    roomOpen(this, true);
   }
 
   get code() { return ''; }
@@ -202,6 +203,7 @@ export class NearbyLink {
   close() {
     if (this.closed) return;
     this.closed = true;
+    roomOpen(this, false);
     this.stopSeeking();
     for (const off of this.offs) off();
     try { native.nearbyStop(); } catch (e) { /* ignore */ }

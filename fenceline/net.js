@@ -7,6 +7,7 @@
 import { Room } from './room.js';
 import { Listing, findOpenRooms } from './openrooms.js';
 import { breadcrumb } from './crash.js';
+import { roomOpen } from './native.js';
 
 const PREFIX = 'fenceline-v1-';
 /** PeerJS ships with the game (web/vendor), in the app and on the website: no CDN to wait on or be blocked by. */
@@ -131,6 +132,7 @@ export class Link {
     if (typeof window !== 'undefined') window.addEventListener('online', this.onOnline);
     this.onPageHide = (e) => { if (!e.persisted) this.close(); };
     if (typeof window !== 'undefined') window.addEventListener('pagehide', this.onPageHide);
+    roomOpen(this, true);
   }
 
   get code() { return this.room ? this.room.roomId.toUpperCase() : ''; }
@@ -483,6 +485,7 @@ export class Link {
     // Host leaving on purpose: tell everyone, so the next host takes over at once.
     if (!this.closed && this.room && this.room.isHost) try { this.room.broadcast({ t: 'LEFT', player: this.room.me }); } catch (_) {}
     this.closed = true;
+    roomOpen(this, false);
     clearTimeout(this.findTimer);
     clearInterval(this.healTimer);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVis);
