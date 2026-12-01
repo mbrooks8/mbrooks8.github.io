@@ -48,7 +48,7 @@ export function parse(raw) {
     if (!src || typeof src !== 'object') continue;
     for (const [k, v] of Object.entries(src)) {
       if (!validKey(k) || k === d.me || !v || typeof v !== 'object') continue;
-      d[part][k] = { n: cleanName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}) };
+      d[part][k] = { n: cleanName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}) };
     }
   }
   for (const part of ['gone', 'no']) {
@@ -83,7 +83,11 @@ export function merge(rawA, rawB) {
 }
 
 /**
- * The friends book. io: { read() -> saved text, write(text), now() -> ms, name() -> my name, pencil() -> my pencil }.
+ * The friends book. io: { read() -> saved text, write(text), now() -> ms, name() -> my name, pencil() -> my pencil,
+ * asksOn() -> false when Friend requests is off in Settings (optional, on by default) }.
+ * Friend requests off (Michael, 2026-11-30, "so you don't get bothered"): asks to me are not kept or shown, and my
+ * hi says nothing about them, so the asker's ask just stays waiting, as if I were never on. Asks already here hide
+ * until it's on again. Friends stay friends, and I can still ask others (an ask both ways is a Yes, as always).
  * Everything that changes the lists calls the listeners (the cards redraw).
  */
 export function createFriends(io) {
@@ -91,6 +95,7 @@ export function createFriends(io) {
   const here = new Map(); // friend key -> when we last heard from them (ms; this visit only)
   const listeners = new Set();
   const now = () => io.now();
+  const asksOn = () => !io.asksOn || io.asksOn() !== false;
   const max = () => tune('friends_max');
   const save = () => { io.write(JSON.stringify(d)); for (const f of [...listeners]) { try { f(); } catch (_) { /* a card went away */ } } };
   const reload = () => { d = parse(io.read()); };
@@ -111,7 +116,7 @@ export function createFriends(io) {
       const arr = part => Object.entries(d[part]).map(([k, v]) => ({ k, ...v }));
       const recent = (x, y) => y.at - x.at;
       const friends = arr('f').map(x => ({ ...x, here: book.isHere(x.k) })).sort((x, y) => (y.here - x.here) || recent(x, y));
-      const asks = arr('in').sort(recent);
+      const asks = asksOn() ? arr('in').sort(recent) : [];
       const asked = arr('out').sort(recent);
       const met = arr('met').filter(x => !d.f[x.k] && !d.out[x.k] && !d.in[x.k]).sort(recent);
       return { friends, asks, asked, met };
@@ -122,7 +127,7 @@ export function createFriends(io) {
     newsKeys: () => [...Object.keys(d.out).filter(k => !d.out[k].sent), ...Object.keys(d.f).filter(k => d.f[k].tell)],
     askedKeys: () => Object.keys(d.out),
     /**
-     * A game together just finished: people = [{ k, n, p }] (not me). Remembered under Played with
+     * A game together just finished: people = [{ k, n, p, shy }] (not me; shy = they turned Friend requests off, so no Add). Remembered under Played with
      * (or their name and pencil brought up to date if they are friends already). Returns how many were new.
      */
     played(people) {
@@ -132,7 +137,9 @@ export function createFriends(io) {
         if (!x || !validKey(x.k) || x.k === d.me) continue;
         const old = d.met[x.k];
         if (!old) fresh++;
-        d.met[x.k] = { ...person(x, old), at: t, g: (old ? old.g : 0) + 1 };
+        const m = { ...person(x, old), at: t, g: (old ? old.g : 0) + 1 };
+        if (x.shy) m.shy = 1; else delete m.shy;
+        d.met[x.k] = m;
         if (d.f[x.k]) d.f[x.k] = { ...person(x, d.f[x.k]), g: (d.f[x.k].g || 0) + 1, at: t };
       }
       const keys = Object.keys(d.met).sort((x, y) => d.met[y].at - d.met[x].at);
@@ -176,7 +183,7 @@ export function createFriends(io) {
       const msg = { t: 'hi', k: book.key, n: io.name(), p: io.pencil() };
       if (d.f[k]) msg.f = 1;
       else if (d.out[k]) msg.ask = 1;
-      else if (d.in[k]) msg.wait = 1;
+      else if (d.in[k] && asksOn()) msg.wait = 1;
       else if (d.no[k] && now() - d.no[k] < NO_DAYS * DAY) msg.no = 1;
       return msg;
     },
@@ -215,6 +222,7 @@ export function createFriends(io) {
         return '';
       }
       if (hi.ask) {
+        if (!asksOn()) return ''; // Friend requests off: not kept, and the ask waits on their phone
         if (d.no[k] && t - d.no[k] < NO_DAYS * DAY) return '';
         if (d.in[k]) { d.in[k] = person(hi, d.in[k]); return ''; }
         if (Object.keys(d.in).length >= IN_MAX || Object.keys(d.f).length >= max()) return '';

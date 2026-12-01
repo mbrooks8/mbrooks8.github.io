@@ -1,9 +1,9 @@
-// Three quiet icons for a finished game's timelapse: watch it, save it as a video, share it with a friend.
-// Used by the win card and the Play together results. Nothing shows when the game has no timelapse.
+// Two quiet icons for a finished game's timelapse: watch it, save it as a video (no Share: on a phone it did the same as
+// Save, Michael 2026-11-30). Used by the win card and the Play together results. Nothing shows when the game has no timelapse.
 import { el } from './ui.js';
 import { icon } from './icons.js';
 import { replayDialog } from './replay.js';
-import { canMakeVideo, canShareVideo } from './replay-video.js';
+import { canMakeVideo } from './replay-video.js';
 import { findTimelapse } from './timelapse.js';
 
 /** [entry] = {code, tl, ms} (the history entry just added). Returns the row, or null. */
@@ -16,6 +16,5 @@ export function timelapseRow(entry) {
   };
   return el('div', { class: 'tlrow' },
     tool('Watch the timelapse', 'play'),
-    ...(canMakeVideo() ? [tool('Save the timelapse video', 'download', 'save')] : []),
-    ...(canShareVideo() ? [tool('Share the timelapse video', 'share', 'share')] : []));
+    ...(canMakeVideo() ? [tool('Save the timelapse video', 'download', 'save')] : []));
 }

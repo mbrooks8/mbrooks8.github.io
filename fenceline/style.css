@@ -155,6 +155,8 @@ canvas.scrub { flex: 1; height: 28px; min-width: 60px; touch-action: none; curso
 .game { position: relative; }
 .note.float { position: absolute; left: 10px; right: 10px; top: calc(60px + var(--sat)); z-index: 4; margin: 0; background: var(--note); box-shadow: 0 2px 8px var(--shadow); }
 .note { margin: 6px 10px 0; padding: 10px 14px; font-size: 15px; cursor: pointer; }
+.noteact { margin-top: 8px; }
+.noteact .chip { display: inline-block; width: auto; min-height: 40px; padding: 6px 16px; font-size: 15px; color: var(--ink); }
 .note.byboard { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); top: calc(60px + var(--sat)); z-index: 4; margin: 0; font-size: 18px; text-align: center; background: var(--note); box-shadow: 0 2px 8px var(--shadow); cursor: default; }
 .boardframe { flex: 1; position: relative; min-height: 0; }
 canvas.board {
@@ -187,6 +189,8 @@ canvas.board {
   font-size: 54px; letter-spacing: 8px; color: var(--accent); line-height: 1.15;
   -webkit-text-stroke: .9px currentColor; -webkit-user-select: all; user-select: all;
 }
+/* Short phones (320x568): a smaller code, so the waiting page keeps Start and Cancel on screen. */
+@media (max-height: 600px) { .roomcode .big { font-size: 36px; } }
 .loading.count { font-size: 72px; color: var(--accent); -webkit-text-stroke: 1px currentColor; }
 .roomin { font-size: 28px; letter-spacing: 6px; text-transform: uppercase; }
 .namein { font-size: 18px; }
@@ -214,6 +218,7 @@ canvas.board {
 /* Small phones: tighter picks, so a row of sizes and "more" fits on one line (and wraps rather than spilling off). */
 @media (max-width: 380px) { .picks .pick { padding-left: 3px; padding-right: 3px; } }
 .picks.around { justify-content: space-around; }
+.picks.foldpicks { justify-content: center; }
 .more { text-align: center; }
 .more .pick { font-size: 15px !important; min-height: 34px; }
 .iconlink { background: none; border: 0; cursor: pointer; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; min-width: 56px; min-height: 48px; font-size: 14px; }
@@ -228,7 +233,9 @@ canvas.board {
 .titlerow { display: flex; align-items: center; justify-content: space-between; }
 .titlerow .titlegear { color: var(--inkSoft); margin-top: 10px; padding: 8px; }
 .daily { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 18px; cursor: pointer; text-align: left; font-size: 21px; color: var(--ink); min-height: 60px; }
-.daily .grow { flex: 1; }
+.daily .grow { flex: 1; min-width: 0; white-space: nowrap; }
+.daily.done { cursor: default; }
+.daily .streak .rain { display: inline-flex; margin-right: 4px; }
 .daily .streak { display: inline-flex; align-items: center; gap: 2px; font-size: 16px; color: var(--inkSoft); }
 .daily .what { font-size: 15px; color: var(--inkSoft); }
 .continue { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; cursor: pointer; padding: 10px 18px; font-size: 19px; color: var(--ink); text-align: left; min-height: 48px; }
@@ -281,12 +288,16 @@ canvas.board {
    reaching into the card's margins, so all four fit a 320 px phone with text at 130%. */
 .tabsrow { flex: none; margin: 14px -8px 6px; }
 .metabs { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; }
-.metabs .chip { white-space: nowrap; width: auto; flex: 0 0 auto; padding: 6px 6px; min-height: 44px; }
+.metabs .chip { white-space: nowrap; width: auto; flex: 0 0 auto; padding: 6px 12px; min-height: 44px; }
 .metabs .chip:not(.sel) > .sk-bg { display: none; }
+/* Tap areas at least 44 px wide ("Me", "Fill"): 6 px more each side, taken back by the margins and left out of the
+   ring (--skx, ui.js), so nothing on screen moves. */
+.metabs .chip, .subtabs .chip { --skx: 6px; margin-left: -6px; margin-right: -6px; }
+.metabs .chip > .sk-bg, .subtabs .chip > .sk-bg { left: 6px; right: 6px; width: auto; }
 /* Pencils tab: small words under the try-on pick the shelf (pencils, or the win's Trace, Fill, Show). */
 .subtabs { display: flex; flex-wrap: nowrap; justify-content: center; gap: 2px; flex: none; margin: 0 -6px 2px; }
 .subtabs[hidden] { display: none; }
-.subtabs .chip { white-space: nowrap; width: auto; flex: 0 0 auto; padding: 4px 9px; min-height: 44px; }
+.subtabs .chip { white-space: nowrap; width: auto; flex: 0 0 auto; padding: 4px 15px; min-height: 44px; }
 .subtabs .chip:not(.sel) > .sk-bg { display: none; }
 .metab { padding-top: 10px; }
 .stat3 .k { font-size: 15px; color: var(--inkSoft); }
@@ -354,6 +365,11 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 /* The store */
 .shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 4px; }
 .shelf.pings { grid-template-columns: 1fr; }
+/* A 320 px phone: two columns, so the third never runs off the card; a ping set's faces may go under its name. */
+@media (max-width: 340px) {
+  .shelfbox .shelf:not(.pings) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shelfbox .shelf.pings .good { flex-wrap: wrap; justify-content: center; }
+}
 .good { background: none; border: 0; cursor: pointer; padding: 8px 4px; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 44px; font: inherit; }
 .shelf.pings .good { flex-direction: row; justify-content: space-between; gap: 8px; padding: 8px 6px; }
 .good .gname { font-size: 16px; }
@@ -383,7 +399,9 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 /* Someone wants into the game: notes floating at the top right, out of the board's way (knock-ui.js). */
 .knocks { position: absolute; right: 10px; top: calc(60px + var(--sat)); z-index: 5; width: min(210px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px; }
 .frnotes { position: fixed; z-index: 20; }
-.frcol { min-width: min(300px, calc(100vw - 72px)); }
+.frcol { min-width: min(300px, calc(100vw - 72px)); padding-top: 24px; }
+/* The back arrow at the top left of a card that shows another page in place (Friends). */
+.cardback { position: absolute; top: 6px; left: 6px; z-index: 3; width: 44px; height: 44px; background: none; border: 0; color: var(--inkSoft); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .frrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .frbtns { flex: none; display: flex; align-items: center; gap: 6px; }
 .frbtns > * { flex: none; width: auto; }
@@ -425,6 +443,16 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .stagebox { display: flex; justify-content: center; align-items: center; min-height: 72px; padding: 2px 0; flex: none; }
 .stagebox[hidden] { display: none; }
 .shopfoot { flex: none; }
+/* A phone on its side (Pencils, Paper): the try-on and its words on the left, the shelf on the right, so pencils show and scroll. */
+@media (min-aspect-ratio: 6/5) and (max-height: 500px) {
+  .card.paper.shopcard { max-width: 760px; }
+  .shopcol.tryon { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto auto auto minmax(0, 1fr); gap: 0 18px; }
+  .shopcol.tryon > .tabsrow { grid-column: 1 / -1; grid-row: 1; }
+  .shopcol.tryon > .stagebox { grid-column: 1; grid-row: 2; }
+  .shopcol.tryon > .subtabs { grid-column: 1; grid-row: 3; }
+  .shopcol.tryon > .shopfoot { grid-column: 1; grid-row: 4; min-height: 0; overflow-y: auto; }
+  .shopcol.tryon > .shelfbox { grid-column: 2; grid-row: 2 / -1; }
+}
 .pingstage { display: flex; gap: 10px; font-size: 26px; font-family: system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .pingstage > span { display: inline-block; }
 .pingstage.live > span { animation: pingbob 2.1s ease-in-out infinite; }
@@ -433,9 +461,34 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .errline { overflow-wrap: anywhere; opacity: .8; }
 /* Board outline picks (plain, round, heart...): smaller doodles under the shape picks. */
 .shapes.outlines { margin-top: 4px; gap: 2px; }
-.outlinechip { height: 44px; }
+/* Each doodle's tap area reaches 8 px past it on each side (and 1 px up and down at home), taken back by the margins
+   and left out of the drawing (--hitx, --hity: shapes.js), so it is at least 44 px each way and nothing on screen moves. */
+.outlinechip { height: 44px; --hitx: 8px; margin-left: -8px; margin-right: -8px; }
 .home .shapes.outlines { margin-top: 6px; }
-.home .outlinechip { height: 42px; }
+.home .outlinechip { height: 44px; --hity: 1px; margin-top: -1px; margin-bottom: -1px; }
+/* Home on a short screen (360x640 and less): the gaps between rows shrink so Learn and Me stay in view; the buttons keep
+   their size. Taller phones and tablets keep the spacing above, and the Learn / Me row still sits at the bottom. */
+@media (max-height: 760px) {
+  .menu.home { padding-top: calc(8px + var(--sat)); padding-bottom: calc(10px + var(--sab)); }
+  .home .title { margin-top: 4px; }
+  .home > .gap22 { margin-top: 6px; }
+  .home .continue { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+  .home .shapes { margin-top: 12px; }
+  .home .picks { margin-top: 6px; }
+  .home .more + .picks, .home .picks.around { margin-top: 8px; }
+  .home > .gap26 { margin-top: 10px; }
+  .homefoot { padding-top: 6px; }
+}
+/* Very short (320x568, a phone on its side): the shape doodles and the title come down a little too. */
+@media (max-height: 600px) {
+  .menu.home { padding-bottom: calc(2px + var(--sab)); }
+  .home .title { font-size: 30px; }
+  .home .titlerow .titlegear { margin-top: 4px; padding: 6px; }
+  .home .shapechip { height: 52px; }
+  .home .outlinechip { --hity: 3px; margin-top: -3px; margin-bottom: -3px; }
+  .home .daily { min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
+  .home > .gap26 { margin-top: 6px; }
+}
 
 /* ---- website ads (ads-web.js): a strip under the game screen; the game and its cards sit above it, never over it ---- */
 body { --adbar: 0px; }
@@ -471,6 +524,10 @@ body.hasadbar .game { padding-bottom: 6px; }
   75% { transform: rotate(-12deg) scale(1.04); }
   100% { opacity: 1; transform: rotate(-12deg) scale(1); }
 }
+/* Play together's results card: the stamp sits on the card's top right corner, half off it, clear of the names. */
+.cleanstamp.oncard { position: absolute; top: -18px; right: -6px; left: auto; z-index: 4; }
+.cleanstamp.oncard span { font-size: 28px; padding: 6px 12px 4px; border-width: 3px; }
+.plparts { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .cleanstamp { animation: none; } }
 /* The same stamp, small, on a History row (history.js). */
 .cleanmini {
@@ -546,7 +603,14 @@ body.hasadbar .game { padding-bottom: 6px; }
 .goalstars { color: var(--hint); letter-spacing: 1px; }
 .goalgoal { font-size: 13.5px; color: var(--inkSoft); }
 .goalscroll { max-height: 70vh; overflow-y: auto; min-width: min(340px, 80vw); }
-.goaldone { margin-top: 2px; }
+.goalready { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; border-bottom: 1.5px dashed color-mix(in srgb, var(--inkSoft) 45%, transparent); }
+.goalready .collectall { margin-top: 2px; }
+/* The win card's Collect rows (win-collect.js). */
+.wincollect { display: flex; flex-direction: column; gap: 0; width: 100%; }
+.wincollect .goalrow { padding: 1px 0; font-size: 15.5px; gap: 8px; text-align: left; line-height: 1.2; }
+.wincollect .goalrow .collect { padding: 2px 12px; min-height: 44px; animation: none; }
+.wcgot { min-height: 44px; padding: 0 12px; }
+@media (max-height: 460px) { .wincollect .goalrow { font-size: 14px; } .wincollect .goalrow .collect, .wcgot { min-height: 40px; } } /* sideways: the card scrolls, rows a little tighter */
 .goalpop { position: fixed; z-index: 60; transform: translate(-50%, 0); display: flex; align-items: center; gap: 2px; color: var(--hint); font-size: 18px; pointer-events: none; animation: goalpop .9s ease-out forwards; }
 @keyframes goalwob { 50% { transform: rotate(-2deg) scale(1.03); } }
 @keyframes goalpop { from { opacity: 1; transform: translate(-50%, 0) scale(.6); } 30% { transform: translate(-50%, -18px) scale(1.15); } to { opacity: 0; transform: translate(-50%, -46px) scale(1); } }

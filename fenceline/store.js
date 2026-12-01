@@ -132,6 +132,8 @@ export const store = {
   get playerName() { return (get('playerName', '') || '').slice(0, 20); }, set playerName(v) { set('playerName', String(v || '').slice(0, 20)); },
   /** Friends, asks and people you played with (friends.js keeps it; JSON). */
   get friendsRaw() { return get('friends', '') || ''; }, set friendsRaw(v) { set('friends', v); },
+  /** Settings' Friend requests: off = asks to be friends aren't shown and players here get no Add for you (friends.js). */
+  get friendAsks() { return bool('friendAsks', true); }, set friendAsks(v) { set('friendAsks', v); },
   /** Random id for this browser, so a host can give a returning player their seat back. */
   get installId() {
     // Kept in memory too, so it stays the same for this visit even where storage is blocked.
@@ -259,7 +261,7 @@ export const store = {
   get background() { const b = get('background', 'cream'); return b === 'cream' || this.owned.includes('bg-' + b) ? b : 'cream'; },
   set background(v) { set('background', v); },
 
-  /** Records a win; returns true when it is a new best time. */
+  /** Records a win; returns true when it beats an earlier best time (a first time for the board kind is kept, not a "new best"). */
   recordWin(size, d, ms, hints, daily, repeat = false) {
     if (!repeat) { // a puzzle solved before does not count again (its best time and the daily streak still can)
       set('solved_' + d, this.solved(d) + 1);
@@ -276,7 +278,7 @@ export const store = {
       set('dailyLast', today());
       if (streak > this.bestStreak) set('bestStreak', streak);
     }
-    return isBest;
+    return isBest && prev > 0;
   },
 
   /**

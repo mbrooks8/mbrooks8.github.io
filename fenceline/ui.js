@@ -74,7 +74,10 @@ function color(name) {
 function drawSk(node) {
   const c = node._skCanvas;
   if (!c) return;
-  const r = node.getBoundingClientRect();
+  const box = node.getBoundingClientRect();
+  // --skx: the box is drawn that far in from each side (a tap area wider than its drawing, style.css .metabs).
+  const ix = parseFloat(getComputedStyle(node).getPropertyValue('--skx')) || 0;
+  const r = { width: box.width - 2 * ix, height: box.height };
   if (r.width < 2 || r.height < 2) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);

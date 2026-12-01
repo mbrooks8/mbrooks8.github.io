@@ -63,15 +63,15 @@ export function creditBoard(game, drawn = null) {
   return w;
 }
 
-/** This player's numbers: { taps, credit, pct (0..100, or null when nothing was drawn), helper }. */
+/** This player's numbers: { taps, right, wrong, credit, pct (0..100, or null when nothing was drawn), helper }. */
 export function counts(game) {
   const w = game._taps;
-  if (!w) return { taps: 0, credit: 0, pct: null, helper: false };
+  if (!w) return { taps: 0, right: 0, wrong: 0, credit: 0, pct: null, helper: false };
   const sol = game.solution;
   let good = 0;
   for (const e of w.drawn) if (sol[e]) good++;
   const pct = w.drawn.size ? Math.floor(100 * good / w.drawn.size) : null;
-  return { taps: w.taps, credit: Math.max(0, w.right - w.wrong), pct, helper: good > 0 };
+  return { taps: w.taps, right: w.right, wrong: w.wrong, credit: Math.max(0, w.right - w.wrong), pct, helper: good > 0 };
 }
 
 /** Clean: % right at or above the cutoff. */
@@ -92,10 +92,9 @@ export function unpackTaps(game, text) {
   return true;
 }
 
-/** The small line under a player: "34 taps · 88% right · 40 credit". */
-export function tapsLine({ taps, pct, credit = null }) {
+/** The small line under a player in versus: "34 taps · 88% right" (co-op shows right and wrong taps, coop-score.js). */
+export function tapsLine({ taps, pct = null }) {
   const parts = [taps ? `${taps} tap${taps === 1 ? '' : 's'}` : 'no taps'];
   if (pct != null) parts.push(`${pct}% right`);
-  if (credit != null) parts.push(`${credit} credit`);
   return parts.join(' · ');
 }

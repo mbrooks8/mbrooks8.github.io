@@ -18,7 +18,7 @@ import { sizePicks, choice } from './board-picks.js';
 import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
-import { friendsButton } from './friends-ui.js';
+import { friendsButton, friendsView } from './friends-ui.js';
 import * as stats from './stats.js';
 
 /** A hand-drawn tick box. */
@@ -65,6 +65,8 @@ export function settingsDialog(onDone) {
       ...(crashOn() ? [toggle('Send crash reports and stats', 'crash', false, crashEnabled, setCrashEnabled)] : []),
       // The web build with a Firebase web config (firebase-web.js): the same switch for its stats, page speed and errors.
       ...(webStatsOn() ? [toggle('Send crash reports and stats', 'webStats', false, webStatsEnabled, setWebStatsEnabled)] : []),
+      // Off: asks to be friends are quietly not shown, and people you play with get no Add for you (friends.js).
+      toggle('Friend requests', 'friendAsks'),
       el('hr', { class: 'divider' }),
       toggle('No hints', 'noHints'),
       toggle('Fade finished numbers', 'plainNumbers', true),
@@ -170,15 +172,22 @@ export const joinDialog = prefill => codeDialog(prefill, { rooms: true });
 
 // ---- play together ----
 
+/** What Open room and Private do, under the pick (here and on ⋯ Invite friends). */
+export const OPEN_TEXT = 'Anyone can find and join it.';
+export const PRIVATE_TEXT = 'Only people with your code can join.';
+
 export function playTogetherDialog() {
   let d;
   const col = el('div', { class: 'col' });
-  let open = store.mpOpen, explain = false;
+  let open = store.mpOpen;
+  let fv = null; // the Friends page, while it shows in this card
   // In the Android app, also offer same-room play over Nearby (no internet).
   let via = isApp ? store.mpVia : 'online';
   // The name lives on the Me tab; asked here only until one is set (what's shown at first is kept on close).
   const nameRow = needsName() ? nameField(defaultName()) : null;
   const saveName = () => { if (nameRow && !store.playerName) store.playerName = defaultName(); };
+  // Friends shows in this same card; its back arrow comes back here (× closes it all).
+  const showFriends = () => { saveName(); fv = friendsView(() => { fv.stop(); fv = null; fill(); }); col.replaceChildren(fv.el); };
   const fill = () => {
     const kids = [];
     if (isApp) {
@@ -190,10 +199,10 @@ export function playTogetherDialog() {
     if (nameRow) kids.push(nameRow);
     // Online rooms can be open (listed for anyone to join) or private (code only). Same-room play is always visible to phones nearby.
     if (via === 'online') kids.push(el('div', { class: 'picks around gap12' },
-      pick('Open room', open, () => { open = true; store.mpOpen = true; explain = true; fill(); }),
-      pick('Private', !open, () => { open = false; store.mpOpen = false; explain = true; fill(); })),
-      // What the pick means shows only once it's been tapped.
-      ...(explain ? [text(open ? 'Shows up in the open rooms list.' : 'Only people with your code can join.', { size: 14, color: 'inkSoft', cls: 'center' })] : []));
+      pick('Open room', open, () => { open = true; store.mpOpen = true; fill(); }),
+      pick('Private', !open, () => { open = false; store.mpOpen = false; fill(); })),
+      // What the pick does, always shown (audit 2026-11-30).
+      text(open ? OPEN_TEXT : PRIVATE_TEXT, { size: 14, color: 'inkSoft', cls: 'center roomwhat' }));
     const go = role => {
       saveName();
       d.close();
@@ -209,11 +218,11 @@ export function playTogetherDialog() {
     kids.push(el('div', { class: 'row gap16' },
       button('Host', () => go('host'), { size: 22, kind: 'primary' }),
       button('Join', () => go('join'), { size: 22, kind: 'outline' })));
-    if (via === 'online') kids.push(el('div', { class: 'center' }, friendsButton(saveName)));
+    if (via === 'online') kids.push(el('div', { class: 'center' }, friendsButton(showFriends)));
     col.replaceChildren(...kids);
   };
   fill();
-  d = dialog(col, { onClose: saveName });
+  d = dialog(col, { onClose: () => { saveName(); if (fv) fv.stop(); } });
 }
 
 

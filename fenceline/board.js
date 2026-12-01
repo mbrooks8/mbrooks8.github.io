@@ -1,6 +1,6 @@
 // The playing board for any tiling, drawn on a canvas. (Ported from the 1.x Android app.)
 // Tap a gap to draw or clear a fence, long-press for X (Pen: X swaps them). Pinch (or wheel) to zoom,
-// drag to move the board, double-tap empty space to see it all. With Pen: Draw, a one-finger drag
+// drag to move the board, pinch out to see it all (a double tap is just two taps). With Pen: Draw, a one-finger drag
 // from dot to dot draws (two fingers still move the board).
 import { BoardDraw } from './board-draw.js';
 import { BoardInput } from './board-input.js';
@@ -109,7 +109,8 @@ export class BoardView {
   destroy() {
     if (this.top) this.top.remove();
     if (this.onShown) document.removeEventListener('visibilitychange', this.onShown);
-    this.top = this.onShown = null; this.ro.disconnect(); clearTimeout(this.restTimer); clearTimeout(this.overviewTimer); this.game = null; this.snap = this.snapCanvas = null; this.layer = this.overview = null; }
+    cancelAnimationFrame(this.tickFrame); clearTimeout(this.fxTimer); this.tickFrame = this.fxTimer = 0;
+    this.top = this.onShown = this.overNow = null; this.ro.disconnect(); clearTimeout(this.restTimer); clearTimeout(this.overviewTimer); this.game = null; this.snap = this.snapCanvas = null; this.layer = this.overview = null; }
 
   resize() {
     const r = this.canvas.getBoundingClientRect();
@@ -261,6 +262,7 @@ export class BoardView {
     const sc = s.getContext('2d');
     sc.clearRect(0, 0, s.width, s.height);
     sc.drawImage(c, 0, 0);
+    if (this.top && this.topUsed) sc.drawImage(this.top, 0, 0); // moving pencils, pings and friends' marks slide with it
     this.snap = s; this.snapAt = this.drawnAt;
   }
 

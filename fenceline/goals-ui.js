@@ -1,5 +1,6 @@
-// The goals part of the Me tab (Michael picked the sketch, 2026-11-30; docs/goals.md): Today (four tasks, new at
-// midnight), This week (three, new on Monday), then a short shelf of achievements with "see all". Each row is the
+// The goals part of the Me tab (Michael picked the sketch, 2026-11-30; docs/goals.md): Ready to collect (only while
+// something is), Today (four tasks, new at
+// midnight), This week (three, new on Monday; neither header says when, Michael 2026-11-30), then a short shelf of achievements with "see all". Each row is the
 // task's words, a thin pencil bar and, on the right, its points, a shaded Collect button, or a tick once collected.
 // Collect counts the points into your total with a small pencil star and the stamp's thunk. No pop-ups, no reminders.
 import { el, text, button, dialog } from './ui.js';
@@ -11,8 +12,8 @@ import { badgeIcon } from './badges.js';
 const num = n => n.toLocaleString('en-US');
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** A little pencil star that pops up from [from] and fades (the collect celebration). */
-function pop(from, pts) {
+/** A little pencil star that pops up from [from] and fades (the collect celebration; the win card uses it too). */
+export function pop(from, pts) {
   play('stamp');
   if (calm() || !from || !from.isConnected) return;
   const r = from.getBoundingClientRect();
@@ -23,25 +24,39 @@ function pop(from, pts) {
   s.addEventListener('animationend', () => s.remove());
 }
 
-/** One task row: words + bar, then points / Collect / tick. */
-function taskRow(r, kind, redraw, swapBtn = null) {
+/**
+ * One task row: words + bar, then points / Collect / tick. A finished one keeps its place with a full bar and its
+ * points; its Collect button sits in Ready to collect at the top ([collect] true).
+ */
+function taskRow(r, kind, redraw, swapBtn = null, collect = false) {
   const bar = el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * r.n / r.target) + '%' } }));
-  const words = r.target > 1 && !r.got ? `${r.task.words} · ${num(r.n)}/${num(r.target)}` : r.task.words;
+  const words = r.target > 1 && !r.got && !r.done ? `${r.task.words} · ${num(r.n)}/${num(r.target)}` : r.task.words;
   const left = el('div', { class: 'goalwords' + (r.got ? ' got' : '') }, el('span', { text: words }), swapBtn, bar);
   let right;
   if (r.got) right = el('span', { class: 'goalpts', 'aria-label': 'Collected' }, icon('check', 18, 'var(--done)', 2.2), ' ' + num(r.reward));
-  else if (r.done) {
+  else if (r.done && collect) {
     right = button(`Collect +${num(r.reward)}`, () => { const p = goals.collect(kind, r.task.id); if (p) { pop(right, p); redraw(); } }, { size: 16, kind: 'primary', cls: 'collect' });
   } else right = el('span', { class: 'goalpts', text: `+${num(r.reward)}` });
   return el('div', { class: 'goalrow' }, left, right);
 }
 
-/** The "3 of 4" / "all three" bonus row. */
-function bonusRow(words, t, kind, redraw) {
-  if (!t.bonusReady && !t.bonusGot) return el('div', { class: 'goalbonus', text: `${words}: +${num(t.bonus)}` });
-  if (t.bonusGot) return el('div', { class: 'goalbonus got' }, icon('check', 16, 'var(--done)', 2.2), ` ${words}: +${num(t.bonus)}`);
-  const b = button(`${words}: collect +${num(t.bonus)}`, () => { const p = goals.collect(kind); if (p) { pop(b, p); redraw(); } }, { size: 16, kind: 'primary', cls: 'collect' });
-  return el('div', { class: 'goalbonus' }, b);
+/** An achievement ready to collect, as a row in Ready to collect: its badge, name and goal, Collect. */
+function achRow(r, redraw) {
+  const b = button(`Collect +${num(r.reward)}`, () => { const p = goals.collect('ach', r.a.id); if (p) { pop(b, p); redraw(); } }, { size: 16, kind: 'primary', cls: 'collect' });
+  return el('div', { class: 'goalrow' }, badge(r, null, 's'),
+    el('div', { class: 'goalwords' }, el('span', { class: 'goalname', text: r.a.name }), el('div', { class: 'goalgoal', text: r.a.goal })), b);
+}
+
+/** The day's bonus (any 3 of 4) is "Good job today!", the week's (all three) "Good week!" (Michael, 2026-11-30). */
+export const DAY_BONUS = 'Good job today!', WEEK_BONUS = 'Good week!';
+
+/** The bonus row ([collect] false: ready, but its button is in Ready to collect). */
+function bonusRow(words, t, kind, redraw, collect = false) {
+  if (!t.bonusReady && !t.bonusGot) return el('div', { class: 'goalbonus', text: `${words} +${num(t.bonus)}` });
+  if (t.bonusGot) return el('div', { class: 'goalbonus got' }, icon('check', 16, 'var(--done)', 2.2), ` ${words} +${num(t.bonus)}`);
+  if (!collect) return el('div', { class: 'goalbonus', text: `${words} +${num(t.bonus)}` });
+  const b = button(`Collect +${num(t.bonus)}`, () => { const p = goals.collect(kind); if (p) { pop(b, p); redraw(); } }, { size: 16, kind: 'primary', cls: 'collect' });
+  return el('div', { class: 'goalrow goalbonusrow' }, el('div', { class: 'goalwords' }, el('span', { text: words })), b);
 }
 
 /**
@@ -61,14 +76,16 @@ export function badge(r, onTap, size = 'm') {
   return b;
 }
 
-/** The shelf: anything ready to collect, then the badges you picked to show (or your latest), then the closest still to do. */
+/**
+ * The shelf: the badges you picked to show (or your latest), then the nearest still to do (fewest steps left).
+ * Ones ready to collect are in Ready to collect at the top instead.
+ */
 function shelfRows(all) {
   const by = Object.fromEntries(all.map(r => [r.a.id, r]));
-  const ready = all.filter(r => r.done && !r.got);
   const picked = goals.shelfIds().map(id => by[id]).filter(Boolean);
   const shown = picked.length ? picked : goals.state().got.slice().reverse().map(id => by[id]).filter(Boolean);
-  const near = all.filter(r => !r.done).sort((a, b) => b.n / b.target - a.n / a.target);
-  return [...ready, ...shown, ...near].filter((r, i, l) => l.indexOf(r) === i).slice(0, goals.SHELF);
+  const near = all.filter(r => !r.done).sort(goals.nearest);
+  return [...shown, ...near].filter((r, i, l) => l.indexOf(r) === i).slice(0, goals.SHELF);
 }
 
 /**
@@ -80,30 +97,40 @@ export function goalsSection(onChange = () => {}) {
   const redraw = () => { fill(); onChange(); };
   const fill = () => {
     const t = goals.today4(), w = goals.week3();
+    const all = goals.achievements();
     const kids = [];
     const ready = goals.readyCount();
-    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'Today' }), el('i', { text: `new in ${t.hours} h` })));
+    // Ready to collect: everything the Me bubble counts, first, each with its Collect (only while something is ready).
+    if (ready) {
+      const box2 = el('div', { class: 'goalready' }, el('div', { class: 'goalhead' }, el('span', { text: 'Ready to collect' })));
+      for (const r of t.list) if (r.done && !r.got) box2.append(taskRow(r, 'day', redraw, null, true));
+      if (t.bonusReady) box2.append(bonusRow(DAY_BONUS, t, 'dayBonus', redraw, true));
+      for (const r of w.list) if (r.done && !r.got) box2.append(taskRow(r, 'week', redraw, null, true));
+      if (w.bonusReady) box2.append(bonusRow(WEEK_BONUS, w, 'weekBonus', redraw, true));
+      for (const r of all) if (r.done && !r.got) box2.append(achRow(r, redraw));
+      if (ready > 1) {
+        const all2 = button('Collect all', () => { const p = goals.collectAll(); if (p) { pop(all2, p); redraw(); } }, { size: 16, kind: 'link', cls: 'collectall' });
+        box2.append(el('div', { class: 'center' }, all2));
+      }
+      kids.push(box2);
+    }
+    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'Today' })));
     t.list.forEach((r, i) => {
       const canSwap = i > 0 && !t.swapUsed && !r.done && !r.got;
       const sw = canSwap ? el('button', { type: 'button', class: 'goalswap', 'aria-label': 'Swap this task (once a day)' }, icon('restart', 15)) : null;
       if (sw) sw.addEventListener('click', () => { if (goals.swap(i)) fill(); });
       kids.push(taskRow(r, 'day', redraw, sw));
     });
-    kids.push(bonusRow('Any 3 of 4', t, 'dayBonus', redraw));
-    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'This week' }), el('i', { text: 'new on Monday' })));
+    kids.push(bonusRow(DAY_BONUS, t, 'dayBonus', redraw));
+    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'This week' })));
     for (const r of w.list) kids.push(taskRow(r, 'week', redraw));
-    kids.push(bonusRow('All three', w, 'weekBonus', redraw));
-    // Achievements: what's ready first, then the closest ones still to do.
-    const all = goals.achievements();
+    kids.push(bonusRow(WEEK_BONUS, w, 'weekBonus', redraw));
+    // Achievements: your shelf, then the nearest ones still to do.
     const got = all.filter(r => r.got && !r.a.hidden).length;
     const seeAll = el('button', { type: 'button', class: 'goalall', text: `${got} of ${goals.allCount()} · see all` });
     seeAll.addEventListener('click', () => allDialog(redraw));
     kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'Achievements' }), seeAll));
     kids.push(el('div', { class: 'goalshelf' }, ...shelfRows(all).map(r => badge(r, (x, b) => tapBadge(x, b, redraw)))));
-    if (ready > 1) {
-      const all2 = button('Collect all', () => { const p = goals.collectAll(); if (p) { pop(all2, p); redraw(); } }, { size: 16, kind: 'link', cls: 'collectall' });
-      kids.push(el('div', { class: 'center gap8' }, all2));
-    }
     box.replaceChildren(...kids);
   };
   fill();
@@ -137,7 +164,7 @@ function allDialog(redraw) {
   const fill = () => {
     const all = goals.achievements();
     const order = r => (r.done && !r.got ? 0 : !r.got ? 1 : 2);
-    const rows = all.slice().sort((a, b) => order(a) - order(b) || (order(a) === 1 ? b.n / b.target - a.n / a.target : 0));
+    const rows = all.slice().sort((a, b) => order(a) - order(b) || (order(a) === 1 ? goals.nearest(a, b) : 0));
     col.replaceChildren(...rows.map(r => {
       const right = r.got ? el('span', { class: 'goalpts' }, icon('check', 18, 'var(--done)', 2.2))
         : r.done ? button(`Collect +${num(r.reward)}`, () => { const p = goals.collect('ach', r.a.id); if (p) { pop(right, p); fill(); redraw(); } }, { size: 15, kind: 'primary', cls: 'collect' })

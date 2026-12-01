@@ -47,6 +47,12 @@ export function shapeChip(shape, selected, onClick) {
   return b;
 }
 
+/** The part of a doodle button its picture fills: the tap area reaches --hitx / --hity past it (style.css .outlinechip). */
+function drawnSize(b) {
+  const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+  return { width: r.width - 2 * (parseFloat(cs.getPropertyValue('--hitx')) || 0), height: r.height - 2 * (parseFloat(cs.getPropertyValue('--hity')) || 0), box: r };
+}
+
 /** Picks a board outline (null = plain): the picture drawn in pencil, ringed when picked. */
 export function outlineChip(outline, selected, onClick) {
   const label = outline ? outline.label : 'Plain';
@@ -56,18 +62,18 @@ export function outlineChip(outline, selected, onClick) {
   b.addEventListener('click', onClick);
   const lines = outlineLines(outline);
   const draw = () => {
-    const r = b.getBoundingClientRect();
+    const { box: r, ...d } = drawnSize(b);
     if (r.width < 2) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const size = Math.min(r.width, r.height) * 0.56;
+    const size = Math.min(d.width, d.height) * 0.56;
     const cx = r.width / 2, cy = r.height / 2;
     const stroke = selected ? theme.accent : theme.pal.inkSoft;
     lines.forEach(([x0, y0, x1, y1], i) =>
       pencilLine(ctx, cx + x0 * size, cy + y0 * size, cx + x1 * size, cy + y1 * size, stroke, 1.6, label.length * 17 + i, 1));
-    if (selected) pencilCircle(ctx, cx, cy, Math.min(r.width, r.height) * 0.46, theme.accent, 2, 51 + label.length);
+    if (selected) pencilCircle(ctx, cx, cy, Math.min(d.width, d.height) * 0.46, theme.accent, 2, 51 + label.length);
   };
   new ResizeObserver(draw).observe(b);
   return b;
@@ -80,13 +86,13 @@ export function diceChip(label, selected, onClick, small = false) {
   b.append(c);
   b.addEventListener('click', onClick);
   const draw = () => {
-    const r = b.getBoundingClientRect();
+    const { box: r, ...d } = drawnSize(b);
     if (r.width < 2) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const m = Math.min(r.width, r.height), half = m * (small ? 0.27 : 0.2);
+    const m = Math.min(d.width, d.height), half = m * (small ? 0.27 : 0.2);
     const cx = r.width / 2, cy = r.height / 2;
     const stroke = selected ? theme.accent : theme.pal.inkSoft;
     const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [cx + x * half, cy + y * half]);

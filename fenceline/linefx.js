@@ -1,6 +1,6 @@
 // Special pencil lines from the store: patterns (wave, loop, beads...) and lines that move (sparkles, ember, rainbow...).
 // One function draws one fence piece. [t] is a clock in ms, or null for a still picture (reduced motion, store previews).
-// Kept light on purpose: a few strokes per piece, no blur, and the board only redraws about 18 times a second for them.
+// Kept light on purpose: a few strokes per piece, no blur, and their moving bits are drawn again 10 times a second, on a layer over the board (board-layers.js).
 // Draw-in looks (vine, hearts, bloom...): the line is there at once and its extras (leaves, hearts, flowers) draw in
 // over DRAW_IN_MS after the piece is put down ([age]), then it is a still picture again. Some moving looks draw in too.
 import { pencilLine, rng, blend } from './sketch.js';

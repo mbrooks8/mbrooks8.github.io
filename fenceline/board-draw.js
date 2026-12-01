@@ -13,6 +13,8 @@ const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-
 
 
 const PING_MS = 2500;
+/** Moving pencils move on to their next moment this often (ms): 10 a second. */
+export const FX_STEP_MS = 100;
 /** More new fence pieces than this in one frame (a sync, a saved game) don't draw in. */
 const MAX_FRESH = 8;
 
@@ -179,8 +181,7 @@ export class BoardDraw {
     if (!passing && this.layers !== false && !this.manual && this.clock == null) {
       this.lastLayered = true;
       fxMoving = this.drawLayered(ctx, st);
-      const pinging = this.drawPings(ctx, st);
-      this.drawFriends(ctx, g, unit, lineW);
+      const pinging = this.drawOver(); // moving pencils, pings and friends' marks, on the layer over the board
       this.afterFrame(pinging, fxMoving);
       return;
     }
@@ -336,20 +337,26 @@ export class BoardDraw {
     return false;
   }
 
-  /** Asks for the next frame: at once while something animates, about 18 a second for moving pencils (fewer on a slow board). */
+  /**
+   * Asks for the next frame: at once while something animates, 10 a second for moving pencils (fewer on a slow board).
+   * After a frame from the saved picture, the next one only draws the layer over the board (fxTick).
+   */
   afterFrame(animate, fxMoving) {
     if (this.manual) return; // a video draws each frame itself
-    if (animate || this.settling) this.invalidate();
-    else if (fxMoving && document.hidden) {
+    const light = this.lastLayered && this.overNow && this.overNow.top;
+    if (animate || this.settling) {
+      if (!light) this.invalidate();
+      else if (!this.tickFrame) this.tickFrame = requestAnimationFrame(() => { this.tickFrame = 0; this.fxTick(); });
+    } else if (fxMoving && document.hidden) {
       // Nothing to see while the app is in the background: moving pencils wait until it is back.
       if (!this.onShown) {
         this.onShown = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', this.onShown); this.onShown = null; this.invalidate(); };
         document.addEventListener('visibilitychange', this.onShown);
       }
     } else if (fxMoving && !this.fxTimer) {
-      // About 18 frames a second; fewer on a board whose frames are slow, so they never take more than about 40% of the time.
-      const wait = Math.round(Math.min(110, Math.max(55, (this.frameMs || 0) * 2.5)));
-      this.fxTimer = setTimeout(() => { this.fxTimer = 0; this.invalidate(); }, wait);
+      // 10 a second; fewer on a board whose moments are slow to draw, so they never take more than about 40% of the time.
+      const wait = Math.round(Math.min(200, Math.max(FX_STEP_MS, ((light ? this.tickMs : this.frameMs) || 0) * 2.5)));
+      this.fxTimer = setTimeout(() => { this.fxTimer = 0; if (light) this.fxTick(); else this.invalidate(); }, wait);
     }
   }
 

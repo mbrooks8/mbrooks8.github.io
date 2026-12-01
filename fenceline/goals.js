@@ -33,7 +33,8 @@ const minOf = (st, keys) => Math.min(...keys.map(k => st.c[k] || 0));
 
 export const ACHIEVEMENTS = [
   // Getting started
-  A('first_loop', 'First loop', 1, 'Solve any puzzle', 1, 10, 'solve'),
+  // Any board at all, the smallest too (the game sends new players to a 3x3 after the lessons; audit 2026-11-30).
+  A('first_loop', 'First loop', 1, 'Solve any puzzle', 1, 10, st => Math.max(st.c.solve || 0, st.c.anySolve || 0)),
   A('lessons', 'Good student', 1, 'Finish the tutorial (all 3 lessons)', 3, 100, () => [0, 1, 2].filter(i => store.lessonDone(i)).length),
   A('first_daily', 'Daily start', 1, 'Solve a daily puzzle', 1, 10, 'dailies'),
   A('first_clean', 'Clean sheet', 1, 'Finish clean', 1, 10, 'clean'),
@@ -220,14 +221,30 @@ export function weeklyTasks(week = weekOf()) {
 const KEY = 'fenceline.goals';
 const fresh = () => ({ c: {}, s: {}, got: [], day: { k: '', c: {}, s: {}, got: [], bonus: 0, swap: null }, week: { k: '', c: {}, s: {}, got: [], bonus: 0 }, seeded: 0, shelf: [] });
 let mem = null;
+// A damaged save ([] , "x", {"day": 5}, a list where counts belong...) must never break a win (audit 2026-11-30):
+// whatever is read is rebuilt in the right shape, keeping the parts that are valid.
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const strs = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : []);
+const cleanCounts = v => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, n]) => (typeof n === 'number' && Number.isFinite(n)) || typeof n === 'string')) : {});
+const cleanSets = v => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, a]) => Array.isArray(a)).map(([k, a]) => [k, a.filter(x => typeof x === 'string' || typeof x === 'number')])) : {});
+const cleanScope = (v, day) => {
+  const o = isObj(v) ? v : {};
+  const r = { k: typeof o.k === 'string' ? o.k : '', c: cleanCounts(o.c), s: cleanSets(o.s), got: strs(o.got), bonus: typeof o.bonus === 'number' ? o.bonus : 0 };
+  if (day) r.swap = isObj(o.swap) && Number.isInteger(o.swap.slot) && Number.isInteger(o.swap.by) ? { slot: o.swap.slot, by: o.swap.by } : null;
+  return r;
+};
+/** A goals save in the right shape, whatever [o] was. */
+export function repair(o) {
+  if (!isObj(o)) return fresh();
+  return { c: cleanCounts(o.c), s: cleanSets(o.s), got: strs(o.got), day: cleanScope(o.day, true), week: cleanScope(o.week, false),
+    seeded: typeof o.seeded === 'number' ? o.seeded : 0, shelf: strs(o.shelf) };
+}
 function load() {
-  let o = null;
-  try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
-  o = o && typeof o === 'object' ? o : (mem || fresh());
-  const f = fresh();
-  for (const k of Object.keys(f)) if (o[k] == null || typeof o[k] !== typeof f[k]) o[k] = f[k];
-  for (const p of ['day', 'week']) for (const k of ['c', 's', 'got']) if (!o[p][k] || typeof o[p][k] !== 'object') o[p][k] = f[p][k];
-  return o;
+  let raw = null, o = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
+  if (raw == null) return mem || fresh();
+  try { o = JSON.parse(raw); } catch (e) { o = null; }
+  return repair(o);
 }
 function save(st) {
   if (fenceWaiting) { st.week.c.fence = (st.week.c.fence || 0) + fenceWaiting; fenceWaiting = 0; }
@@ -357,6 +374,7 @@ export function won(info) {
     if (info.mode === 'coop' && (info.players || 0) >= 4) add(st, 'fullTable');
     if (info.mode === 'coop' && info.bigCoop) add(st, 'bigCoop');
   }
+  if (!info.repeat) add(st, 'anySolve'); // every new board, even the smallest: First loop
   if (info.repeat || !shape || !counts({ shape, w, h })) { save(st); return; }
   addCounts(st, info);
   const tiling = shape.tiling || shape;
@@ -499,12 +517,20 @@ export function swap(slot) {
   return true;
 }
 
-/** Daily/weekly tasks that a win just finished (words for the win card), compared with [before] (a state copy). */
+/**
+ * Daily/weekly tasks that a win just finished, compared with [before] (a state copy): [{ kind ('day' | 'week'), id,
+ * words, reward }], for the win card's Collect rows (collect(kind, id) pays them, as on Me).
+ */
 export function newlyDone(before) {
   const now = state();
   const was = new Set([...today4(before).list, ...week3(before).list].filter(r => r.done).map(r => r.task.id));
-  return [...today4(now).list, ...week3(now).list].filter(r => r.done && !r.got && !was.has(r.task.id)).map(r => r.task.words);
+  const rows = kind => (kind === 'day' ? today4(now) : week3(now)).list.filter(r => r.done && !r.got && !was.has(r.task.id))
+    .map(r => ({ kind, id: r.task.id, words: r.task.words, reward: r.reward }));
+  return [...rows('day'), ...rows('week')];
 }
+
+/** Nearest first (the shelf, see all): fewest steps left, then furthest along, then list order. */
+export const nearest = (a, b) => (a.target - a.n) - (b.target - b.n) || b.n / b.target - a.n / a.target;
 /** A copy of the state, to compare after a win. */
 export const snapshot = () => JSON.parse(JSON.stringify(state()));
 

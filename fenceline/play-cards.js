@@ -38,7 +38,7 @@ export function inviteSoloCard(go) {
     el('div', { class: 'picks around gap12' },
       pick('Private', !open, () => { open = false; fill(); }),
       pick('Open room', open, () => { open = true; fill(); })),
-    text(open ? 'Shows up in the open rooms list.' : 'Only people with your code can join.', { size: 14, color: 'inkSoft', cls: 'center' }),
+    text(open ? 'Anyone can find and join it.' : 'Only people with your code can join.', { size: 14, color: 'inkSoft', cls: 'center' }),
     ...(status ? [text(status, { size: 15, color: 'inkSoft', cls: 'center' })] : []),
     el('div', { class: 'gap8' }, button(busy ? 'Making a room…' : 'Make room', make, { size: 20, kind: 'primary' })),
   );

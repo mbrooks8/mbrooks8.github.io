@@ -22,7 +22,7 @@ import { leaveGame } from './app.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
 import * as stats from './stats.js';
 import { lostCard, shareRoom, nextBoardCard } from './play-cards.js';
-import { boardPicks, choice } from './board-picks.js';
+import { boardPicks, foldedPicks, choice } from './board-picks.js';
 import { createKnocks } from './knock-ui.js';
 import { packLines, lastCallDue, ordinal } from './race.js';
 import { createWatch, versusCard } from './race-ui.js';
@@ -30,7 +30,7 @@ import { createScores } from './coop-score.js';
 import { stampClean } from './clean.js';
 import { pause } from './testing.js';
 import { createFriendTie } from './friends-room.js';
-import { friendsDialog } from './friends-ui.js';
+import { friendsView } from './friends-ui.js';
 
 export function createPlay(ctx) {
   const { opts, board, title, loading, noteText, playersText, setNote, showLoading, refresh, start } = ctx;
@@ -43,7 +43,7 @@ export function createPlay(ctx) {
   let mpCells = cellsOf(mpShape, mpW, mpH);
   // The host's picks on the waiting page (the dice may roll a different board from them each round).
   let picks = opts.role === 'host' ? { shape: mpShape, size: `${mpW}x${mpH}`, diff: mpDiff, rand: { ...mpRand } } : null;
-  let lobbyD = null, lobbyCol = null, lobbyStatus = '', resultsD = null, resultsCol = null;
+  let lobbyD = null, lobbyCol = null, lobbyStatus = '', resultsD = null, resultsCol = null, lobbyFriends = null; // lobbyFriends: the Friends page shown in the lobby card
   let countingDown = false, hostPuzzle = null, startWhenReady = false, lastSentProgress = -1, lastProgAt = 0, progTimer = 0;
   let lastLocalEdit = -Infinity, round = 0, syncTimer = 0, countTimer = 0, soonTimer = 0, soonText = null, roomCode = opts.code || '';
   const nearby = opts.via === 'nearby'; // Android app, same room over Nearby (else online)
@@ -388,7 +388,8 @@ export function createPlay(ctx) {
       el('div', { class: 'choices gap8' },
         choice('Co-op', 'one shared loop', 'pen', coopOn, mode(Mode.COOP)),
         choice('Versus', 'first loop wins', 'arrow', !coopOn, mode(Mode.VERSUS))),
-      ...boardPicks(picks, coopOn, changed),
+      // Folded into one line ("Square · 5×5 · Easy ▾") so Start stays in view on small phones; a tap opens them.
+      ...foldedPicks(picks, coopOn, changed, fillLobby),
     ];
   };
 
@@ -429,9 +430,14 @@ export function createPlay(ctx) {
     return room.roomId;
   };
 
+  /** Friends opens in the lobby card itself; its back arrow comes back to the lobby. */
+  const showLobbyFriends = () => { lobbyFriends = friendsView(() => { closeLobbyFriends(); fillLobby(); }); fillLobby(); };
+  const closeLobbyFriends = () => { if (lobbyFriends) lobbyFriends.stop(); lobbyFriends = null; };
+
   const fillLobby = () => {
     const col = lobbyCol;
     if (!col) return;
+    if (lobbyFriends) { if (col.firstChild !== lobbyFriends.el) col.replaceChildren(lobbyFriends.el); return; }
     const r = room;
     const kids = [];
     if (nearby && r && !r.isHost && r.me < 0) {
@@ -466,7 +472,7 @@ export function createPlay(ctx) {
         : setup && setup.length >= 5 ? `${setup[0] === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(Shape.fromName(setup[1]), setup[2], setup[3], setup[4])}` : '';
       if (r.isHost && !nearby) {
         kids.push(el('div', { class: 'roomcode' }, el('div', { class: 'lbl2', text: 'Room code' }), el('div', { class: 'big', text: r.roomId.toUpperCase() })));
-        kids.push(el('div', { class: 'row gap14' }, button('Share invite', shareInvite, { size: 16 }), button('Friends', () => friendsDialog(), { size: 16 })));
+        kids.push(el('div', { class: 'row gap14' }, button('Share invite', shareInvite, { size: 16 }), button('Friends', showLobbyFriends, { size: 16 })));
       }
       if (label) kids.push(text(label, { size: 15, color: 'inkSoft' }));
       kids.push(el('div', { class: 'plist' }, ...shownPlayers(r).map(p => {
@@ -538,6 +544,7 @@ export function createPlay(ctx) {
     if (!r || ctx.disposed) return;
     if (r.isHost) round = r.round;
     if (lobbyD) { lobbyD.close(); lobbyD = null; lobbyCol = null; }
+    closeLobbyFriends();
     ctx.root.classList.remove('inlobby');
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
     if (coop) { coop.detach(); coop = null; }
@@ -696,7 +703,8 @@ export function createPlay(ctx) {
     resultsD = dialog(resultsCol, { cancelable: false });
     fillResults();
     const me = room ? room.me : -1;
-    if (ctx.game && ctx.game.isSolved() && (mpClean || (mpMode === Mode.COOP && scores.cleanOf(me) && !mpRepeat))) stampClean(); // the Clean stamp (clean.js)
+    // The Clean stamp (clean.js), on the results card's corner, clear of the names.
+    if (ctx.game && ctx.game.isSolved() && (mpClean || (mpMode === Mode.COOP && scores.cleanOf(me) && !mpRepeat))) stampClean(null, resultsCol.closest('.card'));
   };
 
   const fillResults = () => {
@@ -712,12 +720,7 @@ export function createPlay(ctx) {
       if (mpRepeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
       else if (scores.paid == null) kids.push(text('Adding up points…', { size: 15, color: 'inkSoft', cls: 'center' }));
       else if (mpEarned) kids.push(text(`+${mpEarned} point${mpEarned === 1 ? '' : 's'}`, { size: 15, color: 'inkSoft', cls: 'center' }));
-      // Each friend: points (their share of the board by credit, plus clean), then taps · % right · credit.
-      const worth = boardWorth(g);
-      kids.push(el('div', { class: 'plist center' }, ...players.map(p => {
-        const n = scores.pointsOf(p, worth);
-        return [dotLine(p, n == null ? nameOf(p) : `${nameOf(p)}: +${n}`), scores.line(p, true)];
-      }).flat()));
+      kids.push(scores.list(players, boardWorth(g), nameOf, dotLine)); // each friend's points, right / wrong taps, points in parts
     } else {
       kids.push(...versusCard({ r, finished, progress, nameOf, colorOf, dotLine, watch, tapsOf: p => (finished.has(p) ? scores.line(p, false) : ''), solved: g.isSolved(), earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat }));
       if (!g.isSolved()) kids.push(button('Keep drawing', () => { if (resultsD) resultsD.close(); resultsD = null; resultsCol = null; }, { size: 17 }));
@@ -776,7 +779,7 @@ export function createPlay(ctx) {
       clearTimeout(awayTimer);
       votes.dispose(); knocks.clear(); stopWaiting();
       clearTimeout(syncTimer); clearTimeout(countTimer); clearTimeout(progTimer); clearTimeout(soonTimer);
-      scores.clear(); tie.dispose();
+      scores.clear(); tie.dispose(); closeLobbyFriends();
       if (coop) coop.detach();
       if (link) link.close();
       link = null; room = null; applyPaper();

@@ -4,8 +4,9 @@
 // A tap repaints only a small patch around the gap that changed (its dots and the numbers beside it). Pieces drawn
 // in a moving pencil (rainbow, ember...) and pings are left out and drawn over it each frame. Where only a pencil's
 // bits move (comet, sparkles, lanterns...), its line stays in the picture and only the bits are drawn each frame.
-// Moving pieces are drawn on a see-through canvas over the board's, so a frame where only they move doesn't touch the
-// board's canvas at all. A piece in a draw-in pencil (vine, hearts...) counts as moving while it draws in, then joins the picture.
+// Moving pieces, pings and friends' marks are drawn on a see-through canvas over the board's, so a moment where only they
+// move (fxTick, 10 a second for moving pencils) draws just that canvas again: no tiles, no draw(), the board's canvas untouched.
+// A piece in a draw-in pencil (vine, hearts...) counts as moving while it draws in, then joins the picture.
 // Used by draw() unless a hint, glow or the win show is on (those sit under the pieces, so they draw it all).
 // tests/board-layers.test.mjs compares it with a full draw pixel by pixel (tiles are shifted by whole pixels, so
 // only the odd pixel where a stroke crosses a tile's or the screen's edge is smoothed a hair differently).
@@ -145,15 +146,26 @@ export class BoardLayers {
     this.layerPending = pending;
     if (pending) this.invalidate();
 
-    // Moving pencils go on a see-through canvas over the board (topCanvas), so a frame where only they move leaves the
-    // board's own canvas alone: just that layer is wiped and its pieces drawn again. Pings and friends' marks sit on top
-    // of everything, so while one shows, the moving pieces are drawn on the board itself (wiped by copying it all again).
-    const over = this.pings.length > 0 || !!(this.friends && this.friends.size);
-    const top = moving && !over ? this.topCanvas() : null;
+    // Moving pencils, pings and friends' marks go on a see-through canvas over the board (topCanvas), so a moment where
+    // only they move leaves the board's own canvas alone: just that layer is wiped and drawn again (drawOver, fxTick).
+    const view = this.inBox(g);
+    const edges = [], ends = new Uint8Array(g.vertexCount);
+    let settleBy = Infinity; // when the first piece drawing in (kept out of the picture) settles and joins it
+    if (moving) for (let e = 0; e < g.edgeCount; e++) {
+      if (!(skipE[e] || lineOnly[e])) continue;
+      if (skipE[e] && !isAnimated(this.fxAt(gm, e))) settleBy = Math.min(settleBy, this.bornAt[e] + DRAW_IN_MS);
+      if (!view.edgeSeen(e)) continue;
+      edges.push(e); ends[g.edgeVertices[2 * e]] = 1; ends[g.edgeVertices[2 * e + 1]] = 1;
+    }
+    const dots = [];
+    for (let v = 0; v < g.vertexCount; v++) if (ends[v]) dots.push(v);
+    const over = moving || this.pings.length > 0 || !!(this.friends && this.friends.size);
+    const top = over ? this.topCanvas() : null;
     if (!top) this.clearTop();
-    // The screen: each held tile where it falls. Nothing moved and nothing drawn over it? Then only the fresh tiles.
-    const onBoard = moving && !top;
-    const same = !full && L.shown && L.shown[0] === ox && L.shown[1] === oy && this.shownLayer && !onBoard && !over;
+    this.overNow = { st, view, edges, lineOnly, dots, liveFill, settleBy, top };
+    // The screen: each held tile where it falls. Nothing moved and nothing drawn on it? Then only the fresh tiles.
+    const onBoard = over && !top; // no layer (the board isn't on the page): drawn on the board, wiped by copying it all again
+    const same = !full && L.shown && L.shown[0] === ox && L.shown[1] === oy && this.shownLayer && !onBoard;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false; // straight copies, pixel for pixel
     if (!same) ctx.clearRect(0, 0, W, H);
@@ -168,22 +180,48 @@ export class BoardLayers {
     }
     ctx.imageSmoothingEnabled = true;
     L.shown = [ox, oy];
-    this.shownLayer = !onBoard && !over;
+    this.shownLayer = !onBoard;
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    if (!moving) return false;
-    // The moving pieces on screen (only their moving bits where the line stays in the picture), then the dots at their ends.
-    const c = top ? top.getContext('2d') : ctx;
-    if (top) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.setTransform(d, 0, 0, d, 0, 0); this.topUsed = true; }
-    const view = this.inBox(g);
-    if (liveFill) this.drawLiveFill(c, st, view);
-    const ends = new Uint8Array(g.vertexCount);
-    for (let e = 0; e < g.edgeCount; e++) {
-      if (!(skipE[e] || lineOnly[e]) || !view.edgeSeen(e)) continue;
-      this.drawMark(c, g, gm, st.pal, e, gm.marks[e], st.unit, st.lineW, st.fxClock, false, lineOnly[e] ? 'over' : null);
-      ends[g.edgeVertices[2 * e]] = 1; ends[g.edgeVertices[2 * e + 1]] = 1;
+    return edges.length > 0 || liveFill;
+  }
+
+  /**
+   * What sits over the saved picture: the moving pencils on screen (only their moving bits where the line stays in the
+   * picture) and the dots at their ends, then pings and friends' marks. On the see-through layer when there is one
+   * (wiped first), else on the board itself. Returns true while a ping is still going.
+   */
+  drawOver() {
+    const O = this.overNow, st = O.st, { g, gm } = st, d = this.dpr;
+    const c = O.top ? O.top.getContext('2d') : this.ctx;
+    if (O.top) {
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, O.top.width, O.top.height); c.setTransform(d, 0, 0, d, 0, 0);
+      this.topUsed = true;
     }
-    for (let v = 0; v < g.vertexCount; v++) if (ends[v]) this.drawDot(c, st, v);
-    return true;
+    if (O.liveFill) this.drawLiveFill(c, st, O.view);
+    for (const e of O.edges) this.drawMark(c, g, gm, st.pal, e, gm.marks[e], st.unit, st.lineW, st.fxClock, false, O.lineOnly[e] ? 'over' : null);
+    for (const v of O.dots) this.drawDot(c, st, v);
+    const pinging = this.drawPings(c, st);
+    this.drawFriends(c, g, st.unit, st.lineW);
+    return pinging;
+  }
+
+  /**
+   * The next moment of moving pencils and pings. When the last frame came from the saved picture and nothing has asked
+   * for a real frame since, only the layer over the board is drawn again (no tiles, no draw()). Otherwise, or once a
+   * piece has finished drawing in (it joins the picture), a real frame.
+   */
+  fxTick() {
+    if (!this.game || this.manual) return;
+    const O = this.overNow;
+    if (this.frame || this.moving || !this.lastLayered || !O || !O.top || O.st.gm !== this.game || this.now() >= O.settleBy) { this.invalidate(); return; }
+    const t0 = performance.now();
+    if (O.st.fxClock != null) O.st.fxClock = this.now();
+    this.settling = false; // set again by drawMark while a piece still draws in
+    this.ticks = (this.ticks || 0) + 1; // for the tests
+    const pinging = this.drawOver();
+    const ms = performance.now() - t0;
+    this.tickMs = this.tickMs ? this.tickMs * 0.8 + ms * 0.2 : ms;
+    this.afterFrame(pinging, O.edges.length > 0 || O.liveFill);
   }
 
   /**

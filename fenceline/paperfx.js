@@ -3,7 +3,8 @@
 // board's own drawing never waits on it. Everything is worked out from the clock alone (no state from frame to frame),
 // so the replay and its video can draw any moment the same way.
 // Readability: over the board the creatures fade right down, so fences and numbers stay easy to read.
-// Battery: about 30 pictures a second (15 on a low battery), nothing while the app is hidden, and a still picture
+// Battery: 10 pictures a second on a plain timer (5 on a low battery), never the screen's frame clock (keeping that
+// running wakes the phone every frame even when nothing is drawn); nothing while the app is hidden, and a still picture
 // for players who ask for less motion.
 
 const TAU = Math.PI * 2;
@@ -294,6 +295,10 @@ export function drawFx(ctx, scene, t, { night = false, k = 1, rect = null } = {}
 
 // ---- the live layer behind the app ----
 
+/** How often the living layer moves on (ms): 10 pictures a second, 5 on a low battery. */
+export const STEP_MS = 100;
+const LOW_STEP_MS = 200;
+
 let live = null;
 /** The moment shown, held still, to players who ask for less motion (seconds). */
 const STILL_AT = 8;
@@ -315,7 +320,7 @@ export function showPaperFx(motif, night) {
   c.id = 'paperlive'; c.className = 'paperlive'; c.setAttribute('aria-hidden', 'true');
   document.body.prepend(c);
   const ctx = c.getContext('2d');
-  let scene = null, dpr = 1, rect = null, rectAt = 0, last = 0, raf = 0, low = false, stopped = false;
+  let scene = null, dpr = 1, rect = null, rectAt = 0, timer = 0, low = false, stopped = false;
   const size = () => {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = window.innerWidth, h = window.innerHeight;
@@ -328,13 +333,17 @@ export function showPaperFx(motif, night) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
     drawFx(ctx, scene, reduced() ? STILL_AT : now / 1000, { night, k: dpr, rect });
   };
-  const frame = now => {
-    raf = 0;
-    if (stopped) return;
-    if (now - last >= (low ? 64 : 31)) { last = now; paint(now); }
-    if (!reduced()) raf = requestAnimationFrame(frame);
+  // Each picture is worked out from the clock, so a slower timer still moves everything at the same speed.
+  const step = () => {
+    timer = 0;
+    if (stopped || document.hidden || reduced()) return;
+    paint(performance.now());
+    timer = setTimeout(step, low ? LOW_STEP_MS : STEP_MS);
   };
-  const start = () => { if (!raf && !stopped) raf = requestAnimationFrame(frame); };
+  const start = () => { if (!timer && !stopped && !document.hidden && !reduced()) timer = setTimeout(step, low ? LOW_STEP_MS : STEP_MS); };
+  // Hidden: the timer stops (browsers only slow timers down); back on screen, a fresh picture at once.
+  const onShown = () => { if (document.hidden) { clearTimeout(timer); timer = 0; } else { rectAt = 0; paint(performance.now()); start(); } };
+  document.addEventListener('visibilitychange', onShown);
   const onResize = () => { size(); rectAt = 0; paint(performance.now()); start(); };
   const onMotion = () => { rectAt = 0; paint(performance.now()); start(); };
   const mq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -352,7 +361,8 @@ export function showPaperFx(motif, night) {
   live = {
     motif, night,
     stop() {
-      stopped = true; if (raf) cancelAnimationFrame(raf); clearInterval(still);
+      stopped = true; clearTimeout(timer); clearInterval(still);
+      document.removeEventListener('visibilitychange', onShown);
       window.removeEventListener('resize', onResize);
       if (mq && mq.removeEventListener) mq.removeEventListener('change', onMotion);
       c.remove();

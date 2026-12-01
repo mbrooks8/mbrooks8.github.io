@@ -1,7 +1,7 @@
 // The game screen: one puzzle (free play, daily, lessons, a shared code, or play together).
 // Layout, timer, autosave, hints, the ⋯ menu, lessons and the win card. Play together is in play.js.
 import { isApp } from './native.js';
-import { crashKeys, breadcrumb } from './crash.js';
+import { crashKeys, breadcrumb, report } from './crash.js';
 import { Edge, Shape, Boards, dailySeed, PuzzleCode, Tutorial, Game } from './core.js';
 import { store, formatTime, slotFor } from './store.js';
 import { el, onThemeChange, dialog, theme, text, button, sk, myLook } from './ui.js';
@@ -27,6 +27,7 @@ import * as stats from './stats.js';
 import { winPoints, boardOf, cleanBonus } from './points.js';
 import { watchTaps, creditBoard, counts, isClean, knobs, packTaps, unpackTaps, tapHooks } from './taps.js';
 import * as goals from './goals.js';
+import { winCollect } from './win-collect.js';
 import { GROUP_SIZES } from './common.js';
 import { stampClean, clearClean } from './clean.js';
 import { streakPoints, streakWords, giftWords } from './streak.js';
@@ -66,10 +67,22 @@ export function showGame(opts) {
   const appLink = el('div', { class: 'applink', hidden: true });
   const note = sk(el('div', { class: 'note', hidden: true }), { stroke: 'inkSoft', width: 1.6 });
   const noteText = el('span');
-  note.append(noteText);
+  const noteAct = el('div', { class: 'noteact' }); // a button on the note, e.g. "Erase them" under the wrong marks
+  note.append(noteText, noteAct);
   note.addEventListener('click', () => { if (mode !== 'tutorial') setNote(''); });
   // Notes float over the top of the board so a ping or hint never pushes the board down (lessons keep theirs in the flow).
-  const setNote = s => { noteText.textContent = s; note.classList.toggle('float', mode !== 'tutorial'); note.classList.toggle('byboard', mode === 'tutorial'); note.hidden = !s; placeNote(); };
+  // [act]: { label, run } puts one button on the note; any other note takes it away.
+  const setNote = (s, act) => {
+    noteText.textContent = s;
+    noteAct.replaceChildren();
+    if (s && act) {
+      const b = sk(el('button', { type: 'button', class: 'chip' }, el('span', { class: 'lbl', text: act.label })), { fill: 'card', stroke: 'inkSoft', width: 1.6 });
+      b.addEventListener('click', e => { e.stopPropagation(); setNote(''); act.run(); });
+      noteAct.append(b);
+    }
+    noteAct.hidden = !noteAct.childElementCount;
+    note.classList.toggle('float', mode !== 'tutorial'); note.classList.toggle('byboard', mode === 'tutorial'); note.hidden = !s; placeNote();
+  };
   /** Lessons: the words sit just above the board, where the eyes already are. */
   const placeNote = () => requestAnimationFrame(() => requestAnimationFrame(() => {
     const g = game && game.grid;
@@ -413,10 +426,10 @@ export function showGame(opts) {
     if (!game || game.isSolved() || mp.countingDown) return; // versus: nobody starts before Go
     let h = game.findHint();
     if (!h) return;
-    if (h.isFix) { // wrong marks first: circle them (free). Clear mistakes in the ⋯ menu erases them, and that counts as a hint.
+    if (h.isFix) { // wrong marks first: circle them (free). "Erase them" is ⋯ Clear mistakes (a vote in co-op), and that counts as a hint.
       board.flashMistakes(h.wrong);
       play('oops');
-      setNote(h.reason + ' Clear mistakes in the ⋯ menu erases them.');
+      setNote(h.reason, eraseThem);
       return;
     }
     // Co-op: Hint is a vote. If it passes, the asker's phone takes it (and pays any free-hint / video) and everyone sees it.
@@ -459,6 +472,8 @@ export function showGame(opts) {
     tourEvent('clear');
   };
 
+  const eraseThem = { label: 'Erase them', run: () => clearMistakes() };
+
   const check = () => {
     const g = game;
     if (!g) return;
@@ -466,7 +481,7 @@ export function showGame(opts) {
     if (!wrong.length) setNote('All good so far!');
     else {
       board.flashMistakes(wrong);
-      setNote(`${wrong.length} wrong mark${wrong.length === 1 ? '' : 's'}, circled in red.`);
+      setNote(`${wrong.length} wrong mark${wrong.length === 1 ? '' : 's'}, circled in red.`, eraseThem);
     }
   };
 
@@ -563,6 +578,8 @@ export function showGame(opts) {
     return paid > 0 && isClean(counts(g).pct, k.cutoff) ? cleanBonus(paid, true, k.part) : 0;
   };
 
+  /** Goals never stop a win: an error there is reported, and the win card and points still come. */
+  const goalsSafe = (f, otherwise) => { try { return f(); } catch (e) { report('goals.win', e); return otherwise; } };
   /** What goals.js needs to know about this finished board (docs/goals.md). */
   const goalInfo = (g, extra) => {
     const p = g.puzzle;
@@ -571,7 +588,7 @@ export function showGame(opts) {
     return { shape: p.shape, w: p.width, h: p.height, difficulty: p.difficulty || 'EASY', hints: g.hintsUsed,
       clean: isClean(counts(g).pct, knobs().cutoff), crosses, drawPen: !!board.drawPen, ...extra };
   };
-  let goalsDone = []; // daily / weekly tasks this win finished: one quiet line on the win card
+  let goalsDone = []; // daily / weekly tasks this win finished: a Collect row each on the win card
 
   const onSolved = alreadyDone => {
     const g = game;
@@ -596,9 +613,9 @@ export function showGame(opts) {
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
     if (mode === 'mp' && !alreadyDone) {
       const r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
-      goals.won(goalInfo(g, { mode: coop ? 'coop' : 'versus', repeat: store.isPaid(code), players: r ? r.players.length : 0,
+      goalsSafe(() => goals.won(goalInfo(g, { mode: coop ? 'coop' : 'versus', repeat: store.isPaid(code), players: r ? r.players.length : 0,
         friends: r ? r.players.filter(x => x !== r.me).map(x => r.names[x]) : [],
-        bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) }));
+        bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) })));
     }
     if (mode === 'mp') { // Play together: versus pays every finisher the board (the winner more, in play.js); co-op shares it out by credit (play.js)
       const repeat = !alreadyDone && store.isPaid(code); // same board paid for before: nothing again
@@ -621,11 +638,10 @@ export function showGame(opts) {
     const repeat = !alreadyDone && mode !== 'tutorial' && store.isPaid(code); // solved on this device before: no points, no count
     const streakUp = !alreadyDone && daily && !store.dailyDoneToday; // today's daily, first time: the streak grows
     rained = streakUp && store.rainCovers && store.dailyStreak > 0; // yesterday's miss is this week's rain day
-    const goalsBefore = !alreadyDone && mode !== 'tutorial' ? goals.snapshot() : null;
+    const goalsBefore = !alreadyDone && mode !== 'tutorial' ? goalsSafe(() => goals.snapshot(), null) : null;
     const best = !alreadyDone && mode !== 'tutorial' ? store.recordWin(size, p.difficulty || 'EASY', g.elapsedMs, g.hintsUsed, daily, repeat) : false;
     if (goalsBefore) {
-      goals.won(goalInfo(g, { mode: daily ? 'daily' : mode, daily, repeat, rained, dice: mode === 'free' && !!soloBoard(p.shape) }));
-      goalsDone = goals.newlyDone(goalsBefore);
+      goalsDone = goalsSafe(() => { goals.won(goalInfo(g, { mode: daily ? 'daily' : mode, daily, repeat, rained, dice: mode === 'free' && !!soloBoard(p.shape) })); return goals.newlyDone(goalsBefore); }, []);
     } else goalsDone = [];
     const boardPts = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
     const clean = mode !== 'tutorial' ? cleanFor(g, boardPts) : 0; // played clean: a bonus on top (docs/scoring.md)
@@ -709,7 +725,7 @@ export function showGame(opts) {
       }
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
-    if (goalsDone.length) kids.push(text(`Task done: ${goalsDone.join(', ')}`, { size: 14, color: 'inkSoft', cls: 'center goaldone' }));
+    if (goalsDone.length) kids.push(winCollect(goalsDone, makeRoom)); // a Collect row per finished task (win-collect.js)
     const links = [];
     if (mode === 'tutorial') {
       store.markLessonDone(step);
@@ -733,7 +749,7 @@ export function showGame(opts) {
     if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle)) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
     links.push(button('Menu', () => { d.close(); leaveGame(); }, { size: 17, kind: 'link' }));
     const tlr = timelapseRow(tlEntry);
-    if (tlr) kids.unshift(tlr); // watch / save / share the timelapse sit at the top of the card
+    if (tlr) kids.unshift(tlr); // watch / save the timelapse sit at the top of the card
     kids.push(el('div', { class: 'links' }, ...links));
     const unshrink = () => { root.classList.remove('won'); root.style.removeProperty('--wonPad'); root.style.removeProperty('--wonSide'); };
     d = dialog(el('div', { class: 'col wincard', style: 'gap:6px' }, ...kids), { place: 'bottom', closeX: false, onClose: unshrink });

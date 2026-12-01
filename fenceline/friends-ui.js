@@ -1,7 +1,9 @@
-// The Friends card (from Play together and the room's lobby) and the small notes when someone asks to be friends
-// or a friend asks you to play (docs/friends.md). The card: asks to you, your friends (here now first, with Invite),
-// your own asks still waiting, and the people you played with, each with Add.
-import { el, text, button, chip, dialog, sk, theme, closeAllDialogs } from './ui.js';
+// The Friends page (opened inside the Play together card or the room's lobby card, with a back arrow) and the small
+// notes when someone asks to be friends or a friend asks you to play (docs/friends.md). The page: asks to you, your
+// friends (here now first, with Invite), your own asks still waiting, and the people you played with, each with Add
+// (not for someone who turned Friend requests off in Settings: their phone said so in the room, FKEY).
+import { el, text, button, chip, sk, theme, closeAllDialogs } from './ui.js';
+import { icon } from './icons.js';
 import { pencilSwatch } from './sketch.js';
 import { store } from './store.js';
 import { Mode } from './room.js';
@@ -28,10 +30,15 @@ function hostFor(k) {
     rand: { tiling: store.randomTiling, outline: store.randomOutline }, via: 'online', open: false, invite: [k] });
 }
 
-/** The Friends card. */
-export function friendsDialog() {
+/**
+ * The Friends page, shown in place of a card's content (Michael, 2026-11-30: one card, not a second one on top).
+ * [onBack] goes back to what the card showed. Returns { el, stop }: call stop when it goes away.
+ */
+export function friendsView(onBack) {
   startFriends();
   const col = el('div', { class: 'col frcol' });
+  const back = el('button', { type: 'button', class: 'cardback', 'aria-label': 'Back' }, icon('back', 22));
+  back.addEventListener('click', () => onBack());
   const sent = new Map(); // friend key -> 'Asked!' / 'Not on' after Invite
   let removing = '';
   const fill = () => {
@@ -61,9 +68,9 @@ export function friendsDialog() {
       kids.push(el('hr', { class: 'divider' }), text('Played with', { size: 14, color: 'inkSoft' }));
       const full = fs.length + asked.length >= tune('friends_max');
       for (const m of met.slice(0, 20)) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(m), text(`${games(m.g)} · ${whenText(m.at)}`, { size: 14, color: 'inkSoft' })),
-        el('div', { class: 'frbtns' }, full ? null : chip('Add', false, () => { if (askFriend(m.k)) stats.track('friend_asked', {}); }, { size: 15 }))));
+        el('div', { class: 'frbtns' }, full || m.shy ? null : chip('Add', false, () => { if (askFriend(m.k)) stats.track('friend_asked', {}); }, { size: 15 }))));
     }
-    col.replaceChildren(...kids);
+    col.replaceChildren(back, ...kids);
   };
   const invite = async f => {
     const room = currentRoom();
@@ -74,18 +81,19 @@ export function friendsDialog() {
     stats.track('friend_invited', { ok: ok ? 1 : 0 });
   };
   const off = onFriendsChange(fill);
-  const stop = lookForFriends();
+  const stopLooking = lookForFriends();
   fill();
-  dialog(col, { onClose: () => { off(); stop(); } });
+  let stopped = false;
+  return { el: col, stop() { if (stopped) return; stopped = true; off(); stopLooking(); } };
 }
 
-/** The Friends button on the Play together card: says how many are here, or that someone asked. */
+/** The Friends button on the Play together card: says how many are here, or that someone asked. onOpen() shows the page. */
 export function friendsButton(onOpen) {
   const label = () => {
     const asks = friends.lists().asks.length, here = friends.hereCount();
     return asks ? `Friends (${asks} new)` : here ? `Friends (${here} here)` : 'Friends';
   };
-  const b = button(label(), () => { if (onOpen) onOpen(); friendsDialog(); }, { size: 17, kind: 'link' });
+  const b = button(label(), () => onOpen(), { size: 17, kind: 'link' });
   const off = onFriendsChange(() => { if (!b.isConnected) { off(); return; } b.querySelector('.lbltext').textContent = label(); });
   return b;
 }

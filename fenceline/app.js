@@ -7,7 +7,7 @@ import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.
 import { report, crashKeys, breadcrumb } from './crash.js';
 import { webScreen } from './firebase-web.js';
 import { appReady } from './stats.js';
-import { Shape, PuzzleCode, Game, Boards } from './core.js';
+import { Shape, PuzzleCode, Game, Boards, Edge } from './core.js';
 import { store, formatTime, SLOTS } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
@@ -61,15 +61,20 @@ export function showMenu() {
     kids.push(el('div', { class: 'titlerow' }, el('h1', { class: 'title', text: 'Fenceline' }),
       iconButton('gear', '', () => settingsDialog(build), { aria: 'Settings', size: 24, cls: 'titlegear' })));
 
-    // Daily, with the streak as a little candle.
-    const streak = store.dailyStreak;
-    const daily = el('button', { type: 'button', class: 'daily', 'aria-label': 'Daily puzzle' + (streak ? `, streak ${streak}` : '') + (store.dailyDoneToday ? ', done today' : '') },
+    // Daily, with the streak as a little candle. Done today: just the tick and the candle, on one line (no arrow).
+    // The day after a missed daily that a rain day covers (store.rainCovers), a little umbrella sits by the candle: today's
+    // daily is the one that keeps the streak. Just a fact on the row, no words or nudges.
+    const streak = store.dailyStreak, done = store.dailyDoneToday;
+    const rain = !done && streak > 0 && store.rainCovers;
+    const daily = el('button', { type: 'button', class: 'daily' + (done ? ' done' : ''),
+      'aria-label': 'Daily puzzle' + (streak ? `, streak ${streak}` : '') + (rain ? ', rain day' : '') + (done ? ', done today' : '') },
       icon('sun', 30, 'var(--hint)', 1.7),
       el('span', { class: 'grow', text: 'Daily puzzle' }),
-      store.dailyDoneToday ? el('span', { class: 'what', text: 'back tomorrow' }) : '',
-      store.dailyDoneToday ? icon('check', 20, 'var(--done)', 2.2) : '',
-      streak > 0 ? el('span', { class: 'streak' }, icon('candle', 18, 'var(--hint)'), String(streak)) : '',
-      icon('arrow', 22, 'var(--accent)'));
+      done ? icon('check', 20, 'var(--done)', 2.2) : '',
+      streak > 0 ? el('span', { class: 'streak' },
+        rain ? el('span', { class: 'rain', title: 'Rain day' }, icon('umbrella', 20, 'var(--hint)')) : '',
+        icon('candle', 18, 'var(--hint)'), String(streak)) : '',
+      done ? '' : icon('arrow', 22, 'var(--accent)'));
     daily.addEventListener('click', () => { if (!store.dailyDoneToday) openGame({ mode: 'daily' }); }); // done: locked until tomorrow
     kids.push(el('div', { class: 'gap22' }, sk(daily, { stroke: 'inkSoft', width: 1.8 })));
 
@@ -97,12 +102,13 @@ export function showMenu() {
       () => showAll, v => { showAll = v; build(); }));
     kids.push(el('div', { class: 'picks around gap16' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>
       pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); }))));
-    kids.push(el('div', { class: 'gap26' }, button('Start drawing', () => {
+    const startNew = () => {
       const [w, h] = store.lastSize.split('x').map(Number);
       const b = nextRandom || { shape: store.lastShape, w, h };
       if (nextRandom) lastRolled = nextRandom.shape;
       openGame({ mode: 'free', w: b.w, h: b.h, d: store.lastDifficulty, shape: b.shape });
-    }, { size: 23, kind: 'primary' })));
+    };
+    kids.push(el('div', { class: 'gap26' }, button('Start drawing', () => askPutAway(startNew) || startNew(), { size: 23, kind: 'primary' })));
     kids.push(el('div', { class: 'gap14' }, button('Play together', () => playTogetherDialog(), { size: 23, kind: 'outline', icon: 'people' })));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
@@ -122,6 +128,29 @@ export function showMenu() {
   onThemeChange.add(onTheme);
   setScreen('menu', el('div', { class: 'scroll' }, col), () => onThemeChange.delete(onTheme));
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
+}
+
+/**
+ * Start drawing with a free puzzle under Continue that has the player's own fences on it: one card asks first
+ * ("Put your 7×7 away?"). Returns false (and shows nothing) when there is nothing worth asking about.
+ * × or back just closes the card and leaves home as it was. The daily and lessons have their own slots, so never ask.
+ */
+function askPutAway(startNew) {
+  const s = store.slot('free');
+  let g = null;
+  try { g = s && Game.load(s.game); } catch (e) { g = null; }
+  if (!g || g.isSolved()) return false;
+  let n = 0;
+  for (let e = 0; e < g.marks.length; e++) if (g.marks[e] === Edge.LINE && !g.hinted[e]) n++;
+  if (!n) return false;
+  const p = g.puzzle;
+  let d;
+  d = dialog(el('div', { class: 'col putaway' },
+    text(`Put your ${Boards.label(p.shape, p.width, p.height)} away?`, { size: 24, bold: true }),
+    text(`You drew ${n} ${n === 1 ? 'fence' : 'fences'} on it.`, { size: 16, color: 'inkSoft' }),
+    el('div', { class: 'gap14' }, button('Start a new one', () => { d.close(); startNew(); }, { size: 20, kind: 'primary' })),
+    button('Keep going with it', () => { d.close(); openGame({ mode: 'continue', slot: 'free' }); }, { size: 18 })));
+  return true;
 }
 
 /** With a die picked on home: the next solo board ({ shape, w, h }, never [prev] again), about the picked size. Else null. */

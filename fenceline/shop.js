@@ -301,6 +301,7 @@ export function meDialog(onDone, tab = 'me') {
     }
     setPreviewPaper(trial && trial.paper ? trial.paper : '');
     showStage(trial);
+    col.classList.toggle('tryon', !stageBox.hidden); // a phone on its side: the try-on goes left of the shelf (style.css)
     fillFoot(selected ? goodById(selected) : null);
   };
 

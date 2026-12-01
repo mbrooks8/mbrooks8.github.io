@@ -18,7 +18,7 @@ export const END_MS = 6000;
 
 /**
  * Opens the timelapse of a history entry ({code, tl, ms}). Returns false when there isn't one.
- * [opts.auto] 'save' or 'share' records the video straight away (the win card's Save and Share).
+ * [opts.auto] 'save' or 'share' records the video straight away (the win card's Save).
  */
 export function replayDialog(entry, opts = {}) {
   goals.note('replay');

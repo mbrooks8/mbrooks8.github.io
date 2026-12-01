@@ -28,6 +28,7 @@ export const friends = createFriends({
   now: () => Date.now(),
   name: () => defaultName() || 'A friend',
   pencil: () => store.pencil,
+  asksOn: () => store.friendAsks,
 });
 
 const listeners = { asked: new Set(), invited: new Set(), change: new Set() };

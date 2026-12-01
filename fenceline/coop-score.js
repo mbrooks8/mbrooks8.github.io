@@ -7,15 +7,23 @@ import { el } from './ui.js';
 
 export const WAIT_MS = 2500;
 
+/** Right and wrong taps from a TAPS message; an older phone sends neither, so they come from taps and credit when they can. */
+function rightWrong(m) {
+  if (m.right != null) return { right: m.right, wrong: m.wrong };
+  if (m.taps === 0) return { right: 0, wrong: 0 };
+  if (m.credit > 0 && (m.taps + m.credit) % 2 === 0) return { right: (m.taps + m.credit) / 2, wrong: (m.taps - m.credit) / 2 };
+  return { right: null, wrong: null }; // credit 0 can hide more wrong than right: just the taps then
+}
+
 /** opts: room() (the room now), onChange() (redraw the results card). */
 export function createScores({ room, onChange }) {
-  const got = new Map(); // player -> { taps, credit, pct, helper }
+  const got = new Map(); // player -> { taps, right, wrong, credit, pct, helper } (right and wrong are null from older phones)
   let timer = 0, pending = null, paid = null;
   const s = {
     clear() { got.clear(); clearTimeout(timer); timer = 0; pending = null; paid = null; },
     /** A friend's numbers came in. */
     onMessage(msg) {
-      got.set(msg.player, { taps: msg.taps, credit: msg.credit, pct: msg.pct < 0 ? null : msg.pct, helper: !!msg.helper });
+      got.set(msg.player, { taps: msg.taps, ...rightWrong(msg), credit: msg.credit, pct: msg.pct < 0 ? null : msg.pct, helper: !!msg.helper });
       s.check(); onChange();
     },
     /** This phone finished: keep our numbers and tell everyone. */
@@ -24,7 +32,7 @@ export function createScores({ room, onChange }) {
       if (!r || r.me < 0) return;
       const c = counts(game);
       got.set(r.me, c);
-      r.broadcast({ t: 'TAPS', player: r.me, taps: c.taps, credit: c.credit, pct: c.pct == null ? -1 : c.pct, helper: c.helper ? 1 : 0 });
+      r.broadcast({ t: 'TAPS', player: r.me, taps: c.taps, credit: c.credit, pct: c.pct == null ? -1 : c.pct, helper: c.helper ? 1 : 0, right: c.right, wrong: c.wrong });
     },
     /** Co-op: pay(points) once everyone's numbers are in. board = the board's points; repeat = paid before (0). */
     payWhenReady(board, repeat, pay) {
@@ -48,22 +56,42 @@ export function createScores({ room, onChange }) {
     /** What this phone was paid (null while waiting). */
     get paid() { return paid; },
     /** Co-op: what [player] gets on a board worth [board] (share + clean bonus); null before their numbers are in. */
-    pointsOf(player, board) {
+    pointsOf(player, board) { const p = s.partsOf(player, board); return p && p.total; },
+    /**
+     * Co-op: the parts of what [player] gets (docs/scoring.md): { board (the half every helper gets), share (the rest,
+     * by credit), clean (the clean bonus), total }, after the co-op factor; null before their numbers are in.
+     */
+    partsOf(player, board) {
       const t = got.get(player);
       if (!t) return null;
       const k = knobs();
       const credits = [...got.values()].filter(x => x.helper).map(x => x.credit);
       const main = coopPoints({ board, credit: t.credit, credits, helper: t.helper, factor: k.factor, cap: k.cap });
-      return main + (main > 0 ? cleanBonus(board, isClean(t.pct, k.cutoff), k.part) : 0);
+      const half = Math.min(main, Math.max(0, Math.round(k.factor * board / 2)));
+      const clean = main > 0 ? cleanBonus(board, isClean(t.pct, k.cutoff), k.part) : 0;
+      return { board: half, share: main - half, clean, total: main + clean };
     },
     cleanOf(player) { const t = got.get(player); return !!t && isClean(t.pct, knobs().cutoff); },
     has: p => got.has(p),
-    /** The small line under a player: "34 taps · 88% right · 40 credit · clean" ('' before their numbers). */
-    line(player, withCredit) {
+    /**
+     * The small lines under a player. Co-op ([coop]): "22 right · 2 wrong" and the points in parts,
+     * "+3 board · +2 share · +2 clean" (Michael, 2026-11-30). Versus: "34 taps · 88% right · clean". '' before their numbers.
+     */
+    line(player, coop, board = 0) {
       const t = got.get(player);
       if (!t) return '';
-      const txt = tapsLine({ taps: t.taps, pct: t.pct, credit: withCredit ? t.credit : null }) + (s.cleanOf(player) ? ' · clean' : '');
-      return el('span', { class: 'plsub', text: txt });
+      if (!coop) return el('span', { class: 'plsub', text: tapsLine({ taps: t.taps, pct: t.pct }) + (s.cleanOf(player) ? ' · clean' : '') });
+      const rw = t.right == null ? tapsLine({ taps: t.taps }) : `${t.right} right · ${t.wrong} wrong`;
+      const p = s.partsOf(player, board);
+      const parts = !p || !p.total ? '' : [`+${p.board} board`, p.share ? `+${p.share} share` : '', p.clean ? `+${p.clean} clean` : ''].filter(Boolean).join(' · ');
+      return el('span', { class: 'plsub' }, el('span', { text: rw }), ...(parts ? [el('br'), el('span', { class: 'plparts', text: parts })] : []));
+    },
+    /** Co-op results: each player's name and points ("Bo: +7"), then their line (above). dotLine(p, text) draws a name. */
+    list(players, board, nameOf, dotLine) {
+      return el('div', { class: 'plist center' }, ...players.flatMap(p => {
+        const n = s.pointsOf(p, board);
+        return [dotLine(p, n == null ? nameOf(p) : `${nameOf(p)}: +${n}`), s.line(p, true, board)];
+      }));
     },
   };
   return s;
