@@ -1,5 +1,7 @@
 // Points and the leaderboard list. Pure functions, no screens, so they are easy to test.
 // The app (Android, Google Play Games) keeps one board per key below; see android/.../PlayGames.kt and games.xml.
+// The only outside value is the board points scale (Remote Config board_points, config.js), the default for `scale`.
+import { tune } from './config.js';
 
 /**
  * How much work 100 cells take, per tile shape and level, from tools/difficulty.mjs (2026-11-29, second generator).
@@ -21,35 +23,52 @@ export const work = (tiling, difficulty) => {
 
 export const DAILY_BONUS = 5;
 
+/** Every board's points x this (Remote Config `board_points`, a percent; 150 since 2026-12-01, Michael: more points). */
+export const boardScale = () => tune('board_points') / 100;
+
 /**
- * Points for one finished puzzle: the board's work (cells x work per 100 cells / 1800, at least 1).
- * No hints adds half again (rounded up). Playing clean adds cleanBonus on top, in every mode. The daily adds 5. Co-op: coopPoints; versus pays every finisher in full, and the winner half again (winnerBonus).
- * A 10x10 square pays 1 / 4 / 6 on Easy / Medium / Hard; a 15x15 square 3 / 8 / 14.
+ * Points for one finished puzzle: the board's work (cells x work per 100 cells / 1800) x the board scale (1.5), at
+ * least 1. No hints adds half again (rounded up). Playing clean adds cleanBonus on top, in every mode. The daily adds 5.
+ * Co-op: coopPoints; versus pays every finisher in full, and the winner half again (winnerBonus).
+ * At 1.5 a 10x10 square pays 2 / 6 / 10 on Easy / Medium / Hard; a 15x15 square 4 / 12 / 21.
  * `tiling` is the tile shape's name (an outline board's tiling), `cells` the board's real cell count.
  */
-export function basePoints({ tiling, cells, difficulty }) {
-  return Math.max(1, Math.round((cells | 0) * work(tiling, difficulty) / 1800));
+export function basePoints({ tiling, cells, difficulty, scale = boardScale() }) {
+  return Math.max(1, Math.round((cells | 0) * work(tiling, difficulty) * scale / 1800));
 }
 
-export function winPoints({ tiling, cells, difficulty, hints, daily }) {
-  const base = basePoints({ tiling, cells, difficulty });
+export function winPoints({ tiling, cells, difficulty, hints, daily, scale = boardScale() }) {
+  const base = basePoints({ tiling, cells, difficulty, scale });
   return base + (hints ? 0 : Math.ceil(base / 2)) + (daily ? DAILY_BONUS : 0);
 }
 
 /**
- * Co-op (Michael, 2026-11-30; docs/scoring.md): every helper gets half the board, and the other half is shared out by
- * credit, scaled by the number of helpers, so doing your fair share pays the whole board. That part is capped at
- * `cap` (2 = twice the board), then everything is multiplied by `factor` (0.85: friends solve faster, so a good pair
- * still earns about 1.5x an hour). At least 1 for a helper; 0 for anyone else.
- * `credit` is this player's, `credits` every helper's (this player's included), `board` is winPoints for the board.
+ * Co-op (Michael, 2026-12-01; docs/scoring.md): every helper gets at least the whole board, what playing it alone pays,
+ * so nobody who helped earns less than solo. Doing more than your fair share adds more: half the board is shared out by
+ * credit and scaled by the number of helpers, so a fair share pays exactly the board and a bigger share more, up to
+ * `cap` (2 = twice the board). Then x `factor` (Remote Config coop_factor, 1 by default). At least 1 for a helper;
+ * 0 for anyone else. `credit` is this player's, `credits` every helper's (this player's included), `board` is winPoints.
  */
-export function coopPoints({ board, credit, credits, helper, factor = 0.85, cap = 2 }) {
+export function coopPoints({ board, credit, credits, helper, factor = 1, cap = 2 }) {
   if (!helper || board <= 0) return 0;
   const helpers = Math.max(1, credits.length);
   const sum = credits.reduce((a, c) => a + Math.max(0, c), 0);
   const share = sum > 0 ? Math.max(0, credit) / sum : 1 / helpers;
-  const raw = Math.min(cap * board, board / 2 + board / 2 * share * helpers);
+  const raw = Math.min(cap * board, Math.max(board, board / 2 + board / 2 * share * helpers));
   return Math.max(1, Math.round(factor * raw));
+}
+
+/**
+ * Co-op "carried the team" (Michael, 2026-12-01): the one helper with the most credit, when there are two helpers or
+ * more and their credit is at least [lead] x a fair share (1.5: half again what an even split gives), gets [part] of
+ * the board on top (0.25 = a quarter, rounded up). A tie for the top gets nothing. Returns the bonus (0 for no carry).
+ */
+export function carryBonus({ board, credit, credits, helper, part = 0.25, lead = 1.5 }) {
+  if (!helper || board <= 0 || part <= 0 || credits.length < 2) return 0;
+  const sum = credits.reduce((a, c) => a + Math.max(0, c), 0);
+  const top = Math.max(...credits);
+  if (sum <= 0 || credit !== top || credits.filter(c => c === top).length > 1) return 0;
+  return credit / sum * credits.length >= lead ? Math.ceil(board * part) : 0;
 }
 
 /** Streak gift days: day 7, 14 and 30, then every [every] days after 30 (the last gift again). */

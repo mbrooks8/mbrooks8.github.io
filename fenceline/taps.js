@@ -12,7 +12,8 @@ import { Edge } from './core.js';
 import { tune } from './config.js';
 
 /** The scoring knobs from Remote Config (config.js), as fractions. */
-export const knobs = () => ({ cutoff: tune('clean_cutoff'), part: tune('clean_bonus') / 100, factor: tune('coop_factor') / 100, cap: tune('coop_cap') / 100 });
+export const knobs = () => ({ cutoff: tune('clean_cutoff'), part: tune('clean_bonus') / 100, factor: tune('coop_factor') / 100, cap: tune('coop_cap') / 100,
+  carry: tune('carry_bonus') / 100, lead: tune('carry_lead') / 100 });
 
 /** placed(n): this player put down [n] fence pieces (any game; goals.js counts them for "Draw 500 fence pieces"). */
 export const tapHooks = { placed: null };

@@ -1,7 +1,7 @@
 // Scores at the end of a Play together board (docs/scoring.md). Each phone counts its own taps (taps.js) and sends
 // them (TAPS) when the board is solved. Co-op points need everyone's credit, so this phone pays itself once every
 // player still here has sent theirs, or after WAIT_MS (older phones never send: they are left out of the shares).
-import { coopPoints, cleanBonus } from './points.js';
+import { coopPoints, cleanBonus, carryBonus } from './points.js';
 import { counts, isClean, knobs, tapsLine } from './taps.js';
 import { el } from './ui.js';
 
@@ -55,11 +55,12 @@ export function createScores({ room, onChange }) {
     },
     /** What this phone was paid (null while waiting). */
     get paid() { return paid; },
-    /** Co-op: what [player] gets on a board worth [board] (share + clean bonus); null before their numbers are in. */
+    /** Co-op: what [player] gets on a board worth [board] (share + clean and carry bonuses); null before their numbers are in. */
     pointsOf(player, board) { const p = s.partsOf(player, board); return p && p.total; },
     /**
-     * Co-op: the parts of what [player] gets (docs/scoring.md): { board (the half every helper gets), share (the rest,
-     * by credit), clean (the clean bonus), total }, after the co-op factor; null before their numbers are in.
+     * Co-op: the parts of what [player] gets (docs/scoring.md): { board (the whole board, what every helper gets),
+     * share (extra for doing more than a fair share), clean (the clean bonus), carry (the carried-the-team bonus), total }, after the co-op factor; null
+     * before their numbers are in.
      */
     partsOf(player, board) {
       const t = got.get(player);
@@ -67,15 +68,16 @@ export function createScores({ room, onChange }) {
       const k = knobs();
       const credits = [...got.values()].filter(x => x.helper).map(x => x.credit);
       const main = coopPoints({ board, credit: t.credit, credits, helper: t.helper, factor: k.factor, cap: k.cap });
-      const half = Math.min(main, Math.max(0, Math.round(k.factor * board / 2)));
+      const base = Math.min(main, Math.max(1, Math.round(k.factor * board)));
       const clean = main > 0 ? cleanBonus(board, isClean(t.pct, k.cutoff), k.part) : 0;
-      return { board: half, share: main - half, clean, total: main + clean };
+      const carry = main > 0 ? carryBonus({ board, credit: t.credit, credits, helper: t.helper, part: k.carry, lead: k.lead }) : 0;
+      return { board: base, share: main - base, clean, carry, total: main + clean + carry };
     },
     cleanOf(player) { const t = got.get(player); return !!t && isClean(t.pct, knobs().cutoff); },
     has: p => got.has(p),
     /**
      * The small lines under a player. Co-op ([coop]): "22 right · 2 wrong" and the points in parts,
-     * "+3 board · +2 share · +2 clean" (Michael, 2026-11-30). Versus: "34 taps · 88% right · clean". '' before their numbers.
+     * "+6 board · +2 share · +2 clean · +2 carried the team" (Michael, 2026-11-30, 2026-12-01). Versus: "34 taps · 88% right · clean". '' before their numbers.
      */
     line(player, coop, board = 0) {
       const t = got.get(player);
@@ -83,7 +85,7 @@ export function createScores({ room, onChange }) {
       if (!coop) return el('span', { class: 'plsub', text: tapsLine({ taps: t.taps, pct: t.pct }) + (s.cleanOf(player) ? ' · clean' : '') });
       const rw = t.right == null ? tapsLine({ taps: t.taps }) : `${t.right} right · ${t.wrong} wrong`;
       const p = s.partsOf(player, board);
-      const parts = !p || !p.total ? '' : [`+${p.board} board`, p.share ? `+${p.share} share` : '', p.clean ? `+${p.clean} clean` : ''].filter(Boolean).join(' · ');
+      const parts = !p || !p.total ? '' : [`+${p.board} board`, p.share ? `+${p.share} share` : '', p.clean ? `+${p.clean} clean` : '', p.carry ? `+${p.carry} carried the team` : ''].filter(Boolean).join(' · ');
       return el('span', { class: 'plsub' }, el('span', { text: rw }), ...(parts ? [el('br'), el('span', { class: 'plparts', text: parts })] : []));
     },
     /** Co-op results: each player's name and points ("Bo: +7"), then their line (above). dotLine(p, text) draws a name. */
