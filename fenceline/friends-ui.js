@@ -1,4 +1,5 @@
-// The Friends page (opened inside the Play together card or the room's lobby card, with a back arrow) and the small
+// The Friends page (a tab of the Me card, and opened inside the Play together card or the room's lobby card with a back
+// arrow) and the small
 // notes when someone asks to be friends or a friend asks you to play (docs/friends.md). The page: asks to you, your
 // friends (here now first, with Invite), your own asks still waiting, and the people you played with, each with Add
 // (not for someone who turned Friend requests off in Settings: their phone said so in the room, FKEY).
@@ -32,13 +33,14 @@ function hostFor(k) {
 
 /**
  * The Friends page, shown in place of a card's content (Michael, 2026-11-30: one card, not a second one on top).
- * [onBack] goes back to what the card showed. Returns { el, stop }: call stop when it goes away.
+ * [onBack] goes back to what the card showed (none on the Me card's Friends tab: no back arrow). Returns { el, stop }:
+ * call stop when it goes away.
  */
 export function friendsView(onBack) {
   startFriends();
   const col = el('div', { class: 'col frcol' });
   const back = el('button', { type: 'button', class: 'cardback', 'aria-label': 'Back' }, icon('back', 22));
-  back.addEventListener('click', () => onBack());
+  back.addEventListener('click', () => onBack && onBack());
   const sent = new Map(); // friend key -> 'Asked!' / 'Not on' after Invite
   let removing = '';
   const fill = () => {
@@ -70,7 +72,7 @@ export function friendsView(onBack) {
       for (const m of met.slice(0, 20)) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(m), text(`${games(m.g)} · ${whenText(m.at)}`, { size: 14, color: 'inkSoft' })),
         el('div', { class: 'frbtns' }, full || m.shy ? null : chip('Add', false, () => { if (askFriend(m.k)) stats.track('friend_asked', {}); }, { size: 15 }))));
     }
-    col.replaceChildren(back, ...kids);
+    col.replaceChildren(...(onBack ? [back] : []), ...kids);
   };
   const invite = async f => {
     const room = currentRoom();

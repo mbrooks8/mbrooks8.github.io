@@ -302,6 +302,14 @@ canvas.board {
 .metab { padding-top: 10px; }
 .stat3 .k { font-size: 15px; color: var(--inkSoft); }
 .stat3 .s { font-size: 13px; color: var(--inkSoft); white-space: pre-line; }
+/* More numbers on the Me tab (me-stats.js): smaller than the big three, then a row of shape doodles with counts. */
+.statsbox { gap: 14px; padding-top: 18px; }
+.stat3.statmore .n { font-size: 22px; }
+.stat3.statmore .s:empty, .stat3.statmore .s { min-height: 0; }
+.statshapes { display: flex; justify-content: space-around; align-items: flex-end; gap: 4px; }
+.statshape { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 18px; color: var(--ink); min-width: 0; }
+.statshape .shapechip { width: 40px; height: 40px; pointer-events: none; }
+.statshape .statword { font-size: 14px; color: var(--inkSoft); height: 40px; display: flex; align-items: center; }
 .rowitem { display: flex; align-items: center; gap: 14px; padding: 7px 0; font-size: 18px; width: 100%; background: none; border: 0; color: var(--ink); text-align: left; }
 .rowitem + .rowitem { border-top: 1px dashed rgba(128,118,104,.3); }
 .rowitem .grow { flex: 1; min-width: 0; }
@@ -363,7 +371,8 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .home .picks + .picks { margin-top: 10px; }
 .home .more + .picks, .home .picks.around { margin-top: 26px; }
 /* The store */
-.shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 4px; }
+/* Three across, or two when large phone text makes a name wider than a third (never more than three). */
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(4.4em, calc((100% - 8px) / 3)), 1fr)); gap: 8px 4px; }
 .shelf.pings { grid-template-columns: 1fr; }
 /* A 320 px phone: two columns, so the third never runs off the card; a ping set's faces may go under its name. */
 @media (max-width: 340px) {

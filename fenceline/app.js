@@ -17,7 +17,8 @@ import { cleanCode } from './net.js';
 import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
 import { settingsDialog, joinDialog, playTogetherDialog, sizePicks } from './dialogs.js';
 import { learnDialog } from './learn.js';
-import { meDialog } from './shop.js';
+import { meDialog, shopDialog } from './shop.js';
+import { goalsDialog } from './goals-ui.js';
 import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
 import { startFriendNotes } from './friends-ui.js';
@@ -41,12 +42,12 @@ export function setScreen(name, node, dispose) {
 }
 
 /**
- * Me on the home row: your numbers, history, pencils, paper and pings in one card. Its little bubble counts the things
- * waiting for you there (finished tasks and achievements to collect, goals.js). Points show where you spend them.
+ * Goals on the home row (Michael, 2026-12-01): tasks and achievements. Its little bubble counts the things waiting for
+ * you there (finished tasks and achievements to collect, goals.js). Me and Shop sit beside it.
  */
-function meButton(rebuild) {
+function goalsButton(rebuild) {
   const n = goals.readyCount();
-  const b = iconButton('me', 'Me', () => meDialog(rebuild), { aria: n ? `Me, ${n} to collect` : 'Me' });
+  const b = iconButton('star', 'Goals', () => goalsDialog(rebuild), { aria: n ? `Goals, ${n} to collect` : 'Goals' });
   if (n) b.prepend(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) }));
   return b;
 }
@@ -115,7 +116,9 @@ export function showMenu() {
     }
     kids.push(el('div', { class: 'homefoot' },
       iconButton('book', 'Learn', () => learnDialog()),
-      meButton(build)));
+      iconButton('me', 'Me', () => meDialog(build)),
+      goalsButton(build),
+      iconButton('bag', 'Shop', () => shopDialog(build))));
     col.replaceChildren(...kids);
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);

@@ -1,6 +1,5 @@
-// The goals part of the Me tab (Michael picked the sketch, 2026-11-30; docs/goals.md): Ready to collect (only while
-// something is), Today (four tasks, new at
-// midnight), This week (three, new on Monday; neither header says when, Michael 2026-11-30), then a short shelf of achievements with "see all". Each row is the
+// The Goals card (the Goals icon on home, Michael 2026-12-01; before that this sat on the Me tab; sketch picked
+// 2026-11-30, docs/goals.md): Ready to collect (only while something is), Today (four tasks, new at midnight), This week (three, new on Monday; neither header says when, Michael 2026-11-30), then a short shelf of achievements with "see all". Each row is the
 // task's words, a thin pencil bar and, on the right, its points, a shaded Collect button, or a tick once collected.
 // Collect counts the points into your total with a small pencil star and the stamp's thunk. No pop-ups, no reminders.
 import { el, text, button, dialog } from './ui.js';
@@ -135,6 +134,15 @@ export function goalsSection(onChange = () => {}) {
   };
   fill();
   return box;
+}
+
+/** The Goals card: the goals part alone, on a card as tall as the Me and Shop cards. [onDone] runs when it closes. */
+export function goalsDialog(onDone) {
+  const col = el('div', { class: 'col shopcol goalscard' }, el('div', { class: 'shelfbox' }, el('div', { class: 'col metab' }, goalsSection())));
+  const d = dialog(col, { onClose: () => { if (onDone) onDone(); } });
+  const card = col.closest('.card');
+  if (card) card.classList.add('shopcard');
+  return d;
 }
 
 /** Tapping a badge: ready ones collect; others open their card. */
