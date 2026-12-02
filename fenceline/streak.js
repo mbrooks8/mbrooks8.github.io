@@ -13,8 +13,8 @@ export const streakKnobs = () => ({
 /** Points for solving the daily on day [days] of a streak: { bonus, gift, days }. */
 export const streakPoints = days => ({ ...streakBonus(days, streakKnobs()), days });
 
-/** The part of the win card's points line about the streak, e.g. "10 for your streak" ('' for none). The days show by the candle. */
-export const streakWords = s => (s && s.bonus ? `${s.bonus} for your streak` : '');
+/** The part of the win card's points line about the streak, e.g. "streak +10" ('' for none). The days show by the candle. */
+export const streakWords = s => (s && s.bonus ? `streak +${s.bonus}` : '');
 
 /** A gift day's words on the win card, e.g. "7 days in a row! +10 gift" ('' on other days). */
 export const giftWords = s => (s && s.gift ? `${s.days} days in a row! +${s.gift} gift` : '');

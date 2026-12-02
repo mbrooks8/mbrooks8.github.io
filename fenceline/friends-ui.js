@@ -14,6 +14,7 @@ import { currentRoom } from './friends-room.js';
 import { friendCard } from './friend-card.js';
 import { shouldAskPush, answerPushAsk } from './invite-push.js';
 import { shareRoom } from './play-cards.js';
+import { playTogetherDialog } from './dialogs.js';
 import { tune } from './config.js';
 import * as stats from './stats.js';
 
@@ -91,6 +92,10 @@ export function friendsView(onBack) {
     for (const a of asked) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('asked', { size: 14, color: 'inkSoft' })),
       el('div', { class: 'frbtns' }, el('button', { type: 'button', class: 'plx', 'aria-label': `Take back the ask to ${a.n}`, onclick: () => friends.cancel(a.k) }, '×'))));
     if (!fs.length && !asks.length && !asked.length) kids.push(text(met.length ? 'Add people you played with. They get asked next time you’re both on.' : 'Play a game together, then add friends here.', { size: 15, color: 'inkSoft', cls: 'center' }));
+    // No one yet, on the Me card: a way to go and play together (audit 3, finding 9). The Play together card has its own.
+    if (!fs.length && !asks.length && !asked.length && !met.length && !onBack) {
+      kids.push(el('div', { class: 'gap14 frplay' }, button('Play together', () => { closeAllDialogs(); playTogetherDialog(); }, { size: 19, kind: 'outline', icon: 'people' })));
+    }
     if (met.length) {
       kids.push(el('hr', { class: 'divider' }), text('Played with', { size: 14, color: 'inkSoft' }));
       const full = fs.length + asked.length >= tune('friends_max');

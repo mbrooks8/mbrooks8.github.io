@@ -108,7 +108,7 @@ export function settingsDialog(onDone) {
 
 /**
  * One box for any code a friend sent (Play together's Join; home has no Code button, puzzles arrive as links): a puzzle code (F1-…) opens that puzzle, a 4-letter room code joins that game
- * (then your name shows too, and the button says Join). [rooms]: also list the open rooms (Play together's Join, invite links).
+ * (then your name shows too, and the button says Join). [rooms]: also list the open rooms (Play together's Join).
  */
 export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   let d;
@@ -187,7 +187,7 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   if (!withRooms) setTimeout(() => (roomCode() ? name : input).focus(), 50);
 }
 
-/** Joining a game (Play together's Join, or an invite link with its room code filled in): the code box with the open rooms under it. */
+/** Joining a game (Play together's Join): the code box with the open rooms under it. (Invite links go straight into the room.) */
 export const joinDialog = prefill => codeDialog(prefill, { rooms: true });
 
 // ---- play together ----

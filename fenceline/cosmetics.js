@@ -18,8 +18,8 @@ const priceOf = rarity => (rarity && RARITY_PRICE[rarity]) || 0;
 const withPrice = g => Object.defineProperty(g, 'price', { get() { return priceOf(this.rarity); }, enumerable: true });
 const priced = list => list.map(g => withPrice({ ...g }));
 
-const BLACKBOARD = { paper: '#26332E', paperShade: '#2E3D37', card: '#34443D', ruling: 'rgba(230,238,230,0.09)' };
-const BLUEPRINT = { paper: '#1F3F6E', paperShade: '#274A7C', card: '#2D5288', ruling: 'transparent' };
+const BLACKBOARD = { paper: '#26332E', paperShade: '#2E3D37', card: '#34443D', inkSoft: '#B2BDB5', ruling: 'rgba(230,238,230,0.09)' };
+const BLUEPRINT = { paper: '#1F3F6E', paperShade: '#274A7C', card: '#2D5288', inkSoft: '#C3CEDD', ruling: 'transparent' };
 const SPACE = { paper: '#12152B', paperShade: '#1A1E38', card: '#20244A', ruling: 'rgba(140,140,230,0.09)' };
 /** Paper: [day] and [night] replace some colours (see sketch.js setPaper). The first one is the plain paper everybody has. */
 export const BACKGROUNDS = priced([

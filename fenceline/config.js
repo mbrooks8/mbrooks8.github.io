@@ -57,6 +57,7 @@ export const PARAMS = {
   task_bigger: { def: 12, min: 0, max: 10000 },      // daily: the bigger task
   task_day_bonus: { def: 5, min: 0, max: 10000 },    // any 3 of the 4 daily tasks
   task_week_bonus: { def: 30, min: 0, max: 10000 },  // all three weekly tasks
+  task_starter_days: { def: 7, min: 0, max: 60 },   // a new player's first days: only the four easy daily tasks (0 = off)
   goal_points: { def: 100, min: 0, max: 1000 },      // weekly task and achievement rewards x this %
   // Per-goal changes as JSON: {"hard_300": 600} sets a reward, {"w_fence": [400, 40]} a target and a reward.
   goals_tune: { def: '', text: 2000 },

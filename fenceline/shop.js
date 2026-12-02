@@ -183,13 +183,15 @@ export function meDialog(onDone, tab = 'me') {
 
   /** What you can spend (the web has no store, so there it is simply what you earned). */
   const spendable = () => (shopOn() ? store.balance : store.points);
+  /** Has this player solved anything yet (solo, daily or together)? */
+  const solvedAny = () => store.history.length > 0 || ['EASY', 'MEDIUM', 'HARD'].some(dd => store.solved(dd) > 0);
   /** The Me tab's three numbers: solved (with the split as small text), the daily streak, and points to spend. */
   const stat = (n, k, s) => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
   const numbers = () => {
     const by = ['EASY', 'MEDIUM', 'HARD'].map(dd => store.solved(dd));
     return el('div', { class: 'stat3' },
       stat(String(by[0] + by[1] + by[2]), 'solved', ['easy', 'medium', 'hard'].map((w, i) => (by[i] ? `${by[i]} ${w}` : '')).filter(Boolean).join(' · ')),
-      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}` + (store.dailyStreak && !store.rainCovers && store.rainReady() ? ' · 1 rain day' : '') + (nextDailyWords(store.dailyStreak) ? '\n' + nextDailyWords(store.dailyStreak) : '')),
+      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}` + (store.dailyStreak && !store.rainCovers && store.rainReady() ? ' · rain day ready' : '') + (nextDailyWords(store.dailyStreak) ? '\n' + nextDailyWords(store.dailyStreak) : '')),
       stat(num(spendable()), spendable() === 1 ? 'point' : 'points', ''));
   };
   // Leaderboards (Google Play Games, Android app only).
@@ -278,14 +280,7 @@ export function meDialog(onDone, tab = 'me') {
       buy.classList.toggle('dim', !can.ok);
       kids.push(el('div', { class: 'gap8' }, buy));
       if (!can.ok && can.why === 'short') kids.push(text(`${num(can.need)} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
-    } else {
-      // One quiet line per shelf (what the wardrobe used to say).
-      kids.push(text(tab === 'paper' ? 'Tap one of yours to use it. Co-op uses the host’s paper.'
-        : tab === 'pings' ? 'Tap one of yours to use it. You bring your ping set to games.'
-        : tab === 'wins' && sub === 'sticker' ? 'Tap one of yours to use it. It sits on your win card and your friend card.'
-        : tab === 'wins' ? 'Tap one of yours to use it. It plays when you close your loop.'
-        : 'Tap one of yours to use it. Friends with the same pencil get another line pattern.', { size: 15, color: 'inkSoft', cls: 'center' }));
-    }
+    } // nothing picked: no line (audit 3, finding 7: the shelf gets the room; tapping one of yours uses it)
     foot.replaceChildren(...kids);
   };
 
@@ -331,8 +326,10 @@ export function meDialog(onDone, tab = 'me') {
   /** The Me tab: the numbers, Leaderboards (Android, signed in to Play Games), Buy points (Play Store app only), more numbers. */
   const meTab = () => {
     const nums = el('div', { class: 'metabnums' }, numbers());
+    // Before the first solve, one line instead of a page of zeros (audit 3, finding 8).
+    const more = solvedAny() ? moreStats() : text('Solve a puzzle and your stats start here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
     return [el('div', { class: 'col metab' }, nameField(defaultName()), nums, ...(leaderboardsOn() ? [lb] : []),
-    ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []), moreStats())];
+    ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []), more)];
   };
   const openTab = k => {
     tab = k; selected = ''; note = '';

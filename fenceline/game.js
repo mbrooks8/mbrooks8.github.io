@@ -21,7 +21,6 @@ import { Recorder, Kind, keepTimelapse, newTimelapseId } from './timelapse.js';
 import { timelapseRow } from './timelapse-row.js';
 import { dailySolved } from './daily-remind.js';
 import { shareResult } from './share-daily.js';
-import { remindAsk } from './remind-ui.js';
 import { stickerNode } from './stickers.js';
 import { leaveGame, setScreen, showMenu, soloBoard } from './app.js';
 import * as ads from './ads.js';
@@ -380,7 +379,7 @@ export function showGame(opts) {
       return;
     }
     const s = guide[guideAt];
-    glowTool(s.wait || '');
+    glowTool(s.wait || (!s.glowDone && s.glow) || '');
     if (s.free) {
       // Their turn: nothing glows and every gap works. Help comes back only after a quiet while.
       board.setGuide([], false);
@@ -410,6 +409,7 @@ export function showGame(opts) {
   const tourEvent = name => {
     const s = guide[guideAt];
     if (mode === 'tutorial' && s && s.wait === name) { s.waitDone = true; advanceGuide(); }
+    if (mode === 'tutorial' && s && s.glow === 'menu' && name === 'hint') { s.glowDone = true; glowTool(''); } // found it: ⋯ stops glowing
   };
   /** Pulse the button the tour is asking for (undo, redo, pen, menu). */
   const glowTool = name => {
@@ -529,8 +529,9 @@ export function showGame(opts) {
     // A finished daily stays finished: no starting it over for another go.
     if (!multi && !(game && dailyLocked(game.puzzle))) item('restart', 'Start over', confirmReset, undefined, 'wipes the board');
     col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }));
-    if (multi && mp.room && !mp.nearby && mp.room.roomId) item('invite', 'Invite', () => shareRoom(mp.room.roomId, setNote));
-    if (mode !== 'tutorial' && game && PuzzleCode.of(game.puzzle)) item('share', 'Share', () => sharePuzzle(null));
+    if (multi && mp.room && !mp.nearby && mp.room.roomId) item('invite', 'Invite friends', () => shareRoom(mp.room.roomId, setNote));
+    // Share sends the puzzle to play alone: not in co-op, where Invite friends is what's meant (audit 3).
+    if (mode !== 'tutorial' && game && PuzzleCode.of(game.puzzle) && !(multi && mp.mpMode === Mode.COOP)) item('share', 'Share', () => sharePuzzle(null));
     // A solo board (not the daily, not a lesson) can become a co-op room with everything on it. Online only.
     if ((mode === 'free' || mode === 'code') && game && !game.isSolved()) item('invite', 'Invite friends', inviteFriends);
     if (mode === 'free') item('newp', 'New puzzle', () => {
@@ -710,15 +711,18 @@ export function showGame(opts) {
     const seed = g.puzzle.seed == null ? 0n : BigInt(g.puzzle.seed);
     const idx = Number(((seed % 5n) + 5n) % 5n);
     const kids = [el('div', { class: 'cheer' }, icon('sprig', 28, 'var(--done)', 1.5), el('span', { text: cheers[idx] }))];
-    const line = el('div', { class: 'line' }, `${formatTime(g.elapsedMs)} · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`);
+    // A lesson's hints don't count: its card shows just the time (audit 3).
+    const hintWords = mode === 'tutorial' ? '' : ` · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`;
+    const line = el('div', { class: 'line' }, formatTime(g.elapsedMs) + hintWords);
     if (mode === 'daily' && isTodaysDaily(g.puzzle)) line.append(' · ', icon('candle', 16, 'var(--hint)'), String(store.dailyStreak));
     kids.push(line);
     if (rained) kids.push(text('Yesterday was a rain day: your candle stayed lit.', { size: 15, color: 'inkSoft', cls: 'center' }));
     const pts = n => `+${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
     if (giftWords(streak)) kids.push(el('div', { class: 'streakgift' }, icon('candle', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })));
     if (earned > 0) {
-      const parts = [clean ? `${clean} for playing clean` : '', streakWords(streak)].filter(Boolean);
-      const ptsText = text(pts(earned) + parts.map(w => ', ' + w).join(''), { size: 16, color: 'inkSoft', cls: 'center' });
+      // One short line: "+19 points · clean +4 · streak +1" (audit 3).
+      const parts = [clean ? `clean +${clean}` : '', streakWords(streak)].filter(Boolean);
+      const ptsText = text([pts(earned), ...parts].join(' · '), { size: 16, color: 'inkSoft', cls: 'center' });
       kids.push(ptsText);
       const own = earned - (streak ? streak.bonus + streak.gift : 0); // a 2x video doubles the puzzle's points, not the streak's
       // With ads (production app, website), solo: a short video doubles this win's points (a few a day).
@@ -731,7 +735,7 @@ export function showGame(opts) {
             if (await ads.watchForDouble(offer)) {
               store.addPoints(own);
               stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: own, source: 'double_video' });
-              ptsText.textContent = `${pts(earned + own)}, doubled!`;
+              ptsText.textContent = `${pts(earned + own)} · doubled`;
               dbl.remove();
             } else if (offer.again) dbl.disabled = false;
             else dbl.remove(); // a web video can be shown once
@@ -742,10 +746,8 @@ export function showGame(opts) {
       }
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
-    if (goalsDone.length) kids.push(winCollect(goalsDone, makeRoom)); // a Collect row per finished task (win-collect.js)
-    // Android app, the first daily: asks once whether they'd like a daily reminder (remind-ui.js).
-    const ask = mode === 'daily' && isTodaysDaily(g.puzzle) && !repeat ? remindAsk(makeRoom) : null;
-    if (ask) kids.push(ask);
+    if (goalsDone.length) kids.push(winCollect(goalsDone)); // one Collect row for the finished tasks (win-collect.js)
+    // (The daily reminder is asked on home, after the card: remind-ui.js remindOnHome.)
     const links = [];
     if (mode === 'tutorial') {
       store.markLessonDone(step);

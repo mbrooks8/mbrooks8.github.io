@@ -15,7 +15,7 @@ import { rollBoard, cellsOf } from './random-board.js';
 import { icon } from './icons.js';
 import { cleanCode } from './net.js';
 import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
-import { settingsDialog, joinDialog, playTogetherDialog, sizePicks } from './dialogs.js';
+import { settingsDialog, playTogetherDialog, sizePicks } from './dialogs.js';
 import { learnDialog } from './learn.js';
 import { meDialog, shopDialog } from './shop.js';
 import { goalsDialog } from './goals-ui.js';
@@ -27,6 +27,7 @@ import './cloud-note.js';
 import { startAds } from './ads.js';
 import { pause, signal } from './testing.js';
 import { startReminders, reminderTapped } from './daily-remind.js';
+import { remindOnHome } from './remind-ui.js';
 
 const app = document.getElementById('app');
 
@@ -133,11 +134,13 @@ export function showMenu() {
   onThemeChange.add(onTheme);
   setScreen('menu', el('div', { class: 'scroll' }, col), () => onThemeChange.delete(onTheme));
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
+  // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).
+  requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) remindOnHome(); });
 }
 
 /**
  * Start drawing with a free puzzle under Continue that has the player's own fences on it: one card asks first
- * ("Put your 7×7 away?"). Returns false (and shows nothing) when there is nothing worth asking about.
+ * ("Start a new puzzle? Your 7×7 and its 23 fences will be gone."). Returns false (and shows nothing) when there is nothing worth asking about.
  * × or back just closes the card and leaves home as it was. The daily and lessons have their own slots, so never ask.
  */
 function askPutAway(startNew) {
@@ -151,8 +154,8 @@ function askPutAway(startNew) {
   const p = g.puzzle;
   let d;
   d = dialog(el('div', { class: 'col putaway' },
-    text(`Put your ${Boards.label(p.shape, p.width, p.height)} away?`, { size: 24, bold: true }),
-    text(`You drew ${n} ${n === 1 ? 'fence' : 'fences'} on it.`, { size: 16, color: 'inkSoft' }),
+    text('Start a new puzzle?', { size: 24, bold: true }),
+    text(`Your ${Boards.label(p.shape, p.width, p.height)} and its ${n} ${n === 1 ? 'fence' : 'fences'} will be gone.`, { size: 16, color: 'inkSoft' }),
     el('div', { class: 'gap14' }, button('Start a new one', () => { d.close(); startNew(); }, { size: 20, kind: 'primary' })),
     button('Keep going with it', () => { d.close(); openGame({ mode: 'continue', slot: 'free' }); }, { size: 18 })));
   return true;
@@ -296,7 +299,8 @@ function openLinkUrl(url) {
   }
   if (joinCode) {
     store.seenIntro = true;
-    const show = () => { closeAllDialogs(); joinDialog(joinCode.toUpperCase()); };
+    // Straight into the room (audit 3): a "Joining Hana’s room…" card with Cancel, no Join card first.
+    const show = () => { closeAllDialogs(); openGame({ mode: 'mp', role: 'join', code: joinCode, byLink: true, hostName: l.by || '' }); };
     // Leaving a game goes back through history, which lands a moment later.
     if (screen && screen.name === 'game') { leaveGame(); setTimeout(show, 250); } else show();
     return true;
@@ -313,10 +317,12 @@ function openLinkUrl(url) {
   return true;
 }
 
+// Test hook (used by the automated checks only). Set before boot: a link can open a game (and a room) during boot,
+// and those add their board and link to it.
+window.__fenceline = { factory, store, closeAllDialogs }; // closeAllDialogs: the phone smoke test (SmokeTest.kt) can't import() from evaluateJavascript
+
 // The menu shows at once, without waiting for the handwriting font (it used to wait up to 0.6 s).
 // The menu's words switch to it by themselves when it arrives; the pencil boxes and the board are redrawn.
 boot();
 if (document.fonts && document.fonts.load) document.fonts.load('20px "Coming Soon"').then(() => redrawBoxes(), () => {});
 
-// Test hook (used by the automated checks only).
-window.__fenceline = { factory, store, closeAllDialogs }; // closeAllDialogs: the phone smoke test (SmokeTest.kt) can't import() from evaluateJavascript

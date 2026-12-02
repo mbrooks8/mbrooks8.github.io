@@ -1,6 +1,7 @@
-// The daily reminder's two places on screen (rules in daily-remind.js): the one-time ask on the win card after the
-// first daily, and Settings' "Daily reminder" switch with its time (a small Earlier / Later stepper, 8 AM to 9 PM).
-import { el, text, button } from './ui.js';
+// The daily reminder's two places on screen (rules in daily-remind.js): the one-time ask, a small card on home once the
+// player is back from their first daily (audit 3: no longer on the crowded win card), and Settings' "Daily reminder"
+// switch with its time (a small Earlier / Later stepper, 8 AM to 9 PM).
+import { el, text, button, dialog, topDialog } from './ui.js';
 import { store } from './store.js';
 import { settingsDialog } from './dialogs.js';
 import { shouldAsk, answerAsk, canRemind, enableReminders, disableReminders, notificationsBlocked, askAgain,
@@ -14,22 +15,26 @@ const settingsNote = (before, after) => {
   return n;
 };
 
-/** The win card's ask (Yes / Not now), or null when it isn't the time. [grew]: the card changed size. */
-export function remindAsk(grew = () => {}) {
-  if (!shouldAsk()) return null;
-  const box = el('div', { class: 'col remindask', style: 'gap:6px' }, note("Want a reminder for tomorrow's daily?"));
+/**
+ * Home, once today's daily is done: the one-time ask on a small card (Yes, remind me / Not now; the × is Not now).
+ * Nothing when it isn't the time or another card is open. Returns the card, or null.
+ */
+export function remindOnHome() {
+  if (!shouldAsk() || !store.dailyDoneToday || topDialog()) return null;
+  let answered = false;
+  const box = el('div', { class: 'col remindask', style: 'gap:10px' }, text("Want a reminder for tomorrow's daily?", { size: 19 }));
   const answer = yes => async () => {
+    if (answered) return;
+    answered = true;
     for (const b of box.querySelectorAll('button')) b.disabled = true;
     const on = await answerAsk(yes);
     box.replaceChildren(on ? settingsNote(`Okay! Around ${hourLabel(remindHour())}. Change it in `, '.')
       : yes ? settingsNote('Notifications are off for Fenceline. Turn it on later in ', '.')
       : settingsNote("No problem. It's in ", ' if you change your mind.'));
-    grew();
   };
-  box.append(el('div', { class: 'links', style: 'margin-top:2px' },
-    button('Yes, remind me', answer(true), { size: 17 }),
-    button('Not now', answer(false), { size: 17, kind: 'link' })));
-  return box;
+  box.append(el('div', { class: 'gap8' }, button('Yes, remind me', answer(true), { size: 18, kind: 'primary' })),
+    button('Not now', answer(false), { size: 16, kind: 'link' }));
+  return dialog(box, { onClose: () => { if (!answered) answer(false)(); } });
 }
 
 /**

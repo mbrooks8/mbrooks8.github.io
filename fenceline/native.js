@@ -221,14 +221,18 @@ win.fencelineBusy = () => liveRooms.size > 0;
 
 /**
  * What a link asks for: { code } for a shared puzzle, { join } for a room invite, { daily } for today's daily, or null.
- * Understands ?p=CODE, ?join=CODE, /fenceline/p/CODE and fenceline://p/CODE.
+ * Understands ?p=CODE, ?join=CODE (&by=NAME), /fenceline/p/CODE and fenceline://p/CODE.
  */
+/** A name from a link: printable characters only, trimmed, at most 20 ('' when there is none). */
+export const plainName = (v) => [...String(v == null ? '' : v)].filter((ch) => { const k = ch.charCodeAt(0); return k >= 32 && k !== 127 && k !== 0x2028 && k !== 0x2029; }).join('').trim().slice(0, 20).trim();
+
 export function parseLink(url) {
   const s = String(url || '');
   let q = '';
   try { q = new URL(s, 'https://penguinsoftware.dev/fenceline/').search; } catch (e) { q = ''; }
   const params = new URLSearchParams(q);
-  if (params.get('join')) return { join: params.get('join') };
+  // An invite link may carry the host's name (&by=Hana) for the "Joining Hana’s room…" card; plain characters, 20 at most.
+  if (params.get('join')) return { join: params.get('join'), by: plainName(params.get('by')) };
   if (params.has('daily') || /^fenceline:\/\/daily/i.test(s)) return { daily: params.get('daily') || params.get('from') || 'daily' }; // fenceline://daily
   if (params.get('p') || params.get('code')) return { code: params.get('p') || params.get('code') };
   const m = s.match(/(?:\/p\/|fenceline:\/\/p\/)([^?#\s]+)/i);

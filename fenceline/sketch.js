@@ -21,12 +21,12 @@ export const LINE_STYLES = ['solid', 'dashed', 'dotted', 'zigzag'];
 const extra = i => extraPencil(i);
 
 export const DAY = {
-  paper: '#F5EDDC', paperShade: '#EDE2CC', ink: '#4A4641', inkSoft: '#766B5D', done: '#6A9A5B',
+  paper: '#F5EDDC', paperShade: '#EDE2CC', ink: '#4A4641', inkSoft: '#655C50', done: '#6A9A5B',
   error: '#D1495B', hint: '#E0A030', ruling: 'rgba(91,136,181,0.165)', card: '#FBF6EA',
 };
 const DAY_BASE = { ...DAY };
 export const NIGHT = {
-  paper: '#2A2520', paperShade: '#332D27', ink: '#E8DFD0', inkSoft: '#9C9283', done: '#8FBF82',
+  paper: '#2A2520', paperShade: '#332D27', ink: '#E8DFD0', inkSoft: '#AEA598', done: '#8FBF82',
   error: '#F08A7A', hint: '#F2C45A', ruling: 'rgba(63,110,156,0.133)', card: '#35302A',
 };
 

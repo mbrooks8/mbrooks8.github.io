@@ -18,10 +18,16 @@ export function lostCard({ rejoin, keep }) {
   ));
 }
 
+/** A room's join link; it carries your name, when you've set one, for the friend's "Joining Hana’s room…" card. */
+export const roomLink = (code, name = store.playerName) => {
+  const n = String(name || '').trim();
+  return `${JOIN_BASE}${String(code).toUpperCase()}${n ? `&by=${encodeURIComponent(n)}` : ''}`;
+};
+
 /** Share a room's join link and code. */
 export const shareRoom = (code, note) => {
   const c = String(code).toUpperCase();
-  shareText(`Join my Fenceline game!\n${JOIN_BASE}${c}\nRoom code: ${c}`, note);
+  shareText(`Join my Fenceline game!\n${roomLink(c)}\nRoom code: ${c}`, note);
 };
 
 /**

@@ -4,7 +4,8 @@
 //   so a Play Games mirror can come later. Hidden ones (time-based or just for fun) show only once earned and
 //   don't count towards "all achievements".
 // - Daily tasks: four a day: always a game with friends, plus a small, a middle and a bigger one picked from the date
-//   (the same for everyone). Any 3 of the 4 earn the bonus. New at local midnight.
+//   (the same for everyone). Any 3 of the 4 earn the bonus. New at local midnight. A new player's first week
+//   (task_starter_days, from the day goals were first saved here) has the four easy ones instead (STARTER_TASKS).
 // - Weekly tasks: three a week picked from the week, all three earn the bonus. New on Monday.
 // - Nothing pays until you tap Collect; a finished task left uncollected is paid for you when its day or week ends.
 // - The smallest board of each plain shape (3x3 square, 4x5 others), lessons and puzzles solved before don't count.
@@ -12,7 +13,7 @@
 // - Saved as one JSON entry `fenceline.goals`; cloud.js merges two copies with mergeGoals (counts keep the higher,
 //   lists are joined, nothing collected is ever lost).
 import { Shape, Boards } from './core.js';
-import { store, today } from './store.js';
+import { store, today, daysBetween, HISTORY_MAX } from './store.js';
 import { tune } from './config.js';
 import { PENCIL_GOODS, BACKGROUNDS, PING_SLOTS } from './cosmetics.js';
 import { OUTLINES } from './outlines.js';
@@ -155,6 +156,13 @@ export const WEEKLY_TASKS = [
 ];
 const WEEKLY_REWARD = { w_fence: 40, w_solve15: 40, w_hard5: 50, w_daily4: 40, w_clean10: 40, w_shapes3: 30, w_days5: 40 };
 const DAILY_GROUPS = ['friends', 'small', 'middle', 'bigger'];
+// A new player's first week (audit 3, r1): only easy tasks, no friends and no big boards. Today's daily is only here.
+const D_DAILY = T('d_daily', "Solve today's daily", 'middle', 'dailies');
+export const STARTER_TASKS = [D_DAILY, ...['d_solve1', 'd_nohint', 'd_clean'].map(id => DAILY_TASKS.find(t => t.id === id))];
+/** The day this save counts as long ago (players from before the first-week tasks). */
+const LONG_AGO = '2000-01-01';
+/** Is [day] in the player's first week (they started on [since])? */
+export const starterDay = (day, since) => !!since && daysBetween(since, day) < tune('task_starter_days');
 
 // ---- tuning (config.js) ----
 let tuneCache = null, tuneRaw = null;
@@ -202,8 +210,10 @@ export function untilNewDay(now = new Date()) {
   return Math.max(1, Math.ceil((m - now) / 3600000));
 }
 
-/** Today's four tasks: friends, then one small, middle and bigger task picked from [day] (a swap moves one along). */
-export function dailyTasks(day = today(), swap = null) {
+/** Today's four tasks: friends, then one small, middle and bigger task picked from [day] (a swap moves one along);
+ * the starter four in the first week after [since]. */
+export function dailyTasks(day = today(), swap = null, since = '') {
+  if (starterDay(day, since)) return STARTER_TASKS;
   return DAILY_GROUPS.map((g, i) => {
     const pool = DAILY_TASKS.filter(t => t.group === g);
     const n = (hash(day + g) + (swap && swap.slot === i ? swap.by : 0)) % pool.length;
@@ -220,7 +230,8 @@ export function weeklyTasks(week = weekOf()) {
 
 // ---- saved progress ----
 const KEY = 'fenceline.goals';
-const fresh = () => ({ c: {}, s: {}, got: [], day: { k: '', c: {}, s: {}, got: [], bonus: 0, swap: null }, week: { k: '', c: {}, s: {}, got: [], bonus: 0 }, seeded: 0, shelf: [] });
+// since: the day goals were first saved here ('YYYY-MM-DD'; LONG_AGO for players from before it was kept).
+const fresh = () => ({ c: {}, s: {}, got: [], day: { k: '', c: {}, s: {}, got: [], bonus: 0, swap: null }, week: { k: '', c: {}, s: {}, got: [], bonus: 0 }, seeded: 0, shelf: [], since: '' });
 let mem = null;
 // A damaged save ([] , "x", {"day": 5}, a list where counts belong...) must never break a win (audit 2026-11-30):
 // whatever is read is rebuilt in the right shape, keeping the parts that are valid.
@@ -238,7 +249,7 @@ const cleanScope = (v, day) => {
 export function repair(o) {
   if (!isObj(o)) return fresh();
   return { c: cleanCounts(o.c), s: cleanSets(o.s), got: strs(o.got), day: cleanScope(o.day, true), week: cleanScope(o.week, false),
-    seeded: typeof o.seeded === 'number' ? o.seeded : 0, shelf: strs(o.shelf) };
+    seeded: typeof o.seeded === 'number' ? o.seeded : 0, shelf: strs(o.shelf), since: typeof o.since === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.since) ? o.since : '' };
 }
 function load() {
   let raw = null, o = null;
@@ -273,7 +284,7 @@ function roll(st) {
   const d = today(), w = weekOf(d);
   if (st.day.k !== d) {
     if (st.day.k) {
-      const tasks = dailyTasks(st.day.k, st.day.swap);
+      const tasks = dailyTasks(st.day.k, st.day.swap, st.since);
       for (const t of tasks) if (!st.day.got.includes(t.id) && isDone(t, st)) { paid += rewardOf(t); st.day.got.push(t.id); }
       if (!st.day.bonus && tasks.filter(t => st.day.got.includes(t.id)).length >= DAY_NEEDS) { paid += dayBonus(); st.day.bonus = 1; }
     }
@@ -295,6 +306,7 @@ function roll(st) {
 export function state() {
   const st = load();
   const d = today();
+  if (!st.since && st.seeded) st.since = LONG_AGO; // a save from before the first week was kept: not a new player
   if (st.day.k !== d || st.week.k !== weekOf(d)) { roll(st); seed(st); save(st); } else if (!st.seeded) { seed(st); save(st); }
   return st;
 }
@@ -303,6 +315,10 @@ export function state() {
 function seed(st) {
   if (st.seeded) return;
   st.seeded = 1;
+  // The first week starts today, or on the oldest day in History (long ago if History is full or gone but puzzles were solved).
+  const hist = store.history, solvedAny = DIFFS.some(d => store.solved(d) > 0);
+  const oldest = hist.map(h => h.date).filter(x => /^\d{4}-\d\d-\d\d$/.test(x)).sort()[0];
+  if (!st.since) st.since = hist.length >= HISTORY_MAX || (!oldest && solvedAny) ? LONG_AGO : oldest || today();
   const c = st.c;
   const solved = DIFFS.reduce((n, d) => n + store.solved(d), 0);
   c.solve = Math.max(c.solve || 0, solved);
@@ -432,9 +448,10 @@ export function note(what, n = 1, extra = '') {
 
 /** Today's tasks: [{ task, n, target, reward, done, got }], plus { bonus, bonusGot, swapUsed, hours }. */
 export function today4(st = state()) {
-  const list = dailyTasks(st.day.k, st.day.swap).map(t => row(t, st, st.day));
+  const starter = starterDay(st.day.k, st.since); // the first week: the easy four, no swap
+  const list = dailyTasks(st.day.k, st.day.swap, st.since).map(t => row(t, st, st.day));
   const doneN = list.filter(r => r.got).length;
-  return { list, bonus: dayBonus(), bonusReady: !st.day.bonus && doneN >= DAY_NEEDS, bonusGot: !!st.day.bonus, swapUsed: !!st.day.swap, hours: untilNewDay() };
+  return { list, bonus: dayBonus(), bonusReady: !st.day.bonus && doneN >= DAY_NEEDS, bonusGot: !!st.day.bonus, swapUsed: !!st.day.swap || starter, starter, hours: untilNewDay() };
 }
 export function week3(st = state()) {
   const list = weeklyTasks(st.week.k).map(t => row(t, st, st.week));
@@ -474,22 +491,8 @@ export function readyCount(st = state()) {
 /** Collect one thing: 'day' / 'week' + task id, 'dayBonus' / 'weekBonus', or 'ach' + id. Returns the points (0 = nothing). */
 export function collect(kind, id = '') {
   const st = state();
-  let pts = 0, gift = null;
-  if (kind === 'day' || kind === 'week') {
-    const scope = st[kind];
-    const r = (kind === 'day' ? today4(st) : week3(st)).list.find(x => x.task.id === id);
-    if (!r || !r.done || r.got) return 0;
-    scope.got.push(id); pts = r.reward;
-  } else if (kind === 'dayBonus' || kind === 'weekBonus') {
-    const t = kind === 'dayBonus' ? today4(st) : week3(st);
-    if (!t.bonusReady) return 0;
-    st[kind === 'dayBonus' ? 'day' : 'week'].bonus = 1; pts = t.bonus;
-    if (kind === 'dayBonus') add(st, 'taskDays'); else add(st, 'goodWeeks');
-  } else if (kind === 'ach') {
-    const r = achievements(st).find(x => x.a.id === id);
-    if (!r || !r.done || r.got) return 0;
-    st.got.push(id); pts = r.reward; gift = r.a.gift || null;
-  } else return 0;
+  const { pts, gift } = take(st, kind, id);
+  if (!pts && !gift) return 0;
   if (pts) store.addPoints(pts);
   if (gift) store.grant(gift);
   save(st);
@@ -497,22 +500,49 @@ export function collect(kind, id = '') {
   track('goal_collected', { kind: { day: 'day_task', week: 'week_task', dayBonus: 'day_bonus', weekBonus: 'week_bonus', ach: 'achievement' }[kind], points: pts });
   return pts || (gift ? 1 : 0);
 }
+/** Marks one thing collected in [st] only (nothing saved or paid): { pts, gift }. */
+function take(st, kind, id) {
+  let pts = 0, gift = null;
+  if (kind === 'day' || kind === 'week') {
+    const scope = st[kind];
+    const r = (kind === 'day' ? today4(st) : week3(st)).list.find(x => x.task.id === id);
+    if (!r || !r.done || r.got) return { pts };
+    scope.got.push(id); pts = r.reward;
+  } else if (kind === 'dayBonus' || kind === 'weekBonus') {
+    const t = kind === 'dayBonus' ? today4(st) : week3(st);
+    if (!t.bonusReady) return { pts };
+    st[kind === 'dayBonus' ? 'day' : 'week'].bonus = 1; pts = t.bonus;
+    if (kind === 'dayBonus') add(st, 'taskDays'); else add(st, 'goodWeeks');
+  } else if (kind === 'ach') {
+    const r = achievements(st).find(x => x.a.id === id);
+    if (!r || !r.done || r.got) return { pts };
+    st.got.push(id); pts = r.reward; gift = r.a.gift || null;
+  }
+  return { pts, gift };
+}
 
-/** Everything ready, at once. Returns the points. */
-export function collectAll() {
+/** Collects everything ready with [one] (kind, id) -> points, reading the state with [get]. Returns the points. */
+function eachReady(get, one) {
   let pts = 0;
-  for (const r of today4().list) if (r.done && !r.got) pts += collect('day', r.task.id);
-  if (today4().bonusReady) pts += collect('dayBonus');
-  for (const r of week3().list) if (r.done && !r.got) pts += collect('week', r.task.id);
-  if (week3().bonusReady) pts += collect('weekBonus');
-  for (const r of achievements()) if (r.done && !r.got) pts += collect('ach', r.a.id);
+  for (const r of today4(get()).list) if (r.done && !r.got) pts += one('day', r.task.id);
+  if (today4(get()).bonusReady) pts += one('dayBonus');
+  for (const r of week3(get()).list) if (r.done && !r.got) pts += one('week', r.task.id);
+  if (week3(get()).bonusReady) pts += one('weekBonus');
+  for (const r of achievements(get())) if (r.done && !r.got) pts += one('ach', r.a.id);
   return pts;
+}
+/** Everything ready, at once. Returns the points. */
+export const collectAll = () => eachReady(state, collect);
+/** The points Collect all would pay now (bonuses that collecting unlocks included), without collecting anything. */
+export function readyPoints(st = state()) {
+  const copy = JSON.parse(JSON.stringify(st));
+  return eachReady(() => copy, (kind, id) => take(copy, kind, id).pts);
 }
 
 /** One swap a day: daily task [slot] (not the friends one, not done) becomes another from its group. */
 export function swap(slot) {
   const st = state();
-  if (st.day.swap || slot < 1 || slot > 3) return false;
+  if (st.day.swap || slot < 1 || slot > 3 || starterDay(st.day.k, st.since)) return false;
   const r = today4(st).list[slot];
   if (!r || r.got || r.done) return false;
   st.day.swap = { slot, by: 1 };
@@ -565,6 +595,8 @@ export function mergeGoals(textA, textB) {
     c: maxObj(a.c, b.c), s: joinSets(a.s, b.s), got: [...new Set([...list(a.got), ...list(b.got)])],
     day: mergeScope(a.day, b.day), week: mergeScope(a.week, b.week), seeded: Math.max(+a.seeded || 0, +b.seeded || 0),
     shelf: list(a.shelf).length ? list(a.shelf) : list(b.shelf),
+    // The earlier start wins; a copy from before it was kept counts as long ago.
+    since: [a, b].map(x => (typeof x.since === 'string' && x.since ? x.since : LONG_AGO)).sort()[0],
   });
 }
 

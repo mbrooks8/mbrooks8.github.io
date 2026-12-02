@@ -70,7 +70,7 @@ export function createPlay(ctx) {
   const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote });
   const knocks = createKnocks({ root: ctx.root, getRoom: () => room }); // asks to join a game in progress (corner notes)
   // Joining: which step we are on ('find', 'connect', 'asking'), and the "host hasn't answered" note after a while.
-  let joinStep = '', slowHost = false, slowTimer = 0;
+  let joinStep = '', slowHost = false, slowTimer = 0, noRoom = ''; // noRoom: the code that found no room (the card says so)
   const SLOW_HOST_MS = globalThis.FENCELINE_SLOW_HOST_MS || pause(15000);
   const waitForHost = () => {
     clearTimeout(slowTimer); slowHost = false;
@@ -328,7 +328,7 @@ export function createPlay(ctx) {
         lobbyStatus = 'Searching nearby…';
         stats.track('room_joined', { via: 'nearby' });
       } else {
-        joinStep = 'find'; lobbyStatus = '';
+        joinStep = 'find'; lobbyStatus = ''; noRoom = '';
         room = await link.join(roomCode, myName || '', store.pencil, store.installId, s => { if (link === myLink && joinStep !== 'asking') { joinStep = s; fillLobby(); } });
         if (ctx.disposed || link !== myLink) { myLink.close(); return; }
         if (room.me < 0) waitForHost();
@@ -338,7 +338,9 @@ export function createPlay(ctx) {
       if (ctx.disposed || link !== myLink) return;
       report(`room.${role}`, e);
       stopWaiting();
-      lobbyStatus = (e && e.message) || 'Something went wrong. Try again.';
+      // A wrong code: the title says it ("No room ZZZZ") and the line under it what to do (audit 3).
+      noRoom = (e && e.noRoom) || '';
+      lobbyStatus = noRoom ? 'Check the code with your friend.' : (e && e.message) || 'Something went wrong. Try again.';
       try { link.close(); } catch (_) { /* ignore */ }
       link = null; room = null;
     }
@@ -459,11 +461,14 @@ export function createPlay(ctx) {
       for (const h of hosts) kids.push(button(h.title, () => { lobbyStatus = 'Asking to join…'; fillLobby(); link.join(h.id); }, { size: 16, kind: 'outline' }));
     } else if (!r || (!r.isHost && r.me < 0)) {
       // Joining online goes in three short steps: finding the room, connecting, then "You're in!" (or asking the host first).
-      const joinHead = joinStep === 'asking' ? 'Asking to join…' : joinStep === 'connect' ? 'Connecting…' : 'Finding the room…';
+      // From an invite link it is one step: "Joining Hana’s room…" (the name rides in the link; without it, the room code).
+      const linkHead = opts.hostName ? `Joining ${opts.hostName}’s room…` : `Joining room ${roomCode.toUpperCase()}…`;
+      const joinHead = noRoom && !r ? `No room ${noRoom.toUpperCase()}` : joinStep === 'asking' ? 'Asking to join…'
+        : opts.byLink ? linkHead : joinStep === 'connect' ? 'Connecting…' : 'Finding the room…';
       const head = opts.role === 'host' && !r ? (nearby ? 'Starting Nearby…' : 'Making a room…') : nearby ? 'Looking for games…' : joinHead;
       kids.push(text(head, { size: 24, bold: true }));
       if (lobbyStatus === head) lobbyStatus = ''; // don't say it twice
-      if (roomCode && !nearby) kids.push(text(`Room ${roomCode.toUpperCase()}`, { size: 15, color: 'inkSoft' }));
+      if (roomCode && !nearby && !noRoom && !(opts.byLink && joinStep !== 'asking')) kids.push(text(`Room ${roomCode.toUpperCase()}`, { size: 15, color: 'inkSoft' }));
       if (slowHost && r && !r.isHost && r.me < 0) {
         kids.push(text("The host hasn't answered yet.", { size: 16 }));
         kids.push(el('div', { class: 'row gap14' },
@@ -502,7 +507,8 @@ export function createPlay(ctx) {
     }
     if (lobbyStatus) kids.push(text(lobbyStatus, { size: 15, color: 'inkSoft' }));
     if (!room && link == null) kids.push(button('Try again', () => openLink(opts.role === 'join' ? 'join' : 'host'), { size: 16, kind: 'outline' }));
-    kids.push(button('Cancel', () => leaveGame(), { size: 16 }));
+    // A friend already in the room leaves it; still joining (or hosting), it's Cancel.
+    kids.push(button(r && !r.isHost && r.me >= 0 ? 'Leave' : 'Cancel', () => leaveGame(), { size: 16 }));
     col.replaceChildren(...kids);
   };
 
@@ -733,7 +739,6 @@ export function createPlay(ctx) {
       kids.push(text(`Time ${formatTime(g.elapsedMs)} · ${hints}`, { size: 18, cls: 'center' }));
       if (mpRepeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
       else if (scores.paid == null) kids.push(text('Adding up points…', { size: 15, color: 'inkSoft', cls: 'center' }));
-      else if (mpEarned) kids.push(text(`+${mpEarned} point${mpEarned === 1 ? '' : 's'}`, { size: 15, color: 'inkSoft', cls: 'center' }));
       kids.push(scores.list(players, boardWorth(g), nameOf, dotLine)); // each friend's points, right / wrong taps, points in parts
     } else {
       kids.push(...versusCard({ r, finished, progress, nameOf, colorOf, dotLine, watch, tapsOf: p => (finished.has(p) ? scores.line(p, false) : ''), solved: g.isSolved(), earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat }));

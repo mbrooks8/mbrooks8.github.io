@@ -395,7 +395,7 @@ export class Link {
     // seats us right away; if a newer one answers just after, we move over to it.
     room.roomId = c;
     const got = await this.dialNewest(c, 0, JOIN_TERMS - 1, 8000, (g) => this.switchHost(g));
-    if (!got) { this.peer.destroy(); this.peer = null; throw new Error(`No room ${c.toUpperCase()} right now. Check the code with your friend.`); }
+    if (!got) { this.peer.destroy(); this.peer = null; throw Object.assign(new Error(`No room ${c.toUpperCase()} right now. Check the code with your friend.`), { noRoom: c }); }
     if (this.closed) { try { got.conn.close(); } catch (_) {} return room; }
     // A newer host may already have answered and taken over (switchHost) before we got here.
     if (!this.hostConn) { room.term = got.t; this.attachHost(got.conn); } else if (got.conn !== this.hostConn) { try { got.conn.close(); } catch (_) {} }

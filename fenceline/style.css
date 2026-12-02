@@ -6,7 +6,7 @@
 }
 
 :root {
-  --paper: #F5EDDC; --paperShade: #EDE2CC; --ink: #4A4641; --inkSoft: #766B5D; --done: #6A9A5B;
+  --paper: #F5EDDC; --paperShade: #EDE2CC; --ink: #4A4641; --inkSoft: #655C50; --done: #6A9A5B;
   --error: #D1495B; --hint: #E0A030; --ruling: rgba(91,136,181,.165); --card: #FBF6EA;
   --accent: #B5533C; --accentTint: rgba(181,83,60,.13); --onAccent: #FFF8EC;
   --note: #FBF1C9; --tape: rgba(214,170,120,.55); --shadow: rgba(80,60,20,.22);
@@ -16,7 +16,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #2A2520; --paperShade: #332D27; --ink: #E8DFD0; --inkSoft: #9C9283; --done: #8FBF82;
+    --paper: #2A2520; --paperShade: #332D27; --ink: #E8DFD0; --inkSoft: #AEA598; --done: #8FBF82;
     --error: #F08A7A; --hint: #F2C45A; --ruling: rgba(63,110,156,.13); --card: #35302A;
     --note: #4A4232; --tape: rgba(160,120,80,.5); --shadow: rgba(0,0,0,.45);
   }
@@ -210,7 +210,7 @@ canvas.board {
 .tlrow { display: flex; justify-content: center; gap: 22px; margin-top: 4px; }
 .tlrow .tool { min-width: 44px; min-height: 44px; padding: 6px; color: var(--inkSoft); }
 .wincard > .tlrow:first-child { margin: -6px 0 2px; }
-.pick { background: none; border: 0; cursor: pointer; white-space: nowrap; padding: 6px 8px; min-height: 44px; color: var(--inkSoft); line-height: 1.2; }
+.pick { background: none; border: 0; cursor: pointer; white-space: nowrap; padding: 6px 8px; min-height: 44px; color: var(--inkSoft); line-height: 1.2; position: relative; }
 .pick.sel { color: var(--accent); }
 @media (max-width: 340px) { .pick { padding: 6px 4px; } } /* "more" stays on screen on 320px phones */
 .pick:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
@@ -284,7 +284,7 @@ canvas.board {
 .inlinelink.btn { min-height: 0; padding: 10px 2px; margin: -10px 0; vertical-align: baseline; color: var(--ink); }
 .volrow { display: flex; align-items: center; gap: 14px; padding: 2px 0 2px 38px; font-size: 17px; color: var(--inkSoft); min-height: 40px; }
 .volrow span { width: 64px; flex: none; }
-.vol { flex: 1; min-width: 0; accent-color: var(--ink); height: 28px; }
+.vol { flex: 1; min-width: 0; accent-color: var(--ink); height: 44px; margin: -8px 0; } /* 44px to tap, laid out as 28px */
 .scribbles { display: flex; justify-content: space-around; align-items: center; }
 .scribbles .pick { padding: 4px 6px; }
 
@@ -464,6 +464,12 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .shelfbox { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px; }
 .stagebox { display: flex; justify-content: center; align-items: center; min-height: 72px; padding: 2px 0; flex: none; }
 .stagebox[hidden] { display: none; }
+/* Short phones (320x568): a smaller try-on, so three rows of goods are in view (audit 3, finding 7). */
+@media (max-height: 600px) and (orientation: portrait) {
+  .stagebox { min-height: 48px; padding: 0; }
+  .stagebox > canvas.stage { width: 104px !important; height: 48px !important; }
+  .pingstage { font-size: 20px; }
+}
 .shopfoot { flex: none; }
 /* A phone on its side (Pencils, Paper): the try-on and its words on the left, the shelf on the right, so pencils show and scroll. */
 @media (min-aspect-ratio: 6/5) and (max-height: 500px) {
@@ -605,9 +611,13 @@ body.hasadbar .game { padding-bottom: 6px; }
 .goalbar i { display: block; height: 100%; background: var(--done); border-radius: 4px; }
 .goalpts { font-size: 15px; color: var(--inkSoft); white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; }
 .goalrow .collect, .goalbonus .collect { white-space: nowrap; animation: goalwob 1.6s ease-in-out 3; }
+.btn.collect { color: #FFF8EC; } /* on its fixed darker red (goals-ui.js COLLECT_FILL), day and night */
+.goalallrow { margin: 4px 0 6px; }
 .goalbonus { font-size: 14px; color: var(--inkSoft); text-align: right; padding: 2px 0 4px; }
 .goalbonus.got { color: var(--done); }
-.goalswap { border: 0; background: none; color: var(--inkSoft); padding: 0 4px; min-width: 32px; min-height: 28px; vertical-align: middle; cursor: pointer; }
+.goalswap { border: 0; background: none; color: var(--inkSoft); padding: 0 4px; min-width: 32px; min-height: 28px; vertical-align: middle; cursor: pointer; position: relative; }
+/* Small things to tap get a 44px tap area that draws nothing (audit 3, a3): Swap task, the home size picks. */
+.goalswap::after, .picks .pick::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 .goalall { border: 0; background: none; color: var(--inkSoft); font: inherit; font-size: 13.5px; min-height: 36px; cursor: pointer; text-decoration: underline dotted; }
 .goalshelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .goalbadge { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
@@ -631,7 +641,6 @@ body.hasadbar .game { padding-bottom: 6px; }
 .goalgoal { font-size: 13.5px; color: var(--inkSoft); }
 .goalscroll { max-height: 70vh; overflow-y: auto; min-width: min(340px, 80vw); }
 .goalready { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; border-bottom: 1.5px dashed color-mix(in srgb, var(--inkSoft) 45%, transparent); }
-.goalready .collectall { margin-top: 2px; }
 /* The win card's Collect rows (win-collect.js). */
 .wincollect { display: flex; flex-direction: column; gap: 0; width: 100%; }
 .wincollect .goalrow { padding: 1px 0; font-size: 15.5px; gap: 8px; text-align: left; line-height: 1.2; }

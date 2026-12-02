@@ -145,7 +145,7 @@ export function text(s, { size = 18, bold = false, color: col, cls = '' } = {}) 
  * A pencil button. kind: 'box' (plain box, the default), 'primary' (shaded in with the pencil colour),
  * 'outline' (pencil-colour box), 'link' (underlined words) or 'plain' (just the words).
  */
-export function button(label, onClick, { size = 18, accent = null, cls = '', kind = 'box', icon: ic = null, aria = null } = {}) {
+export function button(label, onClick, { size = 18, accent = null, cls = '', kind = 'box', icon: ic = null, aria = null, fill = null } = {}) {
   const b = el('button', { type: 'button', class: `btn btn-${kind} ` + cls });
   if (aria) b.setAttribute('aria-label', aria);
   const lbl = el('span', { class: 'lbl' });
@@ -155,7 +155,8 @@ export function button(label, onClick, { size = 18, accent = null, cls = '', kin
   b.style.fontSize = size + 'px';
   if (accent) b.style.color = `var(--${accent})`;
   b.addEventListener('click', onClick);
-  if (kind === 'primary') return sk(b, { kind: 'shaded', fill: 'accent', stroke: 'accent' });
+  // [fill]: a fixed colour for a shaded button instead of the pencil's (Collect, goals-ui.js); its words are then light.
+  if (kind === 'primary') return sk(b, { kind: 'shaded', fill: fill || 'accent', stroke: fill || 'accent' });
   if (kind === 'outline') return sk(b, { stroke: 'accent', fill: 'card' });
   if (kind === 'link') return sk(b, { kind: 'under', stroke: 'inkSoft' });
   if (kind === 'plain') return b;

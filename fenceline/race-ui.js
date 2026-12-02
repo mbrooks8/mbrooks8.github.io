@@ -20,7 +20,7 @@ export function versusCard(o) {
   const h = text(winner == null ? 'Race on!' : (r && winner === r.me) ? 'You win!' : `${nameOf(winner)} wins!`, { size: 30, bold: true, cls: 'center' });
   h.style.color = winner != null ? o.colorOf(winner) : theme.accent;
   kids.push(h);
-  if (o.earned) kids.push(text(`+${o.earned} point${o.earned === 1 ? '' : 's'}${o.bonus ? `, ${o.bonus} for finishing first` : ''}${o.clean ? `, ${o.clean} for playing clean` : ''}`, { size: 15, color: 'inkSoft', cls: 'center' }));
+  if (o.earned) kids.push(text(`+${o.earned} point${o.earned === 1 ? '' : 's'}${o.bonus ? ` · first +${o.bonus}` : ''}${o.clean ? ` · clean +${o.clean}` : ''}`, { size: 15, color: 'inkSoft', cls: 'center' }));
   else if (o.repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
   const players = r ? r.players : [];
   const pct = p => Math.floor((progress.get(p) || 0) * 100);

@@ -1466,7 +1466,7 @@ export const Tutorial = {
    * The steps of lesson i. Each has a few words, the gaps that glow and what they become, and what the words are about:
    * [cell] (a number) or [vertex] (a dot) gets a ring, so the board shows it even if nobody reads.
    * A [free] step glows nothing: the player finishes the loop alone (the screen nudges only after a wait).
-   * A [wait] step moves on when that button is used.
+   * A [wait] step moves on when that button is used; [glow] rings a button (⋯) without holding the board back.
    */
   guide(i, p) {
     const sol = p.solution; if (!sol) return [];
@@ -1506,11 +1506,8 @@ export const Tutorial = {
         break;
       }
       case 'SOLO': {
-        // Where help lives, once; then the whole board is theirs.
-        const wait = (text, wait) => out.push({ text, edges: [], value: Edge.LINE, cell: -1, vertex: -1, wait });
-        wait('Stuck? Help is here. Tap ⋯', 'menu');
-        wait('Tap Hint.', 'hint');
-        finish('Your turn. Close the loop.');
+        // The whole board is theirs from the first tap; ⋯ is ringed to show where help lives (audit 3).
+        line('Stuck? Tap ⋯', allSol, { free: true, glow: 'menu' });
         break;
       }
     }
