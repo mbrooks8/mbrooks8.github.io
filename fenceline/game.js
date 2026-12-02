@@ -22,6 +22,7 @@ import { timelapseRow } from './timelapse-row.js';
 import { dailySolved } from './daily-remind.js';
 import { shareResult } from './share-daily.js';
 import { remindAsk } from './remind-ui.js';
+import { stickerNode } from './stickers.js';
 import { leaveGame, setScreen, showMenu, soloBoard } from './app.js';
 import * as ads from './ads.js';
 import { pause } from './testing.js';
@@ -775,6 +776,9 @@ export function showGame(opts) {
     const unshrink = () => { root.classList.remove('won'); root.style.removeProperty('--wonPad'); root.style.removeProperty('--wonSide'); };
     d = dialog(el('div', { class: 'col wincard', style: 'gap:6px' }, ...kids), { place: 'bottom', closeX: false, onClose: unshrink });
     winCard = d;
+    // Your sticker, on the card's corner (stickers.js; lessons have none).
+    const st = mode === 'tutorial' ? null : stickerNode(store.sticker, theme.accent, 46, theme.night), stCard = document.querySelector('.overlay.place-bottom .card');
+    if (st && stCard) stCard.append(st);
     makeRoom();
   };
 

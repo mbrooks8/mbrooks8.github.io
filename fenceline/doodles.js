@@ -94,6 +94,17 @@ export const D = {
     `<path d="M10 3 L14 3 M12 3 L12 5.5 M8.5 5.5 L15.5 5.5 M12 5.5 Q9.6 12 12 18.5 M12 18.5 L12 21.5" stroke="${s}" fill="none"/>`,
   candle: (s, f) => `<path d="M8.6 11 L15.4 11 L15.4 21.5 L8.6 21.5 Z" fill="${f}" stroke="${s}"/><path d="M12 11 L12 9 M10.2 14 Q10.6 16.4 10.2 17.6" stroke="${s}" fill="none"/>` +
     `<path d="M12 8.6 Q8.8 6 12 1.8 Q15.2 6 12 8.6 Z" fill="${f}" stroke="${s}"/>`,
+  planet: (s, f) => `<path d="M2.6 15.4 Q12 20.6 21.4 9.6" stroke="${s}" fill="none"/><circle cx="12" cy="12" r="6" fill="${f}" stroke="${s}"/>` +
+    `<path d="M4 13.6 Q1.4 14.8 2.6 15.4 M20 10.4 Q22.6 9.2 21.4 9.6 M7.6 10 Q10 8.6 12.6 9.2 M9.4 14.6 Q12 15.6 15 14.4" stroke="${s}" fill="none"/>`,
+  rocket: (s, f) => `<path d="M12 2.4 Q16.4 7 15.4 15 L8.6 15 Q7.6 7 12 2.4 Z" fill="${f}" stroke="${s}"/><circle cx="12" cy="8.6" r="1.7" stroke="${s}"/>` +
+    `<path d="M8.6 12 L5.6 17 L8.8 15.2 M15.4 12 L18.4 17 L15.2 15.2 M10.6 17 L10 20.6 M12 17 L12 22 M13.4 17 L14 20.6" stroke="${s}" fill="none"/>`,
+  pin: (s, f) => `<circle cx="12" cy="7.4" r="4.4" fill="${f}" stroke="${s}"/><path d="M12 11.8 L12 20.6 M10.2 6 Q11.4 4.6 13 5.2" stroke="${s}" fill="none"/>`,
+  note: (s, f) => `<path d="M4.6 5 L19.4 4 L20 15 L15.4 20 L5.4 19.6 Z" fill="${f}" stroke="${s}"/><path d="M20 15 L15.6 15.4 L15.4 20 M8 9 L16 8.6 M8.2 12.4 L14.4 12 M8.4 15.6 L12 15.4" stroke="${s}" fill="none"/>`,
+  specks: (s) => [[3, 4], [9, 2.4], [15, 6], [20.6, 3], [5.6, 10.4], [12, 12], [18.4, 11], [2.6, 17], [8.4, 19.6], [14.6, 17.4], [21, 20]].map(([x, y], k) =>
+    `<path d="M${x} ${y} l${k % 3 ? 0.9 : 0.1} ${k % 2 ? 0.5 : 0.1}" stroke="${s}"/>`).join(''),
+  chalkstar: (s) => `<path d="M12 3.6 L17 19.4 L4 9.6 L20 9.6 L7 19.4 Z" stroke="${s}" fill="none"/>`,
+  abc: (s) => `<path d="M3 18 L6 7 L9 18 M4.2 14 L7.8 14 M12 7 L12 18 Q17 18 16.6 15 Q16.4 12.6 12 12.6 Q16 12.4 15.8 9.6 Q15.6 7 12 7 M22 9 Q19.4 6 18 9.6 Q16.8 14.4 19 17 Q20.8 18.6 22.4 16.4" stroke="${s}" fill="none"/>`,
+  sum: (s) => `<path d="M3 9 L7 9 M5 7 L5 11 M10 6.4 L10 11.6 M9 7.4 L10 6.4 M13.6 8 L17 8 M13.6 10.4 L17 10.4 M20 6.6 Q22.4 6.2 22 8.2 Q21.6 9.8 19.8 11.6 L22.6 11.6 M4 15 Q8 20 12 15.6 Q16 12 20 16" stroke="${s}" fill="none"/>`,
   lilypad: (s, f) => `<path d="M12 12 L17.6 6.4 A8 8 0 1 1 12 4 Z" fill="${f}" stroke="${s}"/><path d="M12 12 L5 12.4 M12 12 L9 19 M12 12 L17.4 17" stroke="${s}"/>`,
 };
 
@@ -169,6 +180,18 @@ export const CORNER = {
   candles: (s, f) => `<path d="M14 60 Q48 68 82 60" stroke="${s}" fill="none"/>` +
     [[28, 40, 9], [48, 26, 11], [68, 44, 8]].map(([x, top, wd]) => `<path d="M${x - wd / 2} ${top} L${x + wd / 2} ${top} L${x + wd / 2} 61 L${x - wd / 2} 61 Z" fill="${f}" stroke="${s}"/>` +
       `<path d="M${x} ${top} L${x} ${top - 3}" stroke="${s}"/><path d="M${x} ${top - 3.4} Q${x - 4.6} ${top - 8} ${x} ${top - 15} Q${x + 4.6} ${top - 8} ${x} ${top - 3.4} Z" fill="${f}" stroke="${s}"/>`).join(''),
+  // Chalk on the ledge and a sun drawn above it.
+  chalkboard: (s, f) => `<path d="M6 61 L90 61 M24 57 L44 55 L45 59 L25 61 Z M58 58 L72 56 L72.6 59.6 L58.6 61 Z" fill="${f}" stroke="${s}"/>` +
+    `<circle cx="48" cy="28" r="10" stroke="${s}" fill="none"/><path d="M48 12 L48 6 M48 44 L48 50 M32 28 L26 28 M64 28 L70 28 M36.6 16.6 L32.4 12.4 M59.4 16.6 L63.6 12.4 M36.6 39.4 L32.4 43.6 M59.4 39.4 L63.6 43.6 M44 26 L44 28 M52 26 L52 28 M43.6 32 Q48 36 52.4 32" stroke="${s}" fill="none"/>`,
+  // A note pinned up, with a heart on it.
+  cork: (s, f) => `<path d="M26 22 L70 18 L74 52 L60 62 L30 60 Z" fill="${f}" stroke="${s}"/><path d="M74 52 L61 53 L60 62" stroke="${s}" fill="none"/>` +
+    `<circle cx="48" cy="20" r="5" fill="${f}" stroke="${s}"/><path d="M48 25 L48 30 M48 48 Q38 40 42 35 Q46 32 48 37 Q50 32 54 35 Q58 40 48 48 Z" fill="${f}" stroke="${s}"/>`,
+  // A brush resting by three pools of paint.
+  wash: (s, f) => `<ellipse cx="24" cy="54" rx="13" ry="7" fill="${f}" stroke="${s}"/><ellipse cx="50" cy="57" rx="11" ry="5.6" fill="${f}" stroke="${s}"/><ellipse cx="74" cy="53" rx="12" ry="7" fill="${f}" stroke="${s}"/>` +
+    `<path d="M30 46 L66 14 L70 18 L36 50 Z" fill="${f}" stroke="${s}"/><path d="M30 46 Q22 48 20 56 Q28 55 36 50 M62 17.6 L66.6 21.6" stroke="${s}" fill="none"/>`,
+  // A rocket standing on the edge of the page, a planet behind it.
+  space: (s, f) => `<path d="M48 8 Q62 24 59 48 L37 48 Q34 24 48 8 Z" fill="${f}" stroke="${s}"/><circle cx="48" cy="28" r="5" stroke="${s}" fill="none"/>` +
+    `<path d="M37 40 L28 58 L38 51 M59 40 L68 58 L58 51 M43 51 L42 62 M48 51 L48 64 M53 51 L54 62" stroke="${s}" fill="none"/>` + place([['planet', 66, 2, 1.1, 0], ['star', 6, 12, 0.7, 10], ['twinkle', 16, 38, 0.6, 0]], s, f),
   // Paper lanterns on a string.
   lanterns: (s, f) => `<path d="M0 6 Q48 30 96 6" stroke="${s}" fill="none"/>` +
     place([['lantern', 10, 10, 1.1, 0], ['lantern', 36, 16, 1.4, 0], ['lantern', 66, 12, 1.2, 0]], s, f),

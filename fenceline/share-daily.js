@@ -5,7 +5,7 @@
 import { formatTime } from './store.js';
 import { share as nativeShare } from './native.js';
 
-export const DAILY_LINK = 'https://mbrooks8.github.io/fenceline/?daily';
+export const DAILY_LINK = 'https://penguinsoftware.dev/fenceline/?daily';
 
 const toDate = day => {
   const m = typeof day === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
@@ -29,7 +29,7 @@ const hintWords = n => (n === 0 ? 'no hints' : `${n} hint${n === 1 ? '' : 's'}`)
  *   Fenceline #1 ✏️
  *   ⏱️ 4:12 · no hints · Clean ✨
  *   🕯️ 5 days in a row        (only from 2 days on)
- *   https://mbrooks8.github.io/fenceline/?daily
+ *   https://penguinsoftware.dev/fenceline/?daily
  */
 export function resultText(r) {
   const num = dailyNumber(r.day);

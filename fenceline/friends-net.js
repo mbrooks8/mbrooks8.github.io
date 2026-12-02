@@ -34,6 +34,7 @@ export const friends = createFriends({
   asksOn: () => store.friendAsks,
   pushHandle: () => store.pushHandle,
   paper: () => store.background,
+  sticker: () => store.sticker,
   stats: () => (store.shareStats ? statsForFriends() : null), // Settings' Show my numbers to friends
 });
 

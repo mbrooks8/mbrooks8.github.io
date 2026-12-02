@@ -1,6 +1,6 @@
 // The pencil drawings for ping-art.js: every themed set draws the same seven feelings (cosmetics.js PING_SLOTS), so a
 // ping means the same thing whichever set a friend brought. Each set has one character (a flower, a puppy, an octopus,
-// a kitty, a frog) that acts the feeling out: its own pose and arms for each, the feeling's face, and the feeling's
+// a kitty, a frog, a ringed planet, a fox) that acts the feeling out: its own pose and arms for each, the feeling's face, and the feeling's
 // mark drawn big beside it: a tick (Good), a cross (No), a heart (Love), stars (Yay), thought bubbles (Hmm), a question
 // mark (Huh?), sweat drops (Oops). Pose, face and mark all say it, so it reads small, in any pencil colour, and without colour.
 // Original drawings, plain SVG markup in a 24 x 24 box.
@@ -56,6 +56,22 @@ const frog = {
     o(5.8, 16, 1.2, LIGHT) + o(18.2, 16, 1.2, LIGHT),
   face: { lx: 7.6, rx: 16.4, ey: 7.3, mx: 12, my: 14.4, k: 1.15, brow: 4.2 },
   arms: [[3.9, 15.4], [20.1, 15.4]],
+};
+
+const planet = {
+  body: l('M3 16.2 Q1.2 13.2 6 11.6 M18 9.8 Q23.4 9.4 21.2 12.8') + o(12, 12.5, 6.8, WHITE) + o(12, 12.5, 6.8, LIGHT) +
+    l('M3 16.2 Q11 20.8 21.2 12.8', 1.9) + l('M7.4 8.6 Q9.4 7 11.6 7.2 M14.4 17.6 Q16.2 17 17.2 15.6', 0.9) + dot(18.6, 4.2, 0.7) + dot(4.4, 6, 0.55),
+  face: { lx: 9.6, rx: 14.4, ey: 11, mx: 12, my: 14, k: 0.82 },
+  arms: [[5.4, 13.6], [18.6, 13.6]],
+};
+const fox = {
+  body: f('M18.4 17.4 Q23.6 15.4 22.6 9.4 Q20.6 12.8 18.8 13.4 Z', DARK) +
+    f('M3.8 5 L8.8 8.6 Q12 7.6 15.2 8.6 L20.2 5 L19.6 13 Q18 19.8 12 20.8 Q6 19.8 4.4 13 Z', LIGHT) +
+    f('M5.6 7.6 L6.2 10.2 L8 9.2 Z M18.4 7.6 L17.8 10.2 L16 9.2 Z', DARK) +
+    f('M4.8 13.8 Q8.4 14.2 12 17 Q15.6 14.2 19.2 13.8 Q17.8 19.6 12 20.8 Q6.2 19.6 4.8 13.8 Z', WHITE) +
+    f('M10.9 15.4 L13.1 15.4 L12 16.7 Z', DARK),
+  face: { lx: 9.1, rx: 14.9, ey: 12.2, mx: 12, my: 18.3, k: 0.75 },
+  arms: [[5, 16], [19, 16]],
 };
 
 // The seven faces: eyes and a mouth (with a brow or a drop where it helps), placed on the character's [face].
@@ -122,7 +138,7 @@ const draw = (who, key) => {
   return `<g transform="${P.t}" stroke-width="1.72">${who.body}${FACES[key](who.face)}${arm(-1, who.arms[0], P.arms[0], who.face)}${arm(1, who.arms[1], P.arms[1], who.face)}</g>` + P.mark;
 };
 
-const SETS = { garden: flower, critters: puppy, sea: octopus, kitties: kitty, pond: frog };
+const SETS = { garden: flower, critters: puppy, sea: octopus, kitties: kitty, pond: frog, cosmos: planet, woods: fox };
 
 /** ART[set][feeling] = SVG markup for ping-art.js. */
 export const ART = Object.fromEntries(Object.entries(SETS).map(([id, who]) => [id, Object.fromEntries(Object.keys(POSES).map(k => [k, draw(who, k)]))]));

@@ -75,6 +75,13 @@ export const EXTRA_PENCILS = [
   // Earned only (goals.js achievements), never sold: `earned` is the achievement that gives it.
   { name: 'Golden loop', day: '#9C6B00', night: '#F0C64E', style: 'solid', fx: 'gilded', accent: '#FFF1B8', accentDay: '#6E4600', rarity: 'legendary', earned: 'solve_1000' },
   { name: 'Racing stripe', day: '#C0392B', night: '#FF8A7A', style: 'solid', fx: 'racing', rarity: 'rare', earned: 'race_25' },
+  // The 2026-12-02 pencils (Michael's picks from the cosmetics audit); the looks are in linefx-more.js.
+  { name: 'Pine', day: '#2C5E63', night: '#8CCBD0', style: 'solid', fx: 'pine', rarity: 'rare' },
+  { name: 'Ink', day: '#1F2A44', night: '#B8C4E8', style: 'solid', fx: 'ink', rarity: 'rare' },
+  { name: 'Washi tape', day: '#E07A8C', night: '#F7B3C0', style: 'solid', fx: 'washi', rarity: 'rare' },
+  { name: 'Ivy', day: '#1E6F5C', night: '#7FD8BE', style: 'solid', fx: 'ivy', rarity: 'epic' },
+  { name: 'Icicles', day: '#4F9CC4', night: '#C4E8FA', style: 'solid', fx: 'icicles', accent: '#E6F6FF', accentDay: '#CFEAF8', rarity: 'epic' },
+  { name: 'Kitten yarn', day: '#1FA59A', night: '#7FE6DA', style: 'solid', fx: 'yarn', accent: '#F0C8A0', accentDay: '#C88F5E', rarity: 'legendary' },
 ];
 
 /** The store pencil for a wire number, or null (a number from a newer app, or a plain pencil). */

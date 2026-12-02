@@ -11,6 +11,7 @@ import { backgroundById } from './cosmetics.js';
 import { motifTile, motifCorner, motifEdge, tileSize } from './stationery.js';
 import { pencilCanvas } from './pencil-canvas.js';
 import { whenText, sendLink } from './friends-ui.js';
+import { stickerNode } from './stickers.js';
 
 const num = n => (n || 0).toLocaleString('en-US');
 const cell = (n, k, s = '') => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
@@ -21,6 +22,9 @@ export function wearPaper(card, bgId, night = theme.night) {
   const bg = backgroundById(bgId);
   const pal = paperColors(bg, night);
   for (const k of ['paper', 'card', 'ruling', 'paperShade']) card.style.setProperty('--' + k, pal[k]);
+  // A friend's dark paper (Blackboard...) on your day screen: the card's words go light too.
+  for (const k of ['ink', 'inkSoft']) { if (bg.dark && !night) card.style.setProperty('--' + k, pal[k]); else card.style.removeProperty('--' + k); }
+  card.style.color = bg.dark && !night ? pal.ink : '';
   card.style.setProperty('--motifTile', motifTile(bg.motif, night));
   card.style.setProperty('--motifCorner', motifCorner(bg.motif, night));
   card.style.setProperty('--motifEdge', motifEdge(bg.edge, bg.motif, night));
@@ -74,7 +78,11 @@ export function friendCard(f, invite) {
   }
   const d = dialog(box, { onClose: () => box.stroke.live(false) });
   const card = box.closest('.card');
-  if (card) { card.classList.add('friendcard'); wearPaper(card, f.bg || 'cream'); }
+  if (card) {
+    card.classList.add('friendcard'); const bg = wearPaper(card, f.bg || 'cream');
+    const st = stickerNode(f.sk, pencilColor(f.p || 0, theme.night || !!bg.dark), 46, theme.night || !!bg.dark); // their sticker, in their pencil
+    if (st) card.append(st);
+  }
   box.stroke.live(true); // a moving pencil moves here, as in the Shop (never with reduced motion)
   return d;
 }

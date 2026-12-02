@@ -1,5 +1,5 @@
 // The daily reminder (Android app only, off until the player says yes; Michael 2026-12-01). One local notification a
-// day at most, Wordle-style: "Keep your 5-day streak going" while there is a streak, else "Today's daily is ready".
+// day at most, Wordle-style: "Nice going, that's 5 days in a row." while there is a streak, else "A new puzzle is waiting for you today."
 // The win card asks once, after the first daily the player finishes; Settings has the switch and the time.
 //
 // All on the phone, nothing sent anywhere: the page works out the next few reminders (planReminders) and hands them to
@@ -50,8 +50,8 @@ export function streakAlive(day, dailyLast, rainDay) {
 
 /** The words. A streak is named only while it is alive that day; nothing ever says it is about to end. */
 export function reminderText(streak) {
-  if (streak >= 2) return { title: `Keep your ${streak}-day streak going`, text: "Today's daily is ready." };
-  return { title: "Today's daily is ready", text: 'A fresh loop to draw, whenever you like.' };
+  if (streak >= 2) return { title: `Nice going, that's ${streak} days in a row.`, text: 'A new puzzle is waiting for you today.' };
+  return { title: 'A new puzzle is waiting for you today.', text: 'Take a break and draw a loop.' };
 }
 
 /**

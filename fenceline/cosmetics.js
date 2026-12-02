@@ -3,6 +3,7 @@
 import { EXTRA_PENCILS } from './pencils.js';
 import { tune, RARITIES } from './config.js';
 import { WIN_SLOTS } from './wins.js';
+import { STICKERS } from './stickers.js';
 
 /**
  * Price by rarity. Rarity is only used here, to set prices: it is never shown to players.
@@ -17,6 +18,9 @@ const priceOf = rarity => (rarity && RARITY_PRICE[rarity]) || 0;
 const withPrice = g => Object.defineProperty(g, 'price', { get() { return priceOf(this.rarity); }, enumerable: true });
 const priced = list => list.map(g => withPrice({ ...g }));
 
+const BLACKBOARD = { paper: '#26332E', paperShade: '#2E3D37', card: '#34443D', ruling: 'rgba(230,238,230,0.09)' };
+const BLUEPRINT = { paper: '#1F3F6E', paperShade: '#274A7C', card: '#2D5288', ruling: 'transparent' };
+const SPACE = { paper: '#12152B', paperShade: '#1A1E38', card: '#20244A', ruling: 'rgba(140,140,230,0.09)' };
 /** Paper: [day] and [night] replace some colours (see sketch.js setPaper). The first one is the plain paper everybody has. */
 export const BACKGROUNDS = priced([
   { id: 'cream', name: 'Cream', rarity: '', day: null, night: null },
@@ -123,6 +127,17 @@ export const BACKGROUNDS = priced([
   { id: 'patchwork', name: 'Patchwork', rarity: 'epic', motif: 'washi', edge: 'stitch', earned: 'shapes_25',
     day: { paper: '#F4EEE4', paperShade: '#EAE0D0', card: '#FBF8F2', ruling: 'rgba(90,120,160,0.15)' },
     night: { paper: '#23252F', paperShade: '#2B2E39', card: '#2F323F', ruling: 'rgba(170,190,225,0.12)' } },
+  // The 2026-12-02 papers (Michael's picks from the cosmetics audit). [dark]: dark by day too, so the whole app wears
+  // its night look while the paper is on (ui.js applyTheme); its day and night colours are the same.
+  { id: 'blackboard', name: 'Blackboard', rarity: 'rare', motif: 'chalkboard', dark: true, day: BLACKBOARD, night: BLACKBOARD },
+  { id: 'blueprint', name: 'Blueprint', rarity: 'uncommon', motif: 'blueprint', dark: true, day: BLUEPRINT, night: BLUEPRINT },
+  { id: 'cork', name: 'Corkboard', rarity: 'rare', motif: 'cork',
+    day: { paper: '#F3E1C2', paperShade: '#E8D1A8', card: '#F8EBD4', ruling: 'rgba(140,90,40,0.12)' },
+    night: { paper: '#2E2114', paperShade: '#3A2A1A', card: '#41301E', ruling: 'rgba(220,170,110,0.10)' } },
+  { id: 'wash', name: 'Watercolour wash', rarity: 'rare', motif: 'wash',
+    day: { paper: '#F7F3EE', paperShade: '#ECE6DE', card: '#FCFAF6', ruling: 'rgba(120,120,160,0.10)' },
+    night: { paper: '#24222B', paperShade: '#2D2A36', card: '#33303D', ruling: 'rgba(170,170,220,0.09)' } },
+  { id: 'space', name: 'Deep space', rarity: 'legendary', motif: 'space', dark: true, day: SPACE, night: SPACE },
 ]);
 
 /** The seven feelings every ping set says, in the picker's order. Only the key goes over the wire (with the sender's set),
@@ -142,6 +157,9 @@ export const PING_PACKS = priced([
   { id: 'sea', name: 'Sea', rarity: 'uncommon' }, // an octopus
   { id: 'kitties', name: 'Kitties', rarity: 'rare' }, // a kitty
   { id: 'pond', name: 'Pond', rarity: 'uncommon' }, // a frog
+  // (Not 'space': a retired emoji set had that id, and its buyers got their points back.)
+  { id: 'cosmos', name: 'Space', rarity: 'rare' }, // a ringed planet
+  { id: 'woods', name: 'Forest', rarity: 'uncommon' }, // a fox
 ].map(p => ({ ...p, kinds: PING_SLOTS })));
 
 /** Ping packs that were sold once and are gone (plain emoji): what each cost, given back to players who bought one. */
@@ -156,13 +174,14 @@ export const PENCIL_GOODS = priced(EXTRA_PENCILS.map((p, i) => ({ id: 'pencil-' 
 /** The win's parts for sale (wins.js): kind is the slot ('trace' | 'fill' | 'show'), the id `slot-id`. */
 export const WIN_GOODS = WIN_SLOTS.flatMap(([slot, , list]) => list.filter(w => w.rarity).map(w => ({ ...w, slot, good: slot + '-' + w.id })));
 
-/** Everything for sale, as { id, kind: 'background' | 'pings' | 'pencil' | 'trace' | 'fill' | 'show', name, price }. */
+/** Everything for sale, as { id, kind: 'background' | 'pings' | 'pencil' | 'trace' | 'fill' | 'show' | 'sticker', name, price }. */
 const good = (id, kind, g) => withPrice({ id, kind, name: g.name, rarity: g.rarity, ...(g.earned ? { earned: g.earned } : {}) });
 export const GOODS = [
   ...BACKGROUNDS.filter(b => b.rarity).map(b => good('bg-' + b.id, 'background', b)),
   ...PING_PACKS.filter(p => p.rarity).map(p => good('pings-' + p.id, 'pings', p)),
   ...PENCIL_GOODS.map(p => good(p.id, 'pencil', p)),
   ...WIN_GOODS.map(w => good(w.good, w.slot, w)),
+  ...STICKERS.filter(s => s.rarity).map(s => good('sticker-' + s.id, 'sticker', s)),
 ];
 
 export const goodById = id => GOODS.find(g => g.id === id) || null;

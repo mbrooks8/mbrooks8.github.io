@@ -20,6 +20,7 @@ import * as stats from './stats.js';
 import { pencilCanvas } from './pencil-canvas.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById } from './cosmetics.js';
 import { WIN_SLOTS } from './wins.js';
+import { STICKERS, stickerNode } from './stickers.js';
 import { winSample, winStage } from './shop-win.js';
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
@@ -37,6 +38,9 @@ const num = n => n.toLocaleString('en-US');
 export const pencilSample = i => pencilCanvas(i, 56, 30, [[10, 15], [46, 15]], { dots: [[6, 15], [50, 15]], w: 4 });
 
 /** The try-on: a little closed fence on dots, drawn with pencil [i]. */
+/** A sticker's shelf picture (an empty dashed ring for no sticker). */
+const stickerSample = id => el('span', { class: 'stickersample' }, stickerNode(id, theme.accent, 30, theme.night) || el('span', { class: 'nosticker' }));
+
 function fenceStage(i) {
   const s = 26, ox = 13, oy = 10;
   const at = ([x, y]) => [ox + x * s, oy + y * s];
@@ -56,7 +60,9 @@ export const paperSample = bg => {
 /** Which card a tab lives on, and each card's words. */
 const ME_TABS = [['me', 'Me'], ['history', 'History'], ['friends', 'Friends']];
 const shopTabs = () => [['pencils', 'Pencils'], ['paper', 'Paper'], ...(shopOn() ? [['wins', 'Wins']] : []), ['pings', 'Pings']];
-const SHOP_TABS = ['pencils', 'paper', 'wins', 'pings', ...WIN_SLOTS.map(w => w[0])];
+/** The Wins tab's shelves: the win's three parts, then the sticker for your win card and friend card (stickers.js). */
+const WIN_SHELVES = [...WIN_SLOTS, ['sticker', 'Sticker', STICKERS]];
+const SHOP_TABS = ['pencils', 'paper', 'wins', 'pings', ...WIN_SHELVES.map(w => w[0])];
 
 /** The Shop card, on [tab] (default Pencils). */
 export const shopDialog = (onDone, tab = 'pencils') => meDialog(onDone, SHOP_TABS.includes(tab) ? tab : 'pencils');
@@ -77,7 +83,7 @@ export function meDialog(onDone, tab = 'me') {
   if (tab === 'buy' && !canBuyPoints) tab = 'me';
   // The Wins tab holds three shelves, one on show: the win's Trace, Fill and Show (wins.js).
   let sub = WIN_SLOTS[0][0];
-  if (WIN_SLOTS.some(w => w[0] === tab)) { sub = tab; tab = 'wins'; }
+  if (WIN_SHELVES.some(w => w[0] === tab)) { sub = tab; tab = 'wins'; }
   if (tab === 'wins' && !shopOn()) tab = 'pencils';
   const cardKind = SHOP_TABS.includes(tab) ? 'shop' : 'me'; // which card
   let fv = null; // the Friends page while it is on show
@@ -124,6 +130,10 @@ export function meDialog(onDone, tab = 'me') {
   const usePencil = i => () => { store.pencil = i; refreshTheme(); };
   // The web has no store (store.js shopOn): its shelves show only the free pencils, paper and pings.
   const shelf = () => {
+    if (tab === 'wins' && sub === 'sticker') {
+      return el('div', { class: 'shelf' }, ...arrange(STICKERS.map((s, k) => { const id = goodById('sticker-' + s.id) ? 'sticker-' + s.id : ''; return [id, () => good(id, stickerSample(s.id), s.name,
+        { inUse: () => store.sticker === s.id, onUse: () => { store.sticker = s.id; }, trial: { sticker: s.id }, seed: 760 + k })]; })));
+    }
     if (tab === 'wins') {
       const list = WIN_SLOTS.find(w => w[0] === sub)[2];
       return el('div', { class: 'shelf' }, ...arrange(list.map((w, k) => { const id = goodById(sub + '-' + w.id) ? sub + '-' + w.id : ''; return [id, () => good(id, winSample(sub, w.id), w.name,
@@ -201,6 +211,13 @@ export function meDialog(onDone, tab = 'me') {
     if (cardKind === 'me') { if (stage) stage.live(false); if (winBoard) winBoard.live(false); stage = null; glyphs = null; winBoard = null; stageBox.replaceChildren(); stageBox.hidden = true; return; }
     stageBox.hidden = false;
     if (tab === 'pings' && !trial) trial = { pings: PING_PACKS.find(p => p.id === store.pingPack) || PING_PACKS[0] }; // your set
+    if (tab === 'wins' && sub === 'sticker') { // a small card with the sticker on its corner, as the win card wears it
+      if (stage) stage.live(false); if (winBoard) winBoard.live(false);
+      stage = null; glyphs = null; winBoard = null;
+      const id = trial && trial.sticker ? trial.sticker : store.sticker;
+      stageBox.replaceChildren(el('div', { class: 'stage stickerstage', 'aria-hidden': 'true' }, el('span', { text: 'Lovely loop!' }), ...[stickerNode(id, theme.accent, 46, theme.night)].filter(Boolean)));
+      return;
+    }
     if (tab === 'wins') { // the win's shelves: a little loop plays the whole win, with the one being tried
       const look = { ...store.win, ...(trial && trial.win) };
       if (!winBoard) { if (stage) stage.live(false); winBoard = winStage(look); stageBox.replaceChildren(winBoard); stage = null; glyphs = null; winBoard.live(true); }
@@ -254,6 +271,7 @@ export function meDialog(onDone, tab = 'me') {
         if (g.kind === 'background') store.background = g.id.slice(3);
         if (g.kind === 'pings') store.pingPack = g.id.slice(6);
         if (WIN_SLOTS.some(w => w[0] === g.kind)) store.setWin(g.kind, g.id.slice(g.kind.length + 1));
+        if (g.kind === 'sticker') store.sticker = g.id.slice(8);
         setPreviewPaper('');
         refreshTheme(); update();
       }, { size: 19, kind: 'primary' });
@@ -264,6 +282,7 @@ export function meDialog(onDone, tab = 'me') {
       // One quiet line per shelf (what the wardrobe used to say).
       kids.push(text(tab === 'paper' ? 'Tap one of yours to use it. Co-op uses the host’s paper.'
         : tab === 'pings' ? 'Tap one of yours to use it. You bring your ping set to games.'
+        : tab === 'wins' && sub === 'sticker' ? 'Tap one of yours to use it. It sits on your win card and your friend card.'
         : tab === 'wins' ? 'Tap one of yours to use it. It plays when you close your loop.'
         : 'Tap one of yours to use it. Friends with the same pencil get another line pattern.', { size: 15, color: 'inkSoft', cls: 'center' }));
     }
@@ -301,7 +320,7 @@ export function meDialog(onDone, tab = 'me') {
     else shelfBox.replaceChildren(shelf());
     // Wins: small ringed words under the try-on pick the shelf (store only).
     subRow.hidden = tab !== 'wins';
-    if (!subRow.hidden) subRow.replaceChildren(...WIN_SLOTS.map(([key, label]) => {
+    if (!subRow.hidden) subRow.replaceChildren(...WIN_SHELVES.map(([key, label]) => {
       const c = chip(label, sub === key, () => { if (sub !== key) { sub = key; selected = ''; fill(); shelfBox.scrollTop = 0; } }, { size: 14 });
       c.setAttribute('aria-pressed', sub === key ? 'true' : 'false');
       return c;

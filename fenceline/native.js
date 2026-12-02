@@ -226,7 +226,7 @@ win.fencelineBusy = () => liveRooms.size > 0;
 export function parseLink(url) {
   const s = String(url || '');
   let q = '';
-  try { q = new URL(s, 'https://mbrooks8.github.io/fenceline/').search; } catch (e) { q = ''; }
+  try { q = new URL(s, 'https://penguinsoftware.dev/fenceline/').search; } catch (e) { q = ''; }
   const params = new URLSearchParams(q);
   if (params.get('join')) return { join: params.get('join') };
   if (params.has('daily') || /^fenceline:\/\/daily/i.test(s)) return { daily: params.get('daily') || params.get('from') || 'daily' }; // fenceline://daily

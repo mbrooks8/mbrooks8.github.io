@@ -5,8 +5,8 @@ import { store } from './store.js';
 import { report } from './crash.js';
 import { startTrace, boardParams } from './stats.js';
 
-export const SHARE_BASE = 'https://mbrooks8.github.io/fenceline/?p=';
-export const JOIN_BASE = 'https://mbrooks8.github.io/fenceline/?join=';
+export const SHARE_BASE = 'https://penguinsoftware.dev/fenceline/?p=';
+export const JOIN_BASE = 'https://penguinsoftware.dev/fenceline/?join=';
 
 /** Big boards for co-op group play, about 400 to 900 cells. */
 export const GROUP_SIZES = {

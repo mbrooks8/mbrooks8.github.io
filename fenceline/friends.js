@@ -34,6 +34,8 @@ export const cleanName = v => [...String(v == null ? '' : v)].filter(ch => { con
 const cleanPencil = v => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 && n < 1000 ? n : 0; };
 /** A paper id from another phone (cosmetics.js BACKGROUNDS; one this app doesn't know shows as plain paper). */
 export const validPaper = v => typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v);
+/** A sticker id from another phone (stickers.js; one this app doesn't know shows nothing). */
+export const validSticker = v => typeof v === 'string' && /^[a-z]{2,12}$/.test(v);
 
 /**
  * A friend's numbers, the small snapshot their phone sends with each hi (Michael, 2026-12-01: "tap on a friend to see
@@ -73,6 +75,7 @@ export function parse(raw) {
       if (part === 'f') { // what a friend shares: their paper, their numbers (and when they came), or that they keep them to themselves
         const st = cleanStats(v.st);
         if (validPaper(v.bg)) d.f[k].bg = v.bg;
+        if (validSticker(v.sk)) d.f[k].sk = v.sk;
         if (st) d.f[k].st = { ...st, at: +v.st.at || 0 };
         else if (v.hide) d.f[k].hide = 1;
       }
@@ -135,6 +138,7 @@ export function createFriends(io) {
    */
   const shared = (f, hi, t) => {
     if (validPaper(hi.bg)) f.bg = hi.bg;
+    if (validSticker(hi.sk)) f.sk = hi.sk; // their sticker ('none' takes it off; older phones send nothing)
     if (hi.st === '-') { delete f.st; f.hide = 1; } else {
       const st = cleanStats(hi.st);
       if (st) { delete f.hide; if (!sameStats(st, f.st) || t - (f.st.at || 0) > STATS_FRESH_MS) f.st = { ...st, at: t }; }
@@ -229,6 +233,7 @@ export function createFriends(io) {
         msg.f = 1; if (io.pushHandle) msg.ph = io.pushHandle() || '-';
         // Only friends see my paper and numbers; '-' = I keep my numbers to myself (they forget the old ones).
         if (io.paper) msg.bg = io.paper();
+        if (io.sticker) msg.sk = io.sticker();
         if (io.stats) msg.st = io.stats() || '-';
       }
       else if (d.out[k]) msg.ask = 1;
@@ -252,7 +257,7 @@ export function createFriends(io) {
           if (hi.ph !== undefined) { if (validHandle(hi.ph)) next.ph = hi.ph; else delete next.ph; } // older phones say nothing
           shared(next, hi, t);
           d.f[k] = next;
-          if (next.n !== f.n || next.p !== f.p || !!next.tell !== !!f.tell || next.ph !== f.ph || next.bg !== f.bg || next.st !== f.st || !!next.hide !== !!f.hide) save();
+          if (next.n !== f.n || next.p !== f.p || !!next.tell !== !!f.tell || next.ph !== f.ph || next.bg !== f.bg || next.sk !== f.sk || next.st !== f.st || !!next.hide !== !!f.hide) save();
           return 'here';
         }
         // Their phone answered but has no friendship or ask for me (they removed me, or took their ask back).

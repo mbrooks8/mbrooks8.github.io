@@ -1,0 +1,47 @@
+// Stickers (Michael's pick from the cosmetics audit, 2026-12-02): one small sticker you stick on the corner of your
+// win card and your friend card (friends see it on your card). Picked on the Shop's Wins tab, under Sticker (store
+// only). Pure data and SVG: each sticker is a doodle from doodles.js on a round white-edged label, drawn in your
+// pencil's colour. The first is no sticker and free. Only ever add at the end. A good's id is `sticker-id`.
+import { D } from './doodles.js';
+
+export const STICKERS = [
+  { id: 'none', name: 'No sticker', rarity: '' },
+  { id: 'star', name: 'Star', rarity: 'common', art: 'star' },
+  { id: 'heart', name: 'Heart', rarity: 'common', art: 'heart' },
+  { id: 'leaf', name: 'Leaf', rarity: 'common', art: 'leaf' },
+  { id: 'paw', name: 'Paw', rarity: 'uncommon', art: 'paw' },
+  { id: 'cloud', name: 'Cloud', rarity: 'uncommon', art: 'cloud' },
+  { id: 'strawberry', name: 'Strawberry', rarity: 'uncommon', art: 'strawberry' },
+  { id: 'cat', name: 'Cat', rarity: 'rare', art: 'catFace' },
+  { id: 'bunny', name: 'Bunny', rarity: 'rare', art: 'bunny' },
+  { id: 'rocket', name: 'Rocket', rarity: 'rare', art: 'rocket' },
+  { id: 'planet', name: 'Planet', rarity: 'rare', art: 'planet' },
+];
+export const stickerById = id => STICKERS.find(s => s.id === id) || null;
+/** The sticker [id] if a player with these [owned] goods may use it, else none. */
+export const stickerInUse = (owned, id) => STICKERS.find(s => s.id === id && (!s.rarity || owned.includes('sticker-' + id))) || STICKERS[0];
+
+const tint = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+/**
+ * The sticker as SVG markup, [size] px across, in pencil colour [color] (a #RRGGBB): a pale round label with a soft
+ * shadow and the doodle on it. '' for no sticker or an unknown one.
+ */
+export function stickerSvg(id, color, size = 44, night = false) {
+  const s = stickerById(id);
+  if (!s || !s.art || !D[s.art]) return '';
+  const label = night ? '#F1EADB' : '#FFFDF7', ink = night ? shade(color) : color;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true">` +
+    `<circle cx="16.6" cy="17.2" r="13.6" fill="rgba(60,45,30,.18)"/><circle cx="16" cy="16" r="13.6" fill="${label}" stroke="${tint(ink, 0.55)}" stroke-width="1"/>` +
+    `<g transform="translate(4.6 4.6) scale(.95)" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${D[s.art](ink, tint(ink, 0.28))}</g></svg>`;
+}
+/** A night pencil colour is pale: on the pale label it is drawn darker so it still reads. */
+function shade(hex) { const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * 0.55).toString(16).padStart(2, '0'); return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255); }
+
+/** The sticker as an element for a card's corner (class `sticker`, a little askew), or null for none. */
+export function stickerNode(id, color, size = 44, night = false) {
+  const svg = stickerSvg(id, color, size, night);
+  if (!svg) return null;
+  const n = document.createElement('span');
+  n.className = 'sticker'; n.dataset.sticker = id; n.setAttribute('aria-hidden', 'true'); n.innerHTML = svg;
+  return n;
+}

@@ -3,6 +3,7 @@
 import { Shape, Boards } from './core.js';
 import { progressChanged, isApp } from './native.js';
 import { winLook } from './wins.js';
+import { stickerInUse } from './stickers.js';
 import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
 import { pingFrom } from './pings.js';
 
@@ -91,6 +92,8 @@ export const store = {
   get win() { return winLook(this.owned, { trace: get('winTrace', ''), fill: get('winFill', ''), show: get('winShow', '') }); },
   /** Picks one part: [slot] is 'trace', 'fill' or 'show'. */
   setWin(slot, id) { if (['trace', 'fill', 'show'].includes(slot)) set('win' + slot[0].toUpperCase() + slot.slice(1), id); },
+  /** The sticker on your win card and friend card (stickers.js): its id, or 'none'; only one you own counts. */
+  get sticker() { return stickerInUse(this.owned, get('sticker', 'none')).id; }, set sticker(v) { set('sticker', v); },
   /** 'system' | 'day' | 'night' */
   get theme() { const t = get('theme', 'system'); return ['system', 'day', 'night'].includes(t) ? t : 'system'; },
   set theme(v) { set('theme', v); },

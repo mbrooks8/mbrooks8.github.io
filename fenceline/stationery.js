@@ -112,6 +112,23 @@ export const MOTIFS = {
     tile: [['candle', 20, 22, 1.1, -4], ['twinkle', 140, 20, 0.7, 0], ['candle', 100, 108, 1.3, 5], ['twinkle', 200, 124, 0.6, 0], ['candle', 34, 176, 0.9, 6], ['candle', 170, 190, 1.1, -5]],
     day: ['#B8703A', '#F6D9A0'], night: ['#E8B070', '#6A4A28'],
   },
+  // The 2026-12-02 papers. Blackboard, Blueprint and Deep space are dark by day too, so their two looks are the same.
+  chalkboard: {
+    tile: [['abc', 18, 22, 1.5, -6], ['chalkstar', 150, 24, 1, 12], ['sum', 96, 108, 1.5, 4], ['chalkstar', 200, 130, 0.8, -10], ['heart', 34, 172, 0.9, -8], ['abc', 150, 190, 1.2, 6]],
+    day: ['#9CB0A8', '#4A5A53'], night: ['#9CB0A8', '#4A5A53'],
+  },
+  blueprint: { grid: 'graph', day: ['#7FA2D6', '#7FA2D6'], night: ['#7FA2D6', '#7FA2D6'] },
+  cork: {
+    tile: [['specks', 8, 8, 2.4, 0], ['pin', 150, 18, 1, 16], ['specks', 120, 96, 2.6, 40], ['note', 28, 146, 1.25, -8], ['specks', 168, 166, 2.2, 90], ['pin', 100, 204, 0.9, -20], ['specks', 60, 60, 2, 200]],
+    day: ['#9A6A3A', '#F2D9A8'], night: ['#D9B48A', '#5A4530'],
+  },
+  // Soft pools of two paints that run into each other (tileData draws them blurred, not as doodles).
+  wash: { wash: true, day: ['#E58FB0', '#7FB2E0'], night: ['#B8648A', '#4F7FB8'] },
+  space: {
+    fx: true,
+    tile: [['planet', 20, 24, 1.3, 0], ['twinkle', 140, 22, 0.7, 0], ['star', 100, 110, 0.8, 12], ['rocket', 190, 120, 1, 30], ['twinkle', 34, 176, 0.8, 0], ['star', 166, 198, 0.6, -10]],
+    day: ['#7270C0', '#343970'], night: ['#7270C0', '#343970'],
+  },
   snowfall: {
     fx: true,
     tile: [['snowflake', 20, 20, 0.9, 0], ['snowflake', 130, 40, 0.6, 20], ['snowflake', 80, 110, 0.8, 10], ['snowflake', 200, 100, 0.7, 0], ['snowflake', 30, 180, 0.7, 30], ['snowflake', 160, 190, 0.9, 15], ['snowflake', 110, 220, 0.5, 0]],
@@ -150,9 +167,14 @@ const made = (key, f) => cache[key] || (cache[key] = f());
 const colours = (m, night) => (night ? m.night : m.day);
 const alpha = night => ALPHA[night ? 'night' : 'day'];
 
+/** A wash paper's tile: two big soft pools of paint and two small ones, blurred so they run into each other. */
+const washBody = (s, f, a) => `<defs><filter id="w" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="13"/></filter></defs>` +
+  `<g filter="url(#w)" opacity="${(a * 1.2).toFixed(3)}"><ellipse cx="74" cy="78" rx="42" ry="36" fill="${s}"/><ellipse cx="166" cy="160" rx="40" ry="38" fill="${f}"/>` +
+  `<ellipse cx="172" cy="62" rx="20" ry="17" fill="${f}"/><ellipse cx="70" cy="182" rx="22" ry="18" fill="${s}"/></g>`;
+
 function tileData(motif, night, a) {
   const m = MOTIFS[motif], [s, f] = colours(m, night), n = tileSize(motif);
-  return svg(n, n, m.grid ? gridBody(m.grid, s, a) : pencil(place(m.tile, s, f), a));
+  return svg(n, n, m.grid ? gridBody(m.grid, s, a) : m.wash ? washBody(s, f, a) : pencil(place(m.tile, s, f), a));
 }
 
 /** The still tile for [motif] all over the paper, as a CSS url(), or 'none' (no motif, or a moving paper). */

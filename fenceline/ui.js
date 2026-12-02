@@ -27,7 +27,8 @@ export function applyTheme() {
   const t = store.theme;
   const bg = paperInUse();
   setPaper(bg.day, bg.night);
-  theme.night = t === 'night' || (t === 'system' && !!(darkQuery && darkQuery.matches));
+  // (A dark paper, like Blackboard, is dark by day too: the whole app wears its night look while it is on.)
+  theme.night = !!bg.dark || t === 'night' || (t === 'system' && !!(darkQuery && darkQuery.matches));
   theme.pal = theme.night ? NIGHT : DAY;
   theme.accent = pencilColor(store.pencil, theme.night);
   const root = document.documentElement;

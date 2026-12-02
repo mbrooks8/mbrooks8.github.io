@@ -78,6 +78,7 @@ const LOOK = {
     night: { fill: '#FFFFFF', edge: '#DDE7F6', dot: 'rgba(240,246,255,.95)', halo: 'rgba(220,232,255,.35)' } },
   candles: { day: { halo: 'rgba(255,170,60,.6)', wax: '#FBF1DC', ink: '#9A6A3A', flame: '#F5A03A', core: '#FFE9A8' },
     night: { halo: 'rgba(255,180,90,.7)', wax: '#8A6A48', ink: '#3A2614', flame: '#FFB85A', core: '#FFF3C8' } },
+  space: { star: '#EDEFFF', planet: ['#C98A6A', '#7FA6D8'], ring: '#E8D9A8', ink: '#0C0E20', ship: '#E6E8F4', fin: '#D9605A', flame: '#FFB85A' },
   lanterns: { day: { halo: 'rgba(255,160,60,.7)', paper: '#F2A04E', light: '#FFE3A0', ink: '#8A4A24' },
     night: { halo: 'rgba(255,170,90,.75)', paper: '#F5A55A', light: '#FFF0C0', ink: '#5A2E14' } },
 };
@@ -313,8 +314,56 @@ const candles = {
   },
 };
 
+/** Deep space: far stars that twinkle, two planets drifting by, a shooting star now and then, a little rocket crossing. */
+const space = {
+  make(w, h) {
+    const stars = Array.from({ length: count(w, h, 5200, 40, 200) }, (_, i) => ({ x: hash(i, 1), y: hash(i, 2), r: 0.7 + 1.1 * hash(i, 3), sp: 0.6 + 1.6 * hash(i, 4), ph: TAU * hash(i, 5), big: hash(i, 6) < 0.12 }));
+    const planets = [0, 1].map(i => ({ id: i * 23 + 4, P: 80 + 40 * hash(i, 7), off: hash(i, 8) + i * 0.45, r: 15 + 13 * hash(i, 9), ring: i === 0, c: i }));
+    const shots = [0, 1].map(i => ({ id: i * 29 + 6, P: 5 + 4 * hash(i, 10), off: hash(i, 11) }));
+    return { stars, planets, shots, ships: [{ id: 41, P: 34, off: 0.2 }] };
+  },
+  draw(ctx, { stars, planets, shots, ships }, w, h, t, night, quiet) {
+    const L = LOOK.space;
+    ctx.fillStyle = L.star; ctx.strokeStyle = L.star; ctx.lineCap = 'round';
+    for (const s of stars) {
+      const x = s.x * w, y = s.y * h, tw = 0.5 + 0.5 * Math.sin(t * s.sp + s.ph), q = solid(quiet(x, y, s.r + 2));
+      if (q < 0.01) continue;
+      ctx.globalAlpha = (0.3 + 0.7 * tw) * q;
+      if (s.big) { const k = s.r * (2 + 1.6 * tw); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - k, y); ctx.lineTo(x + k, y); ctx.moveTo(x, y - k); ctx.lineTo(x, y + k); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(x, y, s.r, 0, TAU); ctx.fill();
+    }
+    for (const p of planets) { // each drifts across on a new line every trip, turning a little
+      const c0 = t / p.P + p.off, n = Math.floor(c0), u = c0 - n, x = lerp(-p.r * 3, w + p.r * 3, u), y = (0.1 + 0.8 * hash(p.id, n)) * h, q = quiet(x, y, p.r) ** 1.4;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-0.35 + 0.1 * Math.sin(t * 0.2 + p.id));
+      const ball = new Path2D(); ball.arc(0, 0, p.r, 0, TAU);
+      ctx.globalAlpha = 0.85 * q; ctx.fillStyle = L.planet[p.c]; ctx.fill(ball);
+      const bands = new Path2D(); bands.moveTo(-p.r * 0.8, -p.r * 0.3); bands.quadraticCurveTo(0, -p.r * 0.05, p.r * 0.85, -p.r * 0.4); bands.moveTo(-p.r * 0.7, p.r * 0.35); bands.quadraticCurveTo(0, p.r * 0.6, p.r * 0.8, p.r * 0.25);
+      pencil(ctx, bands, L.ink, 1, 0.35); pencil(ctx, ball, L.ink, 1.2, 0.6);
+      if (p.ring) { const ring = new Path2D(); ring.ellipse(0, 0, p.r * 1.75, p.r * 0.42, 0, -0.5, Math.PI + 0.5); ctx.globalAlpha = 0.9 * q; pencil(ctx, ring, L.ring, 2, 0.9); }
+      ctx.restore();
+    }
+    for (const s of shots) { // a shooting star: a quick streak, then a wait
+      const c0 = t / s.P + s.off, n = Math.floor(c0), u = (c0 - n) / 0.16;
+      if (u >= 1) continue;
+      const x0 = hash(s.id, n) * w, y0 = hash(s.id + 1, n) * h * 0.6, x = x0 + 150 * u, y = y0 + 80 * u, q = quiet(x, y, 20);
+      const g = ctx.createLinearGradient(x - 56, y - 30, x, y); g.addColorStop(0, 'rgba(237,239,255,0)'); g.addColorStop(1, L.star);
+      ctx.globalAlpha = Math.sin(u * Math.PI) * q; ctx.strokeStyle = g; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x - 56, y - 30); ctx.lineTo(x, y); ctx.stroke();
+    }
+    for (const r of ships) { // the rocket: slowly up and across, its flame flickering
+      const c0 = t / r.P + r.off, n = Math.floor(c0), u = c0 - n, x = lerp(-40, w + 40, u), y = (0.9 - 0.5 * hash(r.id, n)) * h - u * h * 0.3 + 6 * Math.sin(t * 1.1), q = quiet(x, y, 16) ** 1.4;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(-h * 0.3, w + 80)); ctx.globalAlpha = 0.95 * q;
+      ctx.fillStyle = L.flame; ctx.beginPath(); ctx.moveTo(-11, -3.4); ctx.lineTo(-17 - 5 * Math.abs(Math.sin(t * 17)), 0); ctx.lineTo(-11, 3.4); ctx.fill();
+      ctx.fillStyle = L.fin; ctx.beginPath(); ctx.moveTo(-11, -8.5); ctx.lineTo(-3, -4.5); ctx.lineTo(-11, -3.5); ctx.moveTo(-11, 8.5); ctx.lineTo(-3, 4.5); ctx.lineTo(-11, 3.5); ctx.fill();
+      const hull = new Path2D(); hull.moveTo(-11, -5); hull.lineTo(4, -5); hull.quadraticCurveTo(15, 0, 4, 5); hull.lineTo(-11, 5); hull.closePath();
+      ctx.fillStyle = L.ship; ctx.fill(hull); pencil(ctx, hull, L.ink, 1, 0.7);
+      ctx.fillStyle = L.planet[1]; ctx.beginPath(); ctx.arc(1, 0, 2.3, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  },
+};
+
 /** The legendary papers that come alive, by motif (stationery.js MOTIFS). */
-export const FX = { fireflies, koi, petals, snowfall, lanterns, candles };
+export const FX = { fireflies, koi, petals, snowfall, lanterns, candles, space };
 export const FX_MOTIFS = Object.keys(FX);
 
 const LOW = 0.14;
@@ -342,7 +391,7 @@ export function drawFx(ctx, scene, t, { night = false, k = 1, rect = null } = {}
   ctx.save();
   ctx._k = k; ctx.setTransform(k, 0, 0, k, 0, 0);
   if (night) ctx.globalCompositeOperation = 'lighter';
-  if (scene.motif === 'koi' || scene.motif === 'petals') ctx.globalCompositeOperation = 'source-over';
+  if (scene.motif === 'koi' || scene.motif === 'petals' || scene.motif === 'space') ctx.globalCompositeOperation = 'source-over';
   FX[scene.motif].draw(ctx, scene.list, scene.w, scene.h, t, night, quietness(rect));
   ctx.restore();
 }
