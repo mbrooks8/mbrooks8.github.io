@@ -73,9 +73,17 @@ export const store = {
   get showErrors() { return bool('showErrors', true); }, set showErrors(v) { set('showErrors', v); },
   get showTimer() { return bool('showTimer', true); }, set showTimer(v) { set('showTimer', v); },
   get sound() { return bool('sound', true); }, set sound(v) { set('sound', v); },
-  /** Volume sliders, 0-100: sound effects and the background music. */
-  get sfxVolume() { return Math.max(0, Math.min(100, int('sfxVolume', 100))); }, set sfxVolume(v) { set('sfxVolume', Math.round(v)); },
-  get musicVolume() { return Math.max(0, Math.min(100, int('musicVolume', 30))); }, set musicVolume(v) { set('musicVolume', Math.round(v)); },
+  /** Volume sliders, 0-100: sound effects and the background music. Unset means 50 on both, the levels Michael picked
+   *  (2026-12-02; sound.js turns a slider into loudness); only a moved slider is saved. */
+  get sfxVolume() { return Math.max(0, Math.min(100, int('sfxVolume', 50))); }, set sfxVolume(v) { set('sfxVolume', Math.round(v)); },
+  /** Saved as 'musicLevel'. A Music slider moved before 2026-12-02 was saved as 'musicVolume' on the old scale, where 20 was
+   *  as loud as 50 is now: it is read as two and a half times its number (to the nearest 5), so it sounds as it did. */
+  get musicVolume() {
+    const old = int('musicVolume', NaN);
+    const v = int('musicLevel', Number.isFinite(old) ? Math.round(old * 2.5 / 5) * 5 : 50);
+    return Math.max(0, Math.min(100, v));
+  },
+  set musicVolume(v) { set('musicLevel', Math.round(v)); },
   get haptics() { return bool('haptics', true); }, set haptics(v) { set('haptics', v); },
   /** Web only: send stats, page speed and errors to Firebase (firebase-web.js). Off to start if the browser sends Global Privacy Control. */
   get webStats() { return bool('webStats', !(typeof navigator !== 'undefined' && navigator.globalPrivacyControl)); }, set webStats(v) { set('webStats', v); },

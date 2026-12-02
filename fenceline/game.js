@@ -4,7 +4,7 @@ import { isApp } from './native.js';
 import { crashKeys, breadcrumb, report } from './crash.js';
 import { Edge, Shape, Boards, dailySeed, PuzzleCode, Tutorial, Game } from './core.js';
 import { store, formatTime, slotFor } from './store.js';
-import { el, onThemeChange, dialog, theme, text, button, sk, myLook } from './ui.js';
+import { el, onThemeChange, dialog, theme, text, button, sk, myLook, volumeSlider } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
 import { ZOOM_OUT_MS } from './board-celebrate.js';
@@ -540,6 +540,8 @@ export function showGame(opts) {
       if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); newPuzzle(b ? b.w : p.width, b ? b.h : p.height, p.difficulty || 'EASY', null, b ? b.shape : p.shape); }
     });
     if (multi) item('leave', 'Leave game', () => leaveGame());
+    // Effects and Music, as in Settings (Michael, 2026-12-02). Not with Sound off, and not in a lesson (its note stays short).
+    if (store.sound && mode !== 'tutorial') col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }), el('div', { class: 'notevol' }, volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')));
     // A lesson that asked for Hint or Clear mistakes: closing the menu without it glows ⋯ again (never a dead end).
     d = dialog(col, { place: 'note', onClose: () => setTimeout(() => {
       const s = guide[guideAt], before = guide[guideAt - 1];

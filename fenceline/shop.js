@@ -26,8 +26,8 @@ import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
 import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
 import { tune } from './config.js';
+import { paperFxOnCard } from './paperfx.js';
 import { play } from './sound.js';
-import * as goals from './goals.js';
 import { friendsView } from './friends-ui.js';
 import { moreStats } from './me-stats.js';
 import { nextDailyWords } from './streak.js';
@@ -118,15 +118,15 @@ export function meDialog(onDone, tab = 'me') {
   };
 
   /**
-   * A shelf's order (Michael, 2026-12-02): yours first (as listed), then the rest cheapest first, gifts last, with a
-   * quiet gap where the price changes (none after yours: the cheapest follow on the same row, so a new player's first
-   * screen isn't one lonely pencil or paper). [list]: [good id or '', () => its button]. Worked out when the shelf is opened,
+   * A shelf's order (Michael, 2026-12-02): yours first (as listed, an achievement's gift among them once you have it;
+   * a gift you haven't got yet is not on the shelf at all), then the rest cheapest first, with a
+   * quiet gap where the price changes, after yours too (the things to buy start on a new row). [list]: [good id or '', () => its button]. Worked out when the shelf is opened,
    * so nothing jumps when you buy.
    */
   const arrange = list => {
     const rank = id => { const g = goodById(id); return !g || store.owned.includes(id) ? [0, 0] : g.earned ? [2, 0] : [1, g.price]; };
-    const sorted = list.map(([id, make], k) => ({ make, r: rank(id), k })).sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.k - b.k);
-    return sorted.flatMap((x, n) => (n && sorted[n - 1].r[0] && (x.r[0] !== sorted[n - 1].r[0] || x.r[1] !== sorted[n - 1].r[1]) ? [el('span', { class: 'shelfgap', 'aria-hidden': 'true' }), x.make()] : [x.make()]));
+    const sorted = list.map(([id, make], k) => ({ make, r: rank(id), k })).filter(x => x.r[0] !== 2).sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.k - b.k);
+    return sorted.flatMap((x, n) => (n && (x.r[0] !== sorted[n - 1].r[0] || x.r[1] !== sorted[n - 1].r[1]) ? [el('span', { class: 'shelfgap', 'aria-hidden': 'true' }), x.make()] : [x.make()]));
   };
   const usePencil = i => () => { store.pencil = i; refreshTheme(); };
   // The web has no store (store.js shopOn): its shelves show only the free pencils, paper and pings.
@@ -239,7 +239,8 @@ export function meDialog(onDone, tab = 'me') {
     }
     const p = trial && trial.pencil != null ? trial.pencil : store.pencil;
     if (!stage) { stage = fenceStage(p); stageBox.replaceChildren(stage); glyphs = null; }
-    stage.setPencil(p).live(!!(trial && trial.pencil != null));
+    // Moving pencils move here whether you are trying one on or it is yours (Michael, 2026-12-02); the shelf stays still.
+    stage.setPencil(p).live(true);
   };
 
   const fillFoot = g => {
@@ -260,9 +261,6 @@ export function meDialog(onDone, tab = 'me') {
       else if (tune('buy_note')) kids.push(text(tune('buy_note'), { size: 15, color: 'inkSoft', cls: 'center' }));
       kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => { restore(); note = 'Asked Google Play again.'; update(); }, { size: 15, kind: 'link' })));
       kids.push(text('Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
-    } else if (g && g.earned) { // never sold: an achievement gives it (goals.js)
-      const a = goals.ACHIEVEMENTS.find(x => x.id === g.earned);
-      kids.push(text(a ? `A gift for the achievement ${a.name}: ${a.goal.toLowerCase()}.` : 'A gift for an achievement.', { size: 15, color: 'inkSoft', cls: 'center' }));
     } else if (g) {
       const can = canBuy(g.id, store.balance, store.owned);
       const buy = button(g.kind === 'pings' ? `Buy · ${g.price}` : `Buy ${g.name} · ${g.price}`, () => {
@@ -351,6 +349,6 @@ export function meDialog(onDone, tab = 'me') {
   // Closing puts your own paper back.
   d = dialog(col, { onClose: () => { off(); if (fv) fv.stop(); if (stage) stage.live(false); if (winBoard) winBoard.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
   const card = col.closest('.card');
-  if (card) card.classList.add('shopcard'); // the card wears the paper (yours, or the one being tried)
+  if (card) { card.classList.add('shopcard'); card.prepend(paperFxOnCard()); } // the card wears the paper (yours, or the one being tried), living ones moving
   return d;
 }

@@ -102,6 +102,7 @@ export class BoardInput {
       if (this.onPingDone) this.onPingDone();
       return;
     }
+    if (gm.isSolved()) return; // a finished board: nothing can be drawn, so no sound and no buzz either
     const edge = this.edgeAt(x, y);
     if (edge < 0) return;
     if (this.onlyGuided && !this.guideEdges.has(edge)) { this.onOffGuide && this.onOffGuide(); return; }
@@ -119,11 +120,11 @@ export class BoardInput {
       if (this.guessPen && ch.after !== Edge.UNKNOWN) this.guess.add(ch.edge); else this.guess.delete(ch.edge);
     }
     gm.endStroke();
-    if (this.sounds) {
-      const now = gm.marks[edge];
-      play(now === Edge.LINE ? 'fence' : now === Edge.CROSS ? 'cross' : 'erase');
+    const now = gm.marks[edge];
+    if (now !== was) { // a tap that drew nothing (a hint's piece stays put) is silent
+      if (this.sounds) play(now === Edge.LINE ? 'fence' : now === Edge.CROSS ? 'cross' : 'erase');
+      this.buzz(long ? 25 : 8);
     }
-    this.buzz(long ? 25 : 8);
     this.clearHighlights();
     this.onChanged && this.onChanged();
   }
@@ -143,7 +144,7 @@ export class BoardInput {
     };
     const drawTo = (x, y) => {
       const gm = this.game, g = gm && gm.grid;
-      if (!g || this.locked) return;
+      if (!g || this.locked || gm.isSolved()) return;
       const v = this.vertexNear(x, y, 0.33);
       if (v < 0 || v === atV) return;
       let edge = -1;
@@ -157,7 +158,8 @@ export class BoardInput {
         if (this.sounds) play('erase');
       } else if (gm.marks[edge] !== Edge.LINE) {
         gm.setMark(edge, Edge.LINE);
-        if (gm.marks[edge] === Edge.LINE) trail.push(edge);
+        if (gm.marks[edge] !== Edge.LINE) { atV = v; return; } // a hint's X stays: nothing drawn, no sound
+        trail.push(edge);
         if (this.sounds) play('fence');
       }
       atV = v;

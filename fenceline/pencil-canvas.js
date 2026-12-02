@@ -16,7 +16,7 @@ export function pencilCanvas(i, W, H, pts, { closed = false, dots = null, w = 3.
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
   const ctx = c.getContext('2d');
-  let pencil = i, want = false, timer = 0, start = 0;
+  let pencil = i, want = false, timer = 0, start = 0, begun = null;
   const STEP = 90; // ms between pieces when a draw-in pencil is tried on
   const n = closed ? pts.length : pts.length - 1;
   const drawingIn = t => t != null && drawsIn(pencilFx(pencil)) && t - start < n * STEP + DRAW_IN_MS;
@@ -41,7 +41,11 @@ export function pencilCanvas(i, W, H, pts, { closed = false, dots = null, w = 3.
     seen = true; const now = performance.now(); draw(now); timer = setTimeout(tick, drawingIn(now) ? 16 : 55);
   };
   /** Lets a moving line move (true) or holds it still (false). */
-  c.live = on => { want = !!on; start = performance.now(); clearTimeout(timer); timer = 0; if (moving()) tick(); else draw(null); return c; };
+  c.live = on => {
+    // Asked again for the same pencil (the Shop asks after every tap): only a redraw, a draw-in doesn't start over.
+    if (want !== !!on || pencil !== begun) start = performance.now();
+    want = !!on; begun = pencil; clearTimeout(timer); timer = 0; if (moving()) tick(); else draw(null); return c;
+  };
   /** Draws another pencil in the same place. */
   c.setPencil = p => { pencil = p; return c; };
   draw(null);

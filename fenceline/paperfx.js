@@ -415,11 +415,43 @@ function boardRect() {
   return r && r.width > 4 && r.height > 4 ? r : null;
 }
 
+// A card that wears the paper (the Shop and Me cards) covers the layer, so the same picture is copied onto a canvas
+// on the card: the part of the screen the card sits on, as if the card were see-through (Michael, 2026-12-02: trying
+// Deep space on in the Shop changed the paper but nothing moved). One copy per picture; no second scene is drawn.
+let cardCanvas = null, cardRect = null, cardRectAt = 0;
+function copyToCard(from, dpr, now) {
+  const m = cardCanvas;
+  if (!m) return;
+  if (!m.isConnected) { if (m._seen) cardCanvas = null; return; }
+  m._seen = true;
+  if (!cardRect || now - cardRectAt > 250) { cardRect = m.getBoundingClientRect(); cardRectAt = now; }
+  const r = cardRect, w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (w < 2 || h < 2) return;
+  if (m.width !== w || m.height !== h) { m.width = w; m.height = h; }
+  const x = m.getContext('2d');
+  x.clearRect(0, 0, w, h);
+  x.drawImage(from, Math.round(r.left * dpr), Math.round(r.top * dpr), w, h, 0, 0, w, h);
+  m.dataset.paints = (+m.dataset.paints || 0) + 1;
+}
+/** A see-through canvas to lay over a card that wears the paper: a living paper's creatures show on it while it is on screen. */
+export function paperFxOnCard() {
+  const m = document.createElement('canvas');
+  m.className = 'paperlive-card'; m.setAttribute('aria-hidden', 'true');
+  cardCanvas = m; cardRect = null;
+  if (live) live.repaint(); // a still picture (less motion) shows at once, once the card is on screen
+  return m;
+}
+function clearCard() {
+  const m = cardCanvas;
+  if (m && m.width) { m.getContext('2d').clearRect(0, 0, m.width, m.height); m.dataset.paints = 0; }
+}
+
 /** Shows [motif]'s living layer (or takes it away when the paper doesn't come alive). Called by ui.js applyTheme. */
 export function showPaperFx(motif, night) {
   if (live && live.motif === motif && live.night === night) return;
   if (live) live.stop();
   live = null;
+  clearCard();
   if (!FX[motif] || typeof document === 'undefined') return;
   const c = document.createElement('canvas');
   c.id = 'paperlive'; c.className = 'paperlive'; c.setAttribute('aria-hidden', 'true');
@@ -437,6 +469,7 @@ export function showPaperFx(motif, night) {
     c.dataset.paints = (+c.dataset.paints || 0) + 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
     drawFx(ctx, scene, reduced() ? STILL_AT : now / 1000, { night, k: dpr, rect });
+    copyToCard(c, dpr, now);
   };
   const frame = now => {
     raf = 0;
@@ -461,6 +494,7 @@ export function showPaperFx(motif, night) {
   size(); paint(performance.now()); start();
   live = {
     motif, night,
+    repaint() { requestAnimationFrame(() => { if (!stopped) { cardRect = null; paint(performance.now()); } }); },
     stop() {
       stopped = true; if (raf) cancelAnimationFrame(raf); clearInterval(still);
       window.removeEventListener('resize', onResize);

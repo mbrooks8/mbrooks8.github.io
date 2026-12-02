@@ -6,6 +6,8 @@ import { startMusic, syncMusic, musicQuiet } from './music.js';
 import { signal } from './testing.js';
 
 let ctx = null, out = null, noise = null, musicBus = null;
+// Where the sound being built right now goes: its own level control (LOUD below), or straight to [out].
+let bus = null;
 let lastAt = {};
 
 function audio() {
@@ -36,12 +38,16 @@ function audio() {
   return ctx;
 }
 
+// The sliders: each one's loudest (at 100). Half way (50, where both start) is a quarter of it, the levels Michael picked
+// on 2026-12-02; the top is 12 dB above that. The music's top stays well under the effects' top.
+export const SFX_TOP = 0.7, MUSIC_TOP = 0.16;
+
 /** Sets the sound-effects and music levels from Settings (call again whenever a slider moves). */
 export function applyVolumes() {
   if (!ctx) return;
   const t = ctx.currentTime;
-  out.gain.setTargetAtTime(0.7 * (store.sfxVolume / 100) ** 2, t, 0.02);
-  musicBus.gain.setTargetAtTime(store.sound ? (store.musicVolume / 100) ** 2 : 0, t, 0.05);
+  out.gain.setTargetAtTime(SFX_TOP * (store.sfxVolume / 100) ** 2, t, 0.02);
+  musicBus.gain.setTargetAtTime(store.sound ? MUSIC_TOP * (store.musicVolume / 100) ** 2 : 0, t, 0.05);
   syncMusic();
 }
 
@@ -92,7 +98,7 @@ function scratch(c, t, { dur = 0.12, freq = 3000, q = 1, gain = 0.5, sweep = 1, 
   curve[steps - 1] = 0;
   g.gain.setValueAtTime(0, t);
   g.gain.setValueCurveAtTime(curve, t + 0.002, dur);
-  src.connect(bp); bp.connect(hpf); hpf.connect(g); g.connect(out);
+  src.connect(bp); bp.connect(hpf); hpf.connect(g); g.connect(bus || out);
   src.start(t, Math.random() * 0.7, dur + 0.05);
 }
 
@@ -105,7 +111,7 @@ function tap(c, t, { gain = 0.35, freq = 900 } = {}) {
   const g = c.createGain();
   g.gain.setValueAtTime(gain * 2, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
-  src.connect(lp); lp.connect(g); g.connect(out);
+  src.connect(lp); lp.connect(g); g.connect(bus || out);
   src.start(t, Math.random() * 0.8, 0.05);
 }
 
@@ -121,7 +127,7 @@ export function note(c, t, f, { gain = 0.22, dur = 0.55, bright = 0.25, dest } =
   g2.gain.setValueAtTime(bright, t);
   g2.gain.exponentialRampToValueAtTime(0.001, t + Math.min(0.12, dur));
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
-  o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(dest || out);
+  o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(dest || bus || out);
   o1.start(t); o2.start(t); o1.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
 }
 
@@ -131,11 +137,30 @@ function bend(c, t, f1, f2, { gain = 0.1, dur = 0.1 } = {}) {
   o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.8);
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.03);
+  o.connect(g); g.connect(bus || out); o.start(t); o.stop(t + dur + 0.03);
 }
 
 // A gentle scale (major pentatonic), so any run of notes sounds friendly.
 const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98];
+
+// How loud each sound is, next to drawing a fence (Michael, 2026-12-02: "everything should be relative to the draw sound").
+// DRAW is the one number that moves them all together; LOUD is each sound as a share of the draw sound's loudness
+// (1 = as loud as drawing, 0.5 = half). EVEN only makes the recipes below equally loud to begin with: it is measured,
+// not chosen (`node tools/sound-levels.mjs` prints it), and changes only when a recipe does. The win's own sounds
+// (Trace, Fill, Show, further down) are not in this table.
+export const DRAW = 1;
+export const LOUD = {
+  fence: 1, friend: 1, // drawing, yours and a friend's
+  erase: 0.7, cross: 0.75, flick: 0.55, // a little under drawing (erase was 1.45 until 2026-12-02)
+  collect: 0.8, leave: 0.9, oops: 0.95,
+  ping: 1.3, streak: 1.45, stamp: 1.45, join: 1.5, hint: 1.75,
+  buy: 1.95, done: 1.95, tick: 2.45, go: 3.2, // the big moments, and the versus countdown
+  rustle: 0.5,
+};
+export const EVEN = {
+  fence: 1, friend: 1, erase: 0.64, cross: 1.3, flick: 1.83, collect: 1.23, leave: 1.12, oops: 1.04, ping: 0.78, streak: 0.69, stamp: 0.69,
+  join: 0.67, hint: 0.57, buy: 0.51, done: 0.52, tick: 0.41, go: 0.31, rustle: 1.9,
+};
 
 const SOUNDS = {
   // The sounds marked "picked" are Michael's picks from the sound tryout (2026-12-01).
@@ -179,7 +204,7 @@ const SOUNDS = {
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.14);
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.7, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.25);
+    o.connect(g); g.connect(bus || out); o.start(t); o.stop(t + 0.25);
     tap(c, t, { gain: 0.55, freq: 520 });
     scratch(c, t + 0.004, { dur: 0.06, freq: 1400, q: 0.8, gain: 0.3, grain: 2, hp: 300 });
   },
@@ -197,7 +222,17 @@ export function play(name) {
   const now = c.currentTime;
   if (lastAt[name] && now - lastAt[name] < 0.04) return;
   lastAt[name] = now;
-  try { SOUNDS[name](c, now + 0.005); } catch (e) { signal('sound-error:' + name); /* never let a sound break the game */ }
+  try { playAt(name, now + 0.005); } catch (e) { signal('sound-error:' + name); /* never let a sound break the game */ }
+}
+
+const levels = {};
+/** Builds the sound [name] to start at [t], at its level from LOUD (play() is this, now; tools/sound-levels.mjs measures with it). */
+export function playAt(name, t) {
+  const c = audio();
+  if (!c || !SOUNDS[name]) return;
+  if (!levels[name]) { levels[name] = c.createGain(); levels[name].gain.value = DRAW * (LOUD[name] ?? 1) * (EVEN[name] ?? 1); levels[name].connect(out); }
+  bus = levels[name];
+  try { SOUNDS[name](c, t); } finally { bus = null; }
 }
 
 /** Every sound play() knows (tests check each play('…') in the app names one). */
