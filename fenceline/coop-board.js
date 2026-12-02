@@ -10,14 +10,11 @@ export function boardCheck(text) {
   return h.toString(36) + s.length.toString(36);
 }
 
-/** How often the host still sends the whole co-op board to everyone, when it changed (for phones that don't know SUM). */
-export const FULL_SYNC_MS = 30000;
-
 /**
  * Keeps one shared co-op Game in step with the room: local edits go out, remote ones come in.
  * The host sends a short check number every few seconds (SUM); a guest whose board differs asks for the
- * whole board (RESYNC) and only that guest gets it. The whole board still goes to everyone now and then,
- * and only if it changed, for older phones.
+ * whole board (RESYNC) and only that guest gets it. The whole board goes to everyone once, when the round
+ * starts; it used to go again every 30 s for 1.x phones, which are gone (Michael, 2026-12-02).
  *
  * Only a board known to be the room's is ever sent as the room's board ([known]): the host that started the
  * round knows it; a guest knows it once the host's whole board (STATE) or a matching check number (SUM) came.
@@ -65,13 +62,12 @@ export class CoopBoard {
   }
   /** Host who took over without the board: ask the friends for theirs (only those who know it answer). */
   askBoards() { if (this.room.isHost && !this.known) this.room.broadcast({ t: 'RESYNC' }); }
-  /** Host, every few seconds: the check number for everyone, and the whole board only now and then, if it changed. */
+  /** Host, every few seconds: the check number for everyone (the whole board the first time). */
   tick(now = Date.now()) {
     if (!this.room.isHost) return;
     if (!this.known) { this.askBoards(); return; }
-    const board = this.game.boardState();
-    if (board !== this.lastFull && now - this.lastFullAt >= FULL_SYNC_MS) { this.syncAll(now); return; }
-    this.room.broadcast({ t: 'SUM', check: boardCheck(board) });
+    if (this.lastFull === null) { this.syncAll(now); return; }
+    this.room.broadcast({ t: 'SUM', check: boardCheck(this.game.boardState()) });
   }
   /** Guest: true if the host's check number says my board is not the same as theirs (a match means my board is the room's). */
   differs(msg) {

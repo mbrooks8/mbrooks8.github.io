@@ -23,14 +23,14 @@ const plain = (s, max = 24) => [...String(s ?? '')].filter((ch) => { const k = c
 export const Msg = {
   encode(m) {
     switch (m.t) {
-      case 'HELLO': return `HELLO\t${clean(m.name)}\t${m.pencil}\t${clean(m.id)}`;
+      case 'HELLO': return `HELLO\t${clean(m.name)}\t${m.pencil}\t${clean(m.id)}${m.can ? '\t1' : ''}`;
       case 'PENCIL': return `PENCIL\t${m.pencil}`;
-      case 'WELCOME': return `WELCOME\t${m.player}`;
+      case 'WELCOME': return `WELCOME\t${m.player}${m.key ? '\t' + m.key : ''}`;
       case 'DENIED': return 'DENIED';
       case 'LOBBY': {
         const seats = m.names.map((_, i) =>
           `${clean(m.names[i] ?? '')}\u001f${m.pencils[i] ?? 0}\u001f${m.away[i] ? 1 : 0}\u001f${clean(m.ids[i] ?? '')}`);
-        return `LOBBY\t${clean(m.room)}\u001f${m.term}\u001f${m.host}\u001f${clean(m.setup, 60)}\u001f${clean(m.bg || '', 20)}\t` + seats.join('\t');
+        return `LOBBY\t${clean(m.room)}\u001f${m.term}\u001f${m.host}\u001f${clean(m.setup, 60)}\u001f${clean(m.bg || '', 20)}\u001f${m.sure ? 1 : 0}\t` + seats.join('\t');
       }
       case 'START': return `START\t${m.mode}\t${m.round}\t${m.puzzle}`;
       case 'PROG': return `PROG\t${m.player}\t${m.fraction}`;
@@ -66,9 +66,9 @@ export const Msg = {
       const who = (x) => { const v = int(x); return v >= 0 && v < SEATS ? v : -1; }; // the sender's seat: the host writes the real one over it, a guest drops -1 (guestReceive)
       const pencil = (x) => { const v = int(x); return v >= 0 && v < 1000 ? v : -1; }; // -1: no pencil (Room.freePencil then keeps the one they had)
       switch (f[0]) {
-        case 'HELLO': return { t: 'HELLO', name: plain(f[1]), pencil: pencil(f[2]), id: plain(f[3] ?? '') };
+        case 'HELLO': return { t: 'HELLO', name: plain(f[1]), pencil: pencil(f[2]), id: plain(f[3] ?? ''), can: f[4] === '1' }; // can: this phone can check a host's proof (ROOM_KEY)
         case 'PENCIL': return { t: 'PENCIL', pencil: pencil(f[1]) }; // a guest picks another colour (phones that don't know it ignore it)
-        case 'WELCOME': return { t: 'WELCOME', player: seat(f[1]) };
+        case 'WELCOME': return { t: 'WELCOME', player: seat(f[1]), key: ROOM_KEY.test(f[2] ?? '') ? f[2] : '' }; // key: the room secret, for seated players only
         case 'DENIED': return { t: 'DENIED' };
         case 'LOBBY': {
           const meta = f[1].split('\u001f');
@@ -77,6 +77,7 @@ export const Msg = {
             t: 'LOBBY', names: seats.map((s) => plain(s[0]) || null), pencils: seats.map((s) => (s[1] != null ? Math.max(0, pencil(s[1])) : 0)),
             away: seats.map((s) => s[2] === '1'), room: plain(meta[0], 8), term: int(meta[1]), host: seat(meta[2]),
             ids: seats.map((s) => plain(s[3]) || null), setup: plain(meta[3] ?? '', 60), bg: plain(meta[4] ?? '', 20), // paper the host plays on (older phones ignore it)
+            sure: meta[5] === '1', // every player here holds the room secret and can check a host's proof
           };
         }
         case 'START': if (f[1] !== 'VERSUS' && f[1] !== 'COOP') return null; return { t: 'START', mode: f[1], puzzle: f[3], round: int(f[2]) };
@@ -130,6 +131,15 @@ function sameName(s) {
   return !n || /^friend( \d+)?$/.test(n) ? '' : n;
 }
 
+/** The room secret: only seated players get it (in WELCOME), and a host must prove it holds it (net.js). */
+const ROOM_KEY = /^[A-Za-z0-9_-]{22}$/;
+const canSeal = () => typeof crypto !== 'undefined' && !!crypto.subtle && !!crypto.getRandomValues;
+function newRoomKey() {
+  if (!canSeal()) return '';
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  return [...crypto.getRandomValues(new Uint8Array(22))].map((b) => abc[b & 63]).join('');
+}
+
 function newRoomId() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
   let s = '';
@@ -164,6 +174,9 @@ export class Room {
     this.hostSeat = 0;
     this.roomId = isHost ? newRoomId() : '';
     this.term = 0;
+    this.key = isHost ? newRoomKey() : ''; // the room secret (seated players only)
+    this.can = new Array(SEATS).fill(false); if (isHost) this.can[0] = !!this.key; // host: which seats can check a proof
+    this.sure = false; // guest: the host says every player can
     this._setup = '';
     this.background = ''; // the host's paper (an id from cosmetics.js); co-op plays on it
     this.waitingFor = -1;
@@ -197,10 +210,16 @@ export class Room {
   get playerCount() { return this.names.filter((n) => n != null).length; }
   get players() { const out = []; this.names.forEach((n, i) => { if (n != null) out.push(i); }); return out; }
   get here() { return this.players.filter((p) => !this.away[p]); }
+  /**
+   * True when a host of this room must prove it holds the room secret before this phone follows it: we hold the
+   * secret, and every player can check a proof (a phone on an older version can't, and it may be the next host).
+   */
+  get proves() { return !!this.key && (this.isHost ? this.players.every((p) => this.can[p]) : this.sure); }
+
   get isFull() { return this.here.length >= Math.min(this.capacity, SEATS); }
 
   // ---- transport events ----
-  connected(peer) { if (!this.isHost) this._send(peer, Msg.encode({ t: 'HELLO', name: this.myName, pencil: this.myPencil, id: this.myId })); }
+  connected(peer) { if (!this.isHost) this._send(peer, Msg.encode({ t: 'HELLO', name: this.myName, pencil: this.myPencil, id: this.myId, can: canSeal() })); }
 
   disconnected(peer) {
     if (!this.isHost) {
@@ -250,7 +269,8 @@ export class Room {
     this.skipped.clear();
     this.peerPlayer.clear(); this.pending.clear(); this.removedPeers.clear(); this.knockIds.clear();
     this.dropKnocks();
-    for (const p of this.players) if (p !== this.me) this.away[p] = true;
+    if (!this.key) this.key = newRoomKey(); // the room had none (its host was on an older version): the others get it as they come back
+    for (const p of this.players) { if (p !== this.me) this.away[p] = true; this.can[p] = p === this.me ? !!this.key : this.sure; }
     this.L('onBecameHost', from);
     this.L('onLobby');
   }
@@ -417,11 +437,12 @@ export class Room {
     this.names[seat] = (hello.name || '').trim() ? hello.name : `Friend ${seat}`;
     this.away[seat] = false;
     this.seatIds[seat] = (hello.id || '').slice(0, 24) || null;
+    this.can[seat] = !!hello.can;
     // Fold away any leftover duplicate seats of the people who are here (this one and the rest).
     for (const p of this.players) if (!this.away[p]) this.dropDuplicates(p, { id: this.seatIds[p], name: this.names[p] });
     // A returning player brings the pencil they use now (they may have picked another on the Me card while away).
     this.pencils[seat] = this.freePencil(hello.pencil, seat, back >= 0 ? this.pencils[seat] : -1);
-    this._send(peer, Msg.encode({ t: 'WELCOME', player: seat }));
+    this._send(peer, Msg.encode({ t: 'WELCOME', player: seat, key: this.key }));
     this.broadcast(this.lobby());
     if (this.current) {
       this._send(peer, Msg.encode(this.current));
@@ -440,7 +461,7 @@ export class Room {
     // From the host every player is a real seat (it writes them itself): anything else is not from the game.
     if (('player' in msg && msg.player < 0) || ('for' in msg && msg.for < 0)) return;
     switch (msg.t) {
-      case 'WELCOME': this.me = msg.player; this.waitingFor = -1; this.skipped.clear(); return;
+      case 'WELCOME': this.me = msg.player; if (msg.key) this.key = msg.key; this.waitingFor = -1; this.skipped.clear(); return;
       case 'ASKING': if (this.me < 0) this.L('onAsking'); return;
       case 'KNOCK':
         if (this.me < 0 || this.knocks.has(msg.id)) return;
@@ -461,6 +482,7 @@ export class Room {
         this.roomId = msg.room; this.term = msg.term; this.hostSeat = msg.host;
         if (msg.setup) this._setup = msg.setup;
         this.background = msg.bg || '';
+        this.sure = !!msg.sure;
         for (let i = 0; i < SEATS; i++) {
           this.seatIds[i] = msg.ids[i] ?? null;
           this.names[i] = msg.names[i] ?? null;
@@ -519,7 +541,7 @@ export class Room {
     const n = Math.max(1, last + 1);
     return {
       t: 'LOBBY', names: this.names.slice(0, n), pencils: this.pencils.slice(0, n), away: this.away.slice(0, n),
-      room: this.roomId, term: this.term, host: this.hostSeat, ids: this.seatIds.slice(0, n), setup: this._setup, bg: this.background,
+      room: this.roomId, term: this.term, host: this.hostSeat, sure: this.proves, ids: this.seatIds.slice(0, n), setup: this._setup, bg: this.background,
     };
   }
 
@@ -551,4 +573,4 @@ export class Room {
 }
 
 // The shared co-op board (CoopBoard, its check number and sync timing) lives in coop-board.js.
-export { CoopBoard, boardCheck, FULL_SYNC_MS } from './coop-board.js';
+export { CoopBoard, boardCheck } from './coop-board.js';

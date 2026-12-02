@@ -76,6 +76,9 @@ function color(name) {
 function drawSk(node) {
   const c = node._skCanvas;
   if (!c) return;
+  // Nothing to draw (a shelf item nobody picked): no picture is made for it. The Shop has about 60 of these, and an
+  // empty canvas the size of each was most of the wait when it opened (speed audit, 2026-12-02).
+  if (node._sk.kind === 'none') { if (c.width || c.height) c.width = c.height = 0; return; }
   const box = node.getBoundingClientRect();
   // --skx: the box is drawn that far in from each side (a tap area wider than its drawing, style.css .metabs).
   const ix = parseFloat(getComputedStyle(node).getPropertyValue('--skx')) || 0;
@@ -91,7 +94,7 @@ function drawSk(node) {
   else if (o.kind === 'shaded') drawShaded(ctx, W, H, { fill: color(o.fill || 'accent'), stroke: color(o.stroke || 'accent'), seed: o.seed, dpr });
   else if (o.kind === 'wash') drawWash(ctx, W, H, { fill: color(o.fill || 'accentTint'), stroke: o.stroke ? color(o.stroke) : null, dpr });
   else if (o.kind === 'under') drawUnderline(ctx, W, H, { stroke: color(o.stroke || 'inkSoft'), width: o.width || 1.8, seed: o.seed, dpr });
-  else if (o.kind === 'none') { /* nothing */ } else {
+  else {
     drawBox(ctx, r.width, r.height, {
       fill: color(o.fill || 'card'), stroke: color(o.stroke || 'ink'), width: o.width || 2.2,
       corner: 10, seed: o.seed, dpr,

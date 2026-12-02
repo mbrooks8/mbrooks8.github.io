@@ -7,7 +7,8 @@
 // who isn't on goes to their phone as a push instead, when they gave us a push address (invite-push.js).
 import { loadPeerJS } from './net.js';
 import { tryPeer } from './openrooms.js';
-import { createFriends, validKey, cleanName, validHandle, validPaper, cleanStats } from './friends.js';
+import { createFriends } from './friends.js';
+import { readHi as readHiFor, writeHi as writeHiFor, callNumber } from './friends-seal.js';
 import { statsForFriends } from './me-stats.js';
 import { sendPushInvite, startInvitePush } from './invite-push.js';
 import { store } from './store.js';
@@ -50,23 +51,15 @@ friends.onChange(() => emit(listeners.change));
 let peer = null, starting = null, pollTimer = 0, lookTimer = 0, looking = 0, started = false;
 const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
 
-/** Only plain fields from another phone. */
-function cleanMsg(raw) {
-  let m;
-  try { m = typeof raw === 'string' ? JSON.parse(raw) : null; } catch (_) { return null; }
-  if (!m || typeof m !== 'object' || (m.t !== 'hi' && m.t !== 'inv') || !validKey(m.k)) return null;
-  const out = { t: m.t, k: m.k, n: cleanName(m.n), p: m.p };
-  for (const f of ['f', 'ask', 'no', 'wait']) if (m[f]) out[f] = 1;
-  if (m.ph !== undefined) out.ph = validHandle(m.ph) ? m.ph : '-';
-  if (validPaper(m.bg)) out.bg = m.bg;
-  if (m.st === '-') out.st = '-'; else { const st = cleanStats(m.st); if (st) out.st = st; }
-  if (m.t === 'inv') { const r = String(m.r || '').toLowerCase(); if (!/^[a-z0-9]{4}$/.test(r)) return null; out.r = r; }
-  return out;
-}
+/** A hi as it came from another phone (friends-seal.js readHi, with this phone's book): { m, proven } or null. */
+export const readHi = (raw, nd = null) => readHiFor(friends, raw, { nd });
+/** My hi for phone [k] ({ room } makes it an invite), locked when we share a secret (friends-seal.js writeHi). */
+export const writeHi = (k, extra = {}) => writeHiFor(friends, k, extra);
 
 /** What a hi from another phone means here: tell the cards and notes (exported for screenshots and tests). */
-export function heard(m) {
-  const what = friends.meet(m);
+export function heard(m, proven = false) {
+  const what = friends.meet(m, proven);
+  friends.learn(m.k, m.s); // a new ask: the entry it made takes their half
   if (what === 'asked') emit(listeners.asked, { k: m.k, n: m.n, p: m.p });
   if (m.t === 'inv' && friends.isFriend(m.k)) emit(listeners.invited, { k: m.k, n: m.n, p: m.p }, m.r);
   emit(listeners.change);
@@ -84,11 +77,12 @@ function open() {
     if (!p) { retryLater(); return null; }
     if (!visible() || !started) { try { p.destroy(); } catch (_) { /* gone */ } return null; }
     p.on('connection', conn => {
-      conn.on('data', d => {
-        const m = cleanMsg(d);
-        if (!m) { try { conn.close(); } catch (_) { /* gone */ } return; }
-        heard(m);
-        try { conn.send(JSON.stringify(friends.hiFor(m.k))); } catch (_) { /* gone */ }
+      conn.on('data', async d => {
+        const got = await readHi(d).catch(() => null);
+        if (!got) { try { conn.close(); } catch (_) { /* gone */ } return; }
+        const { m, proven } = got;
+        heard(m, proven);
+        try { conn.send(await writeHi(m.k, { re: m.nd })); } catch (_) { /* gone */ }
         setTimeout(() => { try { conn.close(); } catch (_) { /* gone */ } }, 3000); // the caller hangs up first
       });
       conn.on('error', () => {});
@@ -124,6 +118,7 @@ export async function dial(k, room = '') {
   const id = PREFIX + k;
   return new Promise(resolve => {
     let done = false, conn = null;
+    const nd = callNumber(); // a friend's answer must carry this back (an old answer kept by someone else won't)
     const finish = v => {
       if (done) return; done = true; clearTimeout(timer); p.off('error', onErr);
       try { if (conn) conn.close(); } catch (_) { /* gone */ }
@@ -133,11 +128,10 @@ export async function dial(k, room = '') {
     const timer = setTimeout(() => finish(null), DIAL_MS);
     p.on('error', onErr);
     try { conn = p.connect(id, { reliable: true, serialization: 'raw' }); } catch (_) { finish(null); return; }
-    conn.on('open', () => {
-      const hi = friends.hiFor(k);
-      try { conn.send(JSON.stringify(room ? { ...hi, t: 'inv', r: room } : hi)); } catch (_) { finish(null); }
+    conn.on('open', async () => {
+      try { conn.send(await writeHi(k, { room, nd })); } catch (_) { finish(null); }
     });
-    conn.on('data', d => { const m = cleanMsg(d); if (m && m.k === k) finish(heard(m)); });
+    conn.on('data', async d => { const got = await readHi(d, nd).catch(() => null); if (got && got.m.k === k && !done) finish(heard(got.m, got.proven)); });
     conn.on('error', () => finish(null));
   });
 }

@@ -29,6 +29,17 @@ export function newKey() {
   for (const x of r) s += abc[x % abc.length];
   return s;
 }
+/**
+ * Proving who you are (docs/friends.md; friends-seal.js does the locking). Each phone has a key pair made once: the
+ * public half goes out with every hi (`s`), the private half never leaves this player's saves. A friend's public key
+ * is kept on their entry (`o`) and, once a hi locked with it has been opened (`ok`), it is theirs for good: from then
+ * on a hi from that friend key that isn't locked with it is not from them.
+ */
+export const validPub = v => typeof v === 'string' && /^[A-Za-z0-9_-]{80,100}$/.test(v);
+const validPriv = v => typeof v === 'string' && /^[A-Za-z0-9_-]{100,400}$/.test(v);
+const validPair = v => !!v && typeof v === 'object' && validPub(v.pub) && validPriv(v.priv);
+/** What an entry keeps for it: o = their public key, ok = they have proven it. */
+const secretParts = v => ({ ...(validPub(v.o) ? { o: v.o } : {}), ...(v.ok && validPub(v.o) ? { ok: 1 } : {}) });
 /** A name from another phone: plain characters only, short. */
 export const cleanName = v => [...String(v == null ? '' : v)].filter(ch => { const c = ch.charCodeAt(0); return c >= 32 && c !== 127 && c !== 0x2028 && c !== 0x2029; }).join('').trim().slice(0, 20) || 'A friend';
 const cleanPencil = v => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 && n < 1000 ? n : 0; };
@@ -57,7 +68,7 @@ const STATS_FRESH_MS = 3600000;
 /** How many different people you finished games with, from the saved text (goals.js Social butterfly). */
 export const metCount = raw => Object.keys(parse(raw).met).length;
 
-const empty = () => ({ me: '', f: {}, out: {}, in: {}, met: {}, gone: {}, no: {} });
+const empty = () => ({ me: '', f: {}, out: {}, in: {}, met: {}, gone: {}, no: {}, gs: {}, kp: null });
 
 /** Reads the saved text (anything odd is dropped, never thrown). */
 export function parse(raw) {
@@ -66,12 +77,13 @@ export function parse(raw) {
   try { o = raw ? JSON.parse(raw) : null; } catch (_) { o = null; }
   if (!o || typeof o !== 'object') return d;
   if (validKey(o.me)) d.me = o.me;
+  if (validPair(o.kp)) d.kp = { pub: o.kp.pub, priv: o.kp.priv };
   for (const part of ['f', 'out', 'in', 'met']) {
     const src = o[part];
     if (!src || typeof src !== 'object') continue;
     for (const [k, v] of Object.entries(src)) {
       if (!validKey(k) || k === d.me || !v || typeof v !== 'object') continue;
-      d[part][k] = { n: cleanName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}), ...(part === 'f' && validHandle(v.ph) ? { ph: v.ph } : {}) };
+      d[part][k] = { n: cleanName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}), ...(part === 'f' && validHandle(v.ph) ? { ph: v.ph } : {}), ...(part === 'met' ? {} : secretParts(v)) };
       if (part === 'f') { // what a friend shares: their paper, their numbers (and when they came), or that they keep them to themselves
         const st = cleanStats(v.st);
         if (validPaper(v.bg)) d.f[k].bg = v.bg;
@@ -85,6 +97,8 @@ export function parse(raw) {
     const src = o[part];
     if (src && typeof src === 'object') for (const [k, v] of Object.entries(src)) if (validKey(k)) d[part][k] = +v || 0;
   }
+  // The public keys of friends this player removed, kept so the removal can be proven to their phone.
+  if (o.gs && typeof o.gs === 'object') for (const [k, v] of Object.entries(o.gs)) if (validKey(k) && validPub(v)) d.gs[k] = v;
   return d;
 }
 
@@ -97,14 +111,23 @@ export function merge(rawA, rawB) {
   const n = d => Object.keys(d.f).length;
   const out = empty();
   out.me = (n(b) > n(a) && b.me) || a.me || b.me;
+  // The key pair goes with the friend key (friends know them together). Two copies of one player with a pair each
+  // (both phones made one before they met in the cloud): the same one wins on both phones.
+  const pairs = [a, b].filter(d => d.me === out.me && d.kp).map(d => d.kp).sort((x, y) => (x.pub < y.pub ? -1 : 1));
+  out.kp = pairs[0] || null;
   for (const part of ['gone', 'no']) for (const d of [a, b]) for (const [k, t] of Object.entries(d[part])) out[part][k] = Math.max(out[part][k] || 0, t);
   for (const part of ['met', 'f', 'out', 'in']) {
     for (const d of [a, b]) for (const [k, v] of Object.entries(d[part])) {
       if (k === out.me) continue;
       const have = out[part][k];
-      out[part][k] = have ? { ...(have.at >= v.at ? have : v), g: Math.max(have.g, v.g) } : v;
+      if (!have) { out[part][k] = v; continue; }
+      // The newer copy, but never without the friend's proven key the other copy has: without it anyone could be them.
+      const [pick, other] = have.at >= v.at ? [have, v] : [v, have];
+      const next = { ...pick, ...(!pick.ok && (other.ok || (other.o && !pick.o)) ? secretParts(other) : {}), g: Math.max(have.g, v.g) };
+      out[part][k] = next;
     }
   }
+  for (const d of [a, b]) for (const [k, v] of Object.entries(d.gs)) if (!out.gs[k]) out.gs[k] = v;
   // A friendship removed after it began is over; an ask answered Not now is over.
   for (const [k, v] of Object.entries(out.f)) if ((out.gone[k] || 0) > v.at) delete out.f[k];
   for (const k of Object.keys(out.f)) { delete out.out[k]; delete out.in[k]; }
@@ -132,6 +155,10 @@ export function createFriends(io) {
   const save = () => { io.write(JSON.stringify(d)); for (const f of [...listeners]) { try { f(); } catch (_) { /* a card went away */ } } };
   const reload = () => { d = parse(io.read()); };
   const person = (hi, old = {}) => ({ ...old, n: cleanName(hi.n), p: cleanPencil(hi.p) });
+  /** The entry I have for [k] as a friend, my ask or their ask (the ones that carry a secret), or null. */
+  const entry = k => d.f[k] || d.out[k] || d.in[k] || null;
+  /** Someone I removed and meet again: the key they had still stands (their phone may never have heard of the removal). */
+  const known = k => (d.gs[k] ? { o: d.gs[k] } : {});
   /**
    * A friend's hi may carry their paper (bg) and numbers (st; '-' = they keep them to themselves). Older phones send
    * neither, and what we had stays. The same numbers again only refresh [at] once an hour (no saving every 20 s).
@@ -199,7 +226,7 @@ export function createFriends(io) {
       if (!d.met[k] || d.f[k] || d.out[k]) return false;
       if (Object.keys(d.f).length + Object.keys(d.out).length >= max()) return false;
       if (d.in[k]) return book.answer(k, true); // they asked first: that's a Yes
-      d.out[k] = { n: d.met[k].n, p: d.met[k].p, at: now(), g: 0 };
+      d.out[k] = { n: d.met[k].n, p: d.met[k].p, at: now(), g: 0, ...known(k) };
       save();
       return true;
     },
@@ -210,7 +237,7 @@ export function createFriends(io) {
       const a = d.in[k];
       if (!a) return false;
       delete d.in[k];
-      if (yes && Object.keys(d.f).length < max()) { d.f[k] = { n: a.n, p: a.p, at: now(), g: d.met[k] ? d.met[k].g : 0, tell: 1 }; delete d.gone[k]; }
+      if (yes && Object.keys(d.f).length < max()) { d.f[k] = { n: a.n, p: a.p, at: now(), g: d.met[k] ? d.met[k].g : 0, tell: 1, ...secretParts(a) }; delete d.gone[k]; }
       else d.no[k] = now();
       save();
       return true;
@@ -218,6 +245,7 @@ export function createFriends(io) {
     /** Stop being friends. Their phone takes me off its list next time we meet. */
     remove(k) {
       if (!d.f[k]) return false;
+      if (d.f[k].o) d.gs[k] = d.f[k].o; // so their phone can tell it is really me taking them off
       delete d.f[k]; here.delete(k);
       d.gone[k] = now();
       save();
@@ -229,6 +257,7 @@ export function createFriends(io) {
      */
     hiFor(k) {
       const msg = { t: 'hi', k: book.key, n: io.name(), p: io.pencil() };
+      if (d.kp) msg.s = d.kp.pub; // my public key (friends-seal.js)
       if (d.f[k]) {
         msg.f = 1; if (io.pushHandle) msg.ph = io.pushHandle() || '-';
         // Only friends see my paper and numbers; '-' = I keep my numbers to myself (they forget the old ones).
@@ -245,10 +274,14 @@ export function createFriends(io) {
      * Another phone told us about itself (a 'hi', or an 'inv' with the same fields). Returns what happened:
      * 'asked' (a new ask for me), 'friends' (we just became friends), 'removed' (they took me off), 'here', or ''.
      */
-    meet(hi) {
+    meet(hi, proven = false) {
       const k = hi && hi.k;
       if (!validKey(k) || k === d.me) return '';
       const t = now();
+      // Someone who once proved our secret has to prove it every time: without it this hi is not from them.
+      const e = entry(k);
+      if (e && e.ok && !proven) return '';
+      if (e && proven && !e.ok && e.o) { e.ok = 1; save(); }
       if (d.f[k]) {
         if (hi.f || hi.ask) {
           here.set(k, t);
@@ -282,11 +315,28 @@ export function createFriends(io) {
         if (d.no[k] && t - d.no[k] < NO_DAYS * DAY) return '';
         if (d.in[k]) { d.in[k] = person(hi, d.in[k]); return ''; }
         if (Object.keys(d.in).length >= IN_MAX || Object.keys(d.f).length >= max()) return '';
-        d.in[k] = { ...person(hi), at: t, g: d.met[k] ? d.met[k].g : 0 };
+        d.in[k] = { ...person(hi), at: t, g: d.met[k] ? d.met[k].g : 0, ...known(k) };
         save();
         return 'asked';
       }
       return '';
+    },
+    /** This phone's key pair ({ pub, priv }), or null until friends-net.js has made one. */
+    get pair() { return d.kp; },
+    setPair(kp) { if (!d.kp && validPair(kp)) { d.kp = { pub: kp.pub, priv: kp.priv }; save(); } },
+    /**
+     * What locks and opens his with [k]: my private key and their public key ({ priv, pub }), or null while either is
+     * missing. For someone I removed it is the key they had, so the removal can be proven.
+     */
+    secret(k) { const e = entry(k), pub = (e && e.o) || d.gs[k] || ''; return d.kp && pub ? { priv: d.kp.priv, pub } : null; },
+    /** [k] has proven their key before, so every hi from them must be locked with it. */
+    sealed: k => { const e = entry(k); return !!(e && e.ok); },
+    /** Their public key, from their hi. Taken only until they have proven it; after that it never changes. */
+    learn(k, pub) {
+      const e = entry(k);
+      if (!e || e.ok || !validPub(pub) || e.o === pub) return false;
+      e.o = pub; save();
+      return true;
     },
     /** My push address changed (new, or gone): tell every friend next time we meet (friends-net.js dials them). */
     handleChanged() {

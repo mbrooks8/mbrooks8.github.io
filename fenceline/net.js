@@ -4,10 +4,14 @@
 // The host's PeerJS id is "fenceline-v1-<room>-<term>": the 4-letter room code friends type, plus
 // the hosting term, which goes up each time hosting moves. So when a host leaves, everyone knows
 // the id the next host will take, and reconnects to it.
+//
+// Anyone can take an id on the public server, so a player already in the room only follows a host that
+// proves it holds the room secret (Room.key, handed out in WELCOME): room-proof.js, docs/security.md.
 import { Room } from './room.js';
 import { Listing, findOpenRooms } from './openrooms.js';
 import { breadcrumb } from './crash.js';
 import { roomOpen } from './native.js';
+import { PROVE, giveProof, askProof } from './room-proof.js';
 
 const PREFIX = 'fenceline-v1-';
 /** PeerJS ships with the game (web/vendor), in the app and on the website: no CDN to wait on or be blocked by. */
@@ -199,12 +203,30 @@ export class Link {
   listen(p) {
     p.on('connection', (conn) => {
       conn.on('open', () => { if (this.closed) { try { conn.close(); } catch (_) {} return; } this.conns.set(conn.peer, conn); this.room.connected(conn.peer); });
-      conn.on('data', (d) => { if (typeof d === 'string' && !this.closed) this.room.received(conn.peer, d); });
+      conn.on('data', (d) => {
+        if (typeof d !== 'string' || this.closed) return;
+        if (d.startsWith(PROVE)) { giveProof(conn, this.room, d); return; }
+        this.room.received(conn.peer, d);
+      });
       const gone = () => { if (this.conns.get(conn.peer) === conn) { this.conns.delete(conn.peer); this.room.disconnected(conn.peer); } };
       conn.on('close', gone); conn.on('error', gone);
       watchIce(conn, gone);
     });
     this.keepAlive(p, () => this.heal());
+  }
+
+  /**
+   * Dials the host of [term]. A player who holds the room secret (Room.proves) takes the line only once that host
+   * has proven it holds the secret too: a stranger sitting on the id is hung up on, as if nobody had answered.
+   */
+  async dialHost(roomId, term, timeout) {
+    const conn = await this.dial(hostId(roomId, term), timeout);
+    const room = this.room;
+    if (!room || !room.proves) return conn;
+    if (await askProof(conn, room.key, roomId, term, this.peer.id)) return conn;
+    breadcrumb('host gave no proof');
+    try { conn.close(); } catch (_) {}
+    throw new Error('no proof');
   }
 
   // ---- staying connected (phones sleep, switch networks, close the app for a bit) ----
@@ -277,7 +299,7 @@ export class Link {
     const first = new Promise((resolve) => { done = resolve; });
     for (let t = Math.max(0, from); t <= to; t++) {
       left++;
-      this.dial(hostId(room, t), timeout).then((conn) => {
+      this.dialHost(room, t, timeout).then((conn) => {
         const late = best >= 0 && (t <= best || Date.now() - firstAt > NEWER_MS || !onNewer);
         if (late) { try { conn.close(); } catch (_) {} return; }
         if (best < 0) { best = t; firstAt = Date.now(); done({ conn, t }); return; }
@@ -440,10 +462,9 @@ export class Link {
     this.emit('onStatus', 'Finding the new host…');
     const room = this.room;
     const want = room.waitingFor;
-    const id = hostId(room.roomId, term);
     const attempt = (left) => {
       if (this.closed || room.isHost || room.waitingFor !== want) return;
-      this.dial(id, 3000).then((conn) => {
+      this.dialHost(room.roomId, term, 3000).then((conn) => {
         if (this.closed || room.isHost || room.waitingFor !== want) { try { conn.close(); } catch (_) {} return; }
         clearTimeout(this.findTimer);
         this.attachHost(conn);

@@ -600,7 +600,7 @@ export function createPlay(ctx) {
 
   /**
    * Co-op host: every few seconds a short check number of the board; a guest whose board differs asks for
-   * the whole board (room.js CoopBoard). The whole board goes to everyone only now and then, and only if it changed.
+   * the whole board (room.js CoopBoard). The whole board goes to everyone once, when the round starts.
    */
   const scheduleSync = () => {
     clearTimeout(syncTimer);
