@@ -49,7 +49,7 @@ export class BoardView {
     this.friends = new Map(); // co-op: where each friend last drew (board-friends.js)
     this.scale = 1; this.fitScale = 1; this.offX = 0; this.offY = 0;
     this.w = 0; this.h = 0; this.dpr = 1;
-    this.hintEdge = -1; this.hintCell = -1; this.hintVertex = -1; this.hintOn = false;
+    this.hintEdge = -1; this.hintCell = -1; this.hintVertex = -1; this.hintShut = []; this.hintOn = false;
     this.flashEdges = []; this.flashOn = false;
     this.solvedReveal = 0;
     this.revealStart = 0;
@@ -175,7 +175,8 @@ export class BoardView {
     this.invalidate();
   }
 
-  showHint(edge, cell, vertex) { this.hintEdge = edge; this.hintCell = cell; this.hintVertex = vertex; this.hintOn = true; this.invalidate(); }
+  /** A hint's piece, the number or dot its reason is about, and the gaps the reason says are shut (a faint X each). */
+  showHint(edge, cell, vertex, shut = []) { this.hintEdge = edge; this.hintCell = cell; this.hintVertex = vertex; this.hintShut = shut; this.hintOn = true; this.invalidate(); }
   flashMistakes(edges) { this.flashEdges = edges; this.flashOn = true; this.invalidate(); }
   clearHighlights(redraw = true) { this.hintOn = false; this.flashOn = false; if (redraw) this.invalidate(); }
   /**

@@ -4,6 +4,7 @@
 // on every device, so keep any change here in step with core/src/main/kotlin.
 
 import { OUTLINES, OUTLINE_LETTERS, outlineFromCode, outlineFromName, keptCells } from './outlines.js';
+import { findHint } from './hints.js';
 
 // ---------------------------------------------------------------------------
 // kotlin.random.Random(seed: Long): XorWow, exactly as in the Kotlin stdlib.
@@ -1328,75 +1329,8 @@ export class Game {
     return total === 0 ? 0 : good / total;
   }
 
-  findHint() {
-    if (this.isSolved()) return null;
-    const g = this.grid, sol = this.solution, marks = this.marks, clues = this.puzzle.clues;
-    const wrongLines = [], wrongCrosses = [];
-    for (let e = 0; e < g.edgeCount; e++) {
-      if (marks[e] === Edge.LINE && !sol[e]) wrongLines.push(e);
-      if (marks[e] === Edge.CROSS && sol[e]) wrongCrosses.push(e);
-    }
-    if (wrongLines.length || wrongCrosses.length) {
-      const n = wrongLines.length + wrongCrosses.length;
-      return makeHint(-1, `${n} wrong mark${n === 1 ? '' : 's'}, circled in red.`, -1, -1, wrongLines.concat(wrongCrosses));
-    }
-    const missing = [];
-    for (let e = 0; e < g.edgeCount; e++) if (sol[e] && marks[e] !== Edge.LINE) missing.push(e);
-    if (!missing.length) return null;
-
-    const state = new SolveState(g, clues);
-    for (let e = 0; e < g.edgeCount; e++) if (marks[e] !== Edge.UNKNOWN) state.set(e, marks[e]);
-    const basic = state.copy(); basic.propagate();
-    let deduced = missing.filter((e) => basic.edges[e] === Edge.LINE);
-    if (!deduced.length) {
-      const deep = Solver.solveLogic(this.puzzle, 2, state).state;
-      deduced = missing.filter((e) => deep.edges[e] === Edge.LINE);
-    }
-    const pool = deduced.length ? deduced : missing;
-    const extendsPath = (e) => [0, 1].some((s) => {
-      const v = g.edgeVertices[2 * e + s];
-      let n = 0; for (const f of g.vertexEdges[v]) if (marks[f] === Edge.LINE) n++;
-      return n === 1;
-    });
-    const withReason = pool.map((e) => [e, this.directReason(e)]);
-    const pick = withReason.find((x) => x[1] && extendsPath(x[0]))
-      || withReason.find((x) => x[1])
-      || withReason.find((x) => extendsPath(x[0]))
-      || withReason[0];
-    const e = pick[0];
-    if (pick[1]) return pick[1];
-    const cells = g.edgeCells[e];
-    let cell = cells[0];
-    for (const c of cells) if (clues[c] >= 0) { cell = c; break; }
-    const why = extendsPath(e) ? 'Your fence has to continue here.'
-      : clues[cell] >= 0 ? `The ${clues[cell]} needs this side.` : 'The loop runs along here.';
-    return makeHint(e, why, clues[cell] >= 0 ? cell : -1);
-  }
-
-  directReason(e) {
-    const g = this.grid, marks = this.marks, clues = this.puzzle.clues;
-    for (const c of g.edgeCells[e]) {
-      const k = clues[c];
-      if (k < 0) continue;
-      const es = g.cellEdges[c];
-      let lines = 0, open = 0;
-      for (const x of es) { if (marks[x] === Edge.LINE) lines++; else if (marks[x] === Edge.UNKNOWN) open++; }
-      if (lines + open === k) return makeHint(e, `The ${k} needs every free side.`, c);
-      if (k === es.length - 1 && lines === 0 && open === es.length) {
-        let zeroNext = false;
-        for (const side of es) for (const o of g.edgeCells[side]) if (o !== c && clues[o] === 0) zeroNext = true;
-        if (zeroNext) return makeHint(e, `A ${k} next to a 0 uses all its other sides.`, c);
-        if (k === 3 && g.edgeCells[e].length === 1 && this.isCornerCell(c)) return makeHint(e, 'A 3 in a corner uses both outside edges.', c);
-      }
-    }
-    for (let s = 0; s <= 1; s++) {
-      const v = g.edgeVertices[2 * e + s];
-      let lines = 0, open = 0;
-      for (const x of g.vertexEdges[v]) { if (marks[x] === Edge.LINE) lines++; else if (marks[x] === Edge.UNKNOWN) open++; }
-      if (lines === 1 && open === 1) return makeHint(e, 'This fence end has only one way out.', -1, v);
-    }
-    return null;
-  }
+  /** The next fence piece and why (hints.js). */
+  findHint() { return findHint(this); }
 
   isCornerCell(c) {
     const g = this.grid;
@@ -1443,10 +1377,6 @@ export class Game {
     g.elapsedMs = parseInt(parts[4], 10) || 0;
     return g;
   }
-}
-
-function makeHint(edge, reason, focusCell = -1, focusVertex = -1, wrong = []) {
-  return { edge, reason, focusCell, focusVertex, wrong, isFix: wrong.length > 0, isLine: true };
 }
 
 // ---------------------------------------------------------------------------

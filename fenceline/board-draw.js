@@ -213,6 +213,15 @@ export class BoardDraw {
       }
       if (this.hintCell >= 0) pencilCircle(ctx, this.cx(g, this.hintCell), this.cy(g, this.hintCell), inr * 0.85, pal.hint, lineW * 0.8, 7);
       if (this.hintVertex >= 0) pencilCircle(ctx, this.sx(g, this.hintVertex), this.sy(g, this.hintVertex), unit * 0.28, pal.hint, lineW * 0.8, 9);
+      // The gaps the hint's reason calls shut: a faint X in the hint's colour (gone once the player marks the gap).
+      for (const e of this.hintShut) {
+        if (gm.marks[e] !== Edge.UNKNOWN) continue;
+        const [mx, my] = this.edgeMid(g, e), k = unit * 0.09;
+        ctx.save(); ctx.globalAlpha = 0.75;
+        pencilLine(ctx, mx - k, my - k, mx + k, my + k, pal.hint, lineW * 0.6, e * 31, 2);
+        pencilLine(ctx, mx - k, my + k, mx + k, my - k, pal.hint, lineW * 0.6, e * 37, 2);
+        ctx.restore();
+      }
     }
     // A lesson's subject: a ring on the number or the dot it is about.
     if (this.guideCell >= 0) pencilCircle(ctx, this.cx(g, this.guideCell), this.cy(g, this.guideCell), inr * 0.85, pal.hint, lineW * 0.9, 7);

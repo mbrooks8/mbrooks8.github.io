@@ -28,7 +28,7 @@ import { pause } from './testing.js';
 import { recordScores } from './leaderboards.js';
 import * as stats from './stats.js';
 import { winPoints, boardOf, cleanBonus } from './points.js';
-import { watchTaps, creditBoard, counts, isClean, knobs, packTaps, unpackTaps, tapHooks } from './taps.js';
+import { watchTaps, creditBoard, playedClean, noteRestart, knobs, packTaps, unpackTaps, tapHooks } from './taps.js';
 import * as goals from './goals.js';
 import { winCollect } from './win-collect.js';
 import { GROUP_SIZES } from './common.js';
@@ -453,7 +453,7 @@ export function showGame(opts) {
     g.applyHint(h);
     play('hint');
     tourEvent('hint'); // first, so the lesson's next line doesn't cover the hint's own words
-    board.showHint(h.edge, h.focusCell, h.focusVertex);
+    board.showHint(h.edge, h.focusCell, h.focusVertex, h.shut);
     setNote(h.reason);
     refresh(); save();
   };
@@ -504,7 +504,7 @@ export function showGame(opts) {
   };
   /** Today's daily, solved: its result as a few lines of text (share-daily.js). */
   const shareDaily = g => {
-    const r = { day: new Date(), ms: g.elapsedMs, hints: g.hintsUsed, clean: isClean(counts(g).pct, knobs().cutoff), streak: store.dailyStreak };
+    const r = { day: new Date(), ms: g.elapsedMs, hints: g.hintsUsed, clean: playedClean(g), streak: store.dailyStreak };
     stats.track('share', { content_type: 'daily_result', solved: true });
     goals.note('challenge');
     shareResult(r, setNote);
@@ -574,7 +574,11 @@ export function showGame(opts) {
             if (game) game.elapsedMs = ms;
             return;
           }
-          if (game) game.reset();
+          if (game) {
+            // Wiping a board with marks on it means no Clean on this puzzle (taps.js); an untouched board loses nothing.
+            if (game.marks.some((m, e) => m !== Edge.UNKNOWN && !game.hinted[e])) noteRestart(game);
+            game.reset();
+          }
           winShown = false; board.clearCelebration();
           if (winCard) { winCard.close(); winCard = null; } // the win card goes with the win, and finishing again plays the show again
           board.clearHighlights();
@@ -594,7 +598,7 @@ export function showGame(opts) {
   /** The clean bonus for this finished board (0 when not clean or nothing was paid), docs/scoring.md. */
   const cleanFor = (g, paid) => {
     const k = knobs();
-    return paid > 0 && isClean(counts(g).pct, k.cutoff) ? cleanBonus(paid, true, k.part) : 0;
+    return paid > 0 && playedClean(g, k.cutoff) ? cleanBonus(paid, true, k.part) : 0;
   };
 
   /** Goals never stop a win: an error there is reported, and the win card and points still come. */
@@ -605,7 +609,7 @@ export function showGame(opts) {
     let crosses = 0;
     for (let e = 0; e < g.marks.length; e++) if (g.marks[e] === Edge.CROSS) crosses++;
     return { shape: p.shape, w: p.width, h: p.height, difficulty: p.difficulty || 'EASY', hints: g.hintsUsed,
-      clean: isClean(counts(g).pct, knobs().cutoff), crosses, drawPen: !!board.drawPen, ...extra };
+      clean: playedClean(g), crosses, drawPen: !!board.drawPen, ...extra };
   };
   let goalsDone = []; // daily / weekly tasks this win finished: a Collect row each on the win card
 
@@ -627,7 +631,7 @@ export function showGame(opts) {
     const kind = daily ? 'daily' : mode !== 'mp' ? '' : mp.mpMode === Mode.COOP ? 'coop' : 'versus';
     const tl = !alreadyDone && mode !== 'tutorial' && code ? keepRecording(g) : '';
     // The Clean stamp shows on the finish screen for a clean win on a board not paid before (every mode); history keeps it.
-    const cleanWin = !alreadyDone && mode !== 'tutorial' && !!code && !store.isPaid(code) && isClean(counts(g).pct, knobs().cutoff);
+    const cleanWin = !alreadyDone && mode !== 'tutorial' && !!code && !store.isPaid(code) && playedClean(g);
     if (!alreadyDone && mode !== 'tutorial' && code) store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, kind, tl, cleanWin);
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
     if (mode === 'mp' && !alreadyDone) {
@@ -642,7 +646,7 @@ export function showGame(opts) {
       if (!alreadyDone) board.buzz(40);
       if (mp.mpMode === Mode.COOP) {
         // Co-op points wait for everyone's credit; play.js calls pay once they are in.
-        const pay = n => { if (alreadyDone) return; store.addPoints(n); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: isClean(counts(g).pct, knobs().cutoff) }); };
+        const pay = n => { if (alreadyDone) return; store.addPoints(n); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: playedClean(g) }); };
         mp.mpSolved(g, showMs, board0, tlEntry, repeat, { pay });
         return;
       }

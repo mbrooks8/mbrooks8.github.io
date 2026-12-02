@@ -6,7 +6,8 @@
 //   piece is right; putting down a wrong piece or taking away an answer piece is wrong. Credit = right - wrong (at
 //   least 0), so trying things and taking them back nets 0, and overwriting a friend's piece earns nothing.
 // - Drawn: every spot this player ever put a fence piece on (each spot once). % right = drawn spots that are part
-//   of the answer / drawn spots. Clean = % right at or above the cutoff (config.js clean_cutoff).
+//   of the answer / drawn spots. Clean = % right at or above the cutoff (config.js clean_cutoff), and no help:
+//   a hint, Clear mistakes or Start over on this board means no Clean (Michael, 2026-12-02).
 // - Helper (co-op): ever put down a piece of the answer.
 import { Edge } from './core.js';
 import { tune } from './config.js';
@@ -75,20 +76,31 @@ export function counts(game) {
   return { taps: w.taps, right: w.right, wrong: w.wrong, credit: Math.max(0, w.right - w.wrong), pct, helper: good > 0 };
 }
 
-/** Clean: % right at or above the cutoff. */
+/** Clean, by the numbers alone: % right at or above the cutoff. */
 export const isClean = (pct, cutoff) => pct != null && pct >= cutoff;
 
-/** The counts, for a save: "taps,right,wrong|e,e,e". */
+/** Start over wiped this board: no Clean on it any more (kept in the save). */
+export const noteRestart = game => { (game._taps || watchTaps(game)).restarted = true; };
+/**
+ * This board can't be clean any more: a hint or Clear mistakes was used on it (in co-op the team's count, so nobody
+ * is clean), or it was started over.
+ */
+export const helped = game => game.hintsUsed > 0 || !!(game._taps && game._taps.restarted);
+/** Clean for real: % right at or above the cutoff, and no hint, Clear mistakes or Start over on this board. */
+export const playedClean = (game, cutoff = knobs().cutoff) => !helped(game) && isClean(counts(game).pct, cutoff);
+
+/** The counts, for a save: "taps,right,wrong|e,e,e", then "|r" when the board was started over. */
 export const packTaps = game => {
   const w = game._taps;
-  return w ? `${w.taps},${w.right},${w.wrong}|${[...w.drawn].join(',')}` : '';
+  return w ? `${w.taps},${w.right},${w.wrong}|${[...w.drawn].join(',')}${w.restarted ? '|r' : ''}` : '';
 };
 /** Back from a save onto a freshly loaded [game] (false if the text doesn't fit). */
 export function unpackTaps(game, text) {
-  const m = /^(\d+),(\d+),(\d+)\|([\d,]*)$/.exec(String(text || ''));
+  const m = /^(\d+),(\d+),(\d+)\|([\d,]*)(\|r)?$/.exec(String(text || ''));
   if (!m) return false;
   const w = watchTaps(game);
   w.taps = +m[1]; w.right = +m[2]; w.wrong = +m[3];
+  if (m[5]) w.restarted = true;
   for (const x of m[4].split(',')) if (x !== '' && +x < game.grid.edgeCount) w.drawn.add(+x);
   return true;
 }

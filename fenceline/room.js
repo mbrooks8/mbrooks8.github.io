@@ -38,7 +38,7 @@ export const Msg = {
       case 'BALLOT': return `BALLOT\t${m.player}\t${m.for}\t${m.yes ? 1 : 0}`; // a vote on the open question asked by seat [for]
       case 'VOTEEND': return `VOTEEND\t${m.player}\t${m.pass ? 1 : 0}`; // the asker tells everyone how it went
       case 'LOOK': return `LOOK\t${m.player}\t${m.lines}`; // versus: a racer's fence so far, for friends who finished to watch (older phones ignore it)
-      case 'TAPS': return `TAPS\t${m.player}\t${m.taps}\t${m.credit}\t${m.pct}\t${m.helper ? 1 : 0}` + (m.right != null ? `\t${m.right}\t${m.wrong}` : ''); // solved: this player's taps, credit, % right (-1 = none), helper, then right and wrong taps (added later; older phones ignore it all)
+      case 'TAPS': return `TAPS\t${m.player}\t${m.taps}\t${m.credit}\t${m.pct}\t${m.helper ? 1 : 0}` + (m.right != null ? `\t${m.right}\t${m.wrong}${m.noClean ? '\t1' : ''}` : ''); // solved: this player's taps, credit, % right (-1 = none), helper, then right and wrong taps, then 1 for no Clean (hint, Clear mistakes or Start over); added later, older phones ignore it all
       case 'CLEARED': return `CLEARED\t${m.player}`; // co-op: Clear mistakes was used (counts as a hint; older phones ignore it)
       // Joining a game in progress (older phones ignore these and only the host is asked, as before):
       case 'ASKING': return 'ASKING'; // host -> the guest knocking: the others were asked, hold on
@@ -96,6 +96,7 @@ export const Msg = {
           const m = { t: 'TAPS', player: int(f[1]), taps, credit, pct, helper: f[5] === '1' };
           const right = parseInt(f[6], 10), wrong = parseInt(f[7], 10); // older phones don't send these
           if (right >= 0 && wrong >= 0) { m.right = right; m.wrong = wrong; }
+          if (f[8] === '1') m.noClean = true;
           return m;
         }
         case 'LOOK': return /^[0-9a-f]{0,4000}$/.test(f[2] || '') ? { t: 'LOOK', player: int(f[1]), lines: f[2] || '' } : null;
