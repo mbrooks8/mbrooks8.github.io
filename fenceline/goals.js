@@ -61,7 +61,7 @@ export const ACHIEVEMENTS = [
   A('no_hints_big', 'On my own', 2, 'Solve a big Hard board with no hints', 1, 40, 'bigHardNoHints'),
   A('no_x', 'No X needed', 2, 'Solve a Hard puzzle without any X marks', 1, 40, 'hardNoX'),
   A('pen_draw', 'Steady line', 1, 'Finish a puzzle with Pen: Draw', 1, 15, 'penDraw'),
-  A('guess_keep', 'Good guess', 1, 'Keep a guess that turns out right', 1, 15, 'goodGuess'),
+  A('guess_keep', 'Good guess', 1, 'Draw a guess that turns out right', 1, 15, 'goodGuess'),
   // Shapes and boards
   A('all_shapes', 'Every shape', 1, 'Solve a square, hexagon, triangle and Cairo board', 4, 25, st => TILINGS.filter(t => st.c['t_' + t]).length),
   A('shapes_25', 'Shape master', 3, 'Solve 25 of each shape', 25, 250, st => minOf(st, TILINGS.map(t => 't_' + t)), { gift: 'bg-patchwork' }),

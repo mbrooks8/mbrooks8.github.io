@@ -183,7 +183,7 @@ export const store = {
   /**
    * Unfinished games, one per slot (SLOTS: today's daily, the last free puzzle, the last lesson), so starting one
    * never wipes another. Each slot: game (Game.saveString), mode, tl (timelapse so far), taps (taps.js packTaps),
-   * guess (Guess pen pieces), at (ms, when last saved). The free slot keeps the old single-save keys.
+   * guess (the Guess pen's sketch), at (ms, when last saved). The free slot keeps the old single-save keys.
    */
   slot(name) {
     migrateSlots();

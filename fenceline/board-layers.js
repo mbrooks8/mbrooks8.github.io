@@ -39,9 +39,9 @@ export class BoardLayers {
    * Is the fence in gap [e] drawn in a moving pencil? 0 no, 1 only its bits move (its line stays in the picture),
    * 2 it all moves (kept out of the picture).
    */
-  movingAt(st, e, faint) {
+  movingAt(st, e, sketch) {
     const gm = st.gm;
-    if (st.fxClock == null || gm.marks[e] !== Edge.LINE || gm.hinted[e] || faint) return 0;
+    if (st.fxClock == null || gm.marks[e] !== Edge.LINE || gm.hinted[e] || sketch) return 0;
     const fx = this.fxAt(gm, e);
     if (movesOnTop(fx)) return 1;
     return isAnimated(fx) || (drawsIn(fx) && this.pieceAge(e) < DRAW_IN_MS) ? 2 : 0;
@@ -56,8 +56,8 @@ export class BoardLayers {
   /** How gap [e] looks, as one number: its mark, hinted, a guess, a moving pencil, whose pencil. */
   lookAt(st, e) {
     const gm = st.gm, m = gm.marks[e];
-    if (m === Edge.UNKNOWN) return 0;
-    const faint = this.faintAt(st, e);
+    const faint = this.sketchAt(st, e);
+    if (m === Edge.UNKNOWN) return faint ? 8 : 0;
     const who = gm.owner ? gm.owner[e] : -1;
     const mv = this.movingAt(st, e, faint);
     return m | (gm.hinted[e] ? 4 : 0) | (faint ? 8 : 0) | (mv === 2 ? 16 : 0) | (mv === 1 ? 32 : 0) | ((who + 1) << 6);

@@ -2,7 +2,6 @@
 // last frame shrinks and leaves bare paper round it: this fills that in, so a pinch never stops to draw it all.
 // Kept up to date like the board's own saved picture (board-layers.js): drawn whole once, then a small patch for
 // each gap that changes, a moment after it changes and never while the board moves.
-import { Edge } from './core.js';
 
 /** More changed gaps than this at once: draw the whole-board picture again. */
 const MAX_PATCHES = 60;
@@ -41,7 +40,7 @@ export class BoardOverview {
       const c = O.canvas;
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; O.key = ''; }
       const look = new Int32Array(g.edgeCount);
-      for (let e = 0; e < g.edgeCount; e++) look[e] = gm.marks[e] === Edge.UNKNOWN ? 0 : this.lookAt(st, e);
+      for (let e = 0; e < g.edgeCount; e++) look[e] = this.lookAt(st, e);
       const key = this.layerKey(st) + '|' + this.fitOffX + '|' + this.fitOffY;
       let full = O.key !== key || O.game !== gm || !O.look || O.look.length !== look.length;
       const changed = [];

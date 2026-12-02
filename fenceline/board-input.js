@@ -92,6 +92,23 @@ export class BoardInput {
     this.clampPan(); this.invalidate();
   }
 
+  /** Guess strokes that count toward the limit: those not lying on a real fence. */
+  guessCount() {
+    let n = 0;
+    for (const e of this.guess) if (this.game.marks[e] !== Edge.LINE) n++;
+    return n;
+  }
+
+  /** Pen: Guess on gap [edge]: sketch on or off. At most guessMax at a time; one over a real fence is free. */
+  tapGuess(edge) {
+    if (this.guess.has(edge)) this.guess.delete(edge);
+    else if (this.game.marks[edge] !== Edge.LINE && this.guessCount() >= this.guessMax) { this.onGuessFull && this.onGuessFull(); return; }
+    else this.guess.add(edge);
+    if (this.sounds) play(this.guess.has(edge) ? 'fence' : 'erase');
+    this.buzz(8);
+    this.onChanged && this.onChanged();
+  }
+
   tapEdge(x, y, long) {
     const gm = this.game;
     if (gm && this.showStart && this.now() >= this.showStart) { this.showStart = 0; this.showCache = null; this.invalidate(); return; } // a tap ends the win's Show
@@ -108,17 +125,13 @@ export class BoardInput {
     if (this.onlyGuided && !this.guideEdges.has(edge)) { this.onOffGuide && this.onOffGuide(); return; }
     // A lesson that asks for an X: a quick tap would draw a fence on it, so say how instead.
     if (this.onlyGuided && this.guideCross && !long && !this.crossPen) { this.onGuideHold && this.onGuideHold(); return; }
+    // Pen: Guess: a tap sketches over the gap (or rubs the sketch out) and leaves the real board alone: no mark, no undo step.
+    if (this.guessPen && !long) { this.tapGuess(edge); return; }
     // Tap draws a fence or clears the gap (with Pen: X, an X); long-press always makes an X (or clears it).
     const was = gm.marks[edge];
     gm.beginStroke();
-    const changed = gm.pending;
     if (long || this.crossPen) gm.setMark(edge, was === Edge.CROSS ? Edge.UNKNOWN : Edge.CROSS);
     else gm.setMark(edge, was === Edge.UNKNOWN ? Edge.LINE : Edge.UNKNOWN);
-    // Pen: Guess: everything this tap put down (its auto X marks too) is a guess until Keep or Erase;
-    // any other pen makes the piece a real one.
-    for (const ch of changed) {
-      if (this.guessPen && ch.after !== Edge.UNKNOWN) this.guess.add(ch.edge); else this.guess.delete(ch.edge);
-    }
     gm.endStroke();
     const now = gm.marks[edge];
     if (now !== was) { // a tap that drew nothing (a hint's piece stays put) is silent

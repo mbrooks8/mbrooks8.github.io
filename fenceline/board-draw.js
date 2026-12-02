@@ -84,30 +84,29 @@ export class BoardDraw {
   visibleDots(g) { return this.inBox(g).seen; }
 
   /**
-   * One fence piece or X mark; [faint]: a guess, pressed lightly (paler and thinner, plain pencil).
+   * One fence piece or X mark. [sketch]: a guess (Pen: Guess) lies on this gap: a light dashed line over whatever is
+   * there (on a fence, pale dashes down its middle, and the fence keeps still in plain pencil).
    * Returns true when it is a moving pencil (linefx) that needs more frames.
    * [part]: 'line' or 'over' for a pencil whose bits move on top of a still line (linefx movesOnTop).
    */
-  drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, faint = false, part = null) {
-    const light = c => (faint ? blend(c, pal.paper, 0.55) : c);
-    if (faint) lineW *= 0.75;
+  drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, sketch = false, part = null) {
     let moving = false;
     const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
     const x0 = this.sx(g, a), y0 = this.sy(g, a), x1 = this.sx(g, b), y1 = this.sy(g, b);
     if (m === Edge.CROSS) {
       const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, s = unit * 0.09;
-      const col = light(gm.hinted[e] ? pal.hint : pal.inkSoft);
+      const col = gm.hinted[e] ? pal.hint : pal.inkSoft;
       pencilLine(ctx, cxm - s, cym - s, cxm + s, cym + s, col, lineW * 0.55, e * 31, 2);
       pencilLine(ctx, cxm - s, cym + s, cxm + s, cym - s, col, lineW * 0.55, e * 37, 2);
-    } else {
+    } else if (m === Edge.LINE) {
       const len = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
       const ix = (x1 - x0) / len * unit * 0.04, iy = (y1 - y0) / len * unit * 0.04;
       const who = this.ownerColors && gm.owner ? gm.owner[e] : -1;
       const base = (who >= 0 && this.ownerColors[who]) || this.pencilColor;
-      const col = light(gm.hinted[e] ? blend(base, pal.hint, 0.45) : base);
+      const col = gm.hinted[e] ? blend(base, pal.hint, 0.45) : base;
       const style = (who >= 0 && this.ownerStyles && this.ownerStyles[who]) || 'solid';
       const ax = x0 + ix, ay = y0 + iy, bx = x1 - ix, by = y1 - iy;
-      const fx = gm.hinted[e] || faint ? '' : ((who >= 0 ? this.ownerFx && this.ownerFx[who] : this.pencilFx) || ''); // a hinted piece stays amber
+      const fx = gm.hinted[e] || sketch ? '' : ((who >= 0 ? this.ownerFx && this.ownerFx[who] : this.pencilFx) || ''); // a hinted piece stays amber
       if (fx) {
         const age = this.pieceAge(e);
         drawFx(ctx, fx, ax, ay, bx, by, col, lineW, e * 7919 + 3, fxClock, (who >= 0 && this.ownerAccents && this.ownerAccents[who]) || this.pencilAccent || '#FFFFFF', this.night, age, part);
@@ -125,6 +124,13 @@ export class BoardDraw {
         const parts = style === 'dashed' ? [[0, 0.38], [0.62, 1]] : [[0.17, 0.21], [0.48, 0.52], [0.79, 0.83]];
         parts.forEach(([p, q], k) => pencilLine(ctx, ax + (bx - ax) * p, ay + (by - ay) * p, ax + (bx - ax) * q, ay + (by - ay) * q, col, lineW, e * 7919 + 3 + k));
       }
+    }
+    if (sketch) {
+      // Three light dashes from dot to dot: readable without colour, and never mistaken for a real piece.
+      const on = m === Edge.LINE;
+      const col = on ? pal.paper : blend(this.pencilColor, pal.paper, 0.35);
+      const parts = m === Edge.CROSS ? [[0.1, 0.34], [0.66, 0.9]] : [[0.1, 0.3], [0.4, 0.6], [0.7, 0.9]]; // an X keeps its middle
+      parts.forEach(([p, q], k) => pencilLine(ctx, x0 + (x1 - x0) * p, y0 + (y1 - y0) * p, x0 + (x1 - x0) * q, y0 + (y1 - y0) * q, col, lineW * (on ? 0.3 : 0.55), e * 4513 + 11 + k, 2));
     }
     return moving;
   }
@@ -436,18 +442,18 @@ export class BoardDraw {
     }
   }
 
-  /** A guess (Pen: Guess) is drawn faint, like a light pencil sketch. */
-  faintAt(st, e) { return !!st.guess && st.guess.has(e) && !st.gm.hinted[e]; }
+  /** A guess (Pen: Guess) lies on gap [e]: a light dashed sketch over the board, not a piece of it. */
+  sketchAt(st, e) { return !!st.guess && st.guess.has(e); }
 
   /** Crosses and fences, leaving out the pieces in [skip] (by gap). Returns true when one is a moving pencil. */
   drawMarks(ctx, st, view, skip) {
     const { g, gm, pal, unit, lineW, fxClock } = st;
     let fxMoving = false;
     for (let e = 0; e < g.edgeCount; e++) {
-      const m = gm.marks[e];
-      if (m === Edge.UNKNOWN || !view.edgeSeen(e) || (skip && skip[e])) continue;
+      const m = gm.marks[e], sketch = this.sketchAt(st, e);
+      if ((m === Edge.UNKNOWN && !sketch) || !view.edgeSeen(e) || (skip && skip[e])) continue;
       const part = st.lineOnly && st.lineOnly[e] ? 'line' : null; // the saved picture: only the still line
-      if (this.drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, this.faintAt(st, e), part)) fxMoving = true;
+      if (this.drawMark(ctx, g, gm, pal, e, m, unit, lineW, fxClock, sketch, part)) fxMoving = true;
     }
     return fxMoving;
   }

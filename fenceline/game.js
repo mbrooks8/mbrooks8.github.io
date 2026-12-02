@@ -51,7 +51,7 @@ export function showGame(opts) {
   let game = null, resumedAt = 0, winShown = false, winCard = null, guide = [], guideAt = 0, disposed = false;
   // Every move, for the timelapse in Stats (timelapse.js). resumeTl: the saved one, when continuing.
   let rec = null, resumeTl = null;
-  // Guesses (Pen: Guess) in the saved game, put back when it opens.
+  // The guess sketch (Pen: Guess) saved with the game, put back when it opens.
   let resumeGuess = null;
   let rained = false; // this daily's streak lived through a missed day (store.rainCovers)
   // Hints taken on this puzzle, and videos watched for more (ads.js: only the production app limits hints).
@@ -152,28 +152,30 @@ export function showGame(opts) {
   pingBtn.addEventListener('contextmenu', e => e.preventDefault());
   // A hold opens the note instead of arming the ping (capture: runs before the button's own click).
   pingBtn.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); } else if (pickerOpen) closePicker(); }, true);
-  // Pen: Guess: try an idea in faint pencil, then keep it or rub it all out in one go (one Undo brings it back).
-  const liveGuesses = () => (game ? [...board.guess].filter(e => game.marks[e] !== Edge.UNKNOWN && !game.hinted[e]) : []);
-  const keepGuess = () => {
-    const kept = game ? liveGuesses().filter(e => game.marks[e] === Edge.LINE) : [];
-    if (kept.length && kept.every(e => game.solution[e])) goals.note('goodGuess'); // "Good guess" (goals.js)
-    board.guess.clear(); board.guessPen = false; refresh(); save();
-  };
-  const eraseGuess = () => {
+  // Pen: Guess: sketch a path over the board to see where it would go. The sketch is not part of the game (no undo step,
+  // no % right, no Clean, no win) until Draw turns it into real fence pieces, as one ordinary move.
+  const liveGuesses = () => (game ? [...board.guess] : []);
+  const drawGuess = () => {
     if (!game || game.isSolved()) return;
-    const es = liveGuesses();
+    const es = liveGuesses().filter(e => game.marks[e] !== Edge.LINE && !game.hinted[e]);
+    if (es.length && es.every(e => game.solution[e])) goals.note('goodGuess'); // "Good guess" (goals.js)
+    board.guess.clear(); board.guessPen = false;
     track();
     game.beginStroke();
-    for (const e of es) game.setMark(e, Edge.UNKNOWN);
+    for (const e of es) game.setMark(e, Edge.LINE);
     game.endStroke();
-    board.guess.clear(); board.guessPen = false;
-    if (es.length) play('erase');
-    track(); board.clearHighlights(); refresh(); save();
+    if (es.length) play('fence');
+    board.clearHighlights(); setNote(''); refresh(); save();
+  };
+  const clearGuess = () => {
+    if (board.guess.size) play('erase');
+    board.guess.clear(); setNote(''); refresh(); save(); // the Guess pen stays on, to try another way
   };
   const guessNote = el('div', { class: 'guessnote', hidden: true },
-    el('button', { type: 'button', class: 'tool', 'aria-label': 'Keep guess', onclick: () => keepGuess() }, icon('check', 24), el('span', { class: 'word', text: 'Keep' })),
-    el('button', { type: 'button', class: 'tool', 'aria-label': 'Erase guess', onclick: () => eraseGuess() }, icon('eraser', 24), el('span', { class: 'word', text: 'Erase' })));
-  const guessText = () => liveGuesses().join('.');
+    el('button', { type: 'button', class: 'tool', 'aria-label': 'Draw guess', onclick: () => drawGuess() }, icon('check', 24), el('span', { class: 'word', text: 'Draw' })),
+    el('button', { type: 'button', class: 'tool', 'aria-label': 'Clear guess', onclick: () => clearGuess() }, icon('eraser', 24), el('span', { class: 'word', text: 'Clear' })));
+  // Saved as "s" + the gaps: an older save's guesses (no "s") were real marks on the board, and stay as plain fences and X marks.
+  const guessText = () => (board.guess.size ? 's' + liveGuesses().join('.') : '');
   const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, undoBtn, redoBtn, pingBtn, penBtn);
   const playersText = el('div', { class: 'players', hidden: true });
   const root = el('div', { class: 'game' }, top, playersText, appLink, note, boardFrame, bar);
@@ -191,6 +193,7 @@ export function showGame(opts) {
   board.onDrawn = drawSpeed.add;
   board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); };
   board.onOffGuide = () => { const s = guide[guideAt]; if (s) setNote('Try the glowing gap. ' + s.text); };
+  board.onGuessFull = () => { board.buzz(25); setNote(`That's ${board.guessMax} guesses. Draw them or clear them to guess more.`); };
   board.onGuideHold = () => { board.buzz(8); setNote('Keep your finger on it a little longer to make an X.'); };
 
   const applySettings = () => {
@@ -252,8 +255,8 @@ export function showGame(opts) {
     const over = game.isSolved();
     undoBtn.classList.toggle('dim', over || !game.canUndo);
     redoBtn.classList.toggle('dim', over || !game.canRedo);
-    if (!guessOk() || over) { board.guessPen = false; if (board.guess.size) board.guess.clear(); } // co-op: a guess is just a fence
-    guessNote.hidden = !board.guess.size || !liveGuesses().length;
+    if (!guessOk() || over) { board.guessPen = false; if (board.guess.size) board.guess.clear(); } // co-op and finished boards have no sketch
+    guessNote.hidden = !board.guess.size;
     const pen = board.guessPen ? ['guess', 'Guess'] : board.drawPen ? ['draw', 'Draw'] : board.crossPen ? ['x', 'X'] : ['pen', 'Fence'];
     if (penBtn._mode !== pen[1]) { penBtn._mode = pen[1]; penBtn._set(pen[0], pen[1], 'Pen: ' + pen[1]); }
     pingBtn.hidden = !board.onPing;
@@ -578,6 +581,7 @@ export function showGame(opts) {
             // Wiping a board with marks on it means no Clean on this puzzle (taps.js); an untouched board loses nothing.
             if (game.marks.some((m, e) => m !== Edge.UNKNOWN && !game.hinted[e])) noteRestart(game);
             game.reset();
+            board.guess.clear();
           }
           winShown = false; board.clearCelebration();
           if (winCard) { winCard.close(); winCard = null; } // the win card goes with the win, and finishing again plays the show again
@@ -837,7 +841,8 @@ export function showGame(opts) {
     // Taps so far (taps.js); an older save without them: the fence on the board counts as this player's.
     const tp = saved && saved.taps;
     if (g && !(tp && tp.startsWith(key) && unpackTaps(g, tp.slice(key.length)))) creditBoard(g);
-    if (g && saved.guess) resumeGuess = new Set(saved.guess.split('.').map(Number).filter(e => e >= 0 && e < g.grid.edgeCount && g.marks[e] !== Edge.UNKNOWN));
+    // Guesses saved as a sketch ("s3.4"); an older save's list (no "s") named real marks, which simply stay on the board.
+    if (g && typeof saved.guess === 'string' && saved.guess[0] === 's') resumeGuess = new Set(saved.guess.slice(1).split('.').map(Number).filter(e => Number.isInteger(e) && e >= 0 && e < g.grid.edgeCount));
     mode = saved ? saved.mode : 'free';
     if (mode === 'daily' && g && !isTodaysDaily(g.puzzle)) mode = 'free'; // yesterday's daily doesn't count for today
     step = store.tutorialStep;

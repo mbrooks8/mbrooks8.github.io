@@ -77,7 +77,7 @@ export function learnDialog() {
 
 /** Good to know: one short line each, with a little doodle. Only true things, in the game's own words. */
 export const TIPS = [
-  ['guess', 'Tap Pen until it says Guess: faint pieces to Keep or Erase.'],
+  ['guess', 'Tap Pen until it says Guess: sketch first, then Draw or Clear.'],
   ['restart', 'Don’t like a task? In Goals, swap one each day.'],
   ['pinch', 'Pinch out to see the whole board.'],
   ['invite', '⋯ Invite friends turns your own board into co-op, fences and all.'],

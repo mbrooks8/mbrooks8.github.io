@@ -67,8 +67,10 @@ export class BoardView {
     this.clock = null; this.manual = false;
     this.crossPen = false; // Pen: X, taps make X instead of fence
     this.drawPen = false; // Pen: Draw, drag from dot to dot to draw (two fingers move the board)
-    this.guessPen = false; // Pen: Guess, taps work like Fence but what they put down is a guess (drawn lighter)
-    this.guess = new Set(); // edges put down with Pen: Guess, until Keep or Erase
+    this.guessPen = false; // Pen: Guess, taps sketch over the board instead of drawing on it
+    this.guess = new Set(); // gaps with a guess stroke: a sketch on top, never part of the game's marks (so no undo, no % right)
+    this.guessMax = 10; // guess strokes at a time (those over a real fence are free)
+    this.onGuessFull = null;
     this.pingLimit = new PingLimiter(); // too many pings in a row are held back
     this.onPingLimited = null;
     this.pingKind = ''; // which feeling the next ping carries ('' = plain rings)
