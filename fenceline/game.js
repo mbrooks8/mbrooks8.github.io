@@ -196,7 +196,7 @@ export function showGame(opts) {
   const applySettings = () => {
     board.palette = theme.pal;
     board.pencilColor = theme.accent;
-    board.pencilFx = pencilFx(store.pencil); board.pencilAccent = pencilAccent(store.pencil); board.night = theme.night;
+    board.pencilFx = pencilFx(store.pencil); board.pencilAccent = pencilAccent(store.pencil, theme.night); board.night = theme.night;
     board.winLook = mode === 'tutorial' ? null : store.win; // lessons keep the plain win
     if (hasPingArt(board.pingPack, board.pingKind)) setKind(board.pingKind); // the drawn ping on the button follows your pencil and the paper
     board.showErrors = store.showErrors;

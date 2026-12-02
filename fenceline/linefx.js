@@ -31,6 +31,24 @@ function cometHead(t, seed, age) {
   return age >= 0 && age < SPAN ? ease(age / SPAN) : ((t / 1100 + seed * 0.37) % 1);
 }
 
+/** How bright hsl(h s% l%) looks, 0 (black) to 1 (white). */
+function hslLum(h, s, l) {
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const lin = n => { const v = l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(0) + 0.7152 * lin(8) + 0.0722 * lin(4);
+}
+const DAY_LIGHT = {};
+/**
+ * The lightness to draw hue [h] at on day paper: [l], or less for the hues that look light (yellow, lime, aqua), so
+ * every colour of a rainbow line stands out about 3 to 1 against cream paper. Worked out once per whole hue.
+ */
+export function dayLight(h, sat, l) {
+  const hh = ((Math.round(h) % 360) + 360) % 360, row = DAY_LIGHT[sat + ':' + l] || (DAY_LIGHT[sat + ':' + l] = []);
+  if (row[hh] == null) { let v = l; while (v > 20 && hslLum(hh, sat, v) > 0.24) v -= 1; row[hh] = v; }
+  return row[hh];
+}
+
 const CONFETTI = ['#E8505B', '#F2B33D', '#4CAF7A', '#4A8FD6', '#A863C9'];
 const PASTEL_DAY = ['#E58FA8', '#6FB59A', '#9A87D6', '#E0A84E'];
 const PASTEL_NIGHT = ['#F7B6C8', '#9FE0C4', '#C6B8F5', '#F5D08A'];
@@ -172,9 +190,13 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       ctx.save(); ctx.strokeStyle = '#FF9A3D'; ctx.lineCap = 'round'; ctx.globalAlpha = 0.07 + 0.07 * p + 0.16 * heat; ctx.lineWidth = w * (1.9 + 0.5 * heat);
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore();
       pencilLine(ctx, ax, ay, bx, by, blend(col, night ? '#FFE08A' : '#F2B33D', Math.min(0.9, p * 0.7 + heat * 0.2)), w, seed);
-      const f = t == null ? 0.4 : ((clock / 1100 + (seed % 7) * 0.13) % 1);
-      const [x, y] = at(0.3 + ((seed * 3) % 5) / 10, -w * (0.6 + f * 1.8));
-      dot(ctx, x, y, w * 0.2, '#FFB347', 1 - f);
+      // Sparks: three a piece break off and rise up the page, swaying and cooling as they go.
+      for (let k = 0; k < 3; k++) {
+        const f = t == null ? 0.2 + 0.25 * k : ((clock / (1300 + k * 260) + ((seed + k * 3) % 7) * 0.143) % 1);
+        const [sx, sy] = at(0.2 + 0.3 * k + ((seed * 3 + k) % 5) / 25);
+        dot(ctx, sx + Math.sin(f * 7 + seed + k) * w * 0.7, sy - f * w * 4.2, w * (0.45 - 0.22 * f),
+          f < 0.4 ? (night ? '#FFD36B' : '#F2A01E') : (night ? '#FF8A3D' : '#E8601C'), (1 - f) * 0.95);
+      }
       return undefined;
     }
     case 'confetti': {
@@ -198,10 +220,12 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
     case 'petals': {
       if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w, seed);
       if (part === 'line') return undefined;
-      for (let k = 0; k < 2; k++) {
-        const f = t == null ? 0.25 + 0.35 * k : ((clock / 1700 + (seed % 5) * 0.2 + k * 0.5) % 1);
-        const [x, y] = at(0.25 + 0.5 * k + f * 0.12, (k ? 1 : -1) * w * (0.5 + f * 1.7));
-        petal(ctx, x, y, w * 0.45, accent, 0.95 * (1 - f * 0.8), f * 4 + seed + k);
+      // Petals: three a piece open on the line, let go and flutter down the page, turning as they fall.
+      for (let k = 0; k < 3; k++) {
+        const f = t == null ? 0.12 + 0.28 * k : ((clock / (2100 + k * 300) + (seed % 5) * 0.2 + k * 0.37) % 1);
+        const [sx, sy] = at(0.18 + 0.32 * k);
+        petal(ctx, sx + Math.sin(f * 5 + seed + k * 2) * w * 1.1 * Math.min(1, f * 4), sy + f * f * w * 5.5, w * 0.78 * Math.min(1, f * 10),
+          accent, f > 0.7 ? 0.95 * (1 - f) / 0.3 : 0.95, f * 5 + seed + k);
       }
       return undefined;
     }
@@ -209,13 +233,19 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w, seed);
       if (part === 'line') return undefined;
       // Drawn in: the comet zips along the new piece once, then keeps its usual round.
-      const p = cometHead(t, seed, age), q = Math.max(0, p - 0.3);
-      const [hx, hy] = at(p), [tx, ty] = at(q);
-      const g = ctx.createLinearGradient(tx, ty, hx, hy);
-      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, accent);
-      ctx.save(); ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineWidth = w * 0.55; ctx.globalAlpha = 0.9;
-      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke(); ctx.restore();
-      star(ctx, hx, hy, w * 0.6, accent, 0.95);
+      // A real tail: wide and bright at the head, thinning to a point over more than half the piece, shedding two sparks.
+      const p = cometHead(t, seed, age), [hx, hy] = at(p), N = 6, TAIL = 0.62;
+      for (let j = N - 1; j >= 0; j--) {
+        const q0 = Math.max(0, p - TAIL * (j + 1) / N), q1 = Math.max(0, p - TAIL * j / N), k = 1 - j / N;
+        if (q1 > q0) seg(ctx, ...at(q0), ...at(q1), accent, w * (0.25 + 1.25 * k), 0.15 + 0.75 * k, 'butt');
+      }
+      for (let k = 0; k < 2; k++) {
+        const q = p - 0.22 - 0.24 * k;
+        if (q > 0) { const [x, y] = at(q, (k ? 1 : -1) * w * (0.9 + 0.5 * wave(300 + k * 90))); dot(ctx, x, y, w * 0.2, accent, 0.75 - 0.25 * k); }
+      }
+      dot(ctx, hx, hy, w * 1.35, accent, 0.28);
+      dot(ctx, hx, hy, w * 0.72, blend(accent, '#FFFFFF', night ? 0.75 : 0.35), 1);
+      star(ctx, hx, hy, w * 1.15, accent, 0.95);
       return undefined;
     }
     case 'rainbow': case 'aurora': case 'opal': {
@@ -227,8 +257,10 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       };
       const l = fx === 'rainbow' ? (night ? 70 : 54) : fx === 'opal' ? (night ? 76 : 52) : (night ? 66 : 42);
       const sat = fx === 'opal' ? 55 : 80;
-      const g = ctx.createLinearGradient(ax, ay, bx, by);
-      g.addColorStop(0, `hsl(${hue(ax, ay)} ${sat}% ${l}%)`); g.addColorStop(1, `hsl(${hue(bx, by)} ${sat}% ${l}%)`);
+      // By day the lightest colours (yellow, lime, aqua) are drawn a little darker, so the line never fades into the paper.
+      const lit = h => (night ? l : dayLight(h, sat, l));
+      const g = ctx.createLinearGradient(ax, ay, bx, by), h0 = hue(ax, ay), h1 = hue(bx, by);
+      g.addColorStop(0, `hsl(${h0} ${sat}% ${lit(h0)}%)`); g.addColorStop(1, `hsl(${h1} ${sat}% ${lit(h1)}%)`);
       if (fx !== 'rainbow' || !fresh || age >= SPAN) return pencilLine(ctx, ax, ay, bx, by, g, w, seed);
       // Rainbow drawn in: the line lands in the pencil's colour and the rainbow sweeps along it.
       const sw = ease(age / SPAN), [sx, sy] = at(sw);
@@ -466,12 +498,20 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       return undefined;
     }
     case 'ripple': {
-      // Water: every couple of seconds a ring spreads from the middle of each piece and fades.
+      // Water: every couple of seconds rings spread along each piece and fade.
       if (part !== 'over') pencilLine(ctx, ax, ay, bx, by, col, w, seed);
       if (part === 'line') return undefined;
-      const f = t == null ? 0.45 : ((clock / 2400 + (seed % 11) / 11) % 1), [x, y] = at(0.5);
-      ctx.save(); ctx.strokeStyle = accent; ctx.globalAlpha = 0.75 * (1 - f); ctx.lineWidth = w * 0.3;
-      ctx.beginPath(); ctx.ellipse(x, y, w * (0.6 + f * 2.6), w * (0.3 + f * 1.3), Math.atan2(uy, ux), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      // (Bolder since 2026-12-02: a drop travels along the piece, and two rings spread from it, one inside the other.)
+      const f = t == null ? 0.45 : ((clock / 2200 + (seed % 11) / 11) % 1), [x, y] = at(0.2 + 0.6 * f), turn = Math.atan2(uy, ux);
+      ctx.save(); ctx.strokeStyle = accent;
+      for (const lag of [0, 0.28]) {
+        const v = f - lag;
+        if (v <= 0) continue;
+        ctx.globalAlpha = 0.95 * Math.pow(1 - v, 0.7); ctx.lineWidth = w * (0.5 - 0.2 * v);
+        ctx.beginPath(); ctx.ellipse(x, y, w * (0.7 + v * 2.9), w * (0.4 + v * 1.6), turn, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+      dot(ctx, x, y, w * 0.3, blend(accent, '#FFFFFF', 0.5), 0.9 * (1 - f));
       return undefined;
     }
     default:

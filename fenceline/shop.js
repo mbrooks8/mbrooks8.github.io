@@ -32,8 +32,9 @@ import { nextDailyWords } from './streak.js';
 
 const num = n => n.toLocaleString('en-US');
 
-/** A wavy pencil scribble in pencil [i]'s colour (the dashes and dots of its line style are in the players list). Still. */
-export const scribble = i => pencilCanvas(i, 44, 30, [[6, 22], [12, 8], [18, 20], [24, 8], [30, 18], [38, 9]]);
+/** A pencil's picture on its shelf: one straight fence piece between two dots, as it looks on a board (2026-12-02: the
+ *  old squiggle hid the patterns). Still. */
+export const pencilSample = i => pencilCanvas(i, 56, 30, [[10, 15], [46, 15]], { dots: [[6, 15], [50, 15]], w: 4 });
 
 /** The try-on: a little closed fence on dots, drawn with pencil [i]. */
 function fenceStage(i) {
@@ -109,29 +110,40 @@ export function meDialog(onDone, tab = 'me') {
     return b;
   };
 
+  /**
+   * A shelf's order (Michael, 2026-12-02): yours first (as listed), then the rest cheapest first, gifts last, with a
+   * quiet gap where the price changes (none after yours: the cheapest follow on the same row, so a new player's first
+   * screen isn't one lonely pencil or paper). [list]: [good id or '', () => its button]. Worked out when the shelf is opened,
+   * so nothing jumps when you buy.
+   */
+  const arrange = list => {
+    const rank = id => { const g = goodById(id); return !g || store.owned.includes(id) ? [0, 0] : g.earned ? [2, 0] : [1, g.price]; };
+    const sorted = list.map(([id, make], k) => ({ make, r: rank(id), k })).sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.k - b.k);
+    return sorted.flatMap((x, n) => (n && sorted[n - 1].r[0] && (x.r[0] !== sorted[n - 1].r[0] || x.r[1] !== sorted[n - 1].r[1]) ? [el('span', { class: 'shelfgap', 'aria-hidden': 'true' }), x.make()] : [x.make()]));
+  };
   const usePencil = i => () => { store.pencil = i; refreshTheme(); };
   // The web has no store (store.js shopOn): its shelves show only the free pencils, paper and pings.
   const shelf = () => {
     if (tab === 'wins') {
       const list = WIN_SLOTS.find(w => w[0] === sub)[2];
-      return el('div', { class: 'shelf' }, ...list.map((w, k) => good(goodById(sub + '-' + w.id) ? sub + '-' + w.id : '', winSample(sub, w.id), w.name,
-        { inUse: () => store.win[sub] === w.id, onUse: () => store.setWin(sub, w.id), trial: { win: { [sub]: w.id } }, seed: 700 + k })));
+      return el('div', { class: 'shelf' }, ...arrange(list.map((w, k) => { const id = goodById(sub + '-' + w.id) ? sub + '-' + w.id : ''; return [id, () => good(id, winSample(sub, w.id), w.name,
+        { inUse: () => store.win[sub] === w.id, onUse: () => store.setWin(sub, w.id), trial: { win: { [sub]: w.id } }, seed: 700 + k })]; })));
     }
     if (tab === 'pencils') {
       const plain = [0, 1, 2, 3, 4];
-      return el('div', { class: 'shelf' },
-        ...plain.map(i => good('', scribble(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { inUse: () => store.pencil === i, onUse: usePencil(i), trial: { pencil: i }, seed: 7 + i })),
-        ...(shopOn() ? PENCIL_GOODS : []).map(p => good(p.id, scribble(p.pencil), p.name, { inUse: () => store.pencil === p.pencil, onUse: usePencil(p.pencil), trial: { pencil: p.pencil }, seed: 7 + p.pencil })));
+      return el('div', { class: 'shelf' }, ...arrange([
+        ...plain.map(i => ['', () => good('', pencilSample(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { inUse: () => store.pencil === i, onUse: usePencil(i), trial: { pencil: i }, seed: 7 + i })]),
+        ...(shopOn() ? PENCIL_GOODS : []).map(p => [p.id, () => good(p.id, pencilSample(p.pencil), p.name, { inUse: () => store.pencil === p.pencil, onUse: usePencil(p.pencil), trial: { pencil: p.pencil }, seed: 7 + p.pencil })])]));
     }
     if (tab === 'buy') return packShelf();
-    return el('div', { class: 'shelf' }, ...BACKGROUNDS.filter(b => shopOn() || !b.price).map((b, k) => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
-      { inUse: () => store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); }, trial: { paper: b.id }, seed: 300 + k })));
+    return el('div', { class: 'shelf' }, ...arrange(BACKGROUNDS.filter(b => shopOn() || !b.price).map((b, k) => [b.price ? 'bg-' + b.id : '', () => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
+      { inUse: () => store.background === b.id, onUse: () => { store.background = b.id; refreshTheme(); }, trial: { paper: b.id }, seed: 300 + k })])));
   };
   const pingShelf = () => {
     // Ping sets have no names on show: the pictures say it. The one in use is the set you bring to a game.
-    return el('div', { class: 'shelf pings' }, ...PING_PACKS.filter(p => shopOn() || !p.price).map((p, k) => good(p.price ? 'pings-' + p.id : '',
+    return el('div', { class: 'shelf pings' }, ...arrange(PING_PACKS.filter(p => shopOn() || !p.price).map((p, k) => [p.price ? 'pings-' + p.id : '', () => good(p.price ? 'pings-' + p.id : '',
       el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 22, p.id))), p.name,
-      { inUse: () => store.pingPack === p.id, onUse: () => { store.pingPack = p.id; }, trial: { pings: p }, seed: 500 + k, showName: false })));
+      { inUse: () => store.pingPack === p.id, onUse: () => { store.pingPack = p.id; }, trial: { pings: p }, seed: 500 + k, showName: false })])));
   };
 
   /** Buy tab: the five points packs (prices from Play), Remove ads, and a way to ask Play again. No pictures, so it simply redraws. */

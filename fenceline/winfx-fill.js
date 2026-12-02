@@ -55,18 +55,20 @@ export function fillCell(ctx, id, box, color, gap, seed, night = false) {
     // A drop of paint in every cell, soft in the middle with the darker rim wet paint dries to.
     const rnd = rng(seed), w = r - l, h = b - t, m = Math.min(w, h);
     const cx = l + w * (0.42 + rnd() * 0.16), cy = t + h * (0.42 + rnd() * 0.16), col = blend(color, BLOOMS[seed % BLOOMS.length], 0.25 + rnd() * 0.3);
+    // (At night the drop is fainter, or the pale numbers would be lost in it.)
     ctx.save(); ctx.fillStyle = col;
-    for (let i = 0; i < 4; i++) { ctx.globalAlpha = 0.1; ctx.beginPath(); ctx.arc(cx, cy, m * (0.2 + i * 0.13), 0, 6.2832); ctx.fill(); }
-    ctx.globalAlpha = 0.22; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, m * 0.05);
+    for (let i = 0; i < 4; i++) { ctx.globalAlpha = night ? 0.055 : 0.1; ctx.beginPath(); ctx.arc(cx, cy, m * (0.2 + i * 0.13), 0, 6.2832); ctx.fill(); }
+    ctx.globalAlpha = night ? 0.3 : 0.22; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, m * 0.05);
     ctx.beginPath(); ctx.arc(cx, cy, m * 0.59, 0, 6.2832); ctx.stroke();
     ctx.restore();
   } else if (id === 'mosaic') {
     // Four little tiles a cell, each its own shade, with paper showing between them.
     const rnd = rng(seed), w = r - l, h = b - t, g = Math.max(1, Math.min(w, h) * 0.07);
-    ctx.save(); ctx.globalAlpha = 0.42;
+    // By day the shades run from a little darker to much lighter; at night they stay deep, so pale numbers still show.
+    ctx.save(); ctx.globalAlpha = night ? 0.34 : 0.42;
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
       const k = rnd() * 0.75 - 0.2;
-      ctx.fillStyle = k >= 0 ? blend(color, '#FFFFFF', k) : blend(color, '#000000', -k);
+      ctx.fillStyle = night ? blend(color, '#000000', 0.25 + Math.abs(k) * 0.6) : k >= 0 ? blend(color, '#FFFFFF', k) : blend(color, '#000000', -k);
       ctx.fillRect(l + i * w / 2 + g / 2, t + j * h / 2 + g / 2, w / 2 - g, h / 2 - g);
     }
     ctx.restore();
@@ -119,10 +121,10 @@ export function fillCell(ctx, id, box, color, gap, seed, night = false) {
     }
     ctx.restore();
   } else if (id === 'nightsky') {
-    // Deep blue with a few far stars; the near ones twinkle (fillLive).
+    // Deep blue with a few far stars; the near ones twinkle (fillLive). By day it is a dusk blue, light enough for dark numbers.
     const rnd = rng(seed), w = r - l, h = b - t, m = Math.min(w, h);
-    ctx.save(); ctx.fillStyle = night ? '#5568B8' : '#2E3F7A'; ctx.globalAlpha = night ? 0.4 : 0.42; ctx.fillRect(l, t, w, h);
-    ctx.fillStyle = '#FFFFFF'; ctx.globalAlpha = 0.75;
+    ctx.save(); ctx.fillStyle = night ? '#5568B8' : '#5E78C6'; ctx.globalAlpha = night ? 0.4 : 0.3; ctx.fillRect(l, t, w, h);
+    ctx.fillStyle = '#FFFFFF'; ctx.globalAlpha = night ? 0.75 : 0.95;
     ctx.beginPath();
     for (let i = 0; i < 5; i++) { const x = l + rnd() * w, y = t + rnd() * h; ctx.moveTo(x, y); ctx.arc(x, y, Math.max(0.6, m * 0.022), 0, 6.2832); }
     ctx.fill();
@@ -136,7 +138,8 @@ export function fillCell(ctx, id, box, color, gap, seed, night = false) {
     ctx.restore();
   } else if (id === 'sunbeam') {
     // Warm light; it shimmers across the loop and dust floats up in it (fillLive).
-    ctx.save(); ctx.fillStyle = '#F5CF55'; ctx.globalAlpha = 0.22; ctx.fillRect(l, t, r - l, b - t); ctx.restore();
+    // (Yellow over dark paper turns olive, so the night light is a warmer amber.)
+    ctx.save(); ctx.fillStyle = night ? '#F29A3D' : '#F5CF55'; ctx.globalAlpha = night ? 0.17 : 0.22; ctx.fillRect(l, t, r - l, b - t); ctx.restore();
   } else pencilHatch(ctx, l, t, r, b, color, gap, seed);
 }
 
@@ -153,7 +156,7 @@ export function fillLive(ctx, id, cx, cy, inr, clock, seed, night = false) {
   const rnd = rng(seed + 17);
   ctx.save();
   if (id === 'nightsky') {
-    ctx.lineCap = 'round'; ctx.strokeStyle = '#FFF3C4'; ctx.lineWidth = Math.max(0.8, inr * 0.07);
+    ctx.lineCap = 'round'; ctx.strokeStyle = night ? '#FFF3C4' : '#FFFFFF'; ctx.lineWidth = Math.max(0.8, inr * (night ? 0.07 : 0.09));
     for (let i = 0; i < 2; i++) {
       const a = rnd() * 6.2832, d = inr * (0.55 + rnd() * 0.3), tw = 0.5 + 0.5 * Math.sin(clock / (500 + rnd() * 500) + rnd() * 6.28), q = inr * (0.08 + 0.15 * tw);
       const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
@@ -174,7 +177,7 @@ export function fillLive(ctx, id, cx, cy, inr, clock, seed, night = false) {
   } else if (id === 'sunbeam') {
     // A slow wave of light from the top left, and two specks of dust floating up.
     const glow = Math.pow(Math.max(0, Math.sin((cx * 0.9 + cy * 0.5) / (inr * 7) - clock / 900)), 2);
-    ctx.fillStyle = night ? '#FFE9A8' : '#FFC83D';
+    ctx.fillStyle = night ? '#FFC98A' : '#FFC83D';
     for (let i = 0; i < 3 && glow > 0.02; i++) { ctx.globalAlpha = (night ? 0.06 : 0.11) * glow; ctx.beginPath(); ctx.arc(cx, cy, inr * (0.95 - i * 0.25), 0, 6.2832); ctx.fill(); }
     ctx.fillStyle = '#FFFFFF';
     for (let i = 0; i < 2; i++) {

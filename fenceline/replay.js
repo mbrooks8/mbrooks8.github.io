@@ -233,7 +233,7 @@ export function replayDialog(entry, opts = {}) {
   /** A board in the game's look: your pencil (its colour and special line), or in co-op everyone's; no pings, no mistakes shown. */
   const lookLike = b => {
     b.locked = true; b.showErrors = false; b.palette = theme.pal; b.pencilColor = theme.accent;
-    b.pencilFx = pencilFx(store.pencil); b.pencilAccent = pencilAccent(store.pencil); b.night = theme.night;
+    b.pencilFx = pencilFx(store.pencil); b.pencilAccent = pencilAccent(store.pencil, theme.night); b.night = theme.night;
     b.pings = []; b.winLook = store.win; // the win at the end is yours, like the pencil and the paper
     if (rec.players.size) {
       b.confettiColors = [...rec.players.values()].map(([pc]) => pencilColor(pc, theme.night));
@@ -241,7 +241,7 @@ export function replayDialog(entry, opts = {}) {
       b.ownerColors = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilColor(rec.players.get(i)[0], theme.night) : theme.accent);
       b.ownerStyles = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilStyle(rec.players.get(i)[0]) : 'solid');
       b.ownerFx = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilFx(rec.players.get(i)[0]) : '');
-      b.ownerAccents = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilAccent(rec.players.get(i)[0]) : '#FFFFFF');
+      b.ownerAccents = Array.from({ length: 256 }, (_, i) => rec.players.has(i) ? pencilAccent(rec.players.get(i)[0], theme.night) : '#FFFFFF');
     }
   };
   /** Your paper under the board (a moving paper keeps moving, unless you asked for less motion). */

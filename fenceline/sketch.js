@@ -7,12 +7,12 @@ export { EXTRA_PENCILS };
 export const PENCILS = [
   ['Terracotta', '#B5533C'],
   ['Indigo', '#2F4FA0'],
-  ['Ochre', '#D09C30'],
+  ['Ochre', '#B07D12'],
   ['Rose', '#C467A6'],
   ['Graphite', '#4A4641'],
 ];
 // The 6 colours players get, in seat order (the 5 pencils above, then Sky).
-const PLAYER_DAY = ['#B5533C', '#2F4FA0', '#D09C30', '#C467A6', '#4A4641', '#48A4D8'];
+const PLAYER_DAY = ['#B5533C', '#2F4FA0', '#B07D12', '#C467A6', '#4A4641', '#48A4D8'];
 const PLAYER_NIGHT = ['#F08A5D', '#6F93F2', '#F0CF5E', '#F2A2C8', '#E2DCD2', '#93E3F5'];
 const STYLES = ['solid', 'dashed', 'dotted'];
 /** Every line pattern, in the order players who share a pencil colour are given them. */
@@ -64,10 +64,10 @@ export function pencilFx(index) {
   return (ex && ex.fx) || '';
 }
 
-/** The sparkle colour of a pencil that has one. */
-export function pencilAccent(index) {
+/** The sparkle colour of a pencil that has one (some have a darker one for day paper). */
+export function pencilAccent(index, night = true) {
   const ex = extra(index | 0);
-  return (ex && ex.accent) || '#FFFFFF';
+  return (ex && ((!night && ex.accentDay) || ex.accent)) || '#FFFFFF';
 }
 
 /**

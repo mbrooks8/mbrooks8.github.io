@@ -113,8 +113,9 @@ export const MOTIFS = {
   },
 };
 
-/** How strong the doodles are: the tile all over, the corner a bit stronger. Night needs less to show as much. */
-export const ALPHA = { day: { tile: 0.15, corner: 0.26 }, night: { tile: 0.09, corner: 0.15 } };
+/** How strong the doodles are: the tile all over, the corner a bit stronger. Night needs less to show as much.
+ *  (Stronger since 2026-12-02, Michael: papers looked alike. Clues must still read 4.5 to 1 on top of a doodle, see the tests.) */
+export const ALPHA = { day: { tile: 0.23, corner: 0.27 }, night: { tile: 0.16, corner: 0.23 } };
 
 const svg = (w, h, body) => 'data:image/svg+xml,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`);

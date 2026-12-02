@@ -381,6 +381,8 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 /* Three across, or two when large phone text makes a name wider than a third (never more than three). */
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(4.4em, calc((100% - 8px) / 3)), 1fr)); gap: 8px 4px; }
 .shelf.pings { grid-template-columns: 1fr; }
+/* A quiet gap where a shelf's prices change (shop.js arrange): a little air across the whole shelf, no line. */
+.shelfgap { grid-column: 1 / -1; height: 6px; }
 /* A 320 px phone: two columns, so the third never runs off the card; a ping set's faces may go under its name. */
 @media (max-width: 340px) {
   .shelfbox .shelf:not(.pings) { grid-template-columns: repeat(2, minmax(0, 1fr)); }

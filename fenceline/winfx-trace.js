@@ -6,7 +6,7 @@ import { rgba, rng, pencilCircle } from './sketch.js';
 export const GLOW_FADE_MS = 1400;
 
 /** A glow's colour by day and by night; the plain one uses the board's own hint colour. */
-const GLOWS = { moon: ['#6E94D6', '#A9C4F2'], rose: ['#D9648A', '#F29BB8'], gold: ['#E0A92E', '#FFD979'] };
+const GLOWS = { moon: ['#6E94D6', '#A9C4F2'], rose: ['#D9648A', '#F29BB8'] };
 
 /** The spot [u] dots along the loop (a whole number is a dot, between them the line). */
 const posAt = (pt, u) => {
@@ -42,6 +42,12 @@ const twinkle = (ctx, x, y, q, style, width) => {
   ctx.beginPath(); ctx.moveTo(x - q, y); ctx.lineTo(x + q, y); ctx.moveTo(x, y - q); ctx.lineTo(x, y + q); ctx.stroke();
 };
 
+/** The size the little travellers (cat, rocket, fish, sparkler) are drawn at: the line's width, but never so small
+ *  that they are specks on a big board (2026-12-02). */
+const big = lineW => Math.max(lineW, 5.5);
+/** How far apart two dots of the loop are on screen. */
+const gapOf = pt => { const [ax, ay] = pt(0), [bx, by] = pt(1); return Math.hypot(bx - ax, by - ay) || 1; };
+
 const WAGONS = ['#5B8FD9', '#6FA36A', '#F2C84B'], BOW = ['#D9503F', '#E8943A', '#F2C84B', '#6FA36A', '#5B8FD9', '#8E7CC3'];
 const BEADS = ['#E26D5A', '#F2B134', '#5FA8A0', '#8E7CC3', '#F08FB0'], CAPS = ['#D9503F', '#E8A23A', '#B86FA8'];
 const TRACES = {
@@ -49,17 +55,37 @@ const TRACES = {
     const { pt, f, fade, lineW } = env, col = GLOWS[id] ? GLOWS[id][env.night ? 1 : 0] : env.hint;
     line(ctx, pt, 0, upto, rgba(col, 0.22 * fade), lineW * 4.2);
     line(ctx, pt, 0, upto, rgba(col, 0.38 * fade), lineW * 2.2);
-    if (id === 'gold') { // the gift: gold that keeps sparkling on the dots, each in its own time
-      for (let i = 0; i <= Math.min(env.n - 1, Math.floor(upto)); i += 2) {
-        const [x, y] = pt(i), tw = 0.5 + 0.5 * Math.sin((upto - i) * 1.9 + i);
-        twinkle(ctx, x, y, lineW * (1 + 1.6 * tw), rgba('#FFF6D0', (0.35 + 0.65 * tw) * fade), Math.max(1, lineW * 0.4));
-      }
-    }
     if (f < 1) { // the bright pencil tip
       const [hx, hy] = posAt(pt, upto);
       dot(ctx, hx, hy, lineW * 1.1, rgba(col, 0.9));
       pencilCircle(ctx, hx, hy, lineW * 2.2, col, lineW * 0.45, Math.floor(upto));
     }
+  },
+  /**
+   * The gift for 1,750 puzzles, a drawing of its own (2026-12-02; it used to be the plain glow in gold): the loop is
+   * gilded like gold leaf, a glint keeps running round it, a little sun lights on every other dot, and a star leads.
+   */
+  gold(ctx, env, upto) {
+    const { pt, n, f, fade, lineW } = env, deep = env.night ? '#C9962A' : '#A8790A', bright = env.night ? '#FFE08A' : '#F2C84B';
+    line(ctx, pt, 0, upto, rgba(bright, 0.2 * fade), lineW * 4.4);
+    line(ctx, pt, 0, upto, rgba(deep, 0.95 * fade), lineW * 2);
+    line(ctx, pt, 0, upto, rgba(bright, 0.95 * fade), lineW * 1.05);
+    const glint = (upto * 1.4 + (1 - fade) * 9) % Math.max(4, n / 2); // a white glint running round, again and again
+    for (let g0 = glint; g0 < upto; g0 += Math.max(4, n / 2)) line(ctx, pt, Math.max(0, g0 - 0.7), g0, rgba('#FFFFFF', 0.85 * fade), lineW * 0.6);
+    for (let i = 0; i <= Math.min(n - 1, Math.floor(upto)); i += 2) { // little suns on the dots, each twinkling in its own time
+      const [x, y] = pt(i), k = pop((upto - i) / 1.2), tw = 0.5 + 0.5 * Math.sin((upto - i) * 1.9 + i + (1 - fade) * 12), q = lineW * (1.5 + 1.3 * tw) * k;
+      if (k <= 0) continue;
+      twinkle(ctx, x, y, q, rgba('#FFF6D0', (0.5 + 0.5 * tw) * fade), Math.max(1, lineW * 0.42));
+      ctx.beginPath(); ctx.moveTo(x - q * 0.55, y - q * 0.55); ctx.lineTo(x + q * 0.55, y + q * 0.55); ctx.moveTo(x - q * 0.55, y + q * 0.55); ctx.lineTo(x + q * 0.55, y - q * 0.55); ctx.stroke();
+      dot(ctx, x, y, lineW * 0.7 * k, rgba(bright, fade));
+    }
+    if (f < 1) along(ctx, pt, upto, () => { // the star at the front, turning as it goes
+      const R = big(lineW) * 2.2;
+      ctx.rotate(upto * 0.9); ctx.fillStyle = '#FFE9A8'; ctx.strokeStyle = rgba(deep, 0.9); ctx.lineWidth = Math.max(0.8, lineW * 0.25);
+      ctx.beginPath();
+      for (let q = 0; q < 10; q++) { const a = q * 0.6283 - 1.5708, r = q % 2 ? R * 0.45 : R; ctx[q ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
   },
   /** A vine grows round the loop: a leaf opens on each dot, now left, now right, and a flower on every fourth. */
   vine(ctx, env, upto) {
@@ -118,7 +144,7 @@ const TRACES = {
     }
     if (f >= 1) return;
     along(ctx, pt, upto, () => {
-      const m = lineW * 1.8, lit = Math.floor(upto * 7) % 2;
+      const m = big(lineW) * 1.8, lit = Math.floor(upto * 7) % 2;
       ctx.fillStyle = lit ? '#F2B134' : '#E8793A'; // the flame flickers
       ctx.beginPath(); ctx.moveTo(-m * 1.6, -m * 0.6); ctx.lineTo(-m * (3 + lit), 0); ctx.lineTo(-m * 1.6, m * 0.6); ctx.fill();
       ctx.fillStyle = '#D9503F'; // fins
@@ -157,17 +183,19 @@ const TRACES = {
   },
   /** A cat walks the loop, tail up, leaving paw prints. */
   catwalk(ctx, env, upto) {
-    const { pt, n, fade, lineW } = env, ink = env.night ? '#E9DCC8' : '#5A4632';
-    for (let j = 1; j * 0.5 < upto - 0.4 && j < n * 2; j++) along(ctx, pt, j * 0.5, () => { // paw prints, left and right in turn
-      const m = lineW * 0.5, side = j % 2 ? 1 : -1;
-      ctx.globalAlpha = Math.max(0.25, 1 - (upto - j * 0.5) / 14) * 0.8 * fade; ctx.fillStyle = ink;
-      ctx.beginPath(); ctx.arc(0, side * lineW * 1.05, m, 0, 6.2832);
-      for (const d of [-0.8, 0, 0.8]) { ctx.moveTo(m * 1.5, side * lineW * 1.05 + d * m * 0.9); ctx.arc(m * 1.3 - Math.abs(d) * m * 0.4, side * lineW * 1.05 + d * m * 0.9, m * 0.42, 0, 6.2832); }
+    const { pt, n, fade, lineW } = env, ink = env.night ? '#E9DCC8' : '#5A4632', B = big(lineW);
+    // Paw prints, left and right in turn: bold, and they stay all the way round (they only go when the whole trace fades).
+    const stride = Math.max(0.5, B * 2.6 / gapOf(pt));
+    for (let j = 1; j * stride < upto - 0.4 && j * stride < n; j++) along(ctx, pt, j * stride, () => {
+      const m = B * 0.62, side = j % 2 ? 1 : -1, y0 = side * B * 1.05;
+      ctx.globalAlpha = 0.88 * fade * pop(Math.min(1, (upto - j * stride) / 0.6)); ctx.fillStyle = ink;
+      ctx.beginPath(); ctx.ellipse(0, y0, m, m * 0.85, 0, 0, 6.2832);
+      for (const d of [-0.85, 0, 0.85]) { const x = m * 1.45 - Math.abs(d) * m * 0.45, y = y0 + d * m * 0.95; ctx.moveTo(x + m * 0.42, y); ctx.arc(x, y, m * 0.42, 0, 6.2832); }
       ctx.fill();
     });
     ctx.globalAlpha = fade;
     along(ctx, pt, Math.min(upto, n - 0.001), () => { // the cat, seen from above
-      const m = lineW * 1.7, step = Math.sin(upto * 9), col = '#E39A4B';
+      const m = B * 1.7, step = Math.sin(upto * 9), col = '#E39A4B';
       ctx.strokeStyle = col; ctx.lineWidth = m * 0.5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-m * 1.5, 0); ctx.quadraticCurveTo(-m * 2.6, step * m * 0.9, -m * 3.3, -step * m * 0.5); ctx.stroke(); // tail
       ctx.fillStyle = col;
@@ -203,12 +231,13 @@ const TRACES = {
       ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(x + Math.sin(age * 2 + i) * lineW * 0.5, y - age * lineW * 0.55, lineW * (0.35 + (i % 3) * 0.12), 0, 6.2832); ctx.stroke();
     }
     ctx.globalAlpha = fade;
+    const B = big(lineW), apart = Math.max(0.75, B * 4 / gapOf(pt)); // nose to tail, whatever the size of the board
     for (let k = 4; k >= 0; k--) {
-      const u = upto - k * 0.75;
+      const u = upto - k * apart;
       if (u <= 0) continue;
       along(ctx, pt, Math.min(u, n - 0.001), () => {
-        const m = lineW * (1.25 - k * 0.07), wig = Math.sin(upto * 5 + k * 1.3);
-        ctx.translate(0, wig * lineW * 0.45);
+        const m = B * (1.25 - k * 0.07), wig = Math.sin(upto * 5 + k * 1.3);
+        ctx.translate(0, wig * B * 0.45);
         ctx.fillStyle = k % 2 ? '#6E94D6' : '#E8943A';
         ctx.beginPath(); ctx.ellipse(0, 0, m * 1.3, m * 0.75, 0, 0, 6.2832);
         ctx.moveTo(-m * 1.1, 0); ctx.lineTo(-m * 2.2, -m * (0.8 + wig * 0.25)); ctx.lineTo(-m * 2.2, m * (0.8 - wig * 0.25)); ctx.closePath(); ctx.fill();
@@ -226,15 +255,15 @@ const TRACES = {
       if (a > 0) { const [x, y] = pt(i); dot(ctx, x, y, lineW * 0.75, rgba('#F6C453', a * fade)); }
     }
     if (f >= 1) return;
-    const [hx, hy] = posAt(pt, upto), r = rng(Math.floor(upto * 5) * 31 + env.seed);
-    ctx.strokeStyle = rgba(env.night ? '#FFE9A8' : '#E89A1C', 0.95); ctx.lineWidth = Math.max(1, lineW * 0.32);
+    const [hx, hy] = posAt(pt, upto), r = rng(Math.floor(upto * 5) * 31 + env.seed), B = big(lineW);
+    ctx.strokeStyle = rgba(env.night ? '#FFE9A8' : '#E89A1C', 0.95); ctx.lineWidth = Math.max(1, B * 0.32);
     ctx.beginPath();
-    for (let k = 0; k < 10; k++) {
-      const a = r() * 6.2832, len = lineW * (2 + r() * 4.5), c = Math.cos(a), s = Math.sin(a);
-      ctx.moveTo(hx + c * lineW * 0.9, hy + s * lineW * 0.9); ctx.lineTo(hx + c * len, hy + s * len);
+    for (let k = 0; k < 12; k++) {
+      const a = r() * 6.2832, len = B * (2 + r() * 4.5), c = Math.cos(a), s = Math.sin(a);
+      ctx.moveTo(hx + c * B * 0.9, hy + s * B * 0.9); ctx.lineTo(hx + c * len, hy + s * len);
     }
     ctx.stroke();
-    dot(ctx, hx, hy, lineW * 1.25, '#FFF3C4');
+    dot(ctx, hx, hy, B * 1.25, '#FFF3C4');
   },
   /** Beads threaded on, one on every dot as the thread reaches it. */
   beads(ctx, env, upto) {

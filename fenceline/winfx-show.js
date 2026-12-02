@@ -232,10 +232,12 @@ const DRAW = {
       return void (ctx.beginPath(), ctx.moveTo(0, 0), ctx.lineTo(0, u * 1.8), ctx.stroke());
     }
     const R = u * (4.4 + part(p, 3) * 3) * (env.small ? 0.6 : 1), k = 1 - Math.pow(1 - b, 3), a = Math.pow(1 - b, 1.3) * alpha;
-    for (let i = 0; i < 14; i++) {
-      const ang = i * 0.4488 + p.rot, c = Math.cos(ang), q = Math.sin(ang), far = R * k * (i % 2 ? 1 : 0.72), sag = b * b * u * 1.2; // the sparks droop as they go out
-      const ink = i % 2 ? col : GOLDS[i % GOLDS.length];
-      ctx.globalAlpha = a; ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, u * 0.15);
+    // (Fuller since 2026-12-02: more rockets, thicker sparks, and a ring of short sparks inside the long ones.)
+    for (let i = 0; i < 22; i++) {
+      const inner = i >= 14, ang = (inner ? (i - 14) * 0.7854 + 0.3 : i * 0.4488) + p.rot, c = Math.cos(ang), q = Math.sin(ang);
+      const far = R * k * (inner ? 0.42 : i % 2 ? 1 : 0.72), sag = b * b * u * 1.2; // the sparks droop as they go out
+      const ink = inner ? '#FFF3C4' : i % 2 ? col : GOLDS[i % GOLDS.length];
+      ctx.globalAlpha = a; ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.2, u * 0.2);
       ctx.beginPath(); ctx.moveTo(c * far * 0.5, q * far * 0.5 + sag * 0.5); ctx.lineTo(c * far, q * far + sag); ctx.stroke();
       ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(c * far * 1.08, q * far * 1.08 + sag, u * 0.11, 0, 6.2832); ctx.fill();
     }
@@ -278,7 +280,7 @@ const TOSS = {
   planes: { topOnly: true, count: 0.06, spread: 3000 }, dandelion: { topOnly: true, count: 0.28, spread: 3400 }, stickers: { topOnly: true, count: 0.13, spread: 2800 },
   shooting: { topOnly: true, count: 0.5, spread: 4600 }, butterfly: { topOnly: true, count: 0.11, spread: 2800 },
   lanterns: { topOnly: true, count: 0.1, spread: 3200 }, fireflies: { topOnly: true, count: 0.3, spread: 900 },
-  fireworks: { topOnly: true, count: 0.13, spread: 3700 }, fishjump: { topOnly: true, count: 0.1, spread: 3900 },
+  fireworks: { topOnly: true, count: 0.2, spread: 3700 }, fishjump: { topOnly: true, count: 0.1, spread: 3900 },
 };
 /** A number from 0 to 1 that belongs to the bit (for where it starts, how fast it is). */
 const part = (p, k) => ((p.seed * (k * 2 + 1)) % 997) / 997;

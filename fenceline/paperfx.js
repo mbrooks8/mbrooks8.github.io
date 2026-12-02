@@ -41,6 +41,23 @@ const glow = (key, size, color, core = 0.18) => sprite(key, size, ctx => {
   g.addColorStop(0, color); g.addColorStop(core, color); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, size / 2, 0, TAU); ctx.fill();
 });
+/**
+ * Stamps a glow [size] CSS pixels across at (x, y), pixel for pixel: the picture is made once at the very size it is
+ * shown (sizes go in steps of STEP screen pixels, so a handful of pictures cover them all) and put down without being
+ * stretched, which costs a slow phone much less than stretching one big picture every time (2026-12-02: Fireflies and
+ * Lanterns took over SLOW_MS a picture on slow phones).
+ */
+const STEP = 16;
+function stamp(ctx, key, size, color, core, x, y) {
+  const k = ctx._k || 1, px = Math.max(STEP, Math.round(size * k / STEP) * STEP);
+  const img = sprites[key + px] || (sprites[key + px] = (() => {
+    const c = canvasOf(px, px), g2 = c.getContext('2d'), g = g2.createRadialGradient(px / 2, px / 2, 0, px / 2, px / 2, px / 2);
+    g.addColorStop(0, color); g.addColorStop(core, color); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
+    g2.fillStyle = g; g2.fillRect(0, 0, px, px);
+    return c;
+  })());
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(img, Math.round(x * k - px / 2), Math.round(y * k - px / 2)); ctx.setTransform(k, 0, 0, k, 0, 0);
+}
 /** Colored pencil: the path stroked once, then again a hair over and lighter. */
 function pencil(ctx, path, color, width = 1.2, a = 0.85) {
   ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = ctx.lineJoin = 'round';
@@ -74,7 +91,7 @@ const fireflies = {
   },
   draw(ctx, list, w, h, t, night, quiet) {
     const L = LOOK.fireflies[night ? 'night' : 'day'], k = night ? 'n' : 'd';
-    const halo = glow('ffh' + k, 96, L.halo, 0.06), core = glow('ffc' + k, 14, L.core, 0.4);
+    const core = glow('ffc' + k, 14, L.core, 0.4);
     for (const f of list) {
       const c = t / f.P + f.off, n = Math.floor(c), u = c - n;
       // Each blink: fade in, glow with a little flicker, fade out, then a dark rest before it lights somewhere new.
@@ -84,7 +101,8 @@ const fireflies = {
       const y = hash(f.id + 3, n) * h + f.ay * Math.sin(f.w2 * t + f.ph * 1.3) - 24 * u;
       const s = f.big * (0.85 + 0.15 * lit);
       const q = quiet(x, y, 34 * s), a = lit * (0.82 + 0.18 * Math.sin(t * 11 + f.ph));
-      ctx.globalAlpha = a * q; ctx.drawImage(halo, x - 48 * s, y - 48 * s, 96 * s, 96 * s);
+      // The halo keeps one size for each firefly (its light fades, its size doesn't), so it can be stamped.
+      ctx.globalAlpha = a * q; stamp(ctx, 'ffh' + k, 88 * f.big, L.halo, 0.06, x, y);
       const b = a * solid(quiet(x, y, 7 * s));
       if (b < 0.01) continue;
       ctx.globalAlpha = b * 0.9; ctx.fillStyle = L.body; ctx.beginPath(); ctx.ellipse(x - 1.5, y - 2, 1.6, 2.6, -0.5, 0, TAU); ctx.fill();
@@ -245,7 +263,7 @@ const lanterns = {
   },
   draw(ctx, list, w, h, t, night, quiet) {
     const L = LOOK.lanterns[night ? 'night' : 'day'], k = night ? 'n' : 'd';
-    const halo = glow('lh' + k, 120, L.halo, 0.1), body = lanternBody(k, L);
+    const body = lanternBody(k, L);
     for (const l of list) {
       const c = t / l.P + l.off, n = Math.floor(c), u = c - n;
       const x = (0.06 + 0.88 * hash(l.id, n)) * w + 22 * Math.sin(t * 0.45 + l.ph) + 30 * u * (hash(l.id + 1, n) - 0.5);
@@ -254,7 +272,7 @@ const lanterns = {
       const q = quiet(x, y, 40 * s), a = smooth(0, 0.06, u) * (1 - smooth(0.7, 1, u)) * q;
       if (a < 0.01) continue;
       const flicker = 0.75 + 0.15 * Math.sin(t * 7.3 + l.ph) + 0.1 * Math.sin(t * 12.1 + l.ph * 2);
-      ctx.globalAlpha = a * flicker; ctx.drawImage(halo, x - 60 * s, y - 56 * s, 120 * s, 120 * s);
+      ctx.globalAlpha = a * flicker; stamp(ctx, 'lh' + k, 110 * s, L.halo, 0.1, x, y + 4 * s);
       ctx.globalAlpha = a * q ** 0.6; ctx.drawImage(body, x - 20 * s, y - 20 * s, 40 * s, 40 * s);
     }
   },

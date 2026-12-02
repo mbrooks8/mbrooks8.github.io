@@ -21,7 +21,7 @@ export function pencilCanvas(i, W, H, pts, { closed = false, dots = null, w = 3.
   const n = closed ? pts.length : pts.length - 1;
   const drawingIn = t => t != null && drawsIn(pencilFx(pencil)) && t - start < n * STEP + DRAW_IN_MS;
   const draw = t => {
-    const col = pencilColor(pencil, theme.night), fx = pencilFx(pencil), accent = pencilAccent(pencil);
+    const col = pencilColor(pencil, theme.night), fx = pencilFx(pencil), accent = pencilAccent(pencil, theme.night);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     if (dots) { ctx.fillStyle = theme.pal.inkSoft; for (const [x, y] of dots) { ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill(); } }
     for (let k = 0; k < n; k++) {

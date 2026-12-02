@@ -84,7 +84,7 @@ export function createPlay(ctx) {
     const pc = p => (room ? (room.pencils[p] || 0) : 0);
     // Friends who share a pencil: only the first keeps its special look, the others get a line pattern (seatStyles) so they stay tellable apart.
     board.ownerFx = Array.from({ length: SEATS }, (_, i) => (styleOf(i) === pencilStyle(pc(i)) ? pencilFx(pc(i)) : ''));
-    board.ownerAccents = Array.from({ length: SEATS }, (_, i) => pencilAccent(pc(i)));
+    board.ownerAccents = Array.from({ length: SEATS }, (_, i) => pencilAccent(pc(i), theme.night));
     board.night = theme.night;
   };
   const boardLabelOf = (sh, w, h, d) => `${Boards.label(sh, w, h)} ${diffLabel(d)}`;
