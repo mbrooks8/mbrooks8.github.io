@@ -1,6 +1,6 @@
 // Board outlines: a picture (round, heart, star...) cut out of a plain board.
 // Each outline is a test on a cell's centre, scaled so the whole board spans -1..1 on both axes
-// (u to the right, v downward). A cell stays when score(u, v) < 0. Mirrored in android/core/Outline.kt:
+// (u to the right, v downward). A cell stays when score(u, v) < 0. (Once mirrored in Kotlin, removed 2026-12-02):
 // keep the arithmetic in the same order, because the kept cells decide the puzzle a share code makes.
 // tests/outlines.test.mjs checks that no cell sits right on a line, so tiny rounding differences can't matter.
 

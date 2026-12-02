@@ -8,7 +8,7 @@
 //   4. Still nothing: gaps where a fence would break something (tried the same way) count as shut too, "a way that
 //      gets stuck", and steps 2 and 3 run again, until no new gap is shut.
 //   5. Still nothing (rare, hard boards): the piece is given and the words say it takes looking ahead.
-// Mirrored in android/core Hints.kt (same pieces, same words; tests/fixtures/puzzles.json pins both).
+// tests/fixtures/puzzles.json pins every hint of every pinned board.
 import { Edge, SolveState, Solver } from './core.js';
 
 export function makeHint(edge, reason, focusCell = -1, focusVertex = -1, wrong = [], shut = []) {
@@ -263,7 +263,7 @@ export function findHint(game) {
 
 /**
  * Every hint from the empty board to the finished loop, as [how many, a 32-bit sum of each piece and its words]:
- * small enough to pin for every board, so the web and Kotlin hints agree all the way, not just for the first three.
+ * small enough to pin for every board, so a change to any hint shows, not just to the first three.
  */
 export function hintTrail(g) {
   let n = 0, sum = 0;

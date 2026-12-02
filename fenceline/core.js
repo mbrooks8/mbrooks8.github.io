@@ -1,7 +1,7 @@
-// Fenceline core: a line-for-line port of the Android app's Kotlin core
-// (Grid, Puzzle, PuzzleCode, Solver, Generator, Game, Tutorial).
-// The generator must match the Kotlin one exactly so share codes make the same puzzle
-// on every device, so keep any change here in step with core/src/main/kotlin.
+// Fenceline core: Grid, Puzzle, PuzzleCode, Solver, Generator, Game, Tutorial.
+// Began as a line-for-line port of the 1.x app's Kotlin core (removed 2026-12-02; this is now the only copy), which is
+// why it uses Kotlin's random numbers and shuffle. The generator must never change what a share code makes:
+// tests/fixtures/puzzles.json pins it.
 
 import { OUTLINES, OUTLINE_LETTERS, outlineFromCode, outlineFromName, keptCells } from './outlines.js';
 import { findHint } from './hints.js';
