@@ -6,6 +6,7 @@ import { winLook } from './wins.js';
 import { stickerInUse } from './stickers.js';
 import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
 import { pingFrom } from './pings.js';
+import { rude } from './words.js';
 
 const P = 'fenceline.';
 const mem = {};
@@ -41,14 +42,6 @@ export const SLOTS = ['daily', 'free', 'lesson'];
 const SLOT_KEYS = { free: 'saved', daily: 'savedDaily', lesson: 'savedLesson' };
 /** Which slot a game in this mode saves to: a puzzle from a code, or a solo board turned co-op, counts as free. */
 export const slotFor = mode => (mode === 'daily' ? 'daily' : mode === 'tutorial' ? 'lesson' : 'free');
-/** Before slots there was one save: a daily or a lesson in it moves to its own slot (once). */
-function migrateSlots() {
-  const m = get('savedMode', 'free');
-  if ((m !== 'daily' && m !== 'tutorial') || !get('saved', null)) return;
-  const k = SLOT_KEYS[slotFor(m)];
-  for (const f of ['', 'Mode', 'Tl', 'Taps']) { const v = get('saved' + f, null); set(k + f, v === undefined ? null : v); set('saved' + f, null); }
-  set(k + 'At', Date.now());
-}
 
 /** A day 'YYYY-MM-DD' [n] days from today (negative: before). */
 export function dayFrom(n) { const d = new Date(); d.setDate(d.getDate() + n); return dayString(d); }
@@ -76,13 +69,8 @@ export const store = {
   /** Volume sliders, 0-100: sound effects and the background music. Unset means 50 on both, the levels Michael picked
    *  (2026-12-02; sound.js turns a slider into loudness); only a moved slider is saved. */
   get sfxVolume() { return Math.max(0, Math.min(100, int('sfxVolume', 50))); }, set sfxVolume(v) { set('sfxVolume', Math.round(v)); },
-  /** Saved as 'musicLevel'. A Music slider moved before 2026-12-02 was saved as 'musicVolume' on the old scale, where 20 was
-   *  as loud as 50 is now: it is read as two and a half times its number (to the nearest 5), so it sounds as it did. */
-  get musicVolume() {
-    const old = int('musicVolume', NaN);
-    const v = int('musicLevel', Number.isFinite(old) ? Math.round(old * 2.5 / 5) * 5 : 50);
-    return Math.max(0, Math.min(100, v));
-  },
+  /** Saved as 'musicLevel'. */
+  get musicVolume() { return Math.max(0, Math.min(100, int('musicLevel', 50))); },
   set musicVolume(v) { set('musicLevel', Math.round(v)); },
   get haptics() { return bool('haptics', true); }, set haptics(v) { set('haptics', v); },
   /** Web only: send stats, page speed and errors to Firebase (firebase-web.js). Off to start if the browser sends Global Privacy Control. */
@@ -140,7 +128,8 @@ export const store = {
   /** Online rooms you host: shown in everyone's open-rooms list (default) or private (code only). */
   get mpOpen() { return get('mpOpen', 'true') !== 'false'; }, set mpOpen(v) { set('mpOpen', v ? 'true' : 'false'); },
   get mpVia() { return get('mpVia', 'online') === 'nearby' ? 'nearby' : 'online'; }, set mpVia(v) { set('mpVia', v === 'nearby' ? 'nearby' : 'online'); },
-  get playerName() { return (get('playerName', '') || '').slice(0, 20); }, set playerName(v) { set('playerName', String(v || '').slice(0, 20)); },
+  // A name with a rude word in it is never kept (words.js); the name field says "Try another name."
+  get playerName() { const n = (get('playerName', '') || '').slice(0, 20); return rude(n) ? '' : n; }, set playerName(v) { const n = String(v || '').slice(0, 20); if (!rude(n)) set('playerName', n); },
   /** Friends, asks and people you played with (friends.js keeps it; JSON). */
   get friendsRaw() { return get('friends', '') || ''; }, set friendsRaw(v) { set('friends', v); },
   /** Settings' Friend requests: off = asks to be friends aren't shown and players here get no Add for you (friends.js). */
@@ -183,10 +172,9 @@ export const store = {
   /**
    * Unfinished games, one per slot (SLOTS: today's daily, the last free puzzle, the last lesson), so starting one
    * never wipes another. Each slot: game (Game.saveString), mode, tl (timelapse so far), taps (taps.js packTaps),
-   * guess (the Guess pen's sketch), at (ms, when last saved). The free slot keeps the old single-save keys.
+   * guess (the Guess pen's sketch), at (ms, when last saved).
    */
   slot(name) {
-    migrateSlots();
     const k = SLOT_KEYS[name];
     if (!k) return null;
     const game = get(k, null) || null;
@@ -195,7 +183,6 @@ export const store = {
       tl: get(k + 'Tl', null) || null, taps: get(k + 'Taps', null) || null, guess: get(k + 'Guess', null) || '', at: int(k + 'At', 0) };
   },
   writeSlot(name, { game, mode, tl = null, taps = null, guess = '' }) {
-    migrateSlots();
     const k = SLOT_KEYS[name];
     if (!k) return;
     set(k, game); set(k + 'Mode', mode); set(k + 'Tl', tl); set(k + 'Taps', taps); set(k + 'Guess', guess || null); set(k + 'At', Date.now());
@@ -207,7 +194,6 @@ export const store = {
   },
   /** Clears every slot holding this puzzle (its code with the shape, encode(true)): a solved game is done everywhere. */
   clearSlotsFor(code) {
-    migrateSlots();
     for (const name of SLOTS) { const s = get(SLOT_KEYS[name], null); if (s && s.startsWith(code)) this.clearSlot(name); }
   },
   get timelapses() { return get('timelapses', '') || ''; }, set timelapses(v) { set('timelapses', v); },

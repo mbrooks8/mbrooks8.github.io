@@ -2,6 +2,7 @@
 // transport underneath (here WebRTC through PeerJS) is the only thing that differs.
 import { Puzzle } from './core.js';
 import { EXTRA_PENCILS as STORE_PENCILS } from './pencils.js';
+import { kind } from './words.js';
 const EXTRA_PENCIL_COUNT = STORE_PENCILS.length;
 
 export const Mode = { VERSUS: 'VERSUS', COOP: 'COOP' };
@@ -19,18 +20,21 @@ export const MSG_MAX = 100000;
 /** A name or id from another phone: no control characters, at most [max]. */
 const plain = (s, max = 24) => [...String(s ?? '')].filter((ch) => { const k = ch.charCodeAt(0); return k >= 32 && k !== 127 && k !== 0x2028 && k !== 0x2029; }).join('').slice(0, max);
 
+/** A name from another phone: plain, and never a rude word (words.js; the sender's app may not have checked). */
+const name = (s) => kind(plain(s));
+
 // ---- messages (same wire text as Msg.encode / Msg.decode in Kotlin) ----
 export const Msg = {
   encode(m) {
     switch (m.t) {
-      case 'HELLO': return `HELLO\t${clean(m.name)}\t${m.pencil}\t${clean(m.id)}${m.can ? '\t1' : ''}`;
+      case 'HELLO': return `HELLO\t${clean(m.name)}\t${m.pencil}\t${clean(m.id)}`;
       case 'PENCIL': return `PENCIL\t${m.pencil}`;
       case 'WELCOME': return `WELCOME\t${m.player}${m.key ? '\t' + m.key : ''}`;
       case 'DENIED': return 'DENIED';
       case 'LOBBY': {
         const seats = m.names.map((_, i) =>
           `${clean(m.names[i] ?? '')}\u001f${m.pencils[i] ?? 0}\u001f${m.away[i] ? 1 : 0}\u001f${clean(m.ids[i] ?? '')}`);
-        return `LOBBY\t${clean(m.room)}\u001f${m.term}\u001f${m.host}\u001f${clean(m.setup, 60)}\u001f${clean(m.bg || '', 20)}\u001f${m.sure ? 1 : 0}\t` + seats.join('\t');
+        return `LOBBY\t${clean(m.room)}\u001f${m.term}\u001f${m.host}\u001f${clean(m.setup, 60)}\u001f${clean(m.bg || '', 20)}\t` + seats.join('\t');
       }
       case 'START': return `START\t${m.mode}\t${m.round}\t${m.puzzle}`;
       case 'PROG': return `PROG\t${m.player}\t${m.fraction}`;
@@ -44,7 +48,7 @@ export const Msg = {
       case 'BALLOT': return `BALLOT\t${m.player}\t${m.for}\t${m.yes ? 1 : 0}`; // a vote on the open question asked by seat [for]
       case 'VOTEEND': return `VOTEEND\t${m.player}\t${m.pass ? 1 : 0}`; // the asker tells everyone how it went
       case 'LOOK': return `LOOK\t${m.player}\t${m.lines}`; // versus: a racer's fence so far, for friends who finished to watch (older phones ignore it)
-      case 'TAPS': return `TAPS\t${m.player}\t${m.taps}\t${m.credit}\t${m.pct}\t${m.helper ? 1 : 0}` + (m.right != null ? `\t${m.right}\t${m.wrong}${m.noClean ? '\t1' : ''}` : ''); // solved: this player's taps, credit, % right (-1 = none), helper, then right and wrong taps, then 1 for no Clean (hint, Clear mistakes or Start over); added later, older phones ignore it all
+      case 'TAPS': return `TAPS\t${m.player}\t${m.taps}\t${m.credit}\t${m.pct}\t${m.helper ? 1 : 0}\t${m.right}\t${m.wrong}${m.noClean ? '\t1' : ''}`; // solved: this player's taps, credit, % right (-1 = none), helper, then right and wrong taps, then 1 for no Clean (hint, Clear mistakes or Start over); added later, older phones ignore it all
       case 'CLEARED': return `CLEARED\t${m.player}`; // co-op: Clear mistakes was used (counts as a hint; older phones ignore it)
       // Joining a game in progress (older phones ignore these and only the host is asked, as before):
       case 'ASKING': return 'ASKING'; // host -> the guest knocking: the others were asked, hold on
@@ -66,7 +70,7 @@ export const Msg = {
       const who = (x) => { const v = int(x); return v >= 0 && v < SEATS ? v : -1; }; // the sender's seat: the host writes the real one over it, a guest drops -1 (guestReceive)
       const pencil = (x) => { const v = int(x); return v >= 0 && v < 1000 ? v : -1; }; // -1: no pencil (Room.freePencil then keeps the one they had)
       switch (f[0]) {
-        case 'HELLO': return { t: 'HELLO', name: plain(f[1]), pencil: pencil(f[2]), id: plain(f[3] ?? ''), can: f[4] === '1' }; // can: this phone can check a host's proof (ROOM_KEY)
+        case 'HELLO': return { t: 'HELLO', name: name(f[1]), pencil: pencil(f[2]), id: plain(f[3] ?? '') };
         case 'PENCIL': return { t: 'PENCIL', pencil: pencil(f[1]) }; // a guest picks another colour (phones that don't know it ignore it)
         case 'WELCOME': return { t: 'WELCOME', player: seat(f[1]), key: ROOM_KEY.test(f[2] ?? '') ? f[2] : '' }; // key: the room secret, for seated players only
         case 'DENIED': return { t: 'DENIED' };
@@ -74,10 +78,9 @@ export const Msg = {
           const meta = f[1].split('\u001f');
           const seats = f.slice(2, 2 + SEATS).map((x) => x.split('\u001f'));
           return {
-            t: 'LOBBY', names: seats.map((s) => plain(s[0]) || null), pencils: seats.map((s) => (s[1] != null ? Math.max(0, pencil(s[1])) : 0)),
+            t: 'LOBBY', names: seats.map((s) => name(s[0]) || null), pencils: seats.map((s) => (s[1] != null ? Math.max(0, pencil(s[1])) : 0)),
             away: seats.map((s) => s[2] === '1'), room: plain(meta[0], 8), term: int(meta[1]), host: seat(meta[2]),
             ids: seats.map((s) => plain(s[3]) || null), setup: plain(meta[3] ?? '', 60), bg: plain(meta[4] ?? '', 20), // paper the host plays on (older phones ignore it)
-            sure: meta[5] === '1', // every player here holds the room secret and can check a host's proof
           };
         }
         case 'START': if (f[1] !== 'VERSUS' && f[1] !== 'COOP') return null; return { t: 'START', mode: f[1], puzzle: f[3], round: int(f[2]) };
@@ -86,7 +89,7 @@ export const Msg = {
         case 'MARK': return { t: 'MARK', player: who(f[1]), edge: int(f[2]), value: int(f[3]), hint: f[4] === '1' };
         case 'STATE': return { t: 'STATE', board: f[1] };
         case 'PING': {
-          // The exact spot (x, y in edge lengths) follows the nearest dot; 1.x phones send only the dot.
+          // The exact spot (x, y in edge lengths) follows the nearest dot.
           const x = parseFloat(f[3]), y = parseFloat(f[4]);
           const m = { t: 'PING', player: who(f[1]), vertex: int(f[2]) };
           if (Number.isFinite(x) && Number.isFinite(y)) { m.x = x; m.y = y; }
@@ -104,9 +107,9 @@ export const Msg = {
         case 'TAPS': {
           const taps = int(f[2]), credit = int(f[3]), pct = int(f[4]);
           if (!(taps >= 0 && credit >= 0 && pct >= -1 && pct <= 100)) return null;
-          const m = { t: 'TAPS', player: who(f[1]), taps, credit, pct, helper: f[5] === '1' };
-          const right = parseInt(f[6], 10), wrong = parseInt(f[7], 10); // older phones don't send these
-          if (right >= 0 && wrong >= 0) { m.right = right; m.wrong = wrong; }
+          const right = int(f[6]), wrong = int(f[7]);
+          if (!(right >= 0 && wrong >= 0)) return null;
+          const m = { t: 'TAPS', player: who(f[1]), taps, credit, pct, helper: f[5] === '1', right, wrong };
           if (f[8] === '1') m.noClean = true;
           return m;
         }
@@ -115,7 +118,7 @@ export const Msg = {
         case 'BALLOT': return { t: 'BALLOT', player: who(f[1]), for: who(f[2]), yes: f[3] === '1' };
         case 'VOTEEND': return { t: 'VOTEEND', player: who(f[1]), pass: f[2] === '1' };
         case 'ASKING': return { t: 'ASKING' };
-        case 'KNOCK': return { t: 'KNOCK', id: int(f[1]), name: plain(f[2] ?? ''), back: f[3] === '1' };
+        case 'KNOCK': return { t: 'KNOCK', id: int(f[1]), name: name(f[2] ?? ''), back: f[3] === '1' };
         case 'LETIN': return { t: 'LETIN', id: int(f[1]) };
         case 'KNOCKED': return { t: 'KNOCKED', id: int(f[1]) };
         case 'FKEY': return /^[a-z0-9]{8,24}$/.test(f[2] || '') ? { t: 'FKEY', player: who(f[1]), key: f[2], ...(f[3] === '1' ? { shy: 1 } : {}) } : null;
@@ -175,8 +178,6 @@ export class Room {
     this.roomId = isHost ? newRoomId() : '';
     this.term = 0;
     this.key = isHost ? newRoomKey() : ''; // the room secret (seated players only)
-    this.can = new Array(SEATS).fill(false); if (isHost) this.can[0] = !!this.key; // host: which seats can check a proof
-    this.sure = false; // guest: the host says every player can
     this._setup = '';
     this.background = ''; // the host's paper (an id from cosmetics.js); co-op plays on it
     this.waitingFor = -1;
@@ -211,15 +212,16 @@ export class Room {
   get players() { const out = []; this.names.forEach((n, i) => { if (n != null) out.push(i); }); return out; }
   get here() { return this.players.filter((p) => !this.away[p]); }
   /**
-   * True when a host of this room must prove it holds the room secret before this phone follows it: we hold the
-   * secret, and every player can check a proof (a phone on an older version can't, and it may be the next host).
+   * True when a host of this room must prove it holds the room secret before this phone follows it: always, once we
+   * hold the secret. No exception for a room with an older phone in it (Michael, 2026-12-02: every phone is on the
+   * release of that day or later), or a stranger could switch the proof off just by joining as one.
    */
-  get proves() { return !!this.key && (this.isHost ? this.players.every((p) => this.can[p]) : this.sure); }
+  get proves() { return !!this.key; }
 
   get isFull() { return this.here.length >= Math.min(this.capacity, SEATS); }
 
   // ---- transport events ----
-  connected(peer) { if (!this.isHost) this._send(peer, Msg.encode({ t: 'HELLO', name: this.myName, pencil: this.myPencil, id: this.myId, can: canSeal() })); }
+  connected(peer) { if (!this.isHost) this._send(peer, Msg.encode({ t: 'HELLO', name: this.myName, pencil: this.myPencil, id: this.myId })); }
 
   disconnected(peer) {
     if (!this.isHost) {
@@ -269,8 +271,8 @@ export class Room {
     this.skipped.clear();
     this.peerPlayer.clear(); this.pending.clear(); this.removedPeers.clear(); this.knockIds.clear();
     this.dropKnocks();
-    if (!this.key) this.key = newRoomKey(); // the room had none (its host was on an older version): the others get it as they come back
-    for (const p of this.players) { if (p !== this.me) this.away[p] = true; this.can[p] = p === this.me ? !!this.key : this.sure; }
+    if (!this.key) this.key = newRoomKey(); // the room had none: the others get it as they come back
+    for (const p of this.players) if (p !== this.me) this.away[p] = true;
     this.L('onBecameHost', from);
     this.L('onLobby');
   }
@@ -437,7 +439,6 @@ export class Room {
     this.names[seat] = (hello.name || '').trim() ? hello.name : `Friend ${seat}`;
     this.away[seat] = false;
     this.seatIds[seat] = (hello.id || '').slice(0, 24) || null;
-    this.can[seat] = !!hello.can;
     // Fold away any leftover duplicate seats of the people who are here (this one and the rest).
     for (const p of this.players) if (!this.away[p]) this.dropDuplicates(p, { id: this.seatIds[p], name: this.names[p] });
     // A returning player brings the pencil they use now (they may have picked another on the Me card while away).
@@ -482,7 +483,6 @@ export class Room {
         this.roomId = msg.room; this.term = msg.term; this.hostSeat = msg.host;
         if (msg.setup) this._setup = msg.setup;
         this.background = msg.bg || '';
-        this.sure = !!msg.sure;
         for (let i = 0; i < SEATS; i++) {
           this.seatIds[i] = msg.ids[i] ?? null;
           this.names[i] = msg.names[i] ?? null;
@@ -541,7 +541,7 @@ export class Room {
     const n = Math.max(1, last + 1);
     return {
       t: 'LOBBY', names: this.names.slice(0, n), pencils: this.pencils.slice(0, n), away: this.away.slice(0, n),
-      room: this.roomId, term: this.term, host: this.hostSeat, sure: this.proves, ids: this.seatIds.slice(0, n), setup: this._setup, bg: this.background,
+      room: this.roomId, term: this.term, host: this.hostSeat, ids: this.seatIds.slice(0, n), setup: this._setup, bg: this.background,
     };
   }
 

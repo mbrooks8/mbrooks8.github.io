@@ -4,6 +4,7 @@
 // one just doesn't answer, a taken one sends a tiny card about its room. When the host leaves,
 // closes the app or loses the network the id disappears by itself, so nothing goes stale.
 // Private rooms never take a listing id. Nothing here changes the room wire protocol.
+import { kind } from './words.js';
 
 const PREFIX = 'fenceline-v1-open-';
 /** How many open rooms can be listed at once. */
@@ -34,7 +35,7 @@ export function cleanCard(raw) {
   if (!/^[a-z0-9]{4}$/.test(code)) return null;
   const text = (v, n) => [...String(v == null ? '' : v)].filter((ch) => { const k = ch.charCodeAt(0); return k >= 32 && k !== 127 && k !== 0x2028 && k !== 0x2029; }).join('').trim().slice(0, n);
   const players = Math.max(1, Math.min(99, parseInt(c.n, 10) || 1));
-  return { code, coop: c.c === 'C', board: text(c.b, 24), host: text(c.h, 20) || 'Someone', players, playing: c.g === 1 };
+  return { code, coop: c.c === 'C', board: text(c.b, 24), host: kind(text(c.h, 20), '') || 'Someone', players, playing: c.g === 1 };
 }
 
 export function makeCard({ coop, board, host, players, playing, code }) {

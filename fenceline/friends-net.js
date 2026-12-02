@@ -7,7 +7,7 @@
 // who isn't on goes to their phone as a push instead, when they gave us a push address (invite-push.js).
 import { loadPeerJS } from './net.js';
 import { tryPeer } from './openrooms.js';
-import { createFriends } from './friends.js';
+import { createFriends, shownName } from './friends.js';
 import { readHi as readHiFor, writeHi as writeHiFor, callNumber } from './friends-seal.js';
 import { statsForFriends } from './me-stats.js';
 import { sendPushInvite, startInvitePush } from './invite-push.js';
@@ -60,8 +60,8 @@ export const writeHi = (k, extra = {}) => writeHiFor(friends, k, extra);
 export function heard(m, proven = false) {
   const what = friends.meet(m, proven);
   friends.learn(m.k, m.s); // a new ask: the entry it made takes their half
-  if (what === 'asked') emit(listeners.asked, { k: m.k, n: m.n, p: m.p });
-  if (m.t === 'inv' && friends.isFriend(m.k)) emit(listeners.invited, { k: m.k, n: m.n, p: m.p }, m.r);
+  if (what === 'asked') emit(listeners.asked, { k: m.k, n: shownName(m.n), p: m.p });
+  if (m.t === 'inv' && friends.isFriend(m.k)) emit(listeners.invited, { k: m.k, n: shownName(m.n), p: m.p }, m.r);
   emit(listeners.change);
   return what;
 }

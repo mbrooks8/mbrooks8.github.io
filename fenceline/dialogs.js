@@ -22,6 +22,7 @@ import { friendsButton, friendsView } from './friends-ui.js';
 import { canGetPush, setGameInvites, pushTokenDialog } from './invite-push.js';
 import { remindRows } from './remind-ui.js';
 import * as stats from './stats.js';
+import { rude } from './words.js';
 
 /** A hand-drawn tick box. */
 function tickBox(on) {
@@ -124,6 +125,7 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   const roomCode = () => (!PuzzleCode.find(input.value) && input.value.replace(/[^a-z0-9]/gi, '').length === 4 ? cleanCode(input.value) : '');
   const stop = new AbortController();
   const join = (code, fromList = false) => {
+    if (askName && rude(name.value)) { error.textContent = 'Try another name.'; return; }
     if (askName) store.playerName = name.value.trim();
     stop.abort(); d.close();
     openGame({ mode: 'mp', role: 'join', code, ...(fromList ? { fromList: true } : {}) });

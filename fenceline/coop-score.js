@@ -1,29 +1,21 @@
 // Scores at the end of a Play together board (docs/scoring.md). Each phone counts its own taps (taps.js) and sends
 // them (TAPS) when the board is solved. Co-op points need everyone's credit, so this phone pays itself once every
-// player still here has sent theirs, or after WAIT_MS (older phones never send: they are left out of the shares).
+// player still here has sent theirs, or after WAIT_MS (a phone that never answers is left out of the shares).
 import { coopPoints, cleanBonus, carryBonus } from './points.js';
 import { counts, isClean, helped, knobs, tapsLine } from './taps.js';
 import { el } from './ui.js';
 
 export const WAIT_MS = 2500;
 
-/** Right and wrong taps from a TAPS message; an older phone sends neither, so they come from taps and credit when they can. */
-function rightWrong(m) {
-  if (m.right != null) return { right: m.right, wrong: m.wrong };
-  if (m.taps === 0) return { right: 0, wrong: 0 };
-  if (m.credit > 0 && (m.taps + m.credit) % 2 === 0) return { right: (m.taps + m.credit) / 2, wrong: (m.taps - m.credit) / 2 };
-  return { right: null, wrong: null }; // credit 0 can hide more wrong than right: just the taps then
-}
-
 /** opts: room() (the room now), onChange() (redraw the results card). */
 export function createScores({ room, onChange }) {
-  const got = new Map(); // player -> { taps, right, wrong, credit, pct, helper, noClean } (right and wrong are null from older phones)
+  const got = new Map(); // player -> { taps, right, wrong, credit, pct, helper, noClean }
   let timer = 0, pending = null, paid = null;
   const s = {
     clear() { got.clear(); clearTimeout(timer); timer = 0; pending = null; paid = null; },
     /** A friend's numbers came in. */
     onMessage(msg) {
-      got.set(msg.player, { taps: msg.taps, ...rightWrong(msg), credit: msg.credit, pct: msg.pct < 0 ? null : msg.pct, helper: !!msg.helper, noClean: !!msg.noClean });
+      got.set(msg.player, { taps: msg.taps, right: msg.right, wrong: msg.wrong, credit: msg.credit, pct: msg.pct < 0 ? null : msg.pct, helper: !!msg.helper, noClean: !!msg.noClean });
       s.check(); onChange();
     },
     /** This phone finished: keep our numbers and tell everyone. */
@@ -83,7 +75,7 @@ export function createScores({ room, onChange }) {
       const t = got.get(player);
       if (!t) return '';
       if (!coop) return el('span', { class: 'plsub', text: tapsLine({ taps: t.taps, pct: t.pct }) + (s.cleanOf(player) ? ' · clean' : '') });
-      const rw = t.right == null ? tapsLine({ taps: t.taps }) : `${t.right} right · ${t.wrong} wrong`;
+      const rw = `${t.right} right · ${t.wrong} wrong`;
       const p = s.partsOf(player, board);
       const parts = !p || !p.total ? '' : [`+${p.board} board`, p.share ? `+${p.share} share` : '', p.clean ? `+${p.clean} clean` : '', p.carry ? `+${p.carry} carried the team` : ''].filter(Boolean).join(' · ');
       return el('span', { class: 'plsub' }, el('span', { text: rw }), ...(parts ? [el('br'), el('span', { class: 'plparts', text: parts })] : []));

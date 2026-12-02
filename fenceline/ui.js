@@ -7,6 +7,7 @@ import { motifTile, motifCorner, motifEdge, motifMotion, tileSize } from './stat
 import { showPaperFx } from './paperfx.js';
 import { play as playSound, applyVolumes } from './sound.js';
 import { pause } from './testing.js';
+import { rude } from './words.js';
 
 export const theme = { night: false, pal: DAY, accent: pencilColor(0, false) };
 /** Your own pencil and paper right now, for drawing things in your line (ping-art.js). */
@@ -200,10 +201,12 @@ export function chip(label, selected, onClick, { size = 16 } = {}) {
 export function nameField(value, onSave) {
   const input = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false' });
   input.value = value || '';
-  const save = () => { store.playerName = input.value.trim(); if (onSave) onSave(); };
+  // A name with a rude word is not kept (store.js): the last good one stays, and a small note says so.
+  const note = text('', { size: 14, color: 'error', cls: 'center namenote' });
+  const save = () => { const v = input.value.trim(); note.textContent = rude(v) ? 'Try another name.' : ''; store.playerName = v; if (onSave) onSave(); };
   input.addEventListener('input', save);
   input.addEventListener('change', save);
-  return sk(el('div', { class: 'field gap8' }, input), { kind: 'under', stroke: 'inkSoft' });
+  return el('div', { class: 'gap8' }, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note);
 }
 /** Asks for a name on Play together cards only while none was ever set (after that it lives on the Me tab). */
 export const needsName = () => !store.playerName.trim();

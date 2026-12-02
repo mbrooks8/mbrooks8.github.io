@@ -454,7 +454,7 @@ export function createPlay(ctx) {
     const r = room;
     const kids = [];
     if (nearby && r && !r.isHost && r.me < 0) {
-      // Same room: pick a game from the phones close by (as in the 1.x app).
+      // Same room: pick a game from the phones close by.
       kids.push(text('Looking for games…', { size: 24, bold: true }));
       const hosts = link && link.hosts ? [...link.hosts.values()] : [];
       if (!hosts.length) kids.push(text('Ask a friend to tap Host.', { size: 15, color: 'inkSoft' }));

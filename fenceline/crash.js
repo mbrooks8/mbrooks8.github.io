@@ -63,6 +63,10 @@ export function report(where, err, extra) {
 // ResizeObserver note carry nothing to go on.
 const IGNORE = /^(Script error\.?|ResizeObserver loop)/;
 if (typeof window !== 'undefined' && window.addEventListener) {
+  // A script the page's rule refused (index.html Content-Security-Policy): worth knowing, it is either a mistake of ours or someone trying.
+  window.addEventListener('securitypolicyviolation', (ev) => {
+    report('blocked', { message: `${ev.effectiveDirective || ev.violatedDirective}: ${String(ev.blockedURI || 'inline').slice(0, 120)}` });
+  });
   window.addEventListener('error', (ev) => {
     const msg = String((ev && ev.message) || '');
     if (!ev || IGNORE.test(msg) || (!ev.error && !ev.filename)) return;

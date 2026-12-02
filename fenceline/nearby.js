@@ -1,8 +1,8 @@
 // Same-room play in the Android app: Google Nearby Connections (Bluetooth + Wi-Fi, no internet),
-// through the app's bridge. A port of the 1.x app's NearbyLink.kt with the same advert names, so
-// this app and 1.x phones can see and join each other. The Room logic is room.js, as online.
+// through the app's bridge. The Room logic is room.js, as online.
 import { Room } from './room.js';
 import { native, onNative, roomOpen } from './native.js';
+import { kind } from './words.js';
 
 /** How long a guest looks for the new host before trying the next player (GameActivity used 12 s). */
 const FIND_HOST_MS = 12000;
@@ -20,7 +20,7 @@ export function hostName(coop, board, device, room = '', term = 0) {
 export function hostTitle(name) {
   const f = String(name).split('|');
   if (f.length < 3) return name;
-  return `${f[0] === 'C' ? 'Co-op' : 'Versus'} · ${f[1].replace('x', '×')} · ${f[2]}`;
+  return `${f[0] === 'C' ? 'Co-op' : 'Versus'} · ${f[1].replace('x', '×')} · ${kind(f[2], 'Someone')}`;
 }
 
 /**

@@ -44,7 +44,7 @@ export class BoardInput {
     const pad = 0.6 * g.edgeLength; // the paper around the board counts too
     const bx = Math.max(g.minX - pad, Math.min(g.maxX + pad, (x - this.offX) / this.scale));
     const by = Math.max(g.minY - pad, Math.min(g.maxY + pad, (y - this.offY) / this.scale));
-    // The nearest dot goes along too, for 1.x phones that only know dots.
+    // The nearest dot goes along too: it is the message's first field, and the spot follows it.
     const v = this.vertexNear(this.offX + bx * this.scale, this.offY + by * this.scale, Infinity);
     this.onPing(v, bx / g.edgeLength, by / g.edgeLength, this.pingKind, this.pingKind ? this.pingPack : '');
     this.buzz(25);

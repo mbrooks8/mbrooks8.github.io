@@ -3,6 +3,7 @@
 // `native` is null and every helper falls back to the web APIs.
 
 import { pause } from './testing.js';
+import { kind } from './words.js';
 
 export const native = (typeof window !== 'undefined' && window.FencelineAndroid) || null;
 export const isApp = !!native;
@@ -18,23 +19,7 @@ export function adsOn() { return isApp && call('ads') === true; }
 /** A tester build of the app (Play closed testing, debug, the website APK): built without -Pads. Older apps say nothing. */
 export function testBuild() { return isApp && call('testBuild') === true; }
 
-// ---- one-time import of the old (1.x) app's settings, stats, history and saved game ----
-
 const PREFIX = 'fenceline.';
-function migrate() {
-  if (!isApp) return;
-  try {
-    if (localStorage.getItem(PREFIX + 'migrated')) return;
-    let prefs = {};
-    try { prefs = JSON.parse(call('legacyPrefs') || '{}') || {}; } catch (e) { prefs = {}; }
-    for (const [k, v] of Object.entries(prefs)) {
-      if (v === null || v === undefined || typeof v === 'object') continue;
-      if (localStorage.getItem(PREFIX + k) !== null) continue; // never overwrite what the web app already has
-      localStorage.setItem(PREFIX + k, String(v));
-    }
-    localStorage.setItem(PREFIX + 'migrated', '1');
-  } catch (e) { /* storage blocked: nothing to keep it in */ }
-}
 
 // ---- a copy of the player's progress kept by the app itself, so it survives uninstalling ----
 // The WebView's own storage is wiped when the app is uninstalled and is not in Android's backup. So every
@@ -98,7 +83,6 @@ export function progressChanged(key = '') {
 }
 
 restore();
-migrate();
 if (canBackUp()) {
   backupNow(); // players updating from an older app get their copy right away
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') backupNow(); });
@@ -169,7 +153,7 @@ export function gamesSignIn() { call('gamesSignIn'); }
 /** Opens Play's own board screen: one board, or all of them when key is empty. Only when signed in. */
 export function gamesShow(key = '') { call('gamesShow', String(key)); }
 
-export function deviceName() { return isApp ? String(call('deviceName') || '').slice(0, 20) : ''; }
+export function deviceName() { return isApp ? kind(String(call('deviceName') || '').slice(0, 20), '') : ''; }
 
 /** Can this app save a file to the phone (video from the replay)? Older app builds can't. */
 export const canSaveFile = () => isApp && !!native && typeof native.saveStart === 'function';
@@ -250,7 +234,7 @@ export function parseLink(url) {
   try { q = new URL(s, 'https://penguinsoftware.dev/fenceline/').search; } catch (e) { q = ''; }
   const params = new URLSearchParams(q);
   // An invite link may carry the host's name (&by=Hana) for the "Joining Hana’s room…" card; plain characters, 20 at most.
-  if (params.get('join')) return { join: params.get('join'), by: plainName(params.get('by')) };
+  if (params.get('join')) return { join: params.get('join'), by: kind(plainName(params.get('by')), '') };
   if (params.has('daily') || /^fenceline:\/\/daily/i.test(s)) return { daily: params.get('daily') || params.get('from') || 'daily' }; // fenceline://daily
   if (params.get('p') || params.get('code')) return { code: params.get('p') || params.get('code') };
   const m = s.match(/(?:\/p\/|fenceline:\/\/p\/)([^?#\s]+)/i);

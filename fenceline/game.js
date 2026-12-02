@@ -174,7 +174,7 @@ export function showGame(opts) {
   const guessNote = el('div', { class: 'guessnote', hidden: true },
     el('button', { type: 'button', class: 'tool', 'aria-label': 'Draw guess', onclick: () => drawGuess() }, icon('check', 24), el('span', { class: 'word', text: 'Draw' })),
     el('button', { type: 'button', class: 'tool', 'aria-label': 'Clear guess', onclick: () => clearGuess() }, icon('eraser', 24), el('span', { class: 'word', text: 'Clear' })));
-  // Saved as "s" + the gaps: an older save's guesses (no "s") were real marks on the board, and stay as plain fences and X marks.
+  // Saved as "s" + the gaps.
   const guessText = () => (board.guess.size ? 's' + liveGuesses().join('.') : '');
   const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, undoBtn, redoBtn, pingBtn, penBtn);
   const playersText = el('div', { class: 'players', hidden: true });
@@ -848,10 +848,10 @@ export function showGame(opts) {
     try { g = saved ? Game.load(saved.game) : null; } catch (e) { g = null; }
     const tl = saved && saved.tl, key = g ? g.puzzle.encode(true) + '\n' : null;
     if (g && tl && tl.startsWith(key)) { try { resumeTl = Recorder.decode(tl.slice(key.length), g.grid.edgeCount); } catch (e) { resumeTl = null; } }
-    // Taps so far (taps.js); an older save without them: the fence on the board counts as this player's.
+    // Taps so far (taps.js); a save without them: the fence on the board counts as this player's.
     const tp = saved && saved.taps;
     if (g && !(tp && tp.startsWith(key) && unpackTaps(g, tp.slice(key.length)))) creditBoard(g);
-    // Guesses saved as a sketch ("s3.4"); an older save's list (no "s") named real marks, which simply stay on the board.
+    // Guesses saved as a sketch ("s3.4").
     if (g && typeof saved.guess === 'string' && saved.guess[0] === 's') resumeGuess = new Set(saved.guess.slice(1).split('.').map(Number).filter(e => Number.isInteger(e) && e >= 0 && e < g.grid.edgeCount));
     mode = saved ? saved.mode : 'free';
     if (mode === 'daily' && g && !isTodaysDaily(g.puzzle)) mode = 'free'; // yesterday's daily doesn't count for today

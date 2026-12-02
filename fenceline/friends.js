@@ -6,6 +6,7 @@
 // is how phones find each other later. Being friends always takes both: you ask, they say Yes. A friend who removes
 // you is gone from your list too, the next time your phones meet. Pure apart from `load`/`save` (store.friendsRaw).
 import { tune } from './config.js';
+import { kind } from './words.js';
 
 /** A friend counts as here when we heard from them this recently. */
 export const HERE_MS = 50000;
@@ -42,6 +43,8 @@ const validPair = v => !!v && typeof v === 'object' && validPub(v.pub) && validP
 const secretParts = v => ({ ...(validPub(v.o) ? { o: v.o } : {}), ...(v.ok && validPub(v.o) ? { ok: 1 } : {}) });
 /** A name from another phone: plain characters only, short. */
 export const cleanName = v => [...String(v == null ? '' : v)].filter(ch => { const c = ch.charCodeAt(0); return c >= 32 && c !== 127 && c !== 0x2028 && c !== 0x2029; }).join('').trim().slice(0, 20) || 'A friend';
+/** A friend's name as this phone keeps and shows it: never a rude word (words.js). cleanName stays as sent: the locked hi is checked against it. */
+export const shownName = v => kind(cleanName(v), 'A friend');
 const cleanPencil = v => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 && n < 1000 ? n : 0; };
 /** A paper id from another phone (cosmetics.js BACKGROUNDS; one this app doesn't know shows as plain paper). */
 export const validPaper = v => typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v);
@@ -83,7 +86,7 @@ export function parse(raw) {
     if (!src || typeof src !== 'object') continue;
     for (const [k, v] of Object.entries(src)) {
       if (!validKey(k) || k === d.me || !v || typeof v !== 'object') continue;
-      d[part][k] = { n: cleanName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}), ...(part === 'f' && validHandle(v.ph) ? { ph: v.ph } : {}), ...(part === 'met' ? {} : secretParts(v)) };
+      d[part][k] = { n: shownName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}), ...(part === 'f' && validHandle(v.ph) ? { ph: v.ph } : {}), ...(part === 'met' ? {} : secretParts(v)) };
       if (part === 'f') { // what a friend shares: their paper, their numbers (and when they came), or that they keep them to themselves
         const st = cleanStats(v.st);
         if (validPaper(v.bg)) d.f[k].bg = v.bg;
@@ -154,7 +157,7 @@ export function createFriends(io) {
   const max = () => tune('friends_max');
   const save = () => { io.write(JSON.stringify(d)); for (const f of [...listeners]) { try { f(); } catch (_) { /* a card went away */ } } };
   const reload = () => { d = parse(io.read()); };
-  const person = (hi, old = {}) => ({ ...old, n: cleanName(hi.n), p: cleanPencil(hi.p) });
+  const person = (hi, old = {}) => ({ ...old, n: shownName(hi.n), p: cleanPencil(hi.p) });
   /** The entry I have for [k] as a friend, my ask or their ask (the ones that carry a secret), or null. */
   const entry = k => d.f[k] || d.out[k] || d.in[k] || null;
   /** Someone I removed and meet again: the key they had still stands (their phone may never have heard of the removal). */

@@ -1,6 +1,6 @@
 // Fenceline: start-up, the main menu, and moving between screens (menu <-> game, with the Back button).
 // The game screen is game.js, play together is play.js, dialogs are dialogs.js, shared helpers are common.js.
-// native.js comes first: inside the Android app it imports the old app's data before anything reads it.
+// native.js comes first: inside the Android app it restores the player's progress copy before anything reads it.
 import * as goals from './goals.js';
 import './compat.js';
 import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.js';
