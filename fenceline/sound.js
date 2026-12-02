@@ -1,8 +1,8 @@
-// Soft pencil-and-paper sounds, all made on the fly with Web Audio (no sound files).
+// Soft pencil-and-paper sounds, all made on the fly with Web Audio (no sound files; the music is music.js's one file).
 // Scratches are filtered noise with a grainy envelope; chimes are little wooden/marimba tones.
 // Nothing plays until the first tap (browsers need one), and nothing at all with Sound off.
 import { store } from './store.js';
-import { startMusic } from './music.js';
+import { startMusic, syncMusic, musicQuiet } from './music.js';
 import { signal } from './testing.js';
 
 let ctx = null, out = null, noise = null, musicBus = null;
@@ -42,6 +42,7 @@ export function applyVolumes() {
   const t = ctx.currentTime;
   out.gain.setTargetAtTime(0.7 * (store.sfxVolume / 100) ** 2, t, 0.02);
   musicBus.gain.setTargetAtTime(store.sound ? (store.musicVolume / 100) ** 2 : 0, t, 0.05);
+  syncMusic();
 }
 
 /** For music.js: the shared audio context and the music level control (null if audio isn't available). */
@@ -304,6 +305,7 @@ export function playWin(ms = 1200, { trace = 'glow', fill = 'hatch', show = 'con
 /** Stops audio while the page is hidden, so it never plays in someone's pocket. */
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
+    syncMusic();
     if (!ctx) return;
     if (document.visibilityState === 'hidden') ctx.suspend().catch(() => {});
     else if (store.sound) ctx.resume().catch(() => {});
@@ -311,11 +313,14 @@ if (typeof document !== 'undefined') {
   // The first touch anywhere wakes the audio up.
   const wake = () => unlockSound();
   document.addEventListener('pointerdown', wake, { capture: true, passive: true });
+  // Phones only count a touch as a tap when the finger lifts: that is when the music may start.
+  document.addEventListener('pointerup', wake, { capture: true, passive: true });
   document.addEventListener('keydown', wake, { capture: true });
 }
 
 /** Quiet while a web ad plays (Google asks games to pause their sound), back afterwards. */
 export function adPause(on) {
+  musicQuiet(on);
   if (!ctx) return;
   if (on) ctx.suspend().catch(() => {});
   else if (store.sound && document.visibilityState !== 'hidden') ctx.resume().catch(() => {});
