@@ -112,7 +112,8 @@ const cloudEntries = () => {
 let loading = false, loaded = false, lastSent = '', timer = 0;
 // How long Play Games takes to read and write the progress (Firebase Performance, app only).
 let loadTrace = null, saveTrace = null;
-const SAVE_AFTER = 8000;
+/** A change goes to Play Games this long after it is saved; a game in progress (saved with every tap) waits longer. */
+const SAVE_AFTER = 8000, SAVE_TAPS_AFTER = 60000;
 
 /** Reads the snapshot once per start, when signed in. */
 function load() {
@@ -172,9 +173,19 @@ export function saveNow() {
   try { native.cloudSave(text, String(progressScore(entries))); } catch (e) { /* older app */ }
 }
 
-function saveSoon() {
-  if (!loaded || timer) return;
-  timer = setTimeout(saveNow, pause(SAVE_AFTER));
+/**
+ * Something was saved: write the snapshot soon. [taps]: only a game in progress changed (every tap saves the board),
+ * so the write can wait a minute: a snapshot every 8 s of play kept Play Games (and the phone's radio) busy for a
+ * whole puzzle. Points, wins and settings still go after 8 s, and everything goes at once when the app leaves the screen.
+ */
+let due = 0;
+function saveSoon(taps = false) {
+  if (!loaded) return;
+  const at = Date.now() + pause(taps ? SAVE_TAPS_AFTER : SAVE_AFTER);
+  if (timer && due <= at) return;
+  clearTimeout(timer);
+  due = at;
+  timer = setTimeout(saveNow, at - Date.now());
 }
 
 if (canCloud()) {

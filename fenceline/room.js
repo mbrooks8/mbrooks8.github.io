@@ -12,6 +12,12 @@ export const EXTRA_PENCIL_BASE = 100, EXTRA_PENCILS = EXTRA_PENCIL_COUNT; // the
 export const RECENT_MS = 15000;
 
 const clean = (s, max = 24) => String(s ?? '').replace(/[\t\u001f\n\r]/g, ' ').slice(0, max);
+// What another phone may send (it may not be the game at all: anyone can dial a room). Nothing longer, nobody outside
+// the seats, no pencil number that isn't one: a message that breaks these is dropped whole, like any bad message.
+/** The longest message taken at all (a 30x30 co-op board with its answer is under 10,000 characters). */
+export const MSG_MAX = 100000;
+/** A name or id from another phone: no control characters, at most [max]. */
+const plain = (s, max = 24) => [...String(s ?? '')].filter((ch) => { const k = ch.charCodeAt(0); return k >= 32 && k !== 127 && k !== 0x2028 && k !== 0x2029; }).join('').slice(0, max);
 
 // ---- messages (same wire text as Msg.encode / Msg.decode in Kotlin) ----
 export const Msg = {
@@ -54,30 +60,34 @@ export const Msg = {
   decode(text) {
     try {
       const f = String(text).split('\t');
+      if (String(text).length > MSG_MAX) return null;
       const int = (x) => { const v = parseInt(x, 10); if (Number.isNaN(v)) throw new Error('bad'); return v; };
+      const seat = (x) => { const v = int(x); if (v < 0 || v >= SEATS) throw new Error('bad'); return v; }; // a player is one of the seats
+      const who = (x) => { const v = int(x); return v >= 0 && v < SEATS ? v : -1; }; // the sender's seat: the host writes the real one over it, a guest drops -1 (guestReceive)
+      const pencil = (x) => { const v = int(x); return v >= 0 && v < 1000 ? v : -1; }; // -1: no pencil (Room.freePencil then keeps the one they had)
       switch (f[0]) {
-        case 'HELLO': return { t: 'HELLO', name: f[1], pencil: int(f[2]), id: f[3] ?? '' };
-        case 'PENCIL': return { t: 'PENCIL', pencil: int(f[1]) }; // a guest picks another colour (phones that don't know it ignore it)
-        case 'WELCOME': return { t: 'WELCOME', player: int(f[1]) };
+        case 'HELLO': return { t: 'HELLO', name: plain(f[1]), pencil: pencil(f[2]), id: plain(f[3] ?? '') };
+        case 'PENCIL': return { t: 'PENCIL', pencil: pencil(f[1]) }; // a guest picks another colour (phones that don't know it ignore it)
+        case 'WELCOME': return { t: 'WELCOME', player: seat(f[1]) };
         case 'DENIED': return { t: 'DENIED' };
         case 'LOBBY': {
           const meta = f[1].split('\u001f');
-          const seats = f.slice(2).map((x) => x.split('\u001f'));
+          const seats = f.slice(2, 2 + SEATS).map((x) => x.split('\u001f'));
           return {
-            t: 'LOBBY', names: seats.map((s) => s[0] || null), pencils: seats.map((s) => (s[1] != null ? int(s[1]) : 0)),
-            away: seats.map((s) => s[2] === '1'), room: meta[0], term: int(meta[1]), host: int(meta[2]),
-            ids: seats.map((s) => s[3] || null), setup: meta[3] ?? '', bg: meta[4] ?? '', // paper the host plays on (older phones ignore it)
+            t: 'LOBBY', names: seats.map((s) => plain(s[0]) || null), pencils: seats.map((s) => (s[1] != null ? Math.max(0, pencil(s[1])) : 0)),
+            away: seats.map((s) => s[2] === '1'), room: plain(meta[0], 8), term: int(meta[1]), host: seat(meta[2]),
+            ids: seats.map((s) => plain(s[3]) || null), setup: plain(meta[3] ?? '', 60), bg: plain(meta[4] ?? '', 20), // paper the host plays on (older phones ignore it)
           };
         }
         case 'START': if (f[1] !== 'VERSUS' && f[1] !== 'COOP') return null; return { t: 'START', mode: f[1], puzzle: f[3], round: int(f[2]) };
-        case 'PROG': return { t: 'PROG', player: int(f[1]), fraction: parseFloat(f[2]) };
-        case 'DONE': return { t: 'DONE', player: int(f[1]), ms: int(f[2]), hints: int(f[3]), place: f[4] != null ? int(f[4]) : 0 };
-        case 'MARK': return { t: 'MARK', player: int(f[1]), edge: int(f[2]), value: int(f[3]), hint: f[4] === '1' };
+        case 'PROG': { const fr = parseFloat(f[2]); return { t: 'PROG', player: who(f[1]), fraction: fr >= 0 && fr <= 1 ? fr : 0 }; }
+        case 'DONE': return { t: 'DONE', player: who(f[1]), ms: int(f[2]), hints: int(f[3]), place: f[4] != null ? int(f[4]) : 0 };
+        case 'MARK': return { t: 'MARK', player: who(f[1]), edge: int(f[2]), value: int(f[3]), hint: f[4] === '1' };
         case 'STATE': return { t: 'STATE', board: f[1] };
         case 'PING': {
           // The exact spot (x, y in edge lengths) follows the nearest dot; 1.x phones send only the dot.
           const x = parseFloat(f[3]), y = parseFloat(f[4]);
-          const m = { t: 'PING', player: int(f[1]), vertex: int(f[2]) };
+          const m = { t: 'PING', player: who(f[1]), vertex: int(f[2]) };
           if (Number.isFinite(x) && Number.isFinite(y)) { m.x = x; m.y = y; }
           // An emoji key follows the spot; older apps ignore it and show a plain ping.
           if (/^[a-z]{1,12}$/.test(f[5] || '')) m.kind = f[5];
@@ -85,29 +95,29 @@ export const Msg = {
           if (m.kind && /^[a-z]{1,12}$/.test(f[6] || '')) m.pack = f[6];
           return m;
         }
-        case 'REMATCH': return { t: 'REMATCH', player: int(f[1]) };
-        case 'LEFT': return { t: 'LEFT', player: int(f[1]) };
-        case 'CLEARED': return { t: 'CLEARED', player: int(f[1]) };
+        case 'REMATCH': return { t: 'REMATCH', player: who(f[1]) };
+        case 'LEFT': return { t: 'LEFT', player: who(f[1]) };
+        case 'CLEARED': return { t: 'CLEARED', player: who(f[1]) };
         case 'SUM': return /^[0-9a-z]{1,13}$/.test(f[1] || '') ? { t: 'SUM', check: f[1] } : null;
         case 'RESYNC': return { t: 'RESYNC' };
         case 'TAPS': {
           const taps = int(f[2]), credit = int(f[3]), pct = int(f[4]);
           if (!(taps >= 0 && credit >= 0 && pct >= -1 && pct <= 100)) return null;
-          const m = { t: 'TAPS', player: int(f[1]), taps, credit, pct, helper: f[5] === '1' };
+          const m = { t: 'TAPS', player: who(f[1]), taps, credit, pct, helper: f[5] === '1' };
           const right = parseInt(f[6], 10), wrong = parseInt(f[7], 10); // older phones don't send these
           if (right >= 0 && wrong >= 0) { m.right = right; m.wrong = wrong; }
           if (f[8] === '1') m.noClean = true;
           return m;
         }
-        case 'LOOK': return /^[0-9a-f]{0,4000}$/.test(f[2] || '') ? { t: 'LOOK', player: int(f[1]), lines: f[2] || '' } : null;
-        case 'VOTE': return { t: 'VOTE', player: int(f[1]), kind: f[2] === 'clear' ? 'clear' : 'hint' };
-        case 'BALLOT': return { t: 'BALLOT', player: int(f[1]), for: int(f[2]), yes: f[3] === '1' };
-        case 'VOTEEND': return { t: 'VOTEEND', player: int(f[1]), pass: f[2] === '1' };
+        case 'LOOK': return /^[0-9a-f]{0,4000}$/.test(f[2] || '') ? { t: 'LOOK', player: who(f[1]), lines: f[2] || '' } : null;
+        case 'VOTE': return { t: 'VOTE', player: who(f[1]), kind: f[2] === 'clear' ? 'clear' : 'hint' };
+        case 'BALLOT': return { t: 'BALLOT', player: who(f[1]), for: who(f[2]), yes: f[3] === '1' };
+        case 'VOTEEND': return { t: 'VOTEEND', player: who(f[1]), pass: f[2] === '1' };
         case 'ASKING': return { t: 'ASKING' };
-        case 'KNOCK': return { t: 'KNOCK', id: int(f[1]), name: f[2] ?? '', back: f[3] === '1' };
+        case 'KNOCK': return { t: 'KNOCK', id: int(f[1]), name: plain(f[2] ?? ''), back: f[3] === '1' };
         case 'LETIN': return { t: 'LETIN', id: int(f[1]) };
         case 'KNOCKED': return { t: 'KNOCKED', id: int(f[1]) };
-        case 'FKEY': return /^[a-z0-9]{8,24}$/.test(f[2] || '') ? { t: 'FKEY', player: int(f[1]), key: f[2], ...(f[3] === '1' ? { shy: 1 } : {}) } : null;
+        case 'FKEY': return /^[a-z0-9]{8,24}$/.test(f[2] || '') ? { t: 'FKEY', player: who(f[1]), key: f[2], ...(f[3] === '1' ? { shy: 1 } : {}) } : null;
       }
     } catch (e) { /* bad message */ }
     return null;
@@ -427,6 +437,8 @@ export class Room {
   }
 
   guestReceive(msg) {
+    // From the host every player is a real seat (it writes them itself): anything else is not from the game.
+    if (('player' in msg && msg.player < 0) || ('for' in msg && msg.for < 0)) return;
     switch (msg.t) {
       case 'WELCOME': this.me = msg.player; this.waitingFor = -1; this.skipped.clear(); return;
       case 'ASKING': if (this.me < 0) this.L('onAsking'); return;

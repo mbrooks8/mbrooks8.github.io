@@ -16,7 +16,7 @@ function get(k, def) {
 function set(k, v) {
   mem[k] = v === null ? undefined : String(v);
   try { if (v === null) localStorage.removeItem(P + k); else localStorage.setItem(P + k, String(v)); } catch (e) { /* storage blocked */ }
-  progressChanged();
+  progressChanged(k);
 }
 const bool = (k, def) => { const v = get(k, null); return v === null || v === undefined ? def : v === 'true'; };
 const int = (k, def) => { const v = parseInt(get(k, ''), 10); return Number.isFinite(v) ? v : def; };

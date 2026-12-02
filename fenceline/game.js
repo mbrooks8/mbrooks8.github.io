@@ -183,7 +183,13 @@ export function showGame(opts) {
   const board = new BoardView(canvas);
   board.sounds = true;
   // A low battery gets half the Show's bits (as the living papers do, paperfx.js).
-  if (navigator.getBattery) navigator.getBattery().then(b => { const check = () => { board.lightShow = b.level < 0.2 && !b.charging; }; check(); b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check); }, () => {});
+  let stopBattery = () => {};
+  if (navigator.getBattery) navigator.getBattery().then(b => {
+    if (disposed) return;
+    const check = () => { board.lightShow = b.level < 0.2 && !b.charging; };
+    check(); b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check);
+    stopBattery = () => { b.removeEventListener('levelchange', check); b.removeEventListener('chargingchange', check); };
+  }, () => {});
   // The ping sent last time, from the set picked in the store (only once the board exists: setKind sets it on the board).
   board.pingPack = pingSet();
   if (store.pingKind) setKind(store.pingKind);
@@ -816,6 +822,10 @@ export function showGame(opts) {
     clearInterval(ticker);
     document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('pagehide', save);
+    // Everything that still points at this screen from outside it, or the board's pictures (about 9 MB on a
+    // phone) stay in memory for every puzzle opened (tests/memory.test.mjs).
+    window.removeEventListener('resize', placeNote);
+    stopBattery();
     onThemeChange.delete(onTheme);
     mp.dispose();
     clearClean();

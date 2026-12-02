@@ -2,6 +2,8 @@
 // window.FencelineAndroid. Everything app-only goes through here; in a normal browser
 // `native` is null and every helper falls back to the web APIs.
 
+import { pause } from './testing.js';
+
 export const native = (typeof window !== 'undefined' && window.FencelineAndroid) || null;
 export const isApp = !!native;
 
@@ -68,15 +70,31 @@ export function backupNow() {
   clearTimeout(backupTimer); backupTimer = 0;
   try { call('progressSave', JSON.stringify(ownEntries())); } catch (e) { /* storage blocked */ }
 }
-let backupTimer = 0;
+let backupTimer = 0, backupDue = 0;
+/** A change is copied to the app this long after it is saved; a game in progress (saved with every tap) waits longer. */
+export const BACKUP_MS = 1500, BACKUP_TAPS_MS = 20000;
+/** The save slots' entries (store.js SLOT_KEYS: saved, savedDaily, savedLesson and their Mode, Tl, Taps, Guess, At). */
+const TAP_KEY = /^saved(Daily|Lesson)?(Mode|Tl|Taps|Guess|At)?$/;
+/** True for an entry that only holds a game in progress: it changes with every tap, so its copies can wait. */
+export const tapKey = k => TAP_KEY.test(String(k || ''));
 const changeListeners = new Set();
-/** Calls [fn] whenever something is saved (cloud.js copies it to Play Games). */
+/** Calls [fn](taps) whenever something is saved (cloud.js copies it to Play Games); taps: only a game in progress changed. */
 export function onProgressChanged(fn) { changeListeners.add(fn); }
-/** Something was saved: copy it to the app soon (many saves in a row make one copy). */
-export function progressChanged() {
-  for (const fn of changeListeners) { try { fn(); } catch (e) { console.error(e); } }
-  if (!canBackUp() || backupTimer) return;
-  backupTimer = setTimeout(backupNow, 1500);
+/**
+ * Entry [key] was saved: copy everything to the app soon (many saves in a row make one copy). While a puzzle is
+ * played every tap saves the board, so those copies come at most every BACKUP_TAPS_MS (the whole progress was
+ * rewritten every 1.5 s of play before, 2026-12-02 speed audit); anything else (points, a win, a setting) still
+ * goes after BACKUP_MS, and everything goes at once when the app leaves the screen.
+ */
+export function progressChanged(key = '') {
+  const taps = tapKey(key);
+  for (const fn of changeListeners) { try { fn(taps); } catch (e) { console.error(e); } }
+  if (!canBackUp()) return;
+  const due = Date.now() + pause(taps ? BACKUP_TAPS_MS : BACKUP_MS);
+  if (backupTimer && backupDue <= due) return;
+  clearTimeout(backupTimer);
+  backupDue = due;
+  backupTimer = setTimeout(backupNow, due - Date.now());
 }
 
 restore();

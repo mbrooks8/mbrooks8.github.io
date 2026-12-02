@@ -359,6 +359,9 @@ export class Puzzle {
     const letters = /^[A-Za-z]*/.exec(head)[0];
     const shape = Shape.fromCode(letters);
     const [w, h] = head.slice(letters.length).toLowerCase().split('x').map((x) => parseInt(x, 10));
+    // A board from another phone or a link: never bigger than a puzzle code can name (the biggest in the game is 30x30),
+    // so a made-up "9999x9999" can't make this phone build a huge board.
+    if (!(w >= 1 && w <= Puzzle.MAX_SIDE && h >= 1 && h <= Puzzle.MAX_SIDE)) throw new Error('Board size out of range');
     const g = Grid.create(shape, w, h);
     const body = parts[1];
     if (body.length !== g.cellCount) throw new Error(`Expected ${g.cellCount} clue characters, got ${body.length}`);
@@ -378,6 +381,8 @@ export class Puzzle {
   }
 }
 Puzzle.NO_CLUE = -1;
+/** The longest side Puzzle.decode takes (the same as puzzle codes, PuzzleCode.find). */
+Puzzle.MAX_SIDE = 40;
 
 // ---------------------------------------------------------------------------
 // Puzzle codes, e.g. F1-10x10M-7K3QZP2A
