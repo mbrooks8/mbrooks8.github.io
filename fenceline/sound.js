@@ -3,6 +3,7 @@
 // Nothing plays until the first tap (browsers need one), and nothing at all with Sound off.
 import { store } from './store.js';
 import { startMusic } from './music.js';
+import { signal } from './testing.js';
 
 let ctx = null, out = null, noise = null, musicBus = null;
 let lastAt = {};
@@ -123,11 +124,22 @@ export function note(c, t, f, { gain = 0.22, dur = 0.55, bright = 0.25, dest } =
   o1.start(t); o2.start(t); o1.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
 }
 
+/** A soft sliding blip (a water drop, a pop): a sine that glides from [f1] to [f2]. */
+function bend(c, t, f1, f2, { gain = 0.1, dur = 0.1 } = {}) {
+  const o = c.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.8);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.03);
+}
+
 // A gentle scale (major pentatonic), so any run of notes sounds friendly.
 const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98];
 
 const SOUNDS = {
-  fence(c, t) { tap(c, t); scratch(c, t + 0.008, { dur: 0.11 + Math.random() * 0.04, freq: 2900, sweep: 1.15, gain: 0.55 }); },
+  // The sounds marked "picked" are Michael's picks from the sound tryout (2026-12-01).
+  // A quick, crisp pencil stroke (picked).
+  fence(c, t) { tap(c, t, { gain: 0.28, freq: 1200 }); scratch(c, t + 0.006, { dur: 0.07, freq: 3400, sweep: 1.3, gain: 0.45, grain: 5 }); },
   cross(c, t) {
     scratch(c, t, { dur: 0.055, freq: 3800, q: 1.3, gain: 0.42, grain: 4 });
     scratch(c, t + 0.085, { dur: 0.055, freq: 3500, q: 1.3, gain: 0.42, grain: 4 });
@@ -137,15 +149,24 @@ const SOUNDS = {
     scratch(c, t, { dur: 0.09, freq: 900, q: 0.8, gain: 0.5, sweep: 1.25, grain: 3, hp: 250 });
     scratch(c, t + 0.1, { dur: 0.08, freq: 1050, q: 0.8, gain: 0.38, sweep: 0.85, grain: 3, hp: 250 });
   },
-  // Someone else's pencil on the shared co-op board: the same scratch, quieter.
-  friend(c, t) { scratch(c, t, { dur: 0.09, freq: 2600, gain: 0.22 }); },
+  // Someone else's pencil on the shared co-op board: the same quick stroke as your own (picked).
+  friend(c, t) { SOUNDS.fence(c, t); },
   // Undo / redo: a quick paper flick.
   flick(c, t) { scratch(c, t, { dur: 0.05, freq: 5200, q: 0.6, gain: 0.25, grain: 2, hp: 2000 }); },
   hint(c, t) { note(c, t, 1318.51, { gain: 0.1, dur: 0.5, bright: 0.4 }); note(c, t + 0.09, 1567.98, { gain: 0.09, dur: 0.6, bright: 0.4 }); },
   oops(c, t) { note(c, t, 392, { gain: 0.14, dur: 0.3, bright: 0.1 }); note(c, t + 0.12, 349.23, { gain: 0.12, dur: 0.35, bright: 0.1 }); },
-  ping(c, t) { note(c, t, 880, { gain: 0.2, dur: 0.4 }); note(c, t + 0.14, 1318.51, { gain: 0.15, dur: 0.5 }); },
-  join(c, t) { note(c, t, 659.25, { gain: 0.16, dur: 0.45 }); note(c, t + 0.12, 987.77, { gain: 0.16, dur: 0.6 }); },
-  leave(c, t) { note(c, t, 783.99, { gain: 0.11, dur: 0.4 }); note(c, t + 0.13, 587.33, { gain: 0.11, dur: 0.5 }); },
+  // A water drop: one round plip (picked).
+  ping(c, t) { bend(c, t, 1100, 1750, { gain: 0.16, dur: 0.11 }); note(c, t + 0.07, 1567.98, { gain: 0.04, dur: 0.3, bright: 0 }); },
+  // A warm hello: three notes climbing gently (picked).
+  join(c, t) { [0, 2, 3].forEach((s, i) => note(c, t + i * 0.1, SCALE[s], { gain: 0.11, dur: 0.5, bright: 0.15 })); },
+  // A small, quiet step down (picked).
+  leave(c, t) { note(c, t, 659.25, { gain: 0.08, dur: 0.4, bright: 0.1 }); note(c, t + 0.14, 523.25, { gain: 0.08, dur: 0.55, bright: 0.1 }); },
+  // Collect on a task or achievement: a round little pop (picked; it used to borrow the stamp's thunk).
+  collect(c, t) { bend(c, t, 480, 900, { gain: 0.16, dur: 0.09 }); note(c, t + 0.05, SCALE[5], { gain: 0.05, dur: 0.4, bright: 0.1 }); },
+  // Bought in the Shop, "yours now": three notes up, the last one rings (picked).
+  buy(c, t) { note(c, t, SCALE[2], { gain: 0.1, dur: 0.3 }); note(c, t + 0.09, SCALE[3], { gain: 0.1, dur: 0.3 }); note(c, t + 0.18, SCALE[5], { gain: 0.12, dur: 0.9 }); },
+  // The daily streak grew: a soft chord with one high sparkle (picked).
+  streak(c, t) { [0, 2, 3].forEach((s, i) => note(c, t + i * 0.04, SCALE[s], { gain: 0.07, dur: 1.3, bright: 0.08 })); note(c, t + 0.3, SCALE[8], { gain: 0.04, dur: 0.6, bright: 0.5 }); },
   tick(c, t) { note(c, t, 523.25, { gain: 0.3, dur: 0.25, bright: 0.35 }); },
   go(c, t) { note(c, t, 1046.5, { gain: 0.2, dur: 0.5, bright: 0.35 }); note(c, t, 659.25, { gain: 0.12, dur: 0.5 }); },
   // Someone else won the race: a kind little "well played".
@@ -168,13 +189,18 @@ const SOUNDS = {
 
 /** Plays a sound by name. Rapid repeats of the same sound are thinned out. */
 export function play(name) {
+  if (!store.sound || !SOUNDS[name]) return;
+  signal('sound:' + name);
   const c = ready();
-  if (!c || !SOUNDS[name]) return;
+  if (!c) return;
   const now = c.currentTime;
   if (lastAt[name] && now - lastAt[name] < 0.04) return;
   lastAt[name] = now;
-  try { SOUNDS[name](c, now + 0.005); } catch (e) { /* never let a sound break the game */ }
+  try { SOUNDS[name](c, now + 0.005); } catch (e) { signal('sound-error:' + name); /* never let a sound break the game */ }
 }
+
+/** Every sound play() knows (tests check each play('…') in the app names one). */
+export const SOUND_NAMES = Object.keys(SOUNDS);
 
 // The win's sounds belong to the parts the player picked (wins.js): the Trace is the tune (its notes, then its chord),
 // the Fill adds one soft sound as it starts, the Show one as it starts. Three sounds at three moments.

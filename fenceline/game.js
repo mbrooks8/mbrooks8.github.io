@@ -706,6 +706,7 @@ export function showGame(opts) {
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
   const showWin = (g, newBest, earned = 0, tlEntry = null, repeat = false, clean = 0, streak = null) => {
     if (clean) stampClean(ms => board.buzz(ms));
+    if (streak) play('streak'); // today's daily, first time: the streak grew
     let d;
     const cheers = ['Lovely loop!', 'Neatly fenced!', 'All closed up!', 'Beautifully done!', "That's the one!"];
     const seed = g.puzzle.seed == null ? 0n : BigInt(g.puzzle.seed);

@@ -26,6 +26,7 @@ import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
 import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
 import { tune } from './config.js';
+import { play } from './sound.js';
 import * as goals from './goals.js';
 import { friendsView } from './friends-ui.js';
 import { moreStats } from './me-stats.js';
@@ -266,6 +267,7 @@ export function meDialog(onDone, tab = 'me') {
       const can = canBuy(g.id, store.balance, store.owned);
       const buy = button(g.kind === 'pings' ? `Buy · ${g.price}` : `Buy ${g.name} · ${g.price}`, () => {
         if (!store.buy(g.id)) return;
+        play('buy');
         stats.track('spend_virtual_currency', { virtual_currency_name: 'points', value: g.price, item_name: g.id, ...stats.goodParams(g) });
         stats.userProp('points_to_spend', stats.pointsBucket(store.balance));
         selected = '';

@@ -13,7 +13,7 @@ const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-redu
 
 /** A little pencil star that pops up from [from] and fades (the collect celebration; the win card uses it too). */
 export function pop(from, pts) {
-  play('stamp');
+  play('collect');
   if (calm() || !from || !from.isConnected) return;
   const r = from.getBoundingClientRect();
   const s = el('div', { class: 'goalpop', 'aria-hidden': 'true' }, icon('star', 26, 'var(--hint)', 2), el('span', { text: pts > 1 ? `+${num(pts)}` : '' }));
