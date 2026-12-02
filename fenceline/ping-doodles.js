@@ -1,8 +1,8 @@
 // The pencil drawings for ping-art.js: every themed set draws the same seven feelings (cosmetics.js PING_SLOTS), so a
 // ping means the same thing whichever set a friend brought. Each set has one character (a flower, a puppy, an octopus,
-// a kitty, a frog) that pulls the feeling's face, with the feeling's mark in a little bubble at the top right:
-// a tick (Good), a cross (No), a heart (Love), a star (Yay), three dots (Hmm), a question mark (Huh?), a drop (Oops).
-// The face and the mark both say it, so it reads small, in any pencil colour, and without colour at all.
+// a kitty, a frog) that acts the feeling out: its own pose and arms for each, the feeling's face, and the feeling's
+// mark drawn big beside it: a tick (Good), a cross (No), a heart (Love), stars (Yay), thought bubbles (Hmm), a question
+// mark (Huh?), sweat drops (Oops). Pose, face and mark all say it, so it reads small, in any pencil colour, and without colour.
 // Original drawings, plain SVG markup in a 24 x 24 box.
 
 // Every drawing is in one pencil (the player's): C = the pencil line, T = a light shading of it, D = heavy shading,
@@ -27,30 +27,35 @@ const flower = {
   body: [0, 45, 90, 135, 180, 225, 270, 315].map(a => o(n(12 + 7.4 * Math.cos(a * Math.PI / 180)), n(12.5 + 7.4 * Math.sin(a * Math.PI / 180)), 2.9, LIGHT)).join('') +
     o(12, 12.5, 6.2, WHITE),
   face: { lx: 9.7, rx: 14.3, ey: 11.4, mx: 12, my: 14.6, k: 0.95 },
+  arms: [[5.4, 15], [18.6, 15]],
 };
 const puppy = {
   body: f('M6.2 8.6 Q12 4.6 17.8 8.6 Q20.4 13 18.6 17.4 Q16 21 12 21 Q8 21 5.4 17.4 Q3.6 13 6.2 8.6 Z', LIGHT) +
     f('M6.6 7.4 Q3 5.2 2 9 Q1.8 13.8 5 15 Q6.6 11.6 7.6 8.6 Z M17.4 7.4 Q21 5.2 22 9 Q22.2 13.8 19 15 Q17.4 11.6 16.4 8.6 Z', DARK) +
     f('M10.6 14.6 Q12 13.8 13.4 14.6 Q13.2 16 12 16.2 Q10.8 16 10.6 14.6 Z', DARK) + l('M12 16.2 L12 17.2'),
   face: { lx: 9.4, rx: 14.6, ey: 11.6, mx: 12, my: 18.3, k: 0.85 },
+  arms: [[5.4, 16.4], [18.6, 16.4]],
 };
 const octopus = {
   body: f('M5.4 10.6 Q4.8 2.8 12 2.8 Q19.2 2.8 18.6 10.6 Q18.2 13.6 16 14 L8 14 Q5.8 13.6 5.4 10.6 Z', LIGHT) +
     ['M7.4 13.6 Q5 17 3.4 16.2', 'M9.6 14 Q9 19 6.4 20.6', 'M12 14 Q12.4 19.4 11 21.8', 'M14.4 14 Q15 19 17.6 20.6', 'M16.6 13.6 Q19 17 20.6 16.2'].map(d => l(d, 1.9)).join('') +
     o(7.6, 11.2, 0.9, LIGHT) + o(16.4, 11.2, 0.9, LIGHT),
   face: { lx: 9.4, rx: 14.6, ey: 8.4, mx: 12, my: 11.2, k: 0.85 },
+  arms: [[5.8, 11.6], [18.2, 11.6]],
 };
 const kitty = {
   body: f('M4.8 12.4 L5.4 4.4 L9.6 7.9 Q12 7.2 14.4 7.9 L18.6 4.4 L19.2 12.4 Q19.6 19.8 12 19.8 Q4.4 19.8 4.8 12.4 Z', LIGHT) +
     f('M6.6 7 L7 9.4 L8.4 8.4 Z M17.4 7 L17 9.4 L15.6 8.4 Z', LIGHT) + l('M10.6 8.2 L11 10 M13.4 8.2 L13 10') +
     f('M11.1 14.3 L12.9 14.3 L12 15.3 Z', DARK) + l('M2.4 13.6 L6.6 14.2 M2.8 16.4 L6.6 15.2 M21.6 13.6 L17.4 14.2 M21.2 16.4 L17.4 15.2', 0.8),
   face: { lx: 9.2, rx: 14.8, ey: 12.2, mx: 12, my: 16.8, k: 0.85 },
+  arms: [[5, 15.6], [19, 15.6]],
 };
 const frog = {
   body: f('M3.4 14 Q3.4 8.6 7 8 Q12 7.4 17 8 Q20.6 8.6 20.6 14 Q20.6 20.4 12 20.4 Q3.4 20.4 3.4 14 Z', LIGHT) +
     o(7.6, 7.4, 3.1, LIGHT) + o(16.4, 7.4, 3.1, LIGHT) + o(7.6, 7.3, 2, WHITE) + o(16.4, 7.3, 2, WHITE) +
     o(5.8, 16, 1.2, LIGHT) + o(18.2, 16, 1.2, LIGHT),
   face: { lx: 7.6, rx: 16.4, ey: 7.3, mx: 12, my: 14.4, k: 1.15, brow: 4.2 },
+  arms: [[3.9, 15.4], [20.1, 15.4]],
 };
 
 // The seven faces: eyes and a mouth (with a brow or a drop where it helps), placed on the character's [face].
@@ -74,23 +79,50 @@ const FACES = {
     l(`M${n(mx - 2 * k)} ${my} L${n(mx - 1 * k)} ${n(my - 0.7 * k)} L${mx} ${my} L${n(mx + 1 * k)} ${n(my - 0.7 * k)} L${n(mx + 2 * k)} ${my}`),
 };
 
-// The mark in the bubble, in the full box (the bubble sits at the top right, over the character's corner).
-const B = { x: 19.7, y: 4.5 };
-const MARKS = {
-  thumbs: l('M17.8 4.7 L19.3 6.3 L21.8 2.9', 1.8),
-  no: l('M18.2 3 L21.2 6 M21.2 3 L18.2 6', 1.8),
-  heart: heart(19.7, 4.7, 0.95, LIGHT),
-  cheer: f('M19.7 1.6 L20.5 3.6 L22.6 3.7 L21 5 L21.5 7.1 L19.7 5.9 L17.9 7.1 L18.4 5 L16.8 3.7 L18.9 3.6 Z', LIGHT),
-  think: dot(18, 4.6, 0.62) + dot(19.7, 4.6, 0.62) + dot(21.4, 4.6, 0.62),
-  question: l('M18.3 3.5 Q18.4 1.8 19.8 1.8 Q21.3 1.8 21.2 3.3 Q21.1 4.3 19.8 4.8 L19.8 5.6', 1.5) + dot(19.8, 7.1, 0.62),
-  oops: f('M19.7 1.7 Q21.9 4.6 21.5 5.7 Q21 7.3 19.7 7.3 Q18.4 7.3 17.9 5.7 Q17.5 4.6 19.7 1.7 Z', LIGHT),
-};
-const bubble = key => o(B.x, B.y, 3.9, WHITE) + o(15.7, 9, 0.8, WHITE) + MARKS[key];
+// ---- Poses (2026-12-02, Michael: the sets were one face seven times with a small badge) ----
+// Every feeling is its own pose: the character leans, jumps, ducks or tilts ([t], a transform in the 24-unit box), moves
+// its arms ([arms]: what the left and the right one do), and the feeling's mark is drawn big beside it ([mark]) with a
+// rim of paper so it reads over the character. The silhouette alone says which feeling it is.
 
-/** A whole drawing: the character with its face, a little smaller and to the lower left, then the bubble. */
-const draw = (who, key) => `<g transform="translate(-0.2 3) scale(.84)" stroke-width="1.72">${who.body}${FACES[key](who.face)}</g>` + bubble(key);
+/** A big mark: the line [d] in pencil, over a wider rim of paper. */
+const big = (d, w = 2.3) => `<path d="${d}" fill="none" stroke="P" stroke-width="${w + 2.4}"/><path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}"/>`;
+const drop = (x, y, s) => f(`M${x} ${n(y - 2.8 * s)} Q${n(x + 2.2 * s)} ${n(y + 0.1 * s)} ${n(x + 1.8 * s)} ${n(y + 1.2 * s)} Q${n(x + 1.3 * s)} ${n(y + 2.8 * s)} ${x} ${n(y + 2.8 * s)} ` +
+  `Q${n(x - 1.3 * s)} ${n(y + 2.8 * s)} ${n(x - 1.8 * s)} ${n(y + 1.2 * s)} Q${n(x - 2.2 * s)} ${n(y + 0.1 * s)} ${x} ${n(y - 2.8 * s)} Z`, LIGHT);
+const star = (x, y, s) => f([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(q => { const a = q * 0.6283 - 1.5708, r = q % 2 ? s * 0.45 : s; return `${q ? 'L' : 'M'}${n(x + Math.cos(a) * r)} ${n(y + Math.sin(a) * r)}`; }).join(' ') + ' Z', LIGHT);
+
+/** One arm from the shoulder [x, y] on [side] (-1 left, 1 right), doing [what]; [face] for the chin. */
+function arm(side, [x, y], what, face) {
+  const to = what === 'up' ? [x + side * 3.4, y - 6.2] : what === 'out' ? [x + side * 4.6, y - 2.2] : what === 'in' ? [x - side * 4.4, y + 3.4]
+    : what === 'head' ? [x - side * 0.6, y - 8.2] : what === 'chin' ? [face.mx + side * 2.6, face.my + 1.4] : null;
+  if (!to) return '';
+  const cx = (x + to[0]) / 2 + side * 1.6, cy = (y + to[1]) / 2 + (what === 'in' ? 1.6 : 0.4);
+  return l(`M${n(x)} ${n(y)} Q${n(cx)} ${n(cy)} ${n(to[0])} ${n(to[1])}`, 2) + o(n(to[0]), n(to[1]), 1.25, LIGHT);
+}
+
+const POSES = {
+  // Good: leaning in with one arm up, under a big tick.
+  thumbs: { t: 'translate(0.4 5.8) rotate(-6 12 14) scale(.74)', arms: ['', 'up'], mark: big('M14.2 5 L17.2 8.4 L22.4 1.8') },
+  // No: leaning away, one arm held out flat, a big cross and two shake lines.
+  no: { t: 'translate(6 5.8) rotate(8 12 14) scale(.74)', arms: ['out', ''], mark: big('M1.8 2 L7.6 7.8 M7.6 2 L1.8 7.8') + l('M1.6 12.6 Q0.8 14.2 1.6 15.8 M22.6 10.4 Q23.4 12 22.6 13.6', 1) },
+  // Love it: hugging a big heart, little hearts floating off.
+  heart: { t: 'translate(2.9 0.6) scale(.76)', arms: ['in', 'in'], mark: `<g stroke-width="1.7">${heart(12, 18.6, 2.3, ['P', 'P'])}${heart(12, 18.6, 2.3, DARK)}</g>` + heart(3.6, 4.4, 0.8, LIGHT) + heart(20.6, 3.6, 1.05, LIGHT) },
+  // Yay: jumping off the ground, both arms up, stars either side.
+  cheer: { t: 'translate(3.1 1.6) scale(.74)', arms: ['up', 'up'], mark: l('M7.6 22.6 L16.4 22.6 M4.2 19.4 L3 21 M19.8 19.4 L21 21', 1) + star(2.9, 3.4, 2.4) + star(21.2, 2.9, 2) + dot(1.8, 10.4, 0.6) + dot(22.4, 9.2, 0.6) },
+  // Hmm: leaning back, a hand on the chin, thought bubbles climbing away.
+  think: { t: 'translate(-0.2 6) rotate(-9 12 14) scale(.74)', arms: ['', 'chin'], mark: o(15.6, 8.6, 0.9, WHITE) + o(17.9, 6.2, 1.5, WHITE) + o(20.8, 3.4, 2.4, WHITE) },
+  // Huh?: head on one side, scratching it, beside a big question mark.
+  question: { t: 'translate(-1 5.8) rotate(12 12 14) scale(.74)', arms: ['head', ''], mark: big('M16.4 5.4 Q16.5 1.7 19.6 1.7 Q22.7 1.7 22.4 4.8 Q22.2 6.8 19.7 7.8 L19.7 9.8') + dot(19.7, 12.6, 1.15, 'P') + dot(19.7, 12.6, 0.85) },
+  // Oops: ducked down small with both hands on its head, sweat flying.
+  oops: { t: 'translate(2.6 8) scale(.78 .66)', arms: ['head', 'head'], mark: drop(19.6, 4.4, 1.05) + drop(4.2, 6.2, 0.7) + l('M1.6 22.8 L22.4 22.8', 1) },
+};
+
+/** A whole drawing: the character in the feeling's pose (body, face, arms), then the big mark. */
+const draw = (who, key) => {
+  const P = POSES[key];
+  return `<g transform="${P.t}" stroke-width="1.72">${who.body}${FACES[key](who.face)}${arm(-1, who.arms[0], P.arms[0], who.face)}${arm(1, who.arms[1], P.arms[1], who.face)}</g>` + P.mark;
+};
 
 const SETS = { garden: flower, critters: puppy, sea: octopus, kitties: kitty, pond: frog };
 
 /** ART[set][feeling] = SVG markup for ping-art.js. */
-export const ART = Object.fromEntries(Object.entries(SETS).map(([id, who]) => [id, Object.fromEntries(Object.keys(MARKS).map(k => [k, draw(who, k)]))]));
+export const ART = Object.fromEntries(Object.entries(SETS).map(([id, who]) => [id, Object.fromEntries(Object.keys(POSES).map(k => [k, draw(who, k)]))]));

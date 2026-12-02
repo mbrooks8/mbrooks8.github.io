@@ -4,27 +4,28 @@
 // Draw-in looks (vine, hearts, bloom...): the line is there at once and its extras (leaves, hearts, flowers) draw in
 // over DRAW_IN_MS after the piece is put down ([age]), then it is a still picture again. Some moving looks draw in too.
 import { pencilLine, rng, blend } from './sketch.js';
+import { MORE_FX, MORE_ANIMATED, MORE_ON_TOP, MORE_DRAWS_IN } from './linefx-more.js';
 
-const ANIMATED = new Set(['sparkle', 'ember', 'confetti', 'aurora', 'rainbow', 'lights', 'heartbeat', 'petals', 'comet', 'opal', 'lanterns', 'ripple']);
+const ANIMATED = new Set(['sparkle', 'ember', 'confetti', 'aurora', 'rainbow', 'lights', 'heartbeat', 'petals', 'comet', 'opal', 'lanterns', 'ripple', ...MORE_ANIMATED]);
 /** Does this look move? (The board only keeps redrawing while a moving line is on it.) */
 export const isAnimated = fx => ANIMATED.has(fx);
 /**
  * Moving looks whose line itself stays still (only the sparkles, comet, bulbs... move): the board keeps the line in
  * its saved picture and each frame draws only the moving bits over it (drawFx [part] 'line' / 'over').
  */
-const ON_TOP = new Set(['sparkle', 'confetti', 'heartbeat', 'petals', 'comet', 'lights', 'lanterns', 'ripple']);
+const ON_TOP = new Set(['sparkle', 'confetti', 'heartbeat', 'petals', 'comet', 'lights', 'lanterns', 'ripple', ...MORE_ON_TOP]);
 export const movesOnTop = fx => ON_TOP.has(fx);
 
-const DRAWS_IN = new Set(['vine', 'loop', 'hearts', 'holly', 'scales', 'bloom', 'frost', 'bunting', 'sparkle', 'ember', 'lights', 'comet', 'rainbow']);
+const DRAWS_IN = new Set(['vine', 'loop', 'hearts', 'holly', 'scales', 'bloom', 'frost', 'bunting', 'sparkle', 'ember', 'lights', 'comet', 'rainbow', ...MORE_DRAWS_IN]);
 /** Does a new piece in this look draw in (for DRAW_IN_MS after it is put down)? */
 export const drawsIn = fx => DRAWS_IN.has(fx);
 /** How long a piece's draw-in lasts (ms). The line itself shows at once; this is for its extras. */
 export const DRAW_IN_MS = 900;
 /** Extras arrive in turn within this much of a piece's draw-in (the rest of DRAW_IN_MS lets the last ones settle). */
-const SPAN = 600;
-const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) ** 3);
+export const SPAN = 600;
+export const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) ** 3);
 /** Grows to a touch over full size and back, so things pop into place. */
-const pop = x => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2);
+export const pop = x => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2);
 /** Where a comet is along its piece (0 to 1) at time [t] (null: a still picture); drawn in, it zips along once. */
 function cometHead(t, seed, age) {
   if (t == null) return 0.65;
@@ -55,7 +56,7 @@ const PASTEL_NIGHT = ['#F7B6C8', '#9FE0C4', '#C6B8F5', '#F5D08A'];
 const BULBS = ['#E8505B', '#F2B33D', '#4CAF7A', '#4A8FD6'];
 
 /** A small heart centred on (x, y), pointing along [ux, uy]'s normal. */
-function heart(ctx, x, y, r, col, alpha = 1) {
+export function heart(ctx, x, y, r, col, alpha = 1) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = col; ctx.beginPath();
   ctx.moveTo(x, y + r * 0.9);
   ctx.bezierCurveTo(x - r * 1.5, y - r * 0.1, x - r * 0.7, y - r * 1.3, x, y - r * 0.45);
@@ -65,19 +66,19 @@ function heart(ctx, x, y, r, col, alpha = 1) {
 
 /** A leaf (or petal) along angle [ang]. */
 /** A blossom petal: a small turned oval. */
-function petal(ctx, x, y, r, col, alpha, turn) {
+export function petal(ctx, x, y, r, col, alpha, turn) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = col; ctx.translate(x, y); ctx.rotate(turn);
   ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
 
-function leaf(ctx, x, y, len, ang, col, alpha = 0.9) {
+export function leaf(ctx, x, y, len, ang, col, alpha = 0.9) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.globalAlpha = alpha; ctx.fillStyle = col; ctx.beginPath();
   ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.5, -len * 0.45, len, 0); ctx.quadraticCurveTo(len * 0.5, len * 0.45, 0, 0);
   ctx.fill(); ctx.restore();
 }
 
 /** A smooth stroke through points, twice: once firm, once faint and a little off, like pencil. */
-function strokePath(ctx, pts, col, w, seed) {
+export function strokePath(ctx, pts, col, w, seed) {
   const rnd = rng(seed);
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = col;
@@ -93,17 +94,17 @@ function strokePath(ctx, pts, col, w, seed) {
 }
 
 /** A plain straight stroke (for washes, glows and foil, where pencil wobble would look wrong). */
-function seg(ctx, x0, y0, x1, y1, col, w, alpha = 1, cap = 'round') {
+export function seg(ctx, x0, y0, x1, y1, col, w, alpha = 1, cap = 'round') {
   ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = cap;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore();
 }
 
-function dot(ctx, x, y, r, col, alpha = 1) {
+export function dot(ctx, x, y, r, col, alpha = 1) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, Math.max(0.6, r), 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
 
 /** A little four-point star. */
-function star(ctx, x, y, r, col, alpha) {
+export function star(ctx, x, y, r, col, alpha) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, r * 0.3);
   ctx.beginPath();
   ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
@@ -112,7 +113,7 @@ function star(ctx, x, y, r, col, alpha) {
 }
 
 /** The points of a patterned line: [along, across] pairs turned into canvas points. */
-function shaped(ax, ay, bx, by, offsets) {
+export function shaped(ax, ay, bx, by, offsets) {
   const L = Math.max(1, Math.hypot(bx - ax, by - ay));
   const ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux;
   return offsets.map(([s, o]) => [ax + ux * s * L + nx * o, ay + uy * s * L + ny * o]);
@@ -514,7 +515,8 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
       dot(ctx, x, y, w * 0.3, blend(accent, '#FFFFFF', 0.5), 0.9 * (1 - f));
       return undefined;
     }
-    default:
+    default: // the newer looks live in linefx-more.js
+      if (MORE_FX[fx]) return MORE_FX[fx](ctx, { ax, ay, bx, by, col, w, seed, t, clock, accent, night, age, part, fresh, L, ux, uy, nx, ny, at, grow, wave });
       return pencilLine(ctx, ax, ay, bx, by, col, w, seed);
   }
 }

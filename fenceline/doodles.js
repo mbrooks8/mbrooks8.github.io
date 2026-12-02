@@ -92,6 +92,8 @@ export const D = {
     `<path d="M3.5 19 L18.5 19 M9 6.5 Q8 4.5 9.5 3 M13 6.5 Q12 4.5 13.5 3" stroke="${s}" fill="none"/>`,
   lantern: (s, f) => `<path d="M8.5 5.5 Q4 12 8.5 18.5 L15.5 18.5 Q20 12 15.5 5.5 Z" fill="${f}" stroke="${s}"/>` +
     `<path d="M10 3 L14 3 M12 3 L12 5.5 M8.5 5.5 L15.5 5.5 M12 5.5 Q9.6 12 12 18.5 M12 18.5 L12 21.5" stroke="${s}" fill="none"/>`,
+  candle: (s, f) => `<path d="M8.6 11 L15.4 11 L15.4 21.5 L8.6 21.5 Z" fill="${f}" stroke="${s}"/><path d="M12 11 L12 9 M10.2 14 Q10.6 16.4 10.2 17.6" stroke="${s}" fill="none"/>` +
+    `<path d="M12 8.6 Q8.8 6 12 1.8 Q15.2 6 12 8.6 Z" fill="${f}" stroke="${s}"/>`,
   lilypad: (s, f) => `<path d="M12 12 L17.6 6.4 A8 8 0 1 1 12 4 Z" fill="${f}" stroke="${s}"/><path d="M12 12 L5 12.4 M12 12 L9 19 M12 12 L17.4 17" stroke="${s}"/>`,
 };
 
@@ -163,6 +165,10 @@ export const CORNER = {
   tea: (s, f) => `<path d="M26 60 Q22 36 44 34 Q66 36 62 60 Z" fill="${f}" stroke="${s}"/><path d="M33 34 Q44 26 55 34" fill="${f}" stroke="${s}"/>` +
     `<circle cx="44" cy="26" r="2.6" fill="${f}" stroke="${s}"/><path d="M27 46 Q16 42 12 30 Q20 34 28 40" fill="${f}" stroke="${s}"/>` +
     `<path d="M61 40 Q72 42 68 52 Q66 56 61 56 M18 62 L70 62 M44 20 Q41 15 44 10 Q47 6 44 2" stroke="${s}" fill="none"/>` + place([['teacup', 68, 40, 1, 0]], s, f),
+  // Three candles on a saucer, the middle one tallest.
+  candles: (s, f) => `<path d="M14 60 Q48 68 82 60" stroke="${s}" fill="none"/>` +
+    [[28, 40, 9], [48, 26, 11], [68, 44, 8]].map(([x, top, wd]) => `<path d="M${x - wd / 2} ${top} L${x + wd / 2} ${top} L${x + wd / 2} 61 L${x - wd / 2} 61 Z" fill="${f}" stroke="${s}"/>` +
+      `<path d="M${x} ${top} L${x} ${top - 3}" stroke="${s}"/><path d="M${x} ${top - 3.4} Q${x - 4.6} ${top - 8} ${x} ${top - 15} Q${x + 4.6} ${top - 8} ${x} ${top - 3.4} Z" fill="${f}" stroke="${s}"/>`).join(''),
   // Paper lanterns on a string.
   lanterns: (s, f) => `<path d="M0 6 Q48 30 96 6" stroke="${s}" fill="none"/>` +
     place([['lantern', 10, 10, 1.1, 0], ['lantern', 36, 16, 1.4, 0], ['lantern', 66, 12, 1.2, 0]], s, f),

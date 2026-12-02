@@ -3,7 +3,7 @@ import { DAY, NIGHT, setPaper, pencilColor, whenPaperGrain, drawBox, rgba, drawR
 import { icon } from './icons.js';
 import { store } from './store.js';
 import { backgroundById } from './cosmetics.js';
-import { motifTile, motifCorner, motifMotion, tileSize } from './stationery.js';
+import { motifTile, motifCorner, motifEdge, motifMotion, tileSize } from './stationery.js';
 import { showPaperFx } from './paperfx.js';
 import { play as playSound, applyVolumes } from './sound.js';
 import { pause } from './testing.js';
@@ -40,6 +40,7 @@ export function applyTheme() {
   whenPaperGrain(url => root.style.setProperty('--paperImg', `url(${url})`));
   root.style.setProperty('--motifTile', motifTile(bg.motif, theme.night));
   root.style.setProperty('--motifCorner', motifCorner(bg.motif, theme.night));
+  root.style.setProperty('--motifEdge', motifEdge(bg.edge, bg.motif, theme.night));
   root.style.setProperty('--motifSize', tileSize(bg.motif) + 'px');
   paperMotion(motifMotion(bg.motif, theme.night));
   showPaperFx(bg.motif, theme.night);

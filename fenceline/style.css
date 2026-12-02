@@ -29,12 +29,12 @@ body {
   background-image:
     linear-gradient(to right, transparent 27px, rgba(192,80,77,.19) 27px, rgba(192,80,77,.19) 28.2px, transparent 28.2px),
     repeating-linear-gradient(to bottom, transparent 0 31px, var(--ruling) 31px 32px),
-    var(--motifCorner, none), var(--motifTile, none),
+    var(--motifCorner, none), var(--motifEdge, none), var(--motifTile, none),
     var(--paperImg, none);
-  background-attachment: fixed, local, fixed, fixed, fixed;
-  background-repeat: repeat, repeat, no-repeat, repeat, repeat;
-  background-size: auto, auto, 132px 88px, var(--motifSize, 240px) var(--motifSize, 240px), auto;
-  background-position: 0 0, 0 0, right 4px bottom var(--sab), 0 0, 0 0;
+  background-attachment: fixed, local, fixed, fixed, fixed, fixed;
+  background-repeat: repeat, repeat, no-repeat, repeat-x, repeat, repeat;
+  background-size: auto, auto, 132px 88px, 120px 25px, var(--motifSize, 240px) var(--motifSize, 240px), auto;
+  background-position: 0 0, 0 0, right 4px bottom var(--sab), 0 calc(var(--sat) + 3px), 0 0, 0 0;
   color: var(--ink);
   font-family: var(--hand);
   font-size: 18px; line-height: 1.35;
@@ -451,10 +451,10 @@ button.rowitem { cursor: pointer; min-height: 60px; }
    try-on) and the foot (Buy) stay put and only the shelf scrolls, so the paper shows through everywhere. */
 .card.paper.shopcard {
   background-color: var(--paper);
-  background-image: var(--motifCorner, none), var(--motifTile, none), repeating-linear-gradient(to bottom, transparent 0 31px, var(--ruling) 31px 32px);
-  background-repeat: no-repeat, repeat, repeat;
-  background-size: 110px 73px, var(--motifSize, 240px) var(--motifSize, 240px), auto;
-  background-position: right 8px bottom 8px, 0 0, 0 0;
+  background-image: var(--motifCorner, none), var(--motifEdge, none), var(--motifTile, none), repeating-linear-gradient(to bottom, transparent 0 31px, var(--ruling) 31px 32px);
+  background-repeat: no-repeat, repeat-x, repeat, repeat;
+  background-size: 110px 73px, 96px 20px, var(--motifSize, 240px) var(--motifSize, 240px), auto;
+  background-position: right 8px bottom 8px, 0 4px, 0 0, 0 0;
 }
 /* The same height on every tab (Michael, 2026-11-30: no jumping between sizes): as tall as the screen allows, up to a
    comfortable phone height on tablets. */
@@ -642,10 +642,10 @@ body.hasadbar .game { padding-bottom: 6px; }
 /* A friend's card (friend-card.js): their paper (colours set on the card), their name and numbers in their pencil. */
 .card.paper.friendcard {
   background-color: var(--paper);
-  background-image: var(--motifCorner, none), var(--motifTile, none), repeating-linear-gradient(to bottom, transparent 0 31px, var(--ruling) 31px 32px);
-  background-repeat: no-repeat, repeat, repeat;
-  background-size: 110px 73px, var(--motifSize, 240px) var(--motifSize, 240px), auto;
-  background-position: right 8px bottom 8px, 0 0, 0 0;
+  background-image: var(--motifCorner, none), var(--motifEdge, none), var(--motifTile, none), repeating-linear-gradient(to bottom, transparent 0 31px, var(--ruling) 31px 32px);
+  background-repeat: no-repeat, repeat-x, repeat, repeat;
+  background-size: 110px 73px, 96px 20px, var(--motifSize, 240px) var(--motifSize, 240px), auto;
+  background-position: right 8px bottom 8px, 0 4px, 0 0, 0 0;
   max-width: 400px;
 }
 .friendcol { align-items: center; gap: 10px; min-width: min(300px, calc(100vw - 72px)); padding-bottom: 8px; }

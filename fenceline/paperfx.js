@@ -1,5 +1,5 @@
 // Legendary papers come alive: glowing fireflies blinking in and out, koi swimming by, petals on the breeze, snow
-// falling, sky lanterns rising. All drawn in code in the colored-pencil look, on one canvas behind everything, so the
+// falling, sky lanterns rising, candles burning along the bottom of the page. All drawn in code in the colored-pencil look, on one canvas behind everything, so the
 // board's own drawing never waits on it. Everything is worked out from the clock alone (no state from frame to frame),
 // so the replay and its video can draw any moment the same way.
 // Readability: over the board the creatures fade right down, so fences and numbers stay easy to read.
@@ -76,6 +76,8 @@ const LOOK = {
   petals: { day: { fill: '#F6B8C8', edge: '#C86E88', vein: '#E592AA' }, night: { fill: '#E9A3B8', edge: '#FFD2DE', vein: '#C77A92' } },
   snowfall: { day: { fill: '#FFFFFF', edge: '#6F8FBA', dot: 'rgba(126,156,194,.75)', halo: '' },
     night: { fill: '#FFFFFF', edge: '#DDE7F6', dot: 'rgba(240,246,255,.95)', halo: 'rgba(220,232,255,.35)' } },
+  candles: { day: { halo: 'rgba(255,170,60,.6)', wax: '#FBF1DC', ink: '#9A6A3A', flame: '#F5A03A', core: '#FFE9A8' },
+    night: { halo: 'rgba(255,180,90,.7)', wax: '#8A6A48', ink: '#3A2614', flame: '#FFB85A', core: '#FFF3C8' } },
   lanterns: { day: { halo: 'rgba(255,160,60,.7)', paper: '#F2A04E', light: '#FFE3A0', ink: '#8A4A24' },
     night: { halo: 'rgba(255,170,90,.75)', paper: '#F5A55A', light: '#FFF0C0', ink: '#5A2E14' } },
 };
@@ -278,8 +280,41 @@ const lanterns = {
   },
 };
 
+/** Candlelight: candles stand along the bottom of the page, their flames flicker and lean, and a few sparks float up. */
+const candles = {
+  make(w, h) {
+    const n = clamp(Math.round(w / 64), 4, 22);
+    const stand = Array.from({ length: n }, (_, i) => ({ x: (i + 0.25 + 0.5 * hash(i, 1)) / n, hgt: 24 + 34 * hash(i, 2), wd: 9 + 5 * hash(i, 3), ph: TAU * hash(i, 4), sp: 5 + 4 * hash(i, 5) }));
+    const sparks = Array.from({ length: count(w, h, 50000, 4, 12) }, (_, i) => ({ id: i * 19 + 2, P: 7 + 6 * hash(i, 6), off: hash(i, 7), ph: TAU * hash(i, 8) }));
+    return { stand, sparks };
+  },
+  draw(ctx, { stand, sparks }, w, h, t, night, quiet) {
+    const L = LOOK.candles[night ? 'night' : 'day'], k = night ? 'n' : 'd';
+    for (const c of stand) {
+      const x = c.x * w, top = h - c.hgt, q = quiet(x, top - 8, 26);
+      const fl = 0.8 + 0.12 * Math.sin(t * c.sp + c.ph) + 0.08 * Math.sin(t * c.sp * 2.3 + c.ph * 2), lean = 1.8 * Math.sin(t * 1.3 + c.ph);
+      ctx.globalAlpha = 0.85 * fl * q; stamp(ctx, 'ch' + k, 84, L.halo, 0.08, x, top - 9);
+      const body = new Path2D(); body.rect(x - c.wd / 2, top, c.wd, c.hgt + 2);
+      body.moveTo(x - c.wd * 0.2, top + 3); body.quadraticCurveTo(x - c.wd * 0.12, top + 9, x - c.wd * 0.2, top + 12); // a drip of wax
+      body.moveTo(x, top); body.lineTo(x, top - 3); // the wick
+      ctx.globalAlpha = 0.9 * q; ctx.fillStyle = L.wax; ctx.fillRect(x - c.wd / 2, top, c.wd, c.hgt + 2); pencil(ctx, body, L.ink, 1.1, 0.75);
+      const tip = top - 5 - 13 * fl, flame = new Path2D();
+      flame.moveTo(x, top - 3); flame.quadraticCurveTo(x - 4.6, top - 8, x + lean, tip); flame.quadraticCurveTo(x + 4.6, top - 8, x, top - 3);
+      ctx.globalAlpha = 0.95 * q; ctx.fillStyle = L.flame; ctx.fill(flame);
+      ctx.fillStyle = L.core; ctx.beginPath(); ctx.ellipse(x + lean * 0.2, top - 6.5, 1.6, 3.2 * fl, 0, 0, TAU); ctx.fill();
+    }
+    for (const s of sparks) { // a spark leaves one of the flames, floats up swaying, and goes out
+      const c0 = t / s.P + s.off, n = Math.floor(c0), u = c0 - n, from = stand[Math.floor(hash(s.id, n) * stand.length)];
+      const x = from.x * w + 14 * Math.sin(t * 0.9 + s.ph) * u, y = h - from.hgt - 16 - u * h * 0.45, q = solid(quiet(x, y, 3));
+      const a = smooth(0, 0.1, u) * (1 - smooth(0.5, 1, u)) * q;
+      if (a < 0.02) continue;
+      ctx.globalAlpha = a; ctx.fillStyle = L.flame; ctx.beginPath(); ctx.arc(x, y, 1.5 - 0.7 * u, 0, TAU); ctx.fill();
+    }
+  },
+};
+
 /** The legendary papers that come alive, by motif (stationery.js MOTIFS). */
-export const FX = { fireflies, koi, petals, snowfall, lanterns };
+export const FX = { fireflies, koi, petals, snowfall, lanterns, candles };
 export const FX_MOTIFS = Object.keys(FX);
 
 const LOW = 0.14;

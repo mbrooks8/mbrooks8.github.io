@@ -8,7 +8,7 @@ import { el, text, button, dialog, theme } from './ui.js';
 import { icon } from './icons.js';
 import { paperColors, pencilColor } from './sketch.js';
 import { backgroundById } from './cosmetics.js';
-import { motifTile, motifCorner, tileSize } from './stationery.js';
+import { motifTile, motifCorner, motifEdge, tileSize } from './stationery.js';
 import { pencilCanvas } from './pencil-canvas.js';
 import { whenText, sendLink } from './friends-ui.js';
 
@@ -23,6 +23,7 @@ export function wearPaper(card, bgId, night = theme.night) {
   for (const k of ['paper', 'card', 'ruling', 'paperShade']) card.style.setProperty('--' + k, pal[k]);
   card.style.setProperty('--motifTile', motifTile(bg.motif, night));
   card.style.setProperty('--motifCorner', motifCorner(bg.motif, night));
+  card.style.setProperty('--motifEdge', motifEdge(bg.edge, bg.motif, night));
   card.style.setProperty('--motifSize', tileSize(bg.motif) + 'px');
   card.dataset.paper = bg.id;
   return bg;

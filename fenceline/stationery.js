@@ -106,6 +106,12 @@ export const MOTIFS = {
     tile: [['lantern', 20, 24, 1.1, -4], ['twinkle', 140, 20, 0.7, 0], ['lantern', 96, 110, 1.3, 6], ['twinkle', 200, 120, 0.6, 0], ['lantern', 34, 176, 0.9, 8], ['lantern', 170, 192, 1.1, -6]],
     day: ['#B8603A', '#F6D29A'], night: ['#E8A070', '#6A4630'],
   },
+  // Candlelight (the gift for a 100 day streak; it used to wear the Lanterns): candles of its own.
+  candles: {
+    fx: true,
+    tile: [['candle', 20, 22, 1.1, -4], ['twinkle', 140, 20, 0.7, 0], ['candle', 100, 108, 1.3, 5], ['twinkle', 200, 124, 0.6, 0], ['candle', 34, 176, 0.9, 6], ['candle', 170, 190, 1.1, -5]],
+    day: ['#B8703A', '#F6D9A0'], night: ['#E8B070', '#6A4A28'],
+  },
   snowfall: {
     fx: true,
     tile: [['snowflake', 20, 20, 0.9, 0], ['snowflake', 130, 40, 0.6, 20], ['snowflake', 80, 110, 0.8, 10], ['snowflake', 200, 100, 0.7, 0], ['snowflake', 30, 180, 0.7, 30], ['snowflake', 160, 190, 0.9, 15], ['snowflake', 110, 220, 0.5, 0]],
@@ -169,6 +175,38 @@ export function motifCorner(motif, night) {
   if (!m || !CORNER[motif]) return 'none';
   const [s, f] = colours(m, night);
   return made('c' + motif + night, () => url(svg(96, 64, pencil(CORNER[motif](s, f), alpha(night).corner))));
+}
+
+// ---- The dearer doodle papers' drawn top edge (2026-12-02, Michael: 180 and 450 papers looked the same in a still) ----
+// A strip 96 x 20 that repeats along the top of the page, in the paper's own doodle colours (Bear picnic's is red
+// gingham). A paper asks for one with [edge] in cosmetics.js. As light as the corner doodle.
+const EDGES = {
+  paws: (s, f) => place([['paw', 2, 1, 0.72, 24], ['paw', 34, 4, 0.72, -14], ['paw', 66, 0, 0.72, 12]], s, f),
+  waves: (s, f) => `<path d="M0 9 Q12 2 24 9 T48 9 T72 9 T96 9" stroke="${s}"/><path d="M0 15 Q12 8 24 15 T48 15 T72 15 T96 15" stroke="${s}" opacity=".6"/>` +
+    `<circle cx="12" cy="13" r="1.6" fill="${f}" stroke="${s}"/><circle cx="60" cy="4" r="1.2" stroke="${s}"/><circle cx="84" cy="12.5" r="1.9" fill="${f}" stroke="${s}"/>`,
+  vine: (s, f) => `<path d="M0 8 Q12 3 24 8 T48 8 T72 8 T96 8" stroke="${s}"/>` + [12, 36, 60, 84].map((x, k) => {
+    const y = k % 2 ? 10.4 : 5.6, d = k % 2 ? 1 : -1;
+    return `<path d="M${x} ${y} Q${x + 6} ${y + d * 1} ${x + 5} ${y + d * 8} Q${x - 2} ${y + d * 6} ${x} ${y} Z" fill="${f}" stroke="${s}"/>`;
+  }).join(''),
+  clover: (s, f) => place([['clover', 4, -2, 0.78, 0], ['carrot', 36, -1, 0.74, 35], ['clover', 68, -2, 0.78, 15]], s, f),
+  gingham: (s, f) => [0, 16, 32, 48, 64, 80].map(x => `<rect x="${x}" y="1" width="8" height="8" fill="${s}" stroke="none"/><rect x="${x + 8}" y="9" width="8" height="8" fill="${s}" stroke="none"/>` +
+    `<rect x="${x + 8}" y="1" width="8" height="8" fill="${f}" stroke="none"/><rect x="${x}" y="9" width="8" height="8" fill="${f}" stroke="none"/>`).join('') + `<path d="M0 18 L96 18" stroke="${s}"/>`,
+  garland: (s, f) => `<path d="M0 3 Q24 17 48 3 Q72 17 96 3" stroke="${s}"/>` + [[12, 9.2], [24, 12], [36, 9.2], [60, 9.2], [72, 12], [84, 9.2]].map(([x, y], k) =>
+    `<path d="M${x} ${y - 1.4} L${x} ${y}" stroke="${s}"/><circle cx="${x}" cy="${y + 2.6}" r="${k % 3 === 1 ? 3 : 2.2}" fill="${f}" stroke="${s}"/>`).join(''),
+  stitch: (s, f) => `<path d="M0 3 L96 3" stroke="${s}" stroke-dasharray="5 4"/>` + [0, 24, 48, 72].map((x, k) =>
+    `<path d="M${x + 2} 7 L${x + 22} 7 L${x + 22} 18 L${x + 2} 18 Z" fill="${k % 2 ? f : 'none'}" stroke="${s}" stroke-dasharray="${k % 2 ? 'none' : '3 2.4'}"/>`).join(''),
+};
+/** Edge strips that bring their own [stroke, fill] colours, day and night (the rest use the paper's doodle colours). */
+const EDGE_INK = { gingham: { day: ['#C4463C', '#F2C4BC'], night: ['#F08A7A', '#5E3A34'] } };
+/** [stroke, fill] of [edge] on a paper with [motif]. */
+export const edgeColours = (edge, motif, night) => (EDGE_INK[edge] ? EDGE_INK[edge][night ? 'night' : 'day'] : colours(MOTIFS[motif], night));
+export const EDGE_KINDS = Object.keys(EDGES);
+
+/** The drawn top edge [edge] for a paper with [motif], as a CSS url(), or 'none'. */
+export function motifEdge(edge, motif, night) {
+  if (!EDGES[edge] || !MOTIFS[motif]) return 'none';
+  const [s, f] = edgeColours(edge, motif, night);
+  return made('e' + edge + motif + night, () => url(svg(96, 20, pencil(EDGES[edge](s, f), alpha(night).corner))));
 }
 
 /** A small picture for the store: the corner doodle (or a bit of the grid) strong enough to see at 44 x 30. */
