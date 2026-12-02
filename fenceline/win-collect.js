@@ -1,4 +1,5 @@
-// The win card's Collect row (audit 3, 2026-12-02; before that one row per task): "2 tasks done" and one shaded
+// The win card's Collect row (audit 3, 2026-12-02; before that one row per task): "2 tasks done" (one task: its own
+// words, "Finish clean", Michael 2026-12-02) and one shaded
 // Collect +N for every daily or weekly task the win just finished, plus the "Good job today!" / "Good week!" bonus they
 // make ready, all in the one total. Collect pays exactly as on Goals (goals.collect), so the Goals bubble goes down,
 // and the row then shows a tick. Solo and daily wins only: co-op and versus results are play.js's own card.
@@ -18,11 +19,11 @@ export function bonusesWith(done) {
   return out;
 }
 
-/** One row for [done] (goals.newlyDone): how many, and one Collect for them all. */
+/** One row for [done] (goals.newlyDone): the task's words, or how many when there are several, and one Collect for them all. */
 export function winCollect(done) {
   const bonuses = bonusesWith(done);
   const total = done.reduce((n, d) => n + d.reward, 0) + bonuses.reduce((n, [, p]) => n + p, 0);
-  const words = `${done.length} task${done.length === 1 ? '' : 's'} done`;
+  const words = done.length === 1 ? done[0].words : `${done.length} tasks done`;
   const b = collectButton(`Collect +${num(total)}`, () => {
     let p = 0;
     for (const d of done) p += goals.collect(d.kind, d.id);
