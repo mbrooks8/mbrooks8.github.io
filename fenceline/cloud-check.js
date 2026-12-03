@@ -14,7 +14,7 @@ const VALUE_MAX = 1_500_000;
 const NUMBER_MAX = 1e14; // adLast is a time in ms
 
 /** Whole numbers that only grow or count something. */
-const NUMBERS = new Set(['points', 'boughtPoints', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep',
+const NUMBERS = new Set(['points', 'boughtPoints', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep', 'stepUp',
   'lessonsDone', 'dailyStreak', 'adDoubles']);
 const isNumberKey = (k) => NUMBERS.has(k) || /^(solved|time|best)_/.test(k);
 /** Saved as JSON objects. */

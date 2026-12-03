@@ -23,6 +23,7 @@ export const PARAMS = {
   ads_free_hints: { def: 3, min: 0, max: 20 },       // free hints per puzzle before Hint offers a video
   ads_video_every: { def: 3, min: 1, max: 50 },      // a video between puzzles after every Nth finished puzzle...
   ads_video_gap_min: { def: 4, min: 0, max: 240 },   // ...and never two within this many minutes
+  ads_grace_solves: { def: 10, min: 0, max: 200 },   // ...and none until a new player has solved this many puzzles
   ads_doubles_per_day: { def: 5, min: 0, max: 50 },  // win-card videos for 2x points, per day (0 = none)
   // Scoring (docs/scoring.md). Percents.
   board_points: { def: 150, min: 25, max: 1000 },    // every board's points (points.js basePoints) x this

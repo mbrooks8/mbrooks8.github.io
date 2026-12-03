@@ -433,6 +433,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .frwho { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .frname { font-size: 17px; white-space: normal; overflow-wrap: anywhere; }
 .frhere { font-size: 14px; color: var(--accent); font-weight: bold; }
+.frdaily { font-size: 14px; display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
 .knockcard { padding: 10px 12px; background: var(--note); box-shadow: 0 2px 8px var(--shadow); font-size: 15px; }
 .knocktitle { margin-bottom: 6px; overflow-wrap: anywhere; }
 .knocking .note.float { top: calc(150px + var(--sat)); } /* a floating note drops below the ask */

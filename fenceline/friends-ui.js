@@ -6,7 +6,7 @@
 import { el, text, button, chip, sk, theme, closeAllDialogs } from './ui.js';
 import { icon } from './icons.js';
 import { pencilSwatch } from './sketch.js';
-import { store } from './store.js';
+import { store, today } from './store.js';
 import { Mode } from './room.js';
 import { openGame } from './app.js';
 import { friends, onAsked, onInvited, onFriendsChange, lookForFriends, askFriend, answerFriend, inviteFriend, startFriends } from './friends-net.js';
@@ -23,6 +23,17 @@ export function whenText(at, now = Date.now()) {
   const day = t => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   const n = Math.round((day(now) - day(at)) / 86400000);
   return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 60 ? `${n} days ago` : 'a while ago';
+}
+/**
+ * A friend's time on today's daily, "daily 4:12 · clean", or '' (Michael, 2026-12-02: friends' daily times). Only a time
+ * for the same day's puzzle as mine shows; it is as of the last time both phones were on (their numbers, friends.js td).
+ */
+export function dailyText(f, day = today()) {
+  const td = f && f.st && f.st.td;
+  if (!td || td.d !== day) return '';
+  const two = n => String(n).padStart(2, '0');
+  const time = td.t >= 3600 ? `${Math.floor(td.t / 3600)}:${two(Math.floor(td.t / 60) % 60)}:${two(td.t % 60)}` : `${Math.floor(td.t / 60)}:${two(td.t % 60)}`;
+  return `daily ${time}` + (td.c ? ' · clean' : '');
 }
 const games = g => (g === 1 ? '1 game' : `${g || 0} games`);
 const who = x => el('span', { class: 'pl frname' }, pencilSwatch(x.p || 0, theme.night), x.n);
@@ -78,6 +89,7 @@ export function friendsView(onBack) {
         continue;
       }
       const note = sent.get(f.k);
+      const daily = dailyText(f);
       const right = [];
       // Invite always shows: a friend who's here gets a note, one with the app closed a push, else you send the link.
       if (note) right.push(note.room ? chip('Send link', false, () => sendLink(note.room, t => { sent.set(f.k, { t }); fill(); }), { size: 15 }) : text(note.t, { size: 14, color: 'inkSoft' }));
@@ -85,8 +97,9 @@ export function friendsView(onBack) {
       right.push(el('button', { type: 'button', class: 'plx', 'aria-label': `Remove ${f.n}`, onclick: () => { removing = f.k; fill(); } }, '×'));
       // Tap the name: their card, in their paper and pencil (friend-card.js).
       kids.push(el('div', { class: 'frrow' + (f.here ? ' here' : '') },
-        el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}: see their card`, onclick: () => { friendCard(f, inviteToPlay); stats.track('friend_card', {}); } },
-          who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(note && note.room ? 'not on now' : f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' })),
+        el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}${daily ? `, today’s ${daily}` : ''}: see their card`, onclick: () => { friendCard(f, inviteToPlay); stats.track('friend_card', {}); } },
+          who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(note && note.room ? 'not on now' : f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' }),
+          daily ? el('span', { class: 'frdaily' }, icon('check', 15), daily) : null),
         el('div', { class: 'frbtns' }, ...right)));
     }
     for (const a of asked) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('asked', { size: 14, color: 'inkSoft' })),

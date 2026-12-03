@@ -89,8 +89,9 @@ export function goodToKnow() {
     ...TIPS.map(([ic, words]) => el('div', { class: 'rowitem tip' }, el('span', { class: 'tipic', 'aria-hidden': 'true' }, icon(ic, 26, 'var(--accent)', 1.8)), el('div', { class: 'grow', text: words })))));
 }
 
-/** Before the first lesson: what you're aiming for, and a finished puzzle to look at. */
-export function showGoal() {
+/** Before the first lesson: what you're aiming for, and a finished puzzle to look at.
+ *  [onSkip]: adds a quiet Skip Tutorial under the button (first launch only, for players who know the puzzle). */
+export function showGoal(onSkip) {
   let d;
   const done = new Game(Tutorial.goalPuzzle());
   for (let e = 0; e < done.grid.edgeCount; e++) if (done.puzzle.solution[e]) done.setMark(e, Edge.LINE);
@@ -100,6 +101,7 @@ export function showGoal() {
     text('Draw one closed fence. Each number tells you how many fence pieces go around it.', { size: 17 }),
     mini,
     el('div', { class: 'gap14' }, button('Show me how', () => d.close(), { size: 18, accent: 'accent' })),
+    onSkip ? el('div', { class: 'gap8' }, button('Skip Tutorial', () => { d.close(); onSkip(); }, { size: 16, kind: 'link' })) : null,
   );
   let mb = null;
   d = dialog(col, { onClose: () => mb && mb.destroy() });

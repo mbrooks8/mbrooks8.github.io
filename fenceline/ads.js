@@ -23,11 +23,12 @@ import { WEB_ADS } from './ads-config.js';
 import { createWebAds } from './ads-web.js';
 import { createMockAds, mockMode } from './ads-mock.js';
 
-/** All the numbers in one place. All but waitMs come from config.js (defaults 3 / 3 / 4 / 5; Remote Config can tune them). */
+/** All the numbers in one place. All but waitMs come from config.js (defaults 3 / 3 / 4 / 10 / 5; Remote Config can tune them). */
 export const AD_RULES = Object.freeze({
   get freeHints() { return tune('ads_free_hints'); },         // free hints per puzzle; after that Hint offers a short video
   get videoEvery() { return tune('ads_video_every'); },       // a video between puzzles after every Nth finished puzzle...
   get videoGapMin() { return tune('ads_video_gap_min'); },    // ...and never two within this many minutes
+  get graceSolves() { return tune('ads_grace_solves'); },     // ...and none at all until a new player has solved this many
   waitMs: 180000,                                             // give up on an ad that never says it's done
   get doublesPerDay() { return tune('ads_doubles_per_day'); }, // win-card videos for 2x points, per day
 });
@@ -117,6 +118,9 @@ export async function betweenPuzzles() {
   const p = live();
   if (!p) return;
   const gapOk = Date.now() - store.adLast >= AD_RULES.videoGapMin * 60000;
+  // A new player's first puzzles have no video between them (Michael, 2026-12-02, retention audit; ADS-08).
+  const solved = store.solved('EASY') + store.solved('MEDIUM') + store.solved('HARD');
+  if (solved < AD_RULES.graceSolves) return;
   if (store.adWins < AD_RULES.videoEvery || !gapOk || !p.ready('video')) return;
   playing = true;
   try {

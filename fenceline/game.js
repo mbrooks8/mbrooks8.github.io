@@ -17,6 +17,7 @@ import { isTodaysDaily, SHARE_BASE, shareText, diffLabel, factory, isAndroid, ke
 import { createPlay } from './play.js';
 import { inviteSoloCard, shareRoom } from './play-cards.js';
 import { showGoal } from './learn.js';
+import { nextStep } from './step-up.js';
 import { Recorder, Kind, keepTimelapse, newTimelapseId } from './timelapse.js';
 import { timelapseRow } from './timelapse-row.js';
 import { dailySolved } from './daily-remind.js';
@@ -317,7 +318,8 @@ export function showGame(opts) {
     // No headline (the board says what it is; the code lives in Share), except which lesson this is.
     const head = mode === 'tutorial' ? `Lesson ${step + 1} of ${Tutorial.steps.length}` : '';
     title.replaceChildren(head ? el('div', { class: 'head', text: head }) : '');
-    setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : '');
+    setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : skipped ? 'Tap for fence. Hold for X.' : stepNote);
+    skipped = false; stepNote = '';
     startGuide(g);
     resumedAt = performance.now();
     updateTimer();
@@ -379,7 +381,17 @@ export function showGame(opts) {
     for (const e of Tutorial.prepared(i, p)) g.setMark(e, Edge.LINE);
     g.undoStack.length = 0; // the lesson's own fences are part of the puzzle, not something to undo
     start(g);
-    if (i === 0 && goal) showGoal();
+    // Nobody has done a lesson here yet: the goal card also has Skip Tutorial, for players who know the puzzle (LRN-10).
+    if (i === 0 && goal) showGoal([0, 1, 2].some(n => store.lessonDone(n)) ? null : skipTutorial);
+  };
+
+  /** Skip Tutorial: straight to a 5x5 Easy with the two taps in one note. The lessons stay under Learn. */
+  let skipped = false, stepNote = ''; // one note for the next board to open with
+  const skipTutorial = () => {
+    stats.track('tutorial_skip', {});
+    store.tutorialStep = 0;
+    skipped = true;
+    newPuzzle(5, 5, 'EASY', null, Shape.SQUARE);
   };
 
   // Guided lessons.
@@ -394,7 +406,9 @@ export function showGame(opts) {
     const g = game;
     if (!g) return;
     clearTimeout(nudge);
+    const was = guideAt, of = guide.length;
     while (guideAt < guide.length && stepDone(guide[guideAt], g)) guideAt++;
+    if (guideAt > was && mode === 'tutorial') stats.track('lesson_step', { lesson: step + 1, step: guideAt, of }); // where in a lesson players stop
     if (guideAt >= guide.length) {
       guide = [];
       board.setGuide([], false);
@@ -796,6 +810,8 @@ export function showGame(opts) {
         if (disposed) return;
         const p = g.puzzle, b = soloBoard(p.shape); // a die picked on home: a different board each time
         stats.track('play_again', { from: 'win_card', ...stats.boardParams(p) });
+        const up = b ? null : nextStep(p, p.shape === Shape.SQUARE); // a new player's boards grow by themselves (step-up.js)
+        if (up) { stepNote = up.note || ''; newPuzzle(up.w, up.h, 'EASY', null, Shape.SQUARE); return; }
         newPuzzle(b ? b.w : p.width, b ? b.h : p.height, p.difficulty || 'EASY', null, b ? b.shape : p.shape);
       }, { size: 21, kind: 'primary' })));
     }

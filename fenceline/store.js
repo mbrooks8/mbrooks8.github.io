@@ -119,6 +119,8 @@ export const store = {
   get seenIntro() { return bool('seenIntro', false); }, set seenIntro(v) { set('seenIntro', v); },
 
   /** Ads (production app only, ads.js): puzzles finished since the last video, and when that video played (ms). */
+  /** How far a new player's Next puzzle has stepped up (step-up.js): 0, 1, then 2 = done. */
+  get stepUp() { return int('stepUp', 0); }, set stepUp(v) { set('stepUp', v); },
   get adWins() { return int('adWins', 0); }, set adWins(v) { set('adWins', v); },
   get adLast() { return int('adLast', 0); }, set adLast(v) { set('adLast', v); },
   get adDoubles() { return int('adDoubles', 0); }, set adDoubles(v) { set('adDoubles', v); }, // 2x points videos on adDoubleDay
@@ -209,6 +211,14 @@ export const store = {
   /** The last daily was the day before yesterday, and yesterday can be a rain day: the streak lives on. */
   get rainCovers() { return get('dailyLast', '') === dayFrom(-2) && this.rainReady(yesterday()); },
   get bestStreak() { return int('bestStreak', 0); },
+  /** The streak as saved, even when it no longer counts (visits.js tells the stats when one was lost). */
+  get savedStreak() { return int('dailyStreak', 0); },
+  get dailyLast() { return get('dailyLast', '') || ''; },
+  // Visits (visits.js), this phone only: the last day the game was opened, how many days it was opened on, and the
+  // dailyLast a lost streak was already reported for.
+  get lastOpen() { return get('lastOpen', '') || ''; }, set lastOpen(v) { set('lastOpen', v); },
+  get daysPlayed() { return int('daysPlayed', 0); }, set daysPlayed(v) { set('daysPlayed', v); },
+  get streakLostFor() { return get('streakLostFor', '') || ''; }, set streakLostFor(v) { set('streakLostFor', v); },
   get dailyDoneToday() { return get('dailyLast', '') === today(); },
   /** The day the last daily was solved ('YYYY-MM-DD', '' if never). */
   get dailyLastDay() { return get('dailyLast', '') || ''; },

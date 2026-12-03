@@ -54,17 +54,32 @@ export const validSticker = v => typeof v === 'string' && /^[a-z]{2,12}$/.test(v
 /**
  * A friend's numbers, the small snapshot their phone sends with each hi (Michael, 2026-12-01: "tap on a friend to see
  * their stats"). Only these whole numbers; anything else (or a missing field) is dropped, never thrown.
- * s = solved [easy, medium, hard], d = daily streak, b = best streak, pt = points, a = achievements, dl = dailies, cl = clean wins.
+ * s = solved [easy, medium, hard], d = daily streak, b = best streak, pt = points, a = achievements, dl = dailies, cl = clean wins,
+ * td = their latest daily (cleanDaily; optional).
  */
 export const STAT_KEYS = ['d', 'b', 'pt', 'a', 'dl', 'cl'];
+/**
+ * A friend's latest daily, riding in their numbers as `td` (Michael, 2026-12-02, retention audit: "friends' daily
+ * times"): { d: the day it was for ('YYYY-MM-DD', their phone's date), t: seconds, c: 1 when it was a Clean win }.
+ * Older phones send none and drop the one they get. Anything odd is null.
+ */
+export function cleanDaily(v) {
+  if (!v || typeof v !== 'object' || typeof v.d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.d)) return null;
+  const t = Math.floor(+v.t);
+  if (!Number.isFinite(t) || t < 1 || t > 359999) return null;
+  return { d: v.d, t, ...(v.c ? { c: 1 } : {}) };
+}
+const sameDaily = (x, y) => (!x && !y) || (!!x && !!y && x.d === y.d && x.t === y.t && !!x.c === !!y.c);
 const statNum = v => { const n = Math.floor(+v); return Number.isFinite(n) && n >= 0 ? Math.min(n, 99999999) : 0; };
 export function cleanStats(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v) || !Array.isArray(v.s)) return null;
   const out = { s: [0, 1, 2].map(i => statNum(v.s[i])) };
   for (const k of STAT_KEYS) out[k] = statNum(v[k]);
+  const td = cleanDaily(v.td);
+  if (td) out.td = td;
   return out;
 }
-const sameStats = (x, y) => !!x && !!y && x.s.join() === y.s.join() && STAT_KEYS.every(k => x[k] === y[k]);
+const sameStats = (x, y) => !!x && !!y && x.s.join() === y.s.join() && STAT_KEYS.every(k => x[k] === y[k]) && sameDaily(x.td, y.td);
 /** A stored snapshot keeps when it came ([at], this phone's clock). Brought up to date at most this often when unchanged. */
 const STATS_FRESH_MS = 3600000;
 

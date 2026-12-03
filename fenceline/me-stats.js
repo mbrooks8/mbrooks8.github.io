@@ -2,7 +2,7 @@
 // big three (solved, streak, points, shop.js). No headings: small numbers with one word under each, like the big three.
 // Everything here is already counted (goals.js counts, store.js history), so nothing new is saved.
 import { Shape, PuzzleCode, Boards } from './core.js';
-import { store, formatTime } from './store.js';
+import { store, formatTime, today } from './store.js';
 import { el } from './ui.js';
 import { shapeChip } from './shapes.js';
 import * as goals from './goals.js';
@@ -53,11 +53,14 @@ export function moreStats() {
 
 /**
  * The few numbers friends see when they tap your name (friend-card.js; sent with each hi to a friend, friends-net.js),
- * unless Settings' Show my numbers to friends is off. Only counts, nothing about when or where you played.
+ * unless Settings' Show my numbers to friends is off. Only counts, nothing about when or where you played, plus
+ * today's daily once it is done (td: its day, seconds and whether it was Clean; the Friends page shows friends' times).
  */
-export function statsForFriends() {
+export function statsForFriends(history = store.history, day = today()) {
   const st = goals.state(), c = st.c;
+  const daily = history.find(r => r.kind === 'daily' && r.date === day && r.ms > 0);
   return {
+    ...(daily ? { td: { d: day, t: Math.max(1, Math.floor(daily.ms / 1000)), ...(daily.clean ? { c: 1 } : {}) } } : {}),
     s: ['EASY', 'MEDIUM', 'HARD'].map(d => store.solved(d)),
     d: store.dailyStreak, b: store.bestStreak, pt: store.points,
     a: goals.achievements(st).filter(r => r.done).length,
