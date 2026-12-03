@@ -1,5 +1,5 @@
 // Shared bits used across screens: links, device checks, labels, the puzzle factory (workers), sharing.
-import { share as nativeShare, deviceName, keepScreenOn } from './native.js';
+import { share as nativeShare, isApp, keepScreenOn } from './native.js';
 import { dailySeed, PuzzleCode, Shape, Puzzle, PuzzleGenerator } from './core.js';
 import { store } from './store.js';
 import { report } from './crash.js';
@@ -120,4 +120,6 @@ export async function shareText(textBody, note) {
 
 
 /** The name other players see: what you typed last time, else (in the app) this phone's name. */
-export function defaultName() { return store.playerName || deviceName(); }
+/** The name to start from: the player's own, or "Player" in the app until they pick one. Never the phone's name, which
+ *  often holds its owner's real name and would show to strangers in open rooms (Michael, 2026-12-03). */
+export function defaultName() { return store.playerName || (isApp ? 'Player' : ''); }

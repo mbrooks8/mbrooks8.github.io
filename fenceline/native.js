@@ -156,8 +156,6 @@ export function gamesSignIn() { call('gamesSignIn'); }
 /** Opens Play's own board screen: one board, or all of them when key is empty. Only when signed in. */
 export function gamesShow(key = '') { call('gamesShow', String(key)); }
 
-export function deviceName() { return isApp ? kind(String(call('deviceName') || '').slice(0, 20), '') : ''; }
-
 /** Can this app save a file to the phone (video from the replay)? Older app builds can't. */
 export const canSaveFile = () => isApp && !!native && typeof native.saveStart === 'function';
 
