@@ -5,7 +5,7 @@
 <!-- Only our own scripts may run (docs/security.md): the game's files, plus Google's own: the Firebase files for web stats and,
      only if website ads are ever switched on (ads-config.js), the ad loader.
      No inline script, no eval, no plug-ins. A script from anywhere else is refused by the browser and the app's WebView. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://www.gstatic.com https://www.googletagmanager.com https://pagead2.googlesyndication.com; worker-src 'self'; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://www.gstatic.com https://www.googletagmanager.com https://pagead2.googlesyndication.com; worker-src 'self'; frame-src https://www.googletagmanager.com; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fenceline</title>
 <meta name="description" content="A cozy pencil-and-paper loop puzzle. Draw one fence, mind the numbers.">
