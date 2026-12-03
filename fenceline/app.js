@@ -28,6 +28,7 @@ import { startAds } from './ads.js';
 import { pause, signal } from './testing.js';
 import { startReminders, reminderTapped } from './daily-remind.js';
 import { noteVisit } from './visits.js';
+import { welcomeBack } from './welcome.js';
 import { remindOnHome } from './remind-ui.js';
 
 const app = document.getElementById('app');
@@ -255,7 +256,8 @@ function boot() {
     store.seenIntro = true;
     openGame({ mode: 'tutorial', step: 0 });
   }
-  noteVisit(); // stats: a visit, a return after days away, a streak found lost (visits.js)
+  const away = noteVisit(); // stats: a visit, a return after days away, a streak found lost (visits.js)
+  if (screen && screen.name === 'menu') welcomeBack(away); // a week or more away: a small note with a few points (welcome.js)
   startReminders(); // the daily reminder, if the player turned it on (Android app; daily-remind.js)
   setTimeout(() => startFriendNotes(), pause(2000)); // friends (friends-ui.js): only goes online after games together
   // Progress came back from Play Games (cloud.js): show it, unless a game is being played.

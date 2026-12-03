@@ -3,6 +3,7 @@
 // once, and every player carries a rough `days_played`. Numbers in buckets only (docs/analytics.md).
 import { store, today, daysBetween } from './store.js';
 import * as stats from './stats.js';
+import { tune } from './config.js';
 
 /** Days away, roughly: "2_3", "4_7", "8_30", "31_plus". */
 export const awayBucket = n => (n <= 3 ? '2_3' : n <= 7 ? '4_7' : n <= 30 ? '8_30' : '31_plus');
@@ -37,4 +38,13 @@ export function noteVisit() {
   for (const [name, params] of r.events) stats.track(name, params);
   stats.userProp('days_played', r.daysPlayed);
   return r.away;
+}
+
+/** Days between two welcomes, so staying away never becomes a way to earn. */
+export const WELCOME_EVERY = 30;
+/** Pure: the points to give for coming back after [away] whole days (0: no welcome). [last]: the day of the last one. */
+export function welcomePoints(away, last, day, solved, days = tune('welcome_days'), points = tune('welcome_points')) {
+  if (!(points > 0) || !(days > 0) || away < days || solved < 1) return 0;
+  if (last && daysBetween(last, day) < WELCOME_EVERY) return 0;
+  return points;
 }

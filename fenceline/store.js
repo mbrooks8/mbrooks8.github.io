@@ -250,6 +250,8 @@ export const store = {
   // dailyLast a lost streak was already reported for.
   get lastOpen() { return get('lastOpen', '') || ''; }, set lastOpen(v) { set('lastOpen', v); },
   get daysPlayed() { return int('daysPlayed', 0); }, set daysPlayed(v) { set('daysPlayed', v); },
+  /** The day of the last Welcome back gift (welcome.js). */
+  get welcomeLast() { return get('welcomeLast', '') || ''; }, set welcomeLast(v) { set('welcomeLast', v); },
   get streakLostFor() { return get('streakLostFor', '') || ''; }, set streakLostFor(v) { set('streakLostFor', v); },
   get dailyDoneToday() { return get('dailyLast', '') === today(); },
   /** The day the last daily was solved ('YYYY-MM-DD', '' if never). */
