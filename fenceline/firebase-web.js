@@ -48,7 +48,7 @@ export function setWebStatsEnabled(on) {
 
 /** Europe and nearby, guessed from the time zone: Analytics then keeps nothing on the device. */
 export function strictRegion(tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '') {
-  return /^(Europe|Atlantic\/(Reykjavik|Canary|Madeira|Azores|Faroe))\//.test(tz);
+  return /^(Europe\/|Atlantic\/(Reykjavik|Canary|Madeira|Azores|Faroe)$)/.test(tz); // the same list as the app's StatsText.europe
 }
 
 /** The page's address without its query (?p=CODE, ?join=ROOM) or #. */
