@@ -122,17 +122,27 @@ export function showGame(opts) {
   // A finished puzzle stays finished: undo would un-solve a win that is already counted.
   const undoBtn = tool('undo', '', 'Undo', () => { if (!game || game.isSolved()) return; if (game.canUndo) play('flick'); track(); game.undo(); track(Kind.UNDO); board.clearHighlights(); refresh(); save(); tourEvent('undo'); });
   const redoBtn = tool('redo', '', 'Redo', () => { if (!game || game.isSolved()) return; if (game.canRedo) play('flick'); game.redo(); board.clearHighlights(); refresh(); save(); tourEvent('redo'); });
-  // Pen: Fence -> X -> Draw (drag from dot to dot) -> Guess -> Tint (those two on solo boards, not lessons) -> Fence.
-  const guessOk = () => mode !== 'mp' && mode !== 'tutorial';
+  // Pen: Fence -> X -> Draw (drag from dot to dot) -> Fence. With Sketch on, a tap goes back to the pen as it was.
+  const guessOk = () => mode !== 'tutorial';
   const penBtn = tool('pen', 'Fence', 'Pen: Fence', () => {
-    if (board.tintPen) board.tintPen = false;
-    else if (board.guessPen) { board.guessPen = false; board.tintPen = guessOk(); }
-    else if (board.drawPen) { board.drawPen = false; board.crossPen = false; board.guessPen = guessOk(); }
+    if (board.guessPen || board.tintPen) { board.guessPen = false; board.tintPen = false; }
+    else if (board.drawPen) { board.drawPen = false; board.crossPen = false; }
     else if (board.crossPen) { board.crossPen = false; board.drawPen = true; }
     else board.crossPen = true;
     refresh();
     tourEvent(board.drawPen ? 'pen-draw' : board.crossPen ? 'pen-x' : 'pen-fence');
   }, { kind: 'wash', cls: 'pen' });
+  // Sketch: off -> Guess -> Tint -> off (not in lessons). Both are the player's own scribbles over the board, never
+  // part of the game, and in a room they stay on this phone: nothing about them is sent (CTL-10, MP-35).
+  const sketchBtn = tool('sketch', 'Sketch', 'Sketch', () => {
+    if (!guessOk() || !game || game.isSolved()) return;
+    if (board.tintPen) board.tintPen = false;
+    else if (board.guessPen) { board.guessPen = false; board.tintPen = true; }
+    else board.guessPen = true;
+    board.pingArmed = false;
+    refresh();
+  }, { cls: 'sketch' });
+  sketchBtn.hidden = true;
   // Co-op: Ping, then tap anywhere on the board to point everyone at that spot.
   const pingBtn = tool('ping', 'Ping', 'Ping', () => { board.pingArmed = !board.pingArmed; refresh(); if (board.pingArmed) setNote('Tap anywhere to show everyone.'); });
   pingBtn.hidden = true;
@@ -161,7 +171,7 @@ export function showGame(opts) {
   pingBtn.addEventListener('contextmenu', e => e.preventDefault());
   // A hold opens the note instead of arming the ping (capture: runs before the button's own click).
   pingBtn.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); } else if (pickerOpen) closePicker(); }, true);
-  // Pen: Guess: sketch a path over the board to see where it would go. The sketch is not part of the game (no undo step,
+  // Sketch: Guess: sketch a path over the board to see where it would go. The sketch is not part of the game (no undo step,
   // no % right, no Clean, no win) until Draw turns it into real fence pieces, as one ordinary move.
   const liveGuesses = () => (game ? [...board.guess] : []);
   const drawGuess = () => {
@@ -183,7 +193,7 @@ export function showGame(opts) {
   const guessNote = el('div', { class: 'guessnote', hidden: true },
     el('button', { type: 'button', class: 'tool', 'aria-label': 'Draw guess', onclick: () => drawGuess() }, icon('check', 24), el('span', { class: 'word', text: 'Draw' })),
     el('button', { type: 'button', class: 'tool', 'aria-label': 'Clear guess', onclick: () => clearGuess() }, icon('eraser', 24), el('span', { class: 'word', text: 'Clear' })));
-  // Pen: Tint: tap a square to shade its patch inside and outside (tint.js). Like a guess it is never part of the game.
+  // Sketch: Tint: tap a square to shade its patch inside and outside (tint.js). Like a guess it is never part of the game.
   const clearTint = () => {
     if (board.tint.size) play('erase');
     board.tint.clear(); refresh(); save(); // the Tint pen stays on
@@ -192,7 +202,24 @@ export function showGame(opts) {
     el('button', { type: 'button', class: 'tool', 'aria-label': 'Clear tint', onclick: () => clearTint() }, icon('eraser', 24), el('span', { class: 'word', text: 'Clear' })));
   // Saved as "s" + the gaps.
   const guessText = () => (board.guess.size ? 's' + liveGuesses().join('.') : '');
-  const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, tintNote, undoBtn, redoBtn, pingBtn, penBtn);
+  const readGuess = (text, g) => (typeof text === 'string' && text[0] === 's'
+    ? new Set(text.slice(1).split('.').map(Number).filter(e => Number.isInteger(e) && e >= 0 && e < g.grid.edgeCount)) : null);
+  // In a room the sketch is kept on this phone only, for this room's board, so it is still there after coming back.
+  const roomKey = g => ((mp.room && mp.room.roomId) || '') + '\n' + g.puzzle.encode(true);
+  let roomSketchWas = null;
+  const saveRoomSketch = () => {
+    const gs = game.isSolved() ? '' : guessText(), ts = game.isSolved() ? '' : tintText(board.tint);
+    const s = gs || ts ? JSON.stringify({ k: roomKey(game), g: gs, t: ts }) : '';
+    if (s !== roomSketchWas) { roomSketchWas = s; store.roomSketch = s; }
+  };
+  const loadRoomSketch = g => {
+    let s = null;
+    try { s = JSON.parse(store.roomSketch || 'null'); } catch (e) { s = null; }
+    if (!s || s.k !== roomKey(g)) return;
+    resumeGuess = readGuess(s.g, g);
+    resumeTint = s.t ? readTint(s.t, g.grid.cellCount) : null;
+  };
+  const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, tintNote, undoBtn, redoBtn, pingBtn, sketchBtn, penBtn);
   const playersText = el('div', { class: 'players', hidden: true });
   const root = el('div', { class: 'game' }, top, playersText, appLink, note, boardFrame, bar);
 
@@ -253,7 +280,7 @@ export function showGame(opts) {
     if (!game) return;
     bankTime();
     game.elapsedMs = Math.round(game.elapsedMs);
-    if (mode === 'mp' && !(soloGame && game === soloGame)) return;
+    if (mode === 'mp' && !(soloGame && game === soloGame)) { saveRoomSketch(); return; }
     const key = game.puzzle.encode(true);
     if (game.isSolved()) { store.clearSlotsFor(key); return; }
     // Each kind of game has its own slot (store.slot): a daily never wipes a free puzzle or a lesson.
@@ -283,13 +310,21 @@ export function showGame(opts) {
     const over = game.isSolved();
     undoBtn.classList.toggle('dim', over || !game.canUndo);
     redoBtn.classList.toggle('dim', over || !game.canRedo);
-    if (!guessOk() || over) { board.guessPen = false; if (board.guess.size) board.guess.clear(); } // co-op and finished boards have no sketch
+    if (!guessOk() || over) { board.guessPen = false; if (board.guess.size) board.guess.clear(); } // lessons and finished boards have no sketch
     if (!guessOk() || over) { board.tintPen = false; if (board.tint.size) board.tint.clear(); } // nor a tint
     tintNote.hidden = !(board.tintPen && board.tint.size);
     guessNote.hidden = !board.guess.size || board.tintPen; // one note at a time over the tools
-    const pen = board.tintPen ? ['tint', 'Tint'] : board.guessPen ? ['guess', 'Guess'] : board.drawPen ? ['draw', 'Draw'] : board.crossPen ? ['x', 'X'] : ['pen', 'Fence'];
+    const pen = board.drawPen ? ['draw', 'Draw'] : board.crossPen ? ['x', 'X'] : ['pen', 'Fence'];
     if (penBtn._mode !== pen[1]) { penBtn._mode = pen[1]; penBtn._set(pen[0], pen[1], 'Pen: ' + pen[1]); }
+    // Sketch says which of its two is on, and is ringed while it has the taps; the pen then rests.
+    const sketch = board.tintPen ? ['tint', 'Tint'] : board.guessPen ? ['guess', 'Guess'] : ['sketch', 'Sketch'];
+    if (sketchBtn._mode !== sketch[1]) { sketchBtn._mode = sketch[1]; sketchBtn._set(sketch[0], sketch[1], sketch[1] === 'Sketch' ? 'Sketch' : 'Sketch: ' + sketch[1]); }
+    const sketching = board.guessPen || board.tintPen;
+    sketchBtn.classList.toggle('on', sketching);
+    penBtn.classList.toggle('rest', sketching);
+    sketchBtn.hidden = !guessOk();
     pingBtn.hidden = !board.onPing;
+    bar.classList.toggle('five', !sketchBtn.hidden && !pingBtn.hidden);
     pingBtn.classList.toggle('on', board.pingArmed);
     board.invalidate();
     if (mode === 'mp') mp.sendProgress(game);
@@ -324,6 +359,7 @@ export function showGame(opts) {
     applySettings();
     board.setGame(g);
     trickWatch.look(g);
+    if (mode === 'mp' && !resumeGuess && !resumeTint) loadRoomSketch(g);
     board.guess = resumeGuess || new Set(); resumeGuess = null;
     board.tint = resumeTint || new Map(); resumeTint = null;
     // No headline (the board says what it is; the code lives in Share), except which lesson this is.
@@ -904,7 +940,7 @@ export function showGame(opts) {
     const tp = saved && saved.taps;
     if (g && !(tp && tp.startsWith(key) && unpackTaps(g, tp.slice(key.length)))) creditBoard(g);
     // Guesses saved as a sketch ("s3.4").
-    if (g && typeof saved.guess === 'string' && saved.guess[0] === 's') resumeGuess = new Set(saved.guess.slice(1).split('.').map(Number).filter(e => Number.isInteger(e) && e >= 0 && e < g.grid.edgeCount));
+    if (g) resumeGuess = readGuess(saved.guess, g);
     if (g && saved.tint) resumeTint = readTint(saved.tint, g.grid.cellCount);
     mode = saved ? saved.mode : 'free';
     if (mode === 'daily' && g && !isTodaysDaily(g.puzzle)) mode = 'free'; // yesterday's daily doesn't count for today

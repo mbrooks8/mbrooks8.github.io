@@ -105,6 +105,8 @@ export const store = {
   /** The set of pings brought to a game (picked in the store), and the one last sent from it. */
   get pingPack() { return pingPackInUse(this.owned, get('pingPack', 'basic')).id; }, set pingPack(v) { set('pingPack', v); },
   get pingKind() { return pingFrom(get('pingKind', '')).kind; }, set pingKind(v) { set('pingKind', v); }, // every set has every feeling; an old drawing's key reads as its feeling
+  /** The Guess and Tint sketch on the room board being played ({ k, g, t } as text, game.js): this phone's only. */
+  get roomSketch() { return get('roomSketch', '') || ''; }, set roomSketch(v) { set('roomSketch', v || null); },
   get pingTipSeen() { return bool('pingTipSeen', false); }, set pingTipSeen(v) { set('pingTipSeen', v); },
   /** The win's three parts in use (wins.js): { trace, fill, show }; only what you own counts, else the free one. */
   get win() { return winLook(this.owned, { trace: get('winTrace', ''), fill: get('winFill', ''), show: get('winShow', '') }); },

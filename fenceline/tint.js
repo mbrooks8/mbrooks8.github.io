@@ -1,4 +1,4 @@
-// Pen: Tint: which squares are shaded inside or outside (pure, no drawing). The player taps one square; the shade
+// Sketch: Tint: which squares are shaded inside or outside (pure, no drawing). The player taps one square; the shade
 // runs over the X marks they drew (an X = both squares are on the same side) and swaps at each of their fences
 // (a fence = the two squares are on different sides). It stops at gaps with no mark. Only the player's own marks
 // and the board's edge are used (the paper round the board is outside): never the numbers, never the answer.
@@ -51,7 +51,7 @@ export function tintSides(grid, marks, seeds) {
 }
 
 /**
- * A tap on [cell] with Pen: Tint. Returns what happened: 'on' (the patch is shaded, the tapped square inside),
+ * A tap on [cell] with Sketch: Tint. Returns what happened: 'on' (the patch is shaded, the tapped square inside),
  * 'swap' (the two shades trade places) or 'off' (cleared). A patch that reaches the board's edge already has its
  * sides the right way round, so its second tap clears it.
  */

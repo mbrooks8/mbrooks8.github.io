@@ -85,7 +85,7 @@ export class BoardDraw {
   visibleDots(g) { return this.inBox(g).seen; }
 
   /**
-   * One fence piece or X mark. [sketch]: a guess (Pen: Guess) lies on this gap: a light dashed line over whatever is
+   * One fence piece or X mark. [sketch]: a guess (Sketch: Guess) lies on this gap: a light dashed line over whatever is
    * there (on a fence, pale dashes down its middle, and the fence keeps still in plain pencil).
    * Returns true when it is a moving pencil (linefx) that needs more frames.
    * [part]: 'line' or 'over' for a pencil whose bits move on top of a still line (linefx movesOnTop).
@@ -445,11 +445,11 @@ export class BoardDraw {
     }
   }
 
-  /** The shade of each square from Pen: Tint (tint.js), or null when nothing is tinted. */
+  /** The shade of each square from Sketch: Tint (tint.js), or null when nothing is tinted. */
   tintNow(gm) { return this.tint && this.tint.size ? tintSides(gm.grid, gm.marks, this.tint) : null; }
 
   /**
-   * Pen: Tint, under the fences: inside is a light wash of the player's pencil with pencil stripes (like the shading
+   * Sketch: Tint, under the fences: inside is a light wash of the player's pencil with pencil stripes (like the shading
    * of a solved loop), outside a plain cool wash. Stripes or none, so the two never rely on colour alone.
    */
   drawTints(ctx, st, view) {
@@ -475,7 +475,7 @@ export class BoardDraw {
     }
   }
 
-  /** A guess (Pen: Guess) lies on gap [e]: a light dashed sketch over the board, not a piece of it. */
+  /** A guess (Sketch: Guess) lies on gap [e]: a light dashed sketch over the board, not a piece of it. */
   sketchAt(st, e) { return !!st.guess && st.guess.has(e); }
 
   /** Crosses and fences, leaving out the pieces in [skip] (by gap). Returns true when one is a moving pencil. */

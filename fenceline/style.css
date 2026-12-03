@@ -352,6 +352,10 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .tool { background: none; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink); font-size: 14px; min-width: 62px; padding: 0; }
 .tool .ring { width: 58px; height: 58px; display: flex; align-items: center; justify-content: center; }
 .tool.dim { opacity: .4; }
+/* Sketch has the taps (Guess or Tint): the pen rests. Five tools (co-op, with Ping): closer together, so a small phone fits them. */
+.tool.rest { opacity: .55; }
+.bottombar.tools.five { gap: 0; justify-content: space-evenly; }
+.bottombar.tools.five .tool { min-width: 58px; }
 .bottombar.tools { position: relative; }
 .pingpicker {
   position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 6px; z-index: 5;
@@ -361,7 +365,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 /* Plain ping and the seven feelings: a small 4 x 2 note, the same in every set. */
 .pingpicker { display: grid; grid-template-columns: repeat(4, 46px); justify-items: center; }
 .pingpicker[hidden] { display: none; }
-/* Pen: Guess: Draw or Clear, a small note over the tools while a guess sketch is on the board. Pen: Tint: Clear, the same note. */
+/* Sketch: Guess: Draw or Clear, a small note over the tools while a guess sketch is on the board. Sketch: Tint: Clear, the same note. */
 .guessnote, .tintnote {
   position: absolute; bottom: 100%; right: 8px; margin-bottom: 6px; z-index: 4; display: flex; gap: 6px; padding: 4px 8px;
   background: var(--paperShade); border: 1.6px dashed var(--inkSoft); border-radius: 12px; box-shadow: 0 3px 10px rgba(60,40,20,.2);

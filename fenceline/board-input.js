@@ -100,7 +100,7 @@ export class BoardInput {
     return n;
   }
 
-  /** Pen: Guess on gap [edge]: sketch on or off. At most guessMax at a time; one over a real fence is free. */
+  /** Sketch: Guess on gap [edge]: sketch on or off. At most guessMax at a time; one over a real fence is free. */
   tapGuess(edge) {
     if (this.guess.has(edge)) this.guess.delete(edge);
     else if (this.game.marks[edge] !== Edge.LINE && this.guessCount() >= this.guessMax) { this.onGuessFull && this.onGuessFull(); return; }
@@ -127,7 +127,7 @@ export class BoardInput {
     return -1;
   }
 
-  /** Pen: Tint on square [cell]: its patch is shaded, then the shades swap, then it clears (tint.js). */
+  /** Sketch: Tint on square [cell]: its patch is shaded, then the shades swap, then it clears (tint.js). */
   tapTintAt(cell) {
     const did = tapTint(this.game.grid, this.game.marks, this.tint, cell);
     if (this.sounds) play(did === 'off' ? 'erase' : 'fence');
@@ -146,14 +146,14 @@ export class BoardInput {
       return;
     }
     if (gm.isSolved()) return; // a finished board: nothing can be drawn, so no sound and no buzz either
-    // Pen: Tint: a tap anywhere in a square shades its patch and leaves the real board alone (a long-press still makes an X).
+    // Sketch: Tint: a tap anywhere in a square shades its patch and leaves the real board alone (a long-press still makes an X).
     if (this.tintPen && !long) { const c = this.cellAt(x, y); if (c >= 0) this.tapTintAt(c); return; }
     const edge = this.edgeAt(x, y);
     if (edge < 0) return;
     if (this.onlyGuided && !this.guideEdges.has(edge)) { this.onOffGuide && this.onOffGuide(); return; }
     // A lesson that asks for an X: a quick tap would draw a fence on it, so say how instead.
     if (this.onlyGuided && this.guideCross && !long && !this.crossPen) { this.onGuideHold && this.onGuideHold(); return; }
-    // Pen: Guess: a tap sketches over the gap (or rubs the sketch out) and leaves the real board alone: no mark, no undo step.
+    // Sketch: Guess: a tap sketches over the gap (or rubs the sketch out) and leaves the real board alone: no mark, no undo step.
     if (this.guessPen && !long) { this.tapGuess(edge); return; }
     // Tap draws a fence or clears the gap (with Pen: X, an X); long-press always makes an X (or clears it).
     const was = gm.marks[edge];
@@ -225,7 +225,7 @@ export class BoardInput {
         multi = false; moved = false; longFired = false;
         downX = lastX = x; downY = lastY = y;
         endDraw();
-        if (this.drawPen && !this.pingArmed) { atV = this.vertexNear(x, y, 0.45); drawing = atV >= 0; }
+        if (this.drawPen && !this.pingArmed && !this.guessPen && !this.tintPen) { atV = this.vertexNear(x, y, 0.45); drawing = atV >= 0; }
         cancelLong();
         longTimer = setTimeout(() => {
           longTimer = 0;
