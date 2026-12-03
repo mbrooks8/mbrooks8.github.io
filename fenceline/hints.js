@@ -146,6 +146,16 @@ function stepReason(game, s, e) {
   return null;
 }
 
+/**
+ * Why piece e (a gap still empty on this board) has to be fence, in one step from the marks as they are, or null:
+ * the same one-step reasons a hint gives, for a piece the player found alone (tricks.js).
+ */
+export function pieceReason(game, e) {
+  if (game.marks[e] !== Edge.UNKNOWN) return null;
+  const h = stepReason(game, shutGaps(game), e);
+  return h ? h.reason : null;
+}
+
 /** "Without this piece, ...": what breaks in the tried board `t`, where the piece's gap was left empty. */
 function brokenReason(game, t, e) {
   const g = game.grid, clues = game.puzzle.clues;

@@ -30,6 +30,7 @@ import { paperFxOnCard } from './paperfx.js';
 import { play } from './sound.js';
 import { friendsView } from './friends-ui.js';
 import { moreStats } from './me-stats.js';
+import { monthCard } from './month-card.js';
 import { nextDailyWords } from './streak.js';
 
 const num = n => n.toLocaleString('en-US');
@@ -192,7 +193,7 @@ export function meDialog(onDone, tab = 'me') {
     const by = ['EASY', 'MEDIUM', 'HARD'].map(dd => store.solved(dd));
     return el('div', { class: 'stat3' },
       stat(String(by[0] + by[1] + by[2]), 'solved', ['easy', 'medium', 'hard'].map((w, i) => (by[i] ? `${by[i]} ${w}` : '')).filter(Boolean).join(' · ')),
-      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}` + (store.dailyStreak && !store.rainCovers && store.rainReady() ? ' · rain day ready' : '') + (nextDailyWords(store.dailyStreak) ? '\n' + nextDailyWords(store.dailyStreak) : '')),
+      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}` + (store.dailyStreak && !store.rainCovers && store.rainHeld ? (store.rainHeld > 1 ? ` · ${store.rainHeld} rain days ready` : ' · rain day ready') : '') + (nextDailyWords(store.dailyStreak) ? '\n' + nextDailyWords(store.dailyStreak) : '')),
       stat(num(spendable()), spendable() === 1 ? 'point' : 'points', ''));
   };
   // Leaderboards (Google Play Games, Android app only).
@@ -328,7 +329,8 @@ export function meDialog(onDone, tab = 'me') {
     const nums = el('div', { class: 'metabnums' }, numbers());
     // Before the first solve, one line instead of a page of zeros (audit 3, finding 8).
     const more = solvedAny() ? moreStats() : text('Solve a puzzle and your stats start here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
-    return [el('div', { class: 'col metab' }, nameField(defaultName()), nums, ...(leaderboardsOn() ? [lb] : []),
+    const month = monthCard(); // from the 1st: the month before, as a picture (month-card.js)
+    return [el('div', { class: 'col metab' }, nameField(defaultName()), ...(month ? [month] : []), nums, ...(leaderboardsOn() ? [lb] : []),
     ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []), more)];
   };
   const openTab = k => {

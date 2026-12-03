@@ -15,7 +15,7 @@ const NUMBER_MAX = 1e14; // adLast is a time in ms
 
 /** Whole numbers that only grow or count something. */
 const NUMBERS = new Set(['points', 'boughtPoints', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep', 'stepUp',
-  'lessonsDone', 'dailyStreak', 'adDoubles']);
+  'lessonsDone', 'dailyStreak', 'adDoubles', 'rainSpare']);
 const isNumberKey = (k) => NUMBERS.has(k) || /^(solved|time|best)_/.test(k);
 /** Saved as JSON objects. */
 const JSON_KEYS = new Set(['goals', 'friends']);
@@ -29,7 +29,8 @@ export function goodValue(k, v) {
   if (JSON_KEYS.has(k)) {
     try { const o = JSON.parse(v); return !!o && typeof o === 'object' && !Array.isArray(o); } catch (e) { return false; }
   }
-  if (k === 'owned') return v === '' || /^[\w-]+(,[\w-]+)*$/.test(v);
+  if (k === 'dailyDays') return /^(\d{4}-\d{2}=[.tclk]{1,31}(\n|$))*$/.test(v);
+  if (k === 'owned' || k === 'tricks' || k === 'tricksSeen') return v === '' || /^[\w-]+(,[\w-]+)*$/.test(v);
   return true;
 }
 

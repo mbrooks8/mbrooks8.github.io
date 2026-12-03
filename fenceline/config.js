@@ -36,6 +36,8 @@ export const PARAMS = {
   // The daily streak bonus (points.js streakBonus, docs/scoring.md).
   streak_per_day: { def: 1, min: 0, max: 100 },      // points per day of the streak on each daily...
   streak_cap: { def: 10, min: 0, max: 1000 },        // ...but never more than this a day
+  rain_spare_every: { def: 7, min: 0, max: 365 },    // a saved-up rain day for every this many dailies in a row (0: never)...
+  rain_spare_max: { def: 1, min: 0, max: 5 },        // ...held at most this many, on top of the week's own rain day
   streak_gift_7: { def: 10, min: 0, max: 10000 },    // a gift on day 7 of a streak
   streak_gift_14: { def: 20, min: 0, max: 10000 },   // on day 14
   streak_gift_30: { def: 50, min: 0, max: 10000 },   // on day 30, and again every streak_gift_every days after

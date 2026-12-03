@@ -1,6 +1,7 @@
 // Learn: the rules in three lines with a little picture each, the gestures, then the guided lessons.
 // (How to play and Learn used to be two buttons; Michael asked for one.) Last on the card, Good to know: a few quiet
-// tips for things nothing else points at (no tours, no nudges; audit 2026-11-30).
+// tips for things nothing else points at (no tours, no nudges; audit 2026-11-30). Just above it, Tricks: the notebook
+// of tricks met while playing (tricks-ui.js).
 import { Tutorial, Game, Edge } from './core.js';
 import { store } from './store.js';
 import { el, dialog, theme, text, button } from './ui.js';
@@ -9,6 +10,7 @@ import { pencilLine } from './sketch.js';
 import { icon } from './icons.js';
 import { thumb } from './thumb.js';
 import { openGame } from './app.js';
+import { tricksRow } from './tricks-ui.js';
 
 /** A small drawing for a rule, on a 54px canvas. */
 function ruleArt(kind) {
@@ -71,7 +73,8 @@ export function learnDialog() {
     el('hr', { class: 'divider' }),
     lesson(thumb(goal, {}), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
     ...lessons,
-    lesson(el('span', { class: 'tipspic', 'aria-hidden': 'true' }, icon('pen', 34, 'var(--inkSoft)', 1.6)), 'Good to know', 'a few handy tricks', false, goodToKnow),
+    tricksRow(lesson),
+    lesson(el('span', { class: 'tipspic', 'aria-hidden': 'true' }, icon('pen', 34, 'var(--inkSoft)', 1.6)), 'Good to know', 'a few handy tips', false, goodToKnow),
   ));
 }
 

@@ -7,6 +7,8 @@ import { stickerInUse } from './stickers.js';
 import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
 import { pingFrom } from './pings.js';
 import { rude } from './words.js';
+import { readDays, writeDays, markDay, dayOfWin } from './daily-days.js';
+import { tune } from './config.js';
 
 const P = 'fenceline.';
 const mem = {};
@@ -54,6 +56,24 @@ export function daysBetween(a, b) {
 export const RAIN_EVERY = 7;
 
 /**
+ * Pure: can the streak whose last daily was [dailyLast] still count on [day], and which rain days does that take?
+ * The week's rain day ([rainDay]: the day one was last used, free again RAIN_EVERY days later) covers one missed day;
+ * a saved-up one ([spare], earned by a full week of dailies, Michael 2026-12-02) covers one more, so two missed days
+ * in a row need both. Returns { alive, missed (days in between), weekly, spare (which are used) }.
+ */
+export function rainPlan(day, dailyLast, rainDay, spare = 0) {
+  const dead = { alive: false, missed: 0, weekly: false, spare: false };
+  if (!dailyLast) return dead;
+  const missed = daysBetween(dailyLast, day) - 1;
+  if (missed <= 0) return { alive: missed >= -1, missed: 0, weekly: false, spare: false };
+  const before = dayString((() => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d - 1); })());
+  const weekly = !rainDay || daysBetween(rainDay, before) >= RAIN_EVERY;
+  if (missed === 1) return weekly ? { alive: true, missed, weekly: true, spare: false } : spare > 0 ? { alive: true, missed, weekly: false, spare: true } : dead;
+  if (missed === 2 && weekly && spare > 0) return { alive: true, missed, weekly: true, spare: true };
+  return dead;
+}
+
+/**
  * The store (spending points on pencils, papers and pings) is in the Android app only (Michael, 2026-11-30): the web
  * version is just so iPhone players can play. Web players still earn and see points, but own nothing and use the
  * plain looks. (Node tests have no window and count as the app; browser tests of the store set __fencelineShopForTests.)
@@ -65,6 +85,8 @@ export const store = {
   get autoCross() { return bool('autoCross', false); }, set autoCross(v) { set('autoCross', v); },
   get showErrors() { return bool('showErrors', true); }, set showErrors(v) { set('showErrors', v); },
   get showTimer() { return bool('showTimer', true); }, set showTimer(v) { set('showTimer', v); },
+  /** The month ("2026-11") whose Your month card on Me was put away with its × (month-card.js). */
+  get monthPutAway() { return get('monthPutAway', ''); }, set monthPutAway(v) { set('monthPutAway', v); },
   get sound() { return bool('sound', true); }, set sound(v) { set('sound', v); },
   /** Volume sliders, 0-100: sound effects and the background music. Unset means 50 on both, the levels Michael picked
    *  (2026-12-02; sound.js turns a slider into loudness); only a moved slider is saved. */
@@ -112,6 +134,11 @@ export const store = {
   /** Lessons finished, as a bit per lesson. */
   lessonDone(i) { return (int('lessonsDone', 0) >> i) & 1; },
   markLessonDone(i) { set('lessonsDone', int('lessonsDone', 0) | (1 << i)); },
+  /** The tricks notebook (tricks.js): the ids of the pages found, and of the ones already looked at in Learn. */
+  tricks() { return String(get('tricks', '') || '').split(',').filter(Boolean); },
+  addTricks(ids) { set('tricks', [...this.tricks(), ...ids].join(',')); },
+  tricksSeen() { return String(get('tricksSeen', '') || '').split(',').filter(Boolean); },
+  markTricksSeen() { const t = this.tricks().join(','); if (t !== get('tricksSeen', '')) set('tricksSeen', t); },
   /** Said no to Play Games' sign-in when the app offered it: not offered again at start (the Me card still can). */
   get gamesDeclined() { return bool('gamesDeclined', false); }, set gamesDeclined(v) { set('gamesDeclined', v); },
   /** Play's sign-in has been opened by itself at start once already (on this phone): never again, yes or no. */
@@ -203,17 +230,22 @@ export const store = {
   solved(d) { return int('solved_' + d, 0); },
   best(size, d) { return int(`best_${size}_${d}`, 0); },
   totalTime(d) { return int('time_' + d, 0); },
-  get dailyStreak() { return [today(), yesterday()].includes(get('dailyLast', '')) || this.rainCovers ? int('dailyStreak', 0) : 0; },
+  get dailyStreak() { return this.rainUse.alive ? int('dailyStreak', 0) : 0; },
   /** The day a rain day last kept the streak ('' if never). */
   get rainDay() { return get('rainDay', '') || ''; },
   /** Is a rain day free for [day] (none used in the week before it)? */
   rainReady(day = today()) { const r = this.rainDay; return !r || daysBetween(r, day) >= RAIN_EVERY; },
-  /** The last daily was the day before yesterday, and yesterday can be a rain day: the streak lives on. */
-  get rainCovers() { return get('dailyLast', '') === dayFrom(-2) && this.rainReady(yesterday()); },
+  /** Saved-up rain days (one at most by default, `rain_spare_max`): earned by a full week of dailies in a row. */
+  get rainSpare() { return Math.min(int('rainSpare', 0), tune('rain_spare_max')); },
+  /** What keeps the streak today (rainPlan): { alive, missed, weekly, spare }. */
+  get rainUse() { return rainPlan(today(), get('dailyLast', '') || '', this.rainDay, this.rainSpare); },
+  /** Rain days free to use from today on: the week's one and the saved-up ones. */
+  get rainHeld() { return (this.rainReady() ? 1 : 0) + this.rainSpare; },
+  /** One or two dailies were missed and rain days cover them: the streak lives on. */
+  get rainCovers() { const u = this.rainUse; return u.alive && u.missed > 0; },
   get bestStreak() { return int('bestStreak', 0); },
   /** The streak as saved, even when it no longer counts (visits.js tells the stats when one was lost). */
   get savedStreak() { return int('dailyStreak', 0); },
-  get dailyLast() { return get('dailyLast', '') || ''; },
   // Visits (visits.js), this phone only: the last day the game was opened, how many days it was opened on, and the
   // dailyLast a lost streak was already reported for.
   get lastOpen() { return get('lastOpen', '') || ''; }, set lastOpen(v) { set('lastOpen', v); },
@@ -305,11 +337,20 @@ export const store = {
     const isBest = hints === 0 && (prev === 0 || ms < prev);
     if (isBest) set(`best_${size}_${d}`, ms);
     if (daily && !this.dailyDoneToday) {
-      const streak = this.dailyStreak + 1;
-      if (this.rainCovers && streak > 1) set('rainDay', yesterday()); // yesterday was a rain day
+      const use = this.rainUse, was = this.dailyStreak, saved = int('dailyStreak', 0);
+      const streak = was + 1;
+      let spare = this.rainSpare;
+      if (use.weekly && streak > 1) set('rainDay', yesterday()); // yesterday was a rain day
+      if (use.spare && streak > 1) spare -= 1; // a saved-up one covered a day too
+      // A full week of dailies in a row saves one up (never more than rain_spare_max).
+      const earned = tune('rain_spare_every') > 0 && streak % tune('rain_spare_every') === 0 && spare < tune('rain_spare_max');
+      if (earned) spare += 1;
+      set('rainSpare', spare);
       set('dailyStreak', streak);
       set('dailyLast', today());
       if (streak > this.bestStreak) set('bestStreak', streak);
+      // For the win card: rain days used, one saved up, or a new start after a streak ended (its length).
+      this.lastDaily = { rainDays: streak > 1 ? use.missed : 0, spareEarned: earned, restartedFrom: was === 0 && saved > 1 ? saved : 0 };
     }
     return isBest && prev > 0;
   },
@@ -330,6 +371,16 @@ export const store = {
     const line = `${code}|${ms}|${hints}|${today()}|${kind}` + (tl || clean ? `|${tl}` : '') + (clean ? '|c' : '');
     const rest = (get('history', '') || '').split('\n').filter(l => l.trim()).slice(0, HISTORY_MAX - 1);
     set('history', [line, ...rest].join('\n'));
+    set('dailyDays', writeDays(this.dailyDays)); // the calendar keeps its days when History's oldest rows drop off
+  },
+  /**
+   * The calendar's days (daily-days.js): a Map of 'YYYY-MM-DD' -> mark, for every daily solved on its day or played
+   * later. The saved ones, plus whatever History still shows (so dailies from before the calendar are there too).
+   */
+  get dailyDays() {
+    const days = readDays(get('dailyDays', ''));
+    for (const h of this.history) { const w = dayOfWin(h); if (w) markDay(days, w.day, w.mark); }
+    return days;
   },
 };
 

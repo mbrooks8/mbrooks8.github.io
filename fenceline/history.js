@@ -1,4 +1,4 @@
-// The history of solved puzzles, newest first: a small picture, when and how long, and watch / play again / share
+// The History tab: the daily calendar (calendar.js), then the solved puzzles, newest first: a small picture, when and how long, and watch / play again / share
 // (a daily shares its result as a few lines of text, share-daily.js).
 // Shown on the Me card (shop.js). A win that got the Clean stamp (clean.js) keeps a small one here.
 import { PuzzleCode, Boards } from './core.js';
@@ -12,6 +12,7 @@ import { openGame } from './app.js';
 import { replayDialog } from './replay.js';
 import * as goals from './goals.js';
 import { timelapseIds } from './timelapse.js';
+import { calendar } from './calendar.js';
 
 /** A one-line date like "Nov 27" (or "Today"). */
 const shortDate = iso => {
@@ -28,7 +29,7 @@ const cleanMini = () => el('span', { class: 'cleanmini', role: 'img', 'aria-labe
 
 /** The rows for the Me card. [close] closes that card (Play again leaves it). */
 export function historyRows(close) {
-  const kids = [];
+  const kids = [calendar(close)]; // the daily calendar first (calendar.js), then every solved puzzle
   const note = text('', { size: 15, color: 'inkSoft' });
   const items = store.history;
   if (!items.length) kids.push(text('Solved puzzles will show up here.', { size: 16, color: 'inkSoft', cls: 'center' }));

@@ -18,6 +18,7 @@ import { native, isApp, gamesSignedIn, onNative, progressEntries, onProgressChan
 import { pause, signal } from './testing.js';
 import { merge as mergeFriends } from './friends.js';
 import { mergeGoals } from './goals.js';
+import { mergeDays } from './daily-days.js';
 import { readCloud, fitCloud, REAL_PROGRESS } from './cloud-check.js';
 import { report } from './crash.js';
 
@@ -69,12 +70,14 @@ export function mergeProgress(local, cloud) {
     else if (k.startsWith('best_')) v = String(int(a) > 0 && int(b) > 0 ? Math.min(int(a), int(b)) : Math.max(int(a), int(b)));
     else if (k === 'lessonsDone') v = String(int(a) | int(b));
     else if (k === 'owned') v = joinList(a, b, ',').join(',');
+    else if (k === 'tricks' || k === 'tricksSeen') v = joinList(a, b, ',').join(',');
     else if (k === 'paid') v = joinList(b, a, ' ', PAID_MAX).join(' ');
     else if (k === 'buyTokens') v = joinList(b, a, ' ', BUY_TOKENS_MAX).join(' ');
     else if (k === 'history') v = mergeHistory(a, b);
     else if (k === 'friends') v = safely(() => mergeFriends(a, b), a);
     else if (k === 'goals') v = safely(() => mergeGoals(a, b), a);
-    else if (k === 'dailyStreak' || k === 'dailyLast' || k === 'rainDay') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];
+    else if (k === 'dailyDays') v = safely(() => mergeDays(a, b), a); // the calendar: every day either phone solved
+    else if (k === 'dailyStreak' || k === 'dailyLast' || k === 'rainDay' || k === 'rainSpare') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];
     else v = a;
     if (has(v)) out[key] = v;
   }

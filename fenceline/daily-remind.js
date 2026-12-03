@@ -12,7 +12,7 @@
 //   so a player who stops opening the game hears from it at most remind_give_up more times.
 // - The web version has none of this (no notifications there).
 import { native, isApp, onNative } from './native.js';
-import { store, today, dayString, daysBetween, RAIN_EVERY } from './store.js';
+import { store, today, dayString, rainPlan } from './store.js';
 import { tune } from './config.js';
 import * as stats from './stats.js';
 
@@ -36,16 +36,13 @@ export function remindHour() {
   return clampHour(store.dailyRemindHour) ?? usualHour(store.dailyHours) ?? clampHour(tune('remind_hour')) ?? 18;
 }
 
-const addDays = (day, n) => { const [y, m, d] = day.split('-').map(Number); return dayString(new Date(y, m - 1, d + n)); };
 
 /**
  * Is a streak still alive on [day] if no daily is solved before it? The last daily was the day before, or two days
- * before with a rain day free for the one in between (store.js rainCovers, the same rule).
+ * before with a rain day free for the one in between, or three with a saved-up one too (store.js rainPlan, the same rule).
  */
-export function streakAlive(day, dailyLast, rainDay) {
-  if (!dailyLast) return false;
-  if (dailyLast === addDays(day, -1)) return true;
-  return dailyLast === addDays(day, -2) && (!rainDay || daysBetween(rainDay, addDays(day, -1)) >= RAIN_EVERY);
+export function streakAlive(day, dailyLast, rainDay, spare = 0) {
+  return rainPlan(day, dailyLast, rainDay, spare).alive && dailyLast !== day;
 }
 
 /** The words. A streak is named only while it is alive that day; nothing ever says it is about to end. */
@@ -58,7 +55,7 @@ export function reminderText(streak) {
  * The next reminders, made while the player is here, assuming they don't come back: [{day: 'YYYY-MM-DD', hour, title,
  * text}], one a day. Today only if its daily isn't done and the hour is still ahead. At most [left] of them, so a
  * player who stops opening the game hears from it [left] more times and then never again.
- * [s]: {on, hour, doneToday, dailyLast, streak, rainDay, left}.
+ * [s]: {on, hour, doneToday, dailyLast, streak, rainDay, spare, left}.
  */
 export function planReminders(s, now = new Date()) {
   if (!s || !s.on) return [];
@@ -68,7 +65,7 @@ export function planReminders(s, now = new Date()) {
     const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, hour, 0, 0, 0);
     if (k === 0 && (s.doneToday || at <= now)) continue;
     const day = dayString(at);
-    const streak = s.streak >= 2 && streakAlive(day, s.dailyLast, s.rainDay) ? s.streak : 0;
+    const streak = s.streak >= 2 && streakAlive(day, s.dailyLast, s.rainDay, s.spare || 0) ? s.streak : 0;
     out.push({ day, hour, ...reminderText(streak) });
   }
   return out;
@@ -101,6 +98,7 @@ export function reminderState() {
     dailyLast: store.dailyLastDay,
     streak: store.dailyStreak,
     rainDay: store.rainDay,
+    spare: store.rainSpare,
     left: giveUp() - store.dailyRemindIgnored,
   };
 }

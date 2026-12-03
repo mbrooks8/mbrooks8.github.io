@@ -13,7 +13,7 @@ import { icon } from './icons.js';
 import { applyVolumes, unlockSound } from './sound.js';
 import { Mode } from './room.js';
 import { cleanCode, Link, warmUp } from './net.js';
-import { defaultName } from './common.js';
+import { defaultName, privacyUrl } from './common.js';
 import { sizePicks, choice } from './board-picks.js';
 import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
@@ -100,6 +100,8 @@ export function settingsDialog(onDone) {
       ...(canRemoveAds() ? [el('div', { class: 'gap12 center' }, button('Remove ads', () => meDialog(build, 'buy'), { size: 17, kind: 'link' }))] : []),
       ...(isApp ? [] : [el('p', { class: 'about gap16' },
         'Playing on Android? ', el('a', { href: './Fenceline.apk', download: '' }, 'Download the app'), '.')]),
+      // The privacy policy, always one tap away (Google Play asks for it inside the app too). The app opens it in the browser.
+      el('p', { class: 'about gap12' }, el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy')),
     );
   };
   build();

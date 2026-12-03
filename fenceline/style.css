@@ -312,6 +312,10 @@ canvas.board {
 .stat3 .s { font-size: 13px; color: var(--inkSoft); white-space: pre-line; }
 /* More numbers on the Me tab (me-stats.js): smaller than the big three, then a row of shape doodles with counts. */
 .statsbox { gap: 14px; padding-top: 18px; }
+/* Your month (month.js): a taped picture on the Me tab, with Share under it and a × to put it away. */
+.monthcard { position: relative; margin: 18px auto 14px; width: 100%; max-width: 320px; }
+.monthpic { display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: 0 2px 8px var(--shadow); transform: rotate(-.6deg); }
+.monthcard .closex { top: 0; right: 0; }
 .stat3.statmore .n { font-size: 22px; }
 .stat3.statmore .s:empty, .stat3.statmore .s { min-height: 0; }
 .statshapes { display: flex; justify-content: space-around; align-items: flex-end; gap: 4px; }
@@ -329,6 +333,12 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .rowitem .tipspic { width: 54px; height: 54px; flex: none; display: flex; align-items: center; justify-content: center; }
 .tips .tip { font-size: 17px; padding: 8px 0; }
 .tips .tipic { width: 36px; flex: none; display: flex; justify-content: center; }
+.tricks .trick { padding: 10px 0 12px; text-align: center; }
+.tricks .trick + .trick { border-top: 1px dashed rgba(128,118,104,.3); }
+.tricks .trickpics { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.tricks .trickto { font-size: 22px; color: var(--inkSoft); }
+.tricks .trickwords { font-size: 17px; margin-top: 4px; }
+.rowitem .tipspic canvas.trickart { width: 54px; height: 54px; }
 .gestures { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 17px; }
 .gestures .k { display: block; font-size: 14px; color: var(--inkSoft); }
 
@@ -576,6 +586,32 @@ body.hasadbar .game { padding-bottom: 6px; }
   -webkit-mask-image: repeating-linear-gradient(-35deg, #000 0 4px, rgba(0,0,0,.72) 4px 5px);
   mask-image: repeating-linear-gradient(-35deg, #000 0 4px, rgba(0,0,0,.72) 4px 5px);
 }
+
+/* The daily calendar on Me > History (calendar.js): a month page. Solved that day: a firm green tick (Clean: in the
+   stamp's box). A missed day played later: a thin grey tick. A missed day: a dashed ring to tap. Today: a full ring.
+   Every state differs by shape, not only colour. */
+.cal { padding: 2px 0 12px; margin-bottom: 6px; border-bottom: 1px dashed rgba(128,118,104,.3); }
+.calhead { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.calmonth { font-size: 19px; min-width: 168px; text-align: center; }
+.calgo { width: 44px; height: 44px; border: 0; background: none; color: var(--inkSoft); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.calgo.next .ic { transform: scaleX(-1); }
+.calgo:disabled { opacity: .22; cursor: default; }
+.calgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
+.calwd { font-size: 12px; color: var(--inkSoft); opacity: .75; padding-bottom: 2px; }
+.calday { position: relative; width: 100%; max-width: 48px; height: 46px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.caln { font-size: 16px; line-height: 1; }
+.calday.off .caln { opacity: .32; }
+.calday.done .caln, .calday.late .caln { font-size: 11px; color: var(--inkSoft); margin-bottom: 1px; }
+.calmark { display: flex; align-items: center; justify-content: center; width: 24px; height: 22px; color: var(--done); }
+.calday.late .calmark { color: var(--inkSoft); opacity: .8; }
+.calday.clean .calmark { transform: rotate(-8deg); border: 1.5px solid currentColor; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--card), inset 0 0 0 2px currentColor; }
+.calday.clean .calmark .ic { width: 14px; height: 14px; }
+button.calday { cursor: pointer; }
+button.calday::before { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50% 46% 52% 48%; border: 1.6px dashed var(--inkSoft); opacity: .7; transform: rotate(-6deg); }
+button.calday.today::before { border: 2px solid var(--accent); opacity: 1; }
+button.calday.today .caln { color: var(--accent); }
+button.calday:focus-visible { outline: 2px dashed var(--hint); outline-offset: -2px; }
+.calnote { margin-top: 6px; text-wrap: balance; }
 
 /* Wider than tall (a phone on its side, a tablet, a foldable): Undo, Redo, Ping and Pen go down the right side so the
    board keeps the full height; the win card sits beside the board instead of under it. Same test as WIDE in game.js. */

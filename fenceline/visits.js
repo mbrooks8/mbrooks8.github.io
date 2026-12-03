@@ -32,7 +32,7 @@ export function visit(s, day) {
 /** The game just opened: count the visit and tell the stats. Returns the whole days away (0: here yesterday or today). */
 export function noteVisit() {
   const r = visit({ lastOpen: store.lastOpen, daysPlayed: store.daysPlayed, streak: store.savedStreak, alive: store.dailyStreak > 0,
-    dailyLast: store.dailyLast, lostFor: store.streakLostFor }, today());
+    dailyLast: store.dailyLastDay, lostFor: store.streakLostFor }, today());
   store.lastOpen = r.next.lastOpen; store.daysPlayed = r.next.daysPlayed; store.streakLostFor = r.next.lostFor;
   for (const [name, params] of r.events) stats.track(name, params);
   stats.userProp('days_played', r.daysPlayed);

@@ -59,8 +59,11 @@ let backupTimer = 0, backupDue = 0;
 /** A change is copied to the app this long after it is saved; a game in progress (saved with every tap) waits longer. */
 export const BACKUP_MS = 1500, BACKUP_TAPS_MS = 20000;
 /** The save slots' entries (store.js SLOT_KEYS: saved, savedDaily, savedLesson and their Mode, Tl, Taps, Guess, Tint, At). */
-const TAP_KEY = /^saved(Daily|Lesson)?(Mode|Tl|Taps|Guess|Tint|At)?$/;
-/** True for an entry that only holds a game in progress: it changes with every tap, so its copies can wait. */
+const TAP_KEY = /^(saved(Daily|Lesson)?(Mode|Tl|Taps|Guess|Tint|At)?|tricks|tricksSeen)$/;
+/**
+ * True for an entry that only holds a game in progress: it changes with every tap, so its copies can wait.
+ * (The tricks notebook too: a page turns up in the middle of play, and can wait with the board it came from.)
+ */
 export const tapKey = k => TAP_KEY.test(String(k || ''));
 const changeListeners = new Set();
 /** Calls [fn](taps) whenever something is saved (cloud.js copies it to Play Games); taps: only a game in progress changed. */
@@ -159,8 +162,8 @@ export function deviceName() { return isApp ? kind(String(call('deviceName') || 
 export const canSaveFile = () => isApp && !!native && typeof native.saveStart === 'function';
 
 /**
- * Saves [blob] as [name] on the phone (Movies/Fenceline), in pieces so a long video never sits in one huge string.
- * Returns where it went ("Movies/Fenceline"), or '' when it didn't work.
+ * Saves [blob] as [name] on the phone (a video to Movies/Fenceline, a PNG picture to Pictures/Fenceline), in pieces
+ * so a long video never sits in one huge string. Returns where it went ("Movies/Fenceline"), or '' when it didn't work.
  */
 export async function saveFile(blob, name) {
   if (!canSaveFile()) return '';

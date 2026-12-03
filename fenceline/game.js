@@ -37,6 +37,7 @@ import { stampClean, clearClean } from './clean.js';
 import { streakPoints, streakWords, giftWords } from './streak.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 import { tintText, readTint } from './tint.js';
+import { trickWatcher, hintTricks } from './tricks.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -58,6 +59,7 @@ export function showGame(opts) {
   // The shaded squares (Pen: Tint) saved with the game.
   let resumeTint = null;
   let rained = false; // this daily's streak lived through a missed day (store.rainCovers)
+  let dailyInfo = {}; // this daily's streak small print (store.lastDaily): rain days used, one saved, a new start
   // Hints taken on this puzzle, and videos watched for more (ads.js: only the production app limits hints).
   let hintsTaken = 0, hintVideos = 0;
   const hintsOff = () => store.noHints && mode !== 'tutorial';
@@ -209,7 +211,13 @@ export function showGame(opts) {
   board.onPingLimited = () => { board.pingLimited = true; setNote('Easy on the pings, give it a moment.'); };
   if (window.__fenceline) window.__fenceline.board = board;
   board.onDrawn = drawSpeed.add;
-  board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); };
+  // The tricks notebook (Learn): a right move of the player's own that is one of its tricks adds the page. Solo only.
+  const trickWatch = trickWatcher();
+  const newTricks = () => {
+    if (mode === 'tutorial' || mode === 'mp' || !game || board.stroking) return;
+    if (trickWatch.moved(game).length && !game.isSolved()) setNote('New page in Learn: Tricks.');
+  };
+  board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); newTricks(); };
   board.onOffGuide = () => { const s = guide[guideAt]; if (s) setNote('Try the glowing gap. ' + s.text); };
   board.onGuessFull = () => { board.buzz(25); setNote(`That's ${board.guessMax} guesses. Draw them or clear them to guess more.`); };
   board.onGuideHold = () => { board.buzz(8); setNote('Keep your finger on it a little longer to make an X.'); };
@@ -313,6 +321,7 @@ export function showGame(opts) {
     g.autoCross = store.autoCross;
     applySettings();
     board.setGame(g);
+    trickWatch.look(g);
     board.guess = resumeGuess || new Set(); resumeGuess = null;
     board.tint = resumeTint || new Map(); resumeTint = null;
     // No headline (the board says what it is; the code lives in Share), except which lesson this is.
@@ -492,6 +501,8 @@ export function showGame(opts) {
     tourEvent('hint'); // first, so the lesson's next line doesn't cover the hint's own words
     board.showHint(h.edge, h.focusCell, h.focusVertex, h.shut);
     setNote(h.reason);
+    if (mode !== 'tutorial' && mode !== 'mp') hintTricks(h.reason);
+    trickWatch.look(g);
     refresh(); save();
   };
 
@@ -701,6 +712,7 @@ export function showGame(opts) {
     rained = streakUp && store.rainCovers && store.dailyStreak > 0; // yesterday's miss is this week's rain day
     const goalsBefore = !alreadyDone && mode !== 'tutorial' ? goalsSafe(() => goals.snapshot(), null) : null;
     const best = !alreadyDone && mode !== 'tutorial' ? store.recordWin(size, p.difficulty || 'EASY', g.elapsedMs, g.hintsUsed, daily, repeat) : false;
+    dailyInfo = streakUp ? store.lastDaily || {} : {};
     if (goalsBefore) {
       goalsDone = goalsSafe(() => { goals.won(goalInfo(g, { mode: daily ? 'daily' : mode, daily, repeat, rained, dice: mode === 'free' && !!soloBoard(p.shape) })); return goals.newlyDone(goalsBefore); }, []);
     } else goalsDone = [];
@@ -761,7 +773,12 @@ export function showGame(opts) {
     const line = el('div', { class: 'line' }, formatTime(g.elapsedMs) + hintWords);
     if (mode === 'daily' && isTodaysDaily(g.puzzle)) line.append(' · ', icon('candle', 16, 'var(--hint)'), String(store.dailyStreak));
     kids.push(line);
-    if (rained) kids.push(text('Yesterday was a rain day: your candle stayed lit.', { size: 15, color: 'inkSoft', cls: 'center' }));
+    // The streak's small print (store.lastDaily): rain days that kept it, one saved up, or a kind word after it ended.
+    const sd = dailyInfo;
+    const soft = words => kids.push(text(words, { size: 15, color: 'inkSoft', cls: 'center' }));
+    if (rained) soft(sd.rainDays > 1 ? 'Two rain days: your candle stayed lit.' : 'Yesterday was a rain day: your candle stayed lit.');
+    if (sd.spareEarned) soft('A full week! One rain day saved for later.');
+    if (sd.restartedFrom) soft(`Day 1 again · best ${store.bestStreak}`);
     const pts = n => `+${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
     if (giftWords(streak)) kids.push(el('div', { class: 'streakgift' }, icon('candle', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })));
     if (earned > 0) {
@@ -915,6 +932,6 @@ export function showGame(opts) {
     }
     newPuzzle(code.width, code.height, code.difficulty, code.seed, code.shape);
   } else {
-    newPuzzle(opts.w, opts.h, opts.d, null, opts.shape);
+    newPuzzle(opts.w, opts.h, opts.d, opts.seed == null ? null : opts.seed, opts.shape); // a seed: a missed daily from the calendar (calendar.js)
   }
 }

@@ -3,7 +3,7 @@ import { el, theme } from './ui.js';
 import { pencilLine, pencilHatch } from './sketch.js';
 
 /** Cells inside the loop given by [lines] (one flag per edge): flood from the border through open edges. */
-function insideCells(grid, lines) {
+export function insideCells(grid, lines) {
   const out = new Uint8Array(grid.cellCount);
   const stack = [];
   for (let e = 0; e < grid.edgeCount; e++) {

@@ -6,6 +6,8 @@ import { report } from './crash.js';
 import { startTrace, boardParams } from './stats.js';
 
 export const SHARE_BASE = 'https://penguinsoftware.dev/fenceline/?p=';
+/** The privacy policy: beside the game on the website; the app doesn't carry the page, so it opens the website's. */
+export const privacyUrl = (inApp) => (inApp ? 'https://penguinsoftware.dev/fenceline/privacy.html' : './privacy.html');
 export const JOIN_BASE = 'https://penguinsoftware.dev/fenceline/?join=';
 
 /** Big boards for co-op group play, about 400 to 900 cells. */
