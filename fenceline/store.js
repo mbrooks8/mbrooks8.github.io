@@ -172,7 +172,7 @@ export const store = {
   /**
    * Unfinished games, one per slot (SLOTS: today's daily, the last free puzzle, the last lesson), so starting one
    * never wipes another. Each slot: game (Game.saveString), mode, tl (timelapse so far), taps (taps.js packTaps),
-   * guess (the Guess pen's sketch), at (ms, when last saved).
+   * guess (the Guess pen's sketch), tint (the Tint pen's shaded squares, tint.js), at (ms, when last saved).
    */
   slot(name) {
     const k = SLOT_KEYS[name];
@@ -180,17 +180,17 @@ export const store = {
     const game = get(k, null) || null;
     if (!game) return null;
     return { game, mode: get(k + 'Mode', name === 'free' ? 'free' : name === 'lesson' ? 'tutorial' : 'daily') || 'free',
-      tl: get(k + 'Tl', null) || null, taps: get(k + 'Taps', null) || null, guess: get(k + 'Guess', null) || '', at: int(k + 'At', 0) };
+      tl: get(k + 'Tl', null) || null, taps: get(k + 'Taps', null) || null, guess: get(k + 'Guess', null) || '', tint: get(k + 'Tint', null) || '', at: int(k + 'At', 0) };
   },
-  writeSlot(name, { game, mode, tl = null, taps = null, guess = '' }) {
+  writeSlot(name, { game, mode, tl = null, taps = null, guess = '', tint = '' }) {
     const k = SLOT_KEYS[name];
     if (!k) return;
-    set(k, game); set(k + 'Mode', mode); set(k + 'Tl', tl); set(k + 'Taps', taps); set(k + 'Guess', guess || null); set(k + 'At', Date.now());
+    set(k, game); set(k + 'Mode', mode); set(k + 'Tl', tl); set(k + 'Taps', taps); set(k + 'Guess', guess || null); set(k + 'Tint', tint || null); set(k + 'At', Date.now());
   },
   clearSlot(name) {
     const k = SLOT_KEYS[name];
     if (!k) return;
-    for (const f of ['', 'Mode', 'Tl', 'Taps', 'Guess', 'At']) set(k + f, null);
+    for (const f of ['', 'Mode', 'Tl', 'Taps', 'Guess', 'Tint', 'At']) set(k + f, null);
   },
   /** Clears every slot holding this puzzle (its code with the shape, encode(true)): a solved game is done everywhere. */
   clearSlotsFor(code) {

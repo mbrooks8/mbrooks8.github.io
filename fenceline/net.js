@@ -12,6 +12,7 @@ import { Listing, findOpenRooms } from './openrooms.js';
 import { breadcrumb } from './crash.js';
 import { roomOpen } from './native.js';
 import { PROVE, giveProof, askProof } from './room-proof.js';
+import { notePass, wasInvited } from './room-pass.js';
 
 const PREFIX = 'fenceline-v1-';
 /** PeerJS ships with the game (web/vendor), in the app and on the website: no CDN to wait on or be blocked by. */
@@ -154,12 +155,14 @@ export class Link {
         return (r, ...args) => link.event(key, r, ...args);
       },
     });
+    room.invited = (k) => wasInvited(room.roomId, k); // friends this phone invited walk into its private room
     this.room = room;
     return room;
   }
 
   /** Room events: the link reacts to hosting changes, then the UI hears about everything. */
   event(name, room, ...args) {
+    if (name === 'onLobby') notePass(room.roomId, room.pass); // for this room's invite links (room-pass.js)
     if (name === 'onHostMoving') this.findHost(room.term + 1);
     if (name === 'onBecameHost') this.becomeHost();
     if (name === 'onJoinRequest' && !(this.ui && this.ui.onJoinRequest)) { room.approve(args[0]); return; }
@@ -167,9 +170,11 @@ export class Link {
   }
 
   // ---- hosting ----
-  async host(name, pencil, id) {
+  /** [more]: { open: false } for a private room, { fkey } my friend key. */
+  async host(name, pencil, id, more = {}) {
     const Peer = await loadPeerJS();
     const room = this.makeRoom(true, name, pencil, id);
+    room.open = more.open !== false; room.myKey = more.fkey || '';
     // A taken code is very unlikely; try a few.
     for (let i = 0; i < 5; i++) {
       try { this.hostPeer = await openPeer(Peer, hostId(room.roomId, room.term)); break; } catch (e) {
@@ -179,6 +184,7 @@ export class Link {
     }
     if (!this.hostPeer) throw new Error("Couldn't make a room. Try again.");
     this.listen(this.hostPeer);
+    notePass(room.roomId, room.pass);
     this.startHealing();
     this.startListing();
     return room;
@@ -401,10 +407,11 @@ export class Link {
    * [step] hears how it goes: 'find' (reaching the service), 'connect' (dialing the host), then the room
    * itself says the rest (WELCOME / LOBBY: you're in; ASKING: the host was asked).
    */
-  async join(code, name, pencil, id, step = () => {}) {
+  async join(code, name, pencil, id, step = () => {}, more = {}) {
     const c = cleanCode(code);
     if (c.length !== 4) throw new Error('Room codes have 4 letters.');
     const room = this.makeRoom(false, name, pencil, id);
+    room.offer = more.pass || ''; room.myKey = more.fkey || ''; // the pass from an invite link; my friend key
     this.peer = await takeSpare(); // warmed up while the join card was open
     if (!this.peer) {
       step('find');

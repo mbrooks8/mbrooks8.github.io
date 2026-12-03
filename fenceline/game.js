@@ -35,6 +35,7 @@ import { GROUP_SIZES } from './common.js';
 import { stampClean, clearClean } from './clean.js';
 import { streakPoints, streakWords, giftWords } from './streak.js';
 import { pencilFx, pencilAccent } from './sketch.js';
+import { tintText, readTint } from './tint.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -53,6 +54,8 @@ export function showGame(opts) {
   let rec = null, resumeTl = null;
   // The guess sketch (Pen: Guess) saved with the game, put back when it opens.
   let resumeGuess = null;
+  // The shaded squares (Pen: Tint) saved with the game.
+  let resumeTint = null;
   let rained = false; // this daily's streak lived through a missed day (store.rainCovers)
   // Hints taken on this puzzle, and videos watched for more (ads.js: only the production app limits hints).
   let hintsTaken = 0, hintVideos = 0;
@@ -114,10 +117,11 @@ export function showGame(opts) {
   // A finished puzzle stays finished: undo would un-solve a win that is already counted.
   const undoBtn = tool('undo', '', 'Undo', () => { if (!game || game.isSolved()) return; if (game.canUndo) play('flick'); track(); game.undo(); track(Kind.UNDO); board.clearHighlights(); refresh(); save(); tourEvent('undo'); });
   const redoBtn = tool('redo', '', 'Redo', () => { if (!game || game.isSolved()) return; if (game.canRedo) play('flick'); game.redo(); board.clearHighlights(); refresh(); save(); tourEvent('redo'); });
-  // Pen: Fence -> X -> Draw (drag from dot to dot) -> Guess (solo boards, not lessons) -> Fence.
+  // Pen: Fence -> X -> Draw (drag from dot to dot) -> Guess -> Tint (those two on solo boards, not lessons) -> Fence.
   const guessOk = () => mode !== 'mp' && mode !== 'tutorial';
   const penBtn = tool('pen', 'Fence', 'Pen: Fence', () => {
-    if (board.guessPen) board.guessPen = false;
+    if (board.tintPen) board.tintPen = false;
+    else if (board.guessPen) { board.guessPen = false; board.tintPen = guessOk(); }
     else if (board.drawPen) { board.drawPen = false; board.crossPen = false; board.guessPen = guessOk(); }
     else if (board.crossPen) { board.crossPen = false; board.drawPen = true; }
     else board.crossPen = true;
@@ -174,9 +178,16 @@ export function showGame(opts) {
   const guessNote = el('div', { class: 'guessnote', hidden: true },
     el('button', { type: 'button', class: 'tool', 'aria-label': 'Draw guess', onclick: () => drawGuess() }, icon('check', 24), el('span', { class: 'word', text: 'Draw' })),
     el('button', { type: 'button', class: 'tool', 'aria-label': 'Clear guess', onclick: () => clearGuess() }, icon('eraser', 24), el('span', { class: 'word', text: 'Clear' })));
+  // Pen: Tint: tap a square to shade its patch inside and outside (tint.js). Like a guess it is never part of the game.
+  const clearTint = () => {
+    if (board.tint.size) play('erase');
+    board.tint.clear(); refresh(); save(); // the Tint pen stays on
+  };
+  const tintNote = el('div', { class: 'tintnote', hidden: true },
+    el('button', { type: 'button', class: 'tool', 'aria-label': 'Clear tint', onclick: () => clearTint() }, icon('eraser', 24), el('span', { class: 'word', text: 'Clear' })));
   // Saved as "s" + the gaps.
   const guessText = () => (board.guess.size ? 's' + liveGuesses().join('.') : '');
-  const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, undoBtn, redoBtn, pingBtn, penBtn);
+  const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, tintNote, undoBtn, redoBtn, pingBtn, penBtn);
   const playersText = el('div', { class: 'players', hidden: true });
   const root = el('div', { class: 'game' }, top, playersText, appLink, note, boardFrame, bar);
 
@@ -237,7 +248,7 @@ export function showGame(opts) {
     // Each kind of game has its own slot (store.slot): a daily never wipes a free puzzle or a lesson.
     const m = mode === 'mp' ? soloFrom : mode;
     store.writeSlot(slotFor(m), { game: game.saveString(), mode: m, tl: rec ? key + '\n' + rec.encode() : null,
-      taps: key + '\n' + packTaps(game), guess: guessText() });
+      taps: key + '\n' + packTaps(game), guess: guessText(), tint: tintText(board.tint) });
   };
   const onVis = () => {
     if (document.visibilityState === 'hidden') { save(); }
@@ -262,8 +273,10 @@ export function showGame(opts) {
     undoBtn.classList.toggle('dim', over || !game.canUndo);
     redoBtn.classList.toggle('dim', over || !game.canRedo);
     if (!guessOk() || over) { board.guessPen = false; if (board.guess.size) board.guess.clear(); } // co-op and finished boards have no sketch
-    guessNote.hidden = !board.guess.size;
-    const pen = board.guessPen ? ['guess', 'Guess'] : board.drawPen ? ['draw', 'Draw'] : board.crossPen ? ['x', 'X'] : ['pen', 'Fence'];
+    if (!guessOk() || over) { board.tintPen = false; if (board.tint.size) board.tint.clear(); } // nor a tint
+    tintNote.hidden = !(board.tintPen && board.tint.size);
+    guessNote.hidden = !board.guess.size || board.tintPen; // one note at a time over the tools
+    const pen = board.tintPen ? ['tint', 'Tint'] : board.guessPen ? ['guess', 'Guess'] : board.drawPen ? ['draw', 'Draw'] : board.crossPen ? ['x', 'X'] : ['pen', 'Fence'];
     if (penBtn._mode !== pen[1]) { penBtn._mode = pen[1]; penBtn._set(pen[0], pen[1], 'Pen: ' + pen[1]); }
     pingBtn.hidden = !board.onPing;
     pingBtn.classList.toggle('on', board.pingArmed);
@@ -300,6 +313,7 @@ export function showGame(opts) {
     applySettings();
     board.setGame(g);
     board.guess = resumeGuess || new Set(); resumeGuess = null;
+    board.tint = resumeTint || new Map(); resumeTint = null;
     // No headline (the board says what it is; the code lives in Share), except which lesson this is.
     const head = mode === 'tutorial' ? `Lesson ${step + 1} of ${Tutorial.steps.length}` : '';
     title.replaceChildren(head ? el('div', { class: 'head', text: head }) : '');
@@ -587,7 +601,7 @@ export function showGame(opts) {
             // Wiping a board with marks on it means no Clean on this puzzle (taps.js); an untouched board loses nothing.
             if (game.marks.some((m, e) => m !== Edge.UNKNOWN && !game.hinted[e])) noteRestart(game);
             game.reset();
-            board.guess.clear();
+            board.guess.clear(); board.tint.clear();
           }
           winShown = false; board.clearCelebration();
           if (winCard) { winCard.close(); winCard = null; } // the win card goes with the win, and finishing again plays the show again
@@ -853,6 +867,7 @@ export function showGame(opts) {
     if (g && !(tp && tp.startsWith(key) && unpackTaps(g, tp.slice(key.length)))) creditBoard(g);
     // Guesses saved as a sketch ("s3.4").
     if (g && typeof saved.guess === 'string' && saved.guess[0] === 's') resumeGuess = new Set(saved.guess.slice(1).split('.').map(Number).filter(e => Number.isInteger(e) && e >= 0 && e < g.grid.edgeCount));
+    if (g && saved.tint) resumeTint = readTint(saved.tint, g.grid.cellCount);
     mode = saved ? saved.mode : 'free';
     if (mode === 'daily' && g && !isTodaysDaily(g.puzzle)) mode = 'free'; // yesterday's daily doesn't count for today
     step = store.tutorialStep;

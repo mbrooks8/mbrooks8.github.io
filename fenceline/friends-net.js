@@ -14,6 +14,7 @@ import { sendPushInvite, startInvitePush } from './invite-push.js';
 import { store } from './store.js';
 import { defaultName } from './common.js';
 import { tune } from './config.js';
+import { noteInvited } from './room-pass.js';
 
 const PREFIX = 'fenceline-v1-f-';
 /** How long one dial may take (a phone that isn't on is reported missing in about 5 s). */
@@ -178,6 +179,7 @@ export function answerFriend(k, yes) { const ok = friends.answer(k, yes); if (ok
  * Resolves 'here' (their game got it), 'sent' (pushed to their phone) or '' (neither).
  */
 export async function inviteFriend(k, code) {
+  noteInvited(code, k); // so they walk into a private room without a link (room-pass.js)
   if ((await dial(k, code).catch(() => null)) !== null) return 'here';
   const f = friends.lists().friends.find(x => x.k === k);
   const res = await sendPushInvite(f, friends.key, code);

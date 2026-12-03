@@ -31,6 +31,7 @@ import { stampClean } from './clean.js';
 import { pause } from './testing.js';
 import { createFriendTie } from './friends-room.js';
 import { friendsView } from './friends-ui.js';
+import { friends } from './friends-net.js';
 import { icon } from './icons.js';
 
 export function createPlay(ctx) {
@@ -315,7 +316,7 @@ export function createPlay(ctx) {
         prepareNextPuzzle();
         room = nearby
           ? await link.host(myName || 'Host', store.pencil, store.installId, { coop: mpMode === Mode.COOP, board: `${mpW}x${mpH} ${diffLabel(mpDiff)}` })
-          : await link.host(myName || 'Host', store.pencil, store.installId);
+          : await link.host(myName || 'Host', store.pencil, store.installId, { open: !!opts.open, fkey: friends.key });
         if (ctx.disposed || link !== myLink) { myLink.close(); return; }
         room.setup = setupText(); applyPaper();
         if (!nearby) roomCode = room.roomId;
@@ -329,7 +330,7 @@ export function createPlay(ctx) {
         stats.track('room_joined', { via: 'nearby' });
       } else {
         joinStep = 'find'; lobbyStatus = ''; noRoom = '';
-        room = await link.join(roomCode, myName || '', store.pencil, store.installId, s => { if (link === myLink && joinStep !== 'asking') { joinStep = s; fillLobby(); } });
+        room = await link.join(roomCode, myName || '', store.pencil, store.installId, s => { if (link === myLink && joinStep !== 'asking') { joinStep = s; fillLobby(); } }, { pass: opts.pass || '', fkey: friends.key });
         if (ctx.disposed || link !== myLink) { myLink.close(); return; }
         if (room.me < 0) waitForHost();
         stats.track('room_joined', { via: 'online', from_list: !!opts.fromList });
@@ -414,7 +415,7 @@ export function createPlay(ctx) {
     if (open) link.listInfo = openCard;
     if (window.__fenceline) window.__fenceline.link = link;
     let r;
-    try { r = await link.host(defaultName() || 'Host', store.pencil, store.installId); } catch (e) {
+    try { r = await link.host(defaultName() || 'Host', store.pencil, store.installId, { open: !!open, fkey: friends.key }); } catch (e) {
       if (link === myLink) { link = null; room = null; }
       try { myLink.close(); } catch (_) { /* ignore */ }
       throw e;

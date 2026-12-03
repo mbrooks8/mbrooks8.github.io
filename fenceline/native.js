@@ -58,8 +58,8 @@ export function backupNow() {
 let backupTimer = 0, backupDue = 0;
 /** A change is copied to the app this long after it is saved; a game in progress (saved with every tap) waits longer. */
 export const BACKUP_MS = 1500, BACKUP_TAPS_MS = 20000;
-/** The save slots' entries (store.js SLOT_KEYS: saved, savedDaily, savedLesson and their Mode, Tl, Taps, Guess, At). */
-const TAP_KEY = /^saved(Daily|Lesson)?(Mode|Tl|Taps|Guess|At)?$/;
+/** The save slots' entries (store.js SLOT_KEYS: saved, savedDaily, savedLesson and their Mode, Tl, Taps, Guess, Tint, At). */
+const TAP_KEY = /^saved(Daily|Lesson)?(Mode|Tl|Taps|Guess|Tint|At)?$/;
 /** True for an entry that only holds a game in progress: it changes with every tap, so its copies can wait. */
 export const tapKey = k => TAP_KEY.test(String(k || ''));
 const changeListeners = new Set();
@@ -234,7 +234,8 @@ export function parseLink(url) {
   try { q = new URL(s, 'https://penguinsoftware.dev/fenceline/').search; } catch (e) { q = ''; }
   const params = new URLSearchParams(q);
   // An invite link may carry the host's name (&by=Hana) for the "Joining Hana’s room…" card; plain characters, 20 at most.
-  if (params.get('join')) return { join: params.get('join'), by: kind(plainName(params.get('by')), '') };
+  // and the room's pass (&k=...), which lets the link straight into a private room (room-pass.js).
+  if (params.get('join')) return { join: params.get('join'), by: kind(plainName(params.get('by')), ''), k: /^[a-z0-9]{8}$/.test(params.get('k') || '') ? params.get('k') : '' };
   if (params.has('daily') || /^fenceline:\/\/daily/i.test(s)) return { daily: params.get('daily') || params.get('from') || 'daily' }; // fenceline://daily
   if (params.get('p') || params.get('code')) return { code: params.get('p') || params.get('code') };
   const m = s.match(/(?:\/p\/|fenceline:\/\/p\/)([^?#\s]+)/i);

@@ -28,7 +28,7 @@ const P = 'fenceline.';
 export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints', P + 'pushHandle', P + 'pushFor',
   ...['dailyRemind', 'dailyRemindHour', 'dailyRemindAsked', 'dailyHours', 'dailyRemindIgnored', 'dailyRemindSeen', 'dailyRemindPlan', 'dailyRemindTapped', 'dailyRemindQuiet'].map(k => P + k)]);
 /** Taken from the copy with more progress, even when it doesn't have them (a finished game stays finished). */
-const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedAt']
+const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedTint', 'savedAt']
   .flatMap(k => [k, k.replace('saved', 'savedDaily'), k.replace('saved', 'savedLesson')]));
 const MAX = new Set(['points', 'boughtPoints', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep']);
 const HISTORY_MAX = 200, PAID_MAX = 500, BUY_TOKENS_MAX = 200;

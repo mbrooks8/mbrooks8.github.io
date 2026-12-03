@@ -351,14 +351,14 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 /* Plain ping and the seven feelings: a small 4 x 2 note, the same in every set. */
 .pingpicker { display: grid; grid-template-columns: repeat(4, 46px); justify-items: center; }
 .pingpicker[hidden] { display: none; }
-/* Pen: Guess: Draw or Clear, a small note over the tools while a guess sketch is on the board. */
-.guessnote {
+/* Pen: Guess: Draw or Clear, a small note over the tools while a guess sketch is on the board. Pen: Tint: Clear, the same note. */
+.guessnote, .tintnote {
   position: absolute; bottom: 100%; right: 8px; margin-bottom: 6px; z-index: 4; display: flex; gap: 6px; padding: 4px 8px;
   background: var(--paperShade); border: 1.6px dashed var(--inkSoft); border-radius: 12px; box-shadow: 0 3px 10px rgba(60,40,20,.2);
   animation: fade .14s ease-out;
 }
-.guessnote[hidden] { display: none; }
-.guessnote .tool { min-width: 52px; min-height: 44px; font-size: 14px; }
+.guessnote[hidden], .tintnote[hidden] { display: none; }
+.guessnote .tool, .tintnote .tool { min-width: 52px; min-height: 44px; font-size: 14px; }
 .pingart { display: block; flex: none; }
 .pingpicker .pick { background: none; border: 0; cursor: pointer; min-width: 44px; min-height: 44px; padding: 0; color: var(--ink); display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 .pingpicker .pick.sel { outline: 2px dashed var(--accent); outline-offset: -3px; }
@@ -399,6 +399,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .scribbles.wrap { flex-wrap: wrap; gap: 2px; }
 /* Lobby: the card has Cancel, and nothing behind it does anything yet, so the bars step back. */
 .game.inlobby .topbar, .game.inlobby .bottombar { visibility: hidden; }
+.game.inlobby .knocks { position: fixed; z-index: 15; top: calc(10px + var(--sat)); } /* someone asks to join a private room: over the lobby card */
 .openapp { display:flex; align-items:center; justify-content:space-between; gap:10px; z-index:30; top:calc(8px + var(--sat)); position:fixed; }
 .openapp-go { color: inherit; font-weight:bold; text-decoration:underline; }
 .openapp-x { background:none; border:0; font-size:22px; color:inherit; }

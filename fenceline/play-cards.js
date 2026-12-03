@@ -5,6 +5,7 @@ import { el, dialog, text, button, pick, nameField, needsName } from './ui.js';
 import { icon } from './icons.js';
 import { scoreGuide } from './score-info.js';
 import { JOIN_BASE, shareText, defaultName } from './common.js';
+import { passFor } from './room-pass.js';
 
 /** Guest: the host's phone went away. */
 export function lostCard({ rejoin, keep }) {
@@ -18,10 +19,10 @@ export function lostCard({ rejoin, keep }) {
   ));
 }
 
-/** A room's join link; it carries your name, when you've set one, for the friend's "Joining Hana’s room…" card. */
-export const roomLink = (code, name = store.playerName) => {
+/** A room's join link; it carries the room's pass (so the link goes straight in, room-pass.js) and your name, when you've set one, for the friend's "Joining Hana’s room…" card. */
+export const roomLink = (code, name = store.playerName, pass = passFor(code)) => {
   const n = String(name || '').trim();
-  return `${JOIN_BASE}${String(code).toUpperCase()}${n ? `&by=${encodeURIComponent(n)}` : ''}`;
+  return `${JOIN_BASE}${String(code).toUpperCase()}${pass ? `&k=${pass}` : ''}${n ? `&by=${encodeURIComponent(n)}` : ''}`;
 };
 
 /** Share a room's join link and code. */

@@ -8,6 +8,7 @@ import { pingGlyph } from './pings.js';
 import { hasPingArt, pingImage } from './ping-art.js';
 import { rgba, blend, pencilLine, pencilCircle } from './sketch.js';
 import { drawFx, isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
+import { tintSides, INSIDE } from './tint.js';
 
 const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -178,7 +179,7 @@ export class BoardDraw {
       if (t < 1) animate = true; else this.revealStart = 0;
     }
     if (hatch && this.revealStart && this.now() < this.revealStart) { animate = true; hatch = false; }
-    const st = { g, gm, pal, unit, lineW, fxClock, hatch, inr: g.cellInnerRadius * this.scale, guess: this.guess && this.guess.size ? this.guess : null };
+    const st = { g, gm, pal, unit, lineW, fxClock, hatch, inr: g.cellInnerRadius * this.scale, guess: this.guess && this.guess.size ? this.guess : null, tint: this.tintNow(gm) };
 
     // Nothing passing under the board's pieces (hints, glows, the win show)? Then the still parts come from a
     // saved picture that only redraws what changed (board-layers.js), and only moving pencils are drawn each frame.
@@ -419,6 +420,8 @@ export class BoardDraw {
       ctx.restore();
     }
 
+    if (st.tint && !st.hatch) this.drawTints(ctx, st, view);
+
     // Solved: fill the inside of the loop (winfx-fill.js; pencil shading unless the player picked another).
     if (st.hatch) {
       const inside = this.insideCells(gm);
@@ -439,6 +442,36 @@ export class BoardDraw {
         if (st.fxClock == null && fillMoves(fill)) fillLive(ctx, fill, this.cx(g, c), this.cy(g, c), st.inr, 0, c * 131, this.night);
         ctx.restore();
       }
+    }
+  }
+
+  /** The shade of each square from Pen: Tint (tint.js), or null when nothing is tinted. */
+  tintNow(gm) { return this.tint && this.tint.size ? tintSides(gm.grid, gm.marks, this.tint) : null; }
+
+  /**
+   * Pen: Tint, under the fences: inside is a light wash of the player's pencil with pencil stripes (like the shading
+   * of a solved loop), outside a plain cool wash. Stripes or none, so the two never rely on colour alone.
+   */
+  drawTints(ctx, st, view) {
+    const { g, unit } = st, cool = this.night ? '#78AAE1' : '#4880BA';
+    for (let c = 0; c < g.cellCount; c++) {
+      const side = st.tint[c];
+      if (!side || !view.cellSeen(c)) continue;
+      const vs = g.cellVertices[c];
+      ctx.save();
+      ctx.beginPath();
+      vs.forEach((v, i) => (i === 0 ? ctx.moveTo(this.sx(g, v), this.sy(g, v)) : ctx.lineTo(this.sx(g, v), this.sy(g, v))));
+      ctx.closePath();
+      ctx.clip();
+      if (side === INSIDE) {
+        ctx.fillStyle = rgba(this.pencilColor, 0.13); ctx.fill();
+        ctx.strokeStyle = rgba(this.pencilColor, 0.34); ctx.lineWidth = Math.max(1, unit * 0.035); ctx.lineCap = 'round';
+        const x = this.cx(g, c), y = this.cy(g, c), r = unit * 1.2, step = unit / 4.5;
+        ctx.beginPath();
+        for (let k = -6; k <= 6; k++) { const j = (((c * 7 + k * 3 + 60) % 5) - 2) * 0.4; ctx.moveTo(x - r + k * step + j, y + r); ctx.lineTo(x + r + k * step - j, y - r); }
+        ctx.stroke();
+      } else { ctx.fillStyle = rgba(cool, 0.2); ctx.fill(); }
+      ctx.restore();
     }
   }
 

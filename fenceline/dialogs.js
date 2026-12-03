@@ -196,7 +196,7 @@ export const joinDialog = prefill => codeDialog(prefill, { rooms: true });
 
 /** What Open room and Private do, under the pick (here and on ⋯ Invite friends). */
 export const OPEN_TEXT = 'Anyone can find and join it.';
-export const PRIVATE_TEXT = 'Only people with your code can join.';
+export const PRIVATE_TEXT = 'Your link lets friends in. A typed code asks you first.';
 
 export function playTogetherDialog() {
   let d;

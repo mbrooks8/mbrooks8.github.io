@@ -71,6 +71,8 @@ export class BoardView {
     this.guess = new Set(); // gaps with a guess stroke: a sketch on top, never part of the game's marks (so no undo, no % right)
     this.guessMax = 10; // guess strokes at a time (those over a real fence are free)
     this.onGuessFull = null;
+    this.tintPen = false; // Pen: Tint, a tap shades a square's patch inside / outside (tint.js)
+    this.tint = new Map(); // tapped squares -> [side, taps]; a shade under the board, never part of the game's marks
     this.pingLimit = new PingLimiter(); // too many pings in a row are held back
     this.onPingLimited = null;
     this.pingKind = ''; // which feeling the next ping carries ('' = plain rings)

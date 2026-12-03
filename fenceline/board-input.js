@@ -2,6 +2,7 @@
 import { vibrate } from './native.js';
 import { Edge } from './core.js';
 import { play } from './sound.js';
+import { tapTint } from './tint.js';
 
 
 /** Methods of BoardView (mixed in by board.js). */
@@ -109,6 +110,31 @@ export class BoardInput {
     this.onChanged && this.onChanged();
   }
 
+  /** The square a point (css px in the canvas) is in, or -1. */
+  cellAt(x, y) {
+    const g = this.game && this.game.grid;
+    if (!g) return -1;
+    const bx = (x - this.offX) / this.scale, by = (y - this.offY) / this.scale;
+    for (let c = 0; c < g.cellCount; c++) {
+      const vs = g.cellVertices[c];
+      let inside = false;
+      for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+        const xi = g.vx[vs[i]], yi = g.vy[vs[i]], xj = g.vx[vs[j]], yj = g.vy[vs[j]];
+        if ((yi > by) !== (yj > by) && bx < (xj - xi) * (by - yi) / (yj - yi) + xi) inside = !inside;
+      }
+      if (inside) return c;
+    }
+    return -1;
+  }
+
+  /** Pen: Tint on square [cell]: its patch is shaded, then the shades swap, then it clears (tint.js). */
+  tapTintAt(cell) {
+    const did = tapTint(this.game.grid, this.game.marks, this.tint, cell);
+    if (this.sounds) play(did === 'off' ? 'erase' : 'fence');
+    this.buzz(8);
+    this.onChanged && this.onChanged();
+  }
+
   tapEdge(x, y, long) {
     const gm = this.game;
     if (gm && this.showStart && this.now() >= this.showStart) { this.showStart = 0; this.showCache = null; this.invalidate(); return; } // a tap ends the win's Show
@@ -120,6 +146,8 @@ export class BoardInput {
       return;
     }
     if (gm.isSolved()) return; // a finished board: nothing can be drawn, so no sound and no buzz either
+    // Pen: Tint: a tap anywhere in a square shades its patch and leaves the real board alone (a long-press still makes an X).
+    if (this.tintPen && !long) { const c = this.cellAt(x, y); if (c >= 0) this.tapTintAt(c); return; }
     const edge = this.edgeAt(x, y);
     if (edge < 0) return;
     if (this.onlyGuided && !this.guideEdges.has(edge)) { this.onOffGuide && this.onOffGuide(); return; }

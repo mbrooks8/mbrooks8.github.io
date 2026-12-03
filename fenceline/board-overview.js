@@ -17,7 +17,7 @@ export class BoardOverview {
     const g = gm.grid, unit = g.edgeLength * this.scale;
     return {
       g, gm, pal, unit, lineW: Math.max(3, unit * 0.12), fxClock: null, hatch: this.solvedReveal > 0 && !this.revealStart,
-      inr: g.cellInnerRadius * this.scale, guess: this.guess && this.guess.size ? this.guess : null,
+      inr: g.cellInnerRadius * this.scale, guess: this.guess && this.guess.size ? this.guess : null, tint: this.tintNow(gm),
     };
   }
 

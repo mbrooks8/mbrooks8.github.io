@@ -32,7 +32,7 @@ export class BoardLayers {
       JSON.stringify(st.pal), this.pencilColor, this.pencilFx, this.pencilAccent, this.night, this.showErrors, this.plainNumbers,
       list(this.ownerColors), list(this.ownerStyles), list(this.ownerFx), list(this.ownerAccents),
       st.hatch ? this.solvedReveal : 0, st.hatch && this.winLook ? this.winLook.fill : '', st.fxClock == null ? 'still' : 'moving', this.cull,
-      document.fonts ? document.fonts.status : ''].join('|');
+      document.fonts ? document.fonts.status : '', st.tint ? st.tint.join('') : ''].join('|'); // a tint can change far from the gap that changed
   }
 
   /**

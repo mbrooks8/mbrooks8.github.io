@@ -300,7 +300,7 @@ function openLinkUrl(url) {
   if (joinCode) {
     store.seenIntro = true;
     // Straight into the room (audit 3): a "Joining Hana’s room…" card with Cancel, no Join card first.
-    const show = () => { closeAllDialogs(); openGame({ mode: 'mp', role: 'join', code: joinCode, byLink: true, hostName: l.by || '' }); };
+    const show = () => { closeAllDialogs(); openGame({ mode: 'mp', role: 'join', code: joinCode, byLink: true, hostName: l.by || '', pass: l.k || '' }); };
     // Leaving a game goes back through history, which lands a moment later.
     if (screen && screen.name === 'game') { leaveGame(); setTimeout(show, 250); } else show();
     return true;
