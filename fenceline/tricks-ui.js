@@ -65,8 +65,8 @@ export function tricksDialog() {
   const have = store.tricks();
   const pages = TRICKS.filter((t) => have.includes(t.id));
   const left = TRICKS.length - pages.length;
-  const more = !pages.length ? 'Pages turn up here as you play: one for each trick you meet.'
-    : left ? `${left} more page${left === 1 ? '' : 's'} to find as you play.` : '';
+  const more = !pages.length ? 'Pages turn up here as you play, one for each trick you meet.'
+    : left ? `There ${left === 1 ? 'is 1 more page' : `are ${left} more pages`} to find as you play.` : '';
   dialog(el('div', { class: 'col tricks', style: 'gap:2px' },
     ...pages.map((t) => el('div', { class: 'trick', 'data-trick': t.id },
       el('div', { class: 'trickpics' }, trickArt(t.pic, false), el('span', { class: 'trickto', 'aria-hidden': 'true', text: '→' }), trickArt(t.pic, true)),

@@ -42,7 +42,7 @@ export function inviteSoloCard(go) {
   const nameRow = needsName() ? nameField(defaultName()) : null;
   const keepName = () => { if (nameRow && !store.playerName) store.playerName = defaultName(); };
   const fill = () => col.replaceChildren(
-    text('Draw this board with friends. Your fences and time come along.', { size: 16, cls: 'center' }),
+    text('Invite your friends to draw this board with you. Your fences and your time come along.', { size: 16, cls: 'center' }),
     ...(nameRow ? [nameRow] : []),
     el('div', { class: 'picks around gap12' },
       pick('Private', !open, () => { open = false; fill(); }),

@@ -1,5 +1,5 @@
 // Welcome back (Michael, 2026-12-02, retention audit): a player who opens the game after a week or more away finds a
-// small taped note, "Welcome back! +20", and the points are theirs. Once in 30 days at most, never for someone who
+// small taped note, "Welcome back! Here are 20 points.", and the points are theirs. Once in 30 days at most, never for someone who
 // has not solved a puzzle yet, and never a notification: it waits until they open the game. Numbers in Remote Config.
 import { el, chip, sk } from './ui.js';
 import { store, today } from './store.js';
@@ -22,7 +22,7 @@ export function welcomeBack(away) {
   const done = () => wrap.remove();
   const wrap = el('div', { class: 'knocks cloudnote welcomenote' },
     sk(el('div', { class: 'knockcard', role: 'status' },
-      el('div', { class: 'knocktitle', text: `Welcome back! +${n}` }),
+      el('div', { class: 'knocktitle', text: `Welcome back! Here are ${n} points.` }),
       el('div', { class: 'row gap6 voterow' }, chip('OK', false, done, { size: 15 }))), { stroke: 'inkSoft', width: 1.6 }));
   document.body.append(wrap);
   play('collect');

@@ -328,7 +328,7 @@ export function meDialog(onDone, tab = 'me') {
   const meTab = () => {
     const nums = el('div', { class: 'metabnums' }, numbers());
     // Before the first solve, one line instead of a page of zeros (audit 3, finding 8).
-    const more = solvedAny() ? moreStats() : text('Solve a puzzle and your stats start here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
+    const more = solvedAny() ? moreStats() : text('Solve a puzzle, and your numbers will start to show up here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
     const month = monthCard(); // from the 1st: the month before, as a picture (month-card.js)
     return [el('div', { class: 'col metab' }, nameField(defaultName()), ...(month ? [month] : []), nums, ...(leaderboardsOn() ? [lb] : []),
     ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []), more)];

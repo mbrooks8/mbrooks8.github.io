@@ -202,7 +202,9 @@ export function replayDialog(entry, opts = {}) {
   const tick = now => {
     raf = 0;
     if (closed || !playing) return;
-    pos += (now - lastFrame) * (FAST ? 20 : 1); lastFrame = now; // (fast tests watch it 20 times quicker)
+    // (A frame's time can be a little before the clock start() read: never step back, or a replay whose moves all
+    // share one moment would rewind to the empty board and end there. Fast tests watch it 20 times quicker.)
+    pos += Math.max(0, now - lastFrame) * (FAST ? 20 : 1); lastFrame = now;
     showAt(pos);
     if (pos >= total) { finish(); return; }
     raf = requestAnimationFrame(tick);

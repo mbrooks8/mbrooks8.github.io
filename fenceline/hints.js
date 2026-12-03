@@ -192,7 +192,7 @@ export function findHint(game) {
   }
   if (wrongLines.length || wrongCrosses.length) {
     const n = wrongLines.length + wrongCrosses.length;
-    return makeHint(-1, `${n} wrong mark${n === 1 ? '' : 's'}, circled in red.`, -1, -1, wrongLines.concat(wrongCrosses));
+    return makeHint(-1, (n === 1 ? 'You have 1 wrong mark, and it is circled in red.' : `You have ${n} wrong marks, and they are circled in red.`), -1, -1, wrongLines.concat(wrongCrosses));
   }
   const missing = [];
   for (let e = 0; e < g.edgeCount; e++) if (sol[e] && marks[e] !== Edge.LINE) missing.push(e);

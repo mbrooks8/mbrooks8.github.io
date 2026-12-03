@@ -5,7 +5,7 @@ import { store } from './store.js';
 
 /** Solves after which nobody is a new player any more, whatever they played. */
 export const STEP_SOLVES = 12;
-export const STEP_NOTE = 'Pick any shape and size on the first page.';
+export const STEP_NOTE = 'You can pick any shape and size on the first page.';
 
 const solved = () => store.solved('EASY') + store.solved('MEDIUM') + store.solved('HARD');
 

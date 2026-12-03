@@ -63,7 +63,7 @@ export function learnDialog() {
   });
   d = dialog(el('div', { class: 'col', style: 'gap:2px' },
     rule(thumb(goal, {}), 'Draw one loop along the dots.'),
-    rule(ruleArt('number'), 'A number tells you how many fence pieces go around it.'),
+    rule(ruleArt('number'), 'Each number tells you how many fence pieces go around it.'),
     rule(ruleArt('dots'), 'Every dot has two fence pieces or none.'),
     el('div', { class: 'gestures gap12' },
       el('div', {}, 'Tap', el('span', { class: 'k', text: 'fence' })),
@@ -80,11 +80,11 @@ export function learnDialog() {
 
 /** Good to know: one short line each, with a little doodle. Only true things, in the game's own words. */
 export const TIPS = [
-  ['guess', 'Tap Pen until it says Guess: sketch first, then Draw or Clear.'],
-  ['tint', 'Pen: Tint: tap a square to shade inside and outside.'],
-  ['restart', 'Don’t like a task? In Goals, swap one each day.'],
-  ['pinch', 'Pinch out to see the whole board.'],
-  ['invite', '⋯ Invite friends turns your own board into co-op, fences and all.'],
+  ['guess', 'Not sure? Tap Pen until it says Guess, sketch first, then Draw or Clear.'],
+  ['tint', 'Tap Pen until it says Tint. Tap a square to shade inside and outside.'],
+  ['restart', 'Don’t like a task? You can swap one each day in Goals.'],
+  ['pinch', 'Pinch out whenever you want to see the whole board.'],
+  ['invite', 'Tap ⋯, then Invite friends, and your board becomes co-op, fences and all.'],
 ];
 
 export function goodToKnow() {

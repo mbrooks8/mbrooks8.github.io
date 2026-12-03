@@ -1391,7 +1391,7 @@ export const Tutorial = {
   steps: [
     { title: 'Draw and mark', tip: 'Each number tells you how many fence pieces go around it.', kind: 'BASICS', size: 3, seed: 1n, keep: 0.8 },
     { title: 'Follow the dots', tip: 'Every dot has two fence pieces touching it, or none.', kind: 'DOTS', size: 3, seed: 13n, keep: 0.8 },
-    { title: 'Your turn', tip: 'Solve one yourself. Hint is in the ⋯ menu.', kind: 'SOLO', size: 3, seed: 11n, keep: 0.8 },
+    { title: 'Your turn', tip: 'Now solve one yourself. You will find Hint in the ⋯ menu.', kind: 'SOLO', size: 3, seed: 11n, keep: 0.8 },
   ],
   puzzle(i) { const s = Tutorial.steps[i]; return PuzzleGenerator.lesson(s.size, s.size, s.seed, s.keep); },
   goalPuzzle() { return PuzzleGenerator.lesson(3, 3, 3n, 0.8); },
@@ -1419,30 +1419,30 @@ export const Tutorial = {
         const three = corners.concat(range(g.cellCount)).find((c) => p.clues[c] === 3);
         if (three !== undefined) {
           const fences = Array.from(g.cellEdges[three]).filter((e) => sol[e]).sort((a, b) => g.edgeCells[a].length - g.edgeCells[b].length);
-          line('Tap the glowing side.', fences.slice(0, 1), { cell: three });
-          line('3 means three sides. Draw two more.', fences.slice(1), { cell: three });
+          line('Tap the glowing side to draw a fence piece.', fences.slice(0, 1), { cell: three });
+          line('A 3 has three fence pieces around it, so draw two more.', fences.slice(1), { cell: three });
         }
         if (zeros.length) {
           const gaps = Array.from(g.cellEdges[zeros[0]]);
-          cross('0 means no fence. Hold for an X.', gaps.slice(0, 1), { cell: zeros[0] });
-          cross('X its other sides too.', gaps.slice(1), { cell: zeros[0] });
+          cross('A 0 has no fence around it. Hold a side to make an X.', gaps.slice(0, 1), { cell: zeros[0] });
+          cross('Now put an X on its other sides too.', gaps.slice(1), { cell: zeros[0] });
         }
-        finish('Your turn. Close the loop.');
+        finish('Now it is your turn. Close the loop.');
         break;
       }
       case 'DOTS': {
         const order = loopOrder(p);
         const shared = (a, b) => [0, 1].map((k) => g.edgeVertices[2 * a + k]).find((v) => v === g.edgeVertices[2 * b] || v === g.edgeVertices[2 * b + 1]);
-        line("A fence can't stop here. Go on.", [order[2]], { vertex: shared(order[1], order[2]) });
+        line("A fence can't stop at a dot, so keep it going.", [order[2]], { vertex: shared(order[1], order[2]) });
         const full = [1, 2].map((k) => shared(order[k - 1], order[k])).find((v) => Array.from(g.vertexEdges[v]).some((e) => !sol[e]));
-        if (full !== undefined) cross('Two pieces is the most. X the rest.', Array.from(g.vertexEdges[full]), { vertex: full });
-        line('Same again.', [order[3]], { vertex: shared(order[2], order[3]) });
-        finish('Your turn. Close the loop.');
+        if (full !== undefined) cross('A dot can have two fence pieces at most, so X the rest.', Array.from(g.vertexEdges[full]), { vertex: full });
+        line('The fence has to keep going here too.', [order[3]], { vertex: shared(order[2], order[3]) });
+        finish('Now it is your turn. Close the loop.');
         break;
       }
       case 'SOLO': {
         // The whole board is theirs from the first tap; ⋯ is ringed to show where help lives (audit 3).
-        line('Stuck? Tap ⋯', allSol, { free: true, glow: 'menu' });
+        line('If you get stuck, tap ⋯ for a hint.', allSol, { free: true, glow: 'menu' });
         break;
       }
     }

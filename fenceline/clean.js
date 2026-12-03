@@ -16,7 +16,7 @@ const IMPACT = 517;
  */
 export function stampClean(buzz = null, card = null) {
   if (current) return current;
-  const stamp = el('div', { class: 'cleanstamp' + (card ? ' oncard' : ''), role: 'img', 'aria-label': 'Clean! Bonus points for playing clean' },
+  const stamp = el('div', { class: 'cleanstamp' + (card ? ' oncard' : ''), role: 'img', 'aria-label': 'Clean! You earned bonus points for playing clean.' },
     el('span', { text: 'Clean' }));
   current = stamp;
   (card || document.body).append(stamp);

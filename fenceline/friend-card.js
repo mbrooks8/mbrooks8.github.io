@@ -54,7 +54,7 @@ export function friendCardContent(f, now = Date.now()) {
     const when = st.at ? whenText(st.at, now) : '';
     if (when && when !== 'today') kids.push(text(`as of ${when}`, { size: 13, color: 'inkSoft', cls: 'center' }));
   } else {
-    kids.push(text(f.hide ? `${f.n} keeps their numbers to themselves.` : 'Their numbers show up next time you’re both on.', { size: 15, color: 'inkSoft', cls: 'center fcnone' }));
+    kids.push(text(f.hide ? `${f.n} keeps their numbers to themselves.` : 'Their numbers will show up the next time you are both on.', { size: 15, color: 'inkSoft', cls: 'center fcnone' }));
   }
   const box = el('div', { class: 'col friendcol', 'aria-label': `${f.n}’s card` }, ...kids);
   box.style.setProperty('--fpen', col);

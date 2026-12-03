@@ -104,7 +104,7 @@ export function friendsView(onBack) {
     }
     for (const a of asked) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('asked', { size: 14, color: 'inkSoft' })),
       el('div', { class: 'frbtns' }, el('button', { type: 'button', class: 'plx', 'aria-label': `Take back the ask to ${a.n}`, onclick: () => friends.cancel(a.k) }, '×'))));
-    if (!fs.length && !asks.length && !asked.length) kids.push(text(met.length ? 'Add people you played with. They get asked next time you’re both on.' : 'Play a game together, then add friends here.', { size: 15, color: 'inkSoft', cls: 'center' }));
+    if (!fs.length && !asks.length && !asked.length) kids.push(text(met.length ? 'Add the people you have played with. They will be asked the next time you are both on.' : 'Play a game together, and then you can add your friends here.', { size: 15, color: 'inkSoft', cls: 'center' }));
     // No one yet, on the Me card: a way to go and play together (audit 3, finding 9). The Play together card has its own.
     if (!fs.length && !asks.length && !asked.length && !met.length && !onBack) {
       kids.push(el('div', { class: 'gap14 frplay' }, button('Play together', () => { closeAllDialogs(); playTogetherDialog(); }, { size: 19, kind: 'outline', icon: 'people' })));

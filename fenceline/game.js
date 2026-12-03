@@ -18,6 +18,7 @@ import { createPlay } from './play.js';
 import { inviteSoloCard, shareRoom } from './play-cards.js';
 import { showGoal } from './learn.js';
 import { nextStep } from './step-up.js';
+import { usualMs, isQuicker, QUICKER_WORDS } from './usual.js';
 import { Recorder, Kind, keepTimelapse, newTimelapseId } from './timelapse.js';
 import { timelapseRow } from './timelapse-row.js';
 import { dailySolved } from './daily-remind.js';
@@ -59,6 +60,7 @@ export function showGame(opts) {
   // The shaded squares (Pen: Tint) saved with the game.
   let resumeTint = null;
   let rained = false; // this daily's streak lived through a missed day (store.rainCovers)
+  let quicker = false; // this win beat the player's usual time for this kind of board (usual.js)
   let dailyInfo = {}; // this daily's streak small print (store.lastDaily): rain days used, one saved, a new start
   // Hints taken on this puzzle, and videos watched for more (ads.js: only the production app limits hints).
   let hintsTaken = 0, hintVideos = 0;
@@ -215,7 +217,7 @@ export function showGame(opts) {
   const trickWatch = trickWatcher();
   const newTricks = () => {
     if (mode === 'tutorial' || mode === 'mp' || !game || board.stroking) return;
-    if (trickWatch.moved(game).length && !game.isSolved()) setNote('New page in Learn: Tricks.');
+    if (trickWatch.moved(game).length && !game.isSolved()) setNote('You found a new trick. Its page is in Learn.');
   };
   board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); newTricks(); };
   board.onOffGuide = () => { const s = guide[guideAt]; if (s) setNote('Try the glowing gap. ' + s.text); };
@@ -327,7 +329,7 @@ export function showGame(opts) {
     // No headline (the board says what it is; the code lives in Share), except which lesson this is.
     const head = mode === 'tutorial' ? `Lesson ${step + 1} of ${Tutorial.steps.length}` : '';
     title.replaceChildren(head ? el('div', { class: 'head', text: head }) : '');
-    setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : skipped ? 'Tap for fence. Hold for X.' : stepNote);
+    setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : skipped ? 'Tap a gap to draw a fence, and hold one to make an X.' : stepNote);
     skipped = false; stepNote = '';
     startGuide(g);
     resumedAt = performance.now();
@@ -443,7 +445,7 @@ export function showGame(opts) {
     if (disposed || mode !== 'tutorial' || !g || g.isSolved() || !s || !s.free) return;
     const wrong = g.mistakes();
     if (wrong.length) { board.flashMistakes(wrong); setNote("That one doesn't fit. Tap it away."); return; }
-    if (Tutorial.steps[step].kind === 'SOLO') { glowTool('menu'); setNote('Stuck? Tap ⋯ for a hint.'); return; }
+    if (Tutorial.steps[step].kind === 'SOLO') { glowTool('menu'); setNote('If you get stuck, tap ⋯ for a hint.'); return; }
     const left = s.edges.filter(e => g.marks[e] !== Edge.LINE);
     const touches = e => [0, 1].some(k => Array.from(g.grid.vertexEdges[g.grid.edgeVertices[2 * e + k]]).some(x => g.marks[x] === Edge.LINE));
     const next = left.find(touches) ?? left[0];
@@ -538,7 +540,7 @@ export function showGame(opts) {
     if (!wrong.length) setNote('All good so far!');
     else {
       board.flashMistakes(wrong);
-      setNote(`${wrong.length} wrong mark${wrong.length === 1 ? '' : 's'}, circled in red.`, eraseThem);
+      setNote((wrong.length === 1 ? 'You have 1 wrong mark, and it is circled in red.' : `You have ${wrong.length} wrong marks, and they are circled in red.`), eraseThem);
     }
   };
 
@@ -681,6 +683,8 @@ export function showGame(opts) {
     const tl = !alreadyDone && mode !== 'tutorial' && code ? keepRecording(g) : '';
     // The Clean stamp shows on the finish screen for a clean win on a board not paid before (every mode); history keeps it.
     const cleanWin = !alreadyDone && mode !== 'tutorial' && !!code && !store.isPaid(code) && playedClean(g);
+    // Their own usual time for this kind of board, before this win joins History (usual.js); solo only.
+    quicker = !alreadyDone && mode !== 'tutorial' && mode !== 'mp' && !!code && !store.isPaid(code) && isQuicker(g.elapsedMs, usualMs(store.history, code.toString()));
     if (!alreadyDone && mode !== 'tutorial' && code) store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, kind, tl, cleanWin);
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
     if (mode === 'mp' && !alreadyDone) {
@@ -776,9 +780,9 @@ export function showGame(opts) {
     // The streak's small print (store.lastDaily): rain days that kept it, one saved up, or a kind word after it ended.
     const sd = dailyInfo;
     const soft = words => kids.push(text(words, { size: 15, color: 'inkSoft', cls: 'center' }));
-    if (rained) soft(sd.rainDays > 1 ? 'Two rain days: your candle stayed lit.' : 'Yesterday was a rain day: your candle stayed lit.');
-    if (sd.spareEarned) soft('A full week! One rain day saved for later.');
-    if (sd.restartedFrom) soft(`Day 1 again · best ${store.bestStreak}`);
+    if (rained) soft(sd.rainDays > 1 ? 'You used two rain days, and your candle stayed lit.' : 'Yesterday was a rain day, so your candle stayed lit.');
+    if (sd.spareEarned) soft('A full week! You saved a rain day for later.');
+    if (sd.restartedFrom) soft(`It is day 1 again, and your best is ${store.bestStreak} days.`);
     const pts = n => `+${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
     if (giftWords(streak)) kids.push(el('div', { class: 'streakgift' }, icon('candle', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })));
     if (earned > 0) {
@@ -808,6 +812,7 @@ export function showGame(opts) {
       }
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
+    else if (quicker && store.showTimer) kids.push(text(QUICKER_WORDS, { size: 15, color: 'inkSoft', cls: 'center quicker' }));
     if (goalsDone.length) kids.push(winCollect(goalsDone)); // one Collect row for the finished tasks (win-collect.js)
     // (The daily reminder is asked on home, after the card: remind-ui.js remindOnHome.)
     const links = [];

@@ -32,7 +32,7 @@ export function historyRows(close) {
   const kids = [calendar(close)]; // the daily calendar first (calendar.js), then every solved puzzle
   const note = text('', { size: 15, color: 'inkSoft' });
   const items = store.history;
-  if (!items.length) kids.push(text('Solved puzzles will show up here.', { size: 16, color: 'inkSoft', cls: 'center' }));
+  if (!items.length) kids.push(text('Every puzzle you solve will show up here.', { size: 16, color: 'inkSoft', cls: 'center' }));
   let thumbs = 0;
   const watchable = timelapseIds();
   for (const hh of items) {
