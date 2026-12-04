@@ -4,7 +4,7 @@ import { isApp } from './native.js';
 import { crashKeys, breadcrumb, report } from './crash.js';
 import { Edge, Shape, Boards, dailySeed, PuzzleCode, Tutorial, Game } from './core.js';
 import { store, formatTime, slotFor } from './store.js';
-import { el, onThemeChange, dialog, theme, text, button, sk, myLook, volumeSlider } from './ui.js';
+import { el, onThemeChange, dialog, theme, text, button, sk, myLook, volumeSlider, freshLook } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
 import { ZOOM_OUT_MS } from './board-celebrate.js';
@@ -414,6 +414,7 @@ export function showGame(opts) {
     // Very big boards (from a code) can take a while to draw; say so rather than look stuck.
     const ask = ++asked;
     setTimeout(() => { if (!disposed && ask === asked && !loading.hidden) loading.textContent = 'Big board! This one takes a little while to draw…'; }, 3000);
+    freshLook(); // a new board: the Shop's dice put on another look of yours (any-look.js)
     factory.request(w, h, d, seed, shape).then(p => start(new Game(p)), err => {
       loading.textContent = "Oops, that puzzle wouldn't draw. Go back and try again.";
       console.error(err);
@@ -957,6 +958,7 @@ export function showGame(opts) {
     } else { mode = 'free'; showMenu(); }
   } else if (mode === 'daily') {
     if (store.dailyDoneToday) { dailyDoneNote(); return; }
+    freshLook();
     factory.request(10, 10, 'MEDIUM', dailySeed(new Date()), Shape.SQUARE).then(p => start(new Game(p)), err => { loading.textContent = "Oops, today's puzzle wouldn't draw."; console.error(err); });
   } else if (mode === 'tutorial') {
     startTutorial(step, !opts.noGoal);

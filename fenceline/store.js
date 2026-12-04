@@ -6,6 +6,7 @@ import { winLook } from './wins.js';
 import { stickerInUse } from './stickers.js';
 import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
 import { pingFrom } from './pings.js';
+import { LOOK_KINDS, rollLook } from './any-look.js';
 import { rude } from './words.js';
 import { readDays, writeDays, markDay, dayOfWin } from './daily-days.js';
 import { tune } from './config.js';
@@ -114,6 +115,20 @@ export const store = {
   setWin(slot, id) { if (['trace', 'fill', 'show'].includes(slot)) set('win' + slot[0].toUpperCase() + slot.slice(1), id); },
   /** The sticker on your win card and friend card (stickers.js): its id, or 'none'; only one you own counts. */
   get sticker() { return stickerInUse(this.owned, get('sticker', 'none')).id; }, set sticker(v) { set('sticker', v); },
+  /** The Shop's dice that are on (any-look.js): the kinds of look that change with each new board, e.g. ['pencil', 'paper']. */
+  get anyLook() { return get('anyLook', '').split(',').filter(k => LOOK_KINDS.includes(k)); },
+  setAnyLook(kind, on) { if (LOOK_KINDS.includes(kind)) set('anyLook', LOOK_KINDS.filter(k => (k === kind ? on : this.anyLook.includes(k))).join(',')); },
+  /** A new board: puts on another look of yours for every die that is on (not the kinds in [skip]). True when something changed. */
+  rollLook(skip = []) {
+    const kinds = this.anyLook.filter(k => !skip.includes(k));
+    if (!kinds.length) return false;
+    const got = rollLook(kinds, this.owned, { pencil: this.pencil, paper: this.background, ...this.win, sticker: this.sticker, pings: this.pingPack });
+    for (const [k, v] of Object.entries(got)) {
+      if (k === 'pencil') this.pencil = v; else if (k === 'paper') this.background = v; else if (k === 'sticker') this.sticker = v;
+      else if (k === 'pings') this.pingPack = v; else this.setWin(k, v);
+    }
+    return Object.keys(got).length > 0;
+  },
   /** 'system' | 'day' | 'night' */
   get theme() { const t = get('theme', 'system'); return ['system', 'day', 'night'].includes(t) ? t : 'system'; },
   set theme(v) { set('theme', v); },

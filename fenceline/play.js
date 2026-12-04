@@ -8,7 +8,7 @@ import { PingLimiter, pingFrom, pingGlyph, pingWord } from './pings.js';
 import { store, formatTime } from './store.js';
 import { winnerBonus, winPoints, boardOf } from './points.js';
 import * as goals from './goals.js';
-import { theme, el, text, button, dialog, setRoomPaper } from './ui.js';
+import { theme, el, text, button, dialog, setRoomPaper, freshLook } from './ui.js';
 import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
 import { Mode, CoopBoard, SEATS, parsePuzzle as roomParse } from './room.js';
 import { Link } from './net.js';
@@ -308,6 +308,7 @@ export function createPlay(ctx) {
     if (window.__fenceline) window.__fenceline.link = link;
     lobbyStatus = nearby ? 'Starting Nearby…' : role === 'host' ? 'Making a room…' : `Looking for room ${roomCode.toUpperCase()}…`;
     showLobby();
+    freshLook(); // the Shop's dice (any-look.js): a room gets one roll of your pencil and paper, which then stay for the whole room
     const myLink = link;
     const myName = defaultName();
     crashKeys({ room: nearby ? 'nearby' : 'online', role }); breadcrumb(`room ${role} ${nearby ? 'nearby' : 'online'}`);
@@ -588,6 +589,7 @@ export function createPlay(ctx) {
     }
     ctx.mode = 'mp';
     stats.track('room_started', { mode: statMode(), players: stats.playersBucket(r.here.length), host: r.isHost, kept: !!keep });
+    if (!keep) freshLook(['pencil', 'paper']); // each board of a room: the win, sticker and ping set only (your seat's pencil and the room's paper stay)
     if (!keep) start(g); else { board.invalidate(); if (keepNote) laterNote(keepNote); }
     playersText.hidden = false;
     updatePlayers();

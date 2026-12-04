@@ -724,3 +724,6 @@ button.calday:focus-visible { outline: 2px dashed var(--hint); outline-offset: -
 .stickerstage > .sticker { position: absolute; top: -12px; right: -14px; transform: rotate(11deg); }
 .stickersample { display: flex; align-items: center; justify-content: center; width: 44px; height: 30px; }
 .nosticker { width: 24px; height: 24px; border-radius: 50%; border: 1.5px dashed var(--inkSoft); opacity: .6; }
+/* The Shop's die at the start of a shelf: a different one of yours each board (any-look.js). */
+.anydie { display: flex; align-items: center; justify-content: center; width: 44px; height: 30px; color: var(--inkSoft); }
+.good.sel .anydie { color: var(--accent); }
