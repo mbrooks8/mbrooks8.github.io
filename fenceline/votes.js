@@ -1,5 +1,5 @@
-// Co-op hint votes: the rules, with no screen in them (the little card is in vote-ui.js).
-// Anyone asks for a Hint or Clear mistakes, everyone who is here votes for 25 seconds
+// Team votes: the rules, with no screen in them (the little card is in vote-ui.js).
+// Anyone asks for a Hint or Clear mistakes (co-op) or a New map (any room), everyone who is here votes for 25 seconds
 // (Remote Config vote_s), and the majority wins.
 // Players who don't vote stay out of the count, the asker counts as yes, and a tie means no hint.
 // One vote at a time, with a pause after each so nobody can spam it.

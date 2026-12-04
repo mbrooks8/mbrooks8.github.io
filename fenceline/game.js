@@ -626,6 +626,7 @@ export function showGame(opts) {
       const b = p && soloBoard(p.shape);
       if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); newPuzzle(b ? b.w : p.width, b ? b.h : p.height, p.difficulty || 'EASY', null, b ? b.shape : p.shape); }
     });
+    if (multi && mp.canNewMap()) item('newp', 'New map', () => mp.askNewMap()); // a team vote, then the host picks the next board (play.js)
     if (multi) item('leave', 'Leave game', () => leaveGame());
     // Effects and Music, as in Settings (Michael, 2026-12-02). Not with Sound off, and not in a lesson (its note stays short).
     if (store.sound && mode !== 'tutorial') col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }), el('div', { class: 'notevol' }, volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')));

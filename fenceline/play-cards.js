@@ -74,15 +74,16 @@ export function inviteSoloCard(go) {
   return d;
 }
 
-/** Host, after a round: pick the shape, size and difficulty of the next board; [onStart(shape, w, h, diff, rand)]; rand: which of shape / outline are rolled each round. */
-export function nextBoardCard(now, onStart) {
+/** Host, after a round or a New map vote ([must]: no Back, a Leave instead): pick the shape, size and difficulty of the next board; [onStart(shape, w, h, diff, rand)]; rand: which of shape / outline are rolled each round. */
+export function nextBoardCard(now, onStart, { must = false, onLeave } = {}) {
   let d;
   // The same picks as the Play together card (board-picks.js), started at this room's board and dice.
   const board = { shape: now.shape, size: `${now.w}x${now.h}`, diff: now.diff, rand: { tiling: !!(now.rand && now.rand.tiling), outline: !!(now.rand && now.rand.outline) } };
   const col = el('div', { class: 'col' });
   const fill = () => {
     col.replaceChildren(...boardPicks(board, now.coop, fill), el('div', { class: 'row gap16' },
-      button('Back', () => d.close(), { size: 22, kind: 'outline' }),
+      // The team voted for a new map: the card stays until a board is started (or the host leaves, and the next host picks).
+      must ? button('Leave', () => onLeave && onLeave(), { size: 22, kind: 'outline' }) : button('Back', () => d.close(), { size: 22, kind: 'outline' }),
       button('Start', () => {
         d.close();
         const [w, h] = board.size.split('x').map(Number);
@@ -90,7 +91,8 @@ export function nextBoardCard(now, onStart) {
       }, { size: 22, kind: 'primary' })));
   };
   fill();
-  d = dialog(col);
+  d = dialog(col, { cancelable: !must });
+  return d;
 }
 
 /**

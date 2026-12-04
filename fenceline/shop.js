@@ -21,7 +21,7 @@ import { pencilCanvas } from './pencil-canvas.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById } from './cosmetics.js';
 import { WIN_SLOTS } from './wins.js';
 import { STICKERS, stickerNode } from './stickers.js';
-import { canRoll, LOOK_WORDS } from './any-look.js';
+import { canRoll, favChoices, LOOK_WORDS } from './any-look.js';
 import { winSample, winStage } from './shop-win.js';
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
@@ -105,12 +105,15 @@ export function meDialog(onDone, tab = 'me') {
   let stage = null, glyphs = null, winBoard = null;
 
   /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). Marks are set by update(). */
-  const good = (id, picture, name, { inUse = () => false, onUse = null, trial = null, seed = 1, showName = true, die = false } = {}) => {
+  const good = (id, picture, name, { inUse = () => false, onUse = null, trial = null, seed = 1, showName = true, die = false, fav = null } = {}) => {
     const g = goodById(id);
     const price = el('span', { class: 'gprice' });
     const b = el('button', { type: 'button', class: 'good' + (die ? ' anygood' : '') }, picture, ...(showName ? [el('span', { class: 'gname', text: name })] : []), price);
     sk(b, { kind: 'none', seed });
-    items.push({ id, g, name, inUse, node: b, price, trial, die });
+    // The heart on one of yours (update() shows it where the shelf has a die): a favourite, which narrows the die to your favourites.
+    const heart = fav ? el('button', { type: 'button', class: 'favheart', hidden: true }, icon('heart', 18)) : null;
+    if (heart) heart.addEventListener('click', e => { e.stopPropagation(); stats.track('setting_changed', { setting: 'fav_' + fav.kind, on: store.toggleFav(fav.kind, fav.value) }); update(); });
+    items.push({ id, g, name, inUse, node: b, price, trial, die, fav, heart });
     b.addEventListener('click', () => {
       const owned = !g || store.owned.includes(id);
       if (die) { selected = ''; const kind = dieKind(); stats.track('setting_changed', { setting: 'any_' + kind, on: !inUse() }); store.setAnyLook(kind, !inUse()); }
@@ -120,7 +123,7 @@ export function meDialog(onDone, tab = 'me') {
       }
       update();
     });
-    return b;
+    return heart ? el('span', { class: 'goodbox' }, b, heart) : b;
   };
 
   /**
@@ -145,33 +148,33 @@ export function meDialog(onDone, tab = 'me') {
   const die = (kind, showName = true) => (!canRoll(kind, store.owned) ? [] : [['', () => good('', el('span', { class: 'anydie', 'aria-hidden': 'true' }, icon('dice', 26)), 'Any ' + LOOK_WORDS[kind],
     { inUse: () => any(kind), die: true, showName, seed: 900 + kind.length })]]);
   /** One of yours on a shelf of [kind]: in use only while the die is off, and picking it turns the die off. */
-  const worn = (kind, inUse, onUse) => ({ inUse: () => !any(kind) && inUse(), onUse: () => { store.setAnyLook(kind, false); onUse(); } });
+  const worn = (kind, value, inUse, onUse) => ({ fav: { kind, value }, inUse: () => !any(kind) && inUse(), onUse: () => { store.setAnyLook(kind, false); onUse(); } });
   // The web has no store (store.js shopOn): its shelves show only the free pencils, paper and pings.
   const shelf = () => {
     if (tab === 'wins' && sub === 'sticker') {
       return el('div', { class: 'shelf' }, ...arrange([...die('sticker'), ...STICKERS.map((s, k) => { const id = goodById('sticker-' + s.id) ? 'sticker-' + s.id : ''; return [id, () => good(id, stickerSample(s.id), s.name,
-        { ...worn('sticker', () => store.sticker === s.id, () => { store.sticker = s.id; }), trial: { sticker: s.id }, seed: 760 + k })]; })]));
+        { ...worn('sticker', s.id, () => store.sticker === s.id, () => { store.sticker = s.id; }), trial: { sticker: s.id }, seed: 760 + k })]; })]));
     }
     if (tab === 'wins') {
       const list = WIN_SLOTS.find(w => w[0] === sub)[2];
       return el('div', { class: 'shelf' }, ...arrange([...die(sub), ...list.map((w, k) => { const id = goodById(sub + '-' + w.id) ? sub + '-' + w.id : ''; return [id, () => good(id, winSample(sub, w.id), w.name,
-        { ...worn(sub, () => store.win[sub] === w.id, () => store.setWin(sub, w.id)), trial: { win: { [sub]: w.id } }, seed: 700 + k })]; })]));
+        { ...worn(sub, w.id, () => store.win[sub] === w.id, () => store.setWin(sub, w.id)), trial: { win: { [sub]: w.id } }, seed: 700 + k })]; })]));
     }
     if (tab === 'pencils') {
       const plain = [0, 1, 2, 3, 4];
       return el('div', { class: 'shelf' }, ...arrange([...die('pencil'),
-        ...plain.map(i => ['', () => good('', pencilSample(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { ...worn('pencil', () => store.pencil === i, usePencil(i)), trial: { pencil: i }, seed: 7 + i })]),
-        ...(shopOn() ? PENCIL_GOODS : []).map(p => [p.id, () => good(p.id, pencilSample(p.pencil), p.name, { ...worn('pencil', () => store.pencil === p.pencil, usePencil(p.pencil)), trial: { pencil: p.pencil }, seed: 7 + p.pencil })])]));
+        ...plain.map(i => ['', () => good('', pencilSample(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { ...worn('pencil', i, () => store.pencil === i, usePencil(i)), trial: { pencil: i }, seed: 7 + i })]),
+        ...(shopOn() ? PENCIL_GOODS : []).map(p => [p.id, () => good(p.id, pencilSample(p.pencil), p.name, { ...worn('pencil', p.pencil, () => store.pencil === p.pencil, usePencil(p.pencil)), trial: { pencil: p.pencil }, seed: 7 + p.pencil })])]));
     }
     if (tab === 'buy') return packShelf();
     return el('div', { class: 'shelf' }, ...arrange([...die('paper'), ...BACKGROUNDS.filter(b => shopOn() || !b.price).map((b, k) => [b.price ? 'bg-' + b.id : '', () => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
-      { ...worn('paper', () => store.background === b.id, () => { store.background = b.id; refreshTheme(); }), trial: { paper: b.id }, seed: 300 + k })])]));
+      { ...worn('paper', b.id, () => store.background === b.id, () => { store.background = b.id; refreshTheme(); }), trial: { paper: b.id }, seed: 300 + k })])]));
   };
   const pingShelf = () => {
     // Ping sets have no names on show: the pictures say it. The one in use is the set you bring to a game.
     return el('div', { class: 'shelf pings' }, ...arrange([...die('pings', false), ...PING_PACKS.filter(p => shopOn() || !p.price).map((p, k) => [p.price ? 'pings-' + p.id : '', () => good(p.price ? 'pings-' + p.id : '',
       el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 46, p.id))), p.name,
-      { ...worn('pings', () => store.pingPack === p.id, () => { store.pingPack = p.id; }), trial: { pings: p }, seed: 500 + k, showName: false })])]));
+      { ...worn('pings', p.id, () => store.pingPack === p.id, () => { store.pingPack = p.id; }), trial: { pings: p }, seed: 500 + k, showName: false })])]));
   };
 
   /** Buy tab: the five points packs (prices from Play), Remove ads, and a way to ask Play again. No pictures, so it simply redraws. */
@@ -264,6 +267,14 @@ export function meDialog(onDone, tab = 'me') {
     stage.setPencil(p).live(true);
   };
 
+  /** One quiet line about the shelf's hearts: what its die does with them (nothing without a heart). */
+  const favNote = () => {
+    const kind = dieKind(), n = favChoices(kind, store.owned, store.favLook).length;
+    if (!n || !canRoll(kind, store.owned)) return '';
+    if (!any(kind)) return n === 1 ? 'Tap the die to always wear your favorite.' : 'Tap the die to wear your favorites in turn.';
+    return n === 1 ? 'The die always picks your one favorite.' : `The die picks from your ${n} favorites.`;
+  };
+
   const fillFoot = g => {
     const kids = [];
     // On the shelves of the Play Store app, a quiet line with what you can spend.
@@ -302,7 +313,7 @@ export function meDialog(onDone, tab = 'me') {
       buy.classList.toggle('dim', !can.ok);
       kids.push(el('div', { class: 'gap8' }, buy));
       if (!can.ok && can.why === 'short') kids.push(text(`${num(can.need)} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
-    } // nothing picked: no line (audit 3, finding 7: the shelf gets the room; tapping one of yours uses it)
+    } else if (favNote()) kids.push(text(favNote(), { size: 14, color: 'inkSoft', cls: 'center favnote' })); // nothing picked: no line but the favourites' (audit 3, finding 7: the shelf gets the room; tapping one of yours uses it)
     foot.replaceChildren(...kids);
   };
 
@@ -318,6 +329,13 @@ export function meDialog(onDone, tab = 'me') {
       it.node.classList.toggle('trying', trying);
       it.node.setAttribute('aria-pressed', use || trying ? 'true' : 'false');
       if (it.die) { it.node.setAttribute('aria-label', `${it.name}, a different one of yours each board${use ? ', in use' : ''}`); it.price.textContent = tab === 'pings' ? 'a different set each board' : 'each board'; continue; }
+      if (it.heart) {
+        const on = store.isFav(it.fav.kind, it.fav.value);
+        it.heart.hidden = !(owned && canRoll(it.fav.kind, store.owned)); // hearts are for the die, so only where there is one
+        it.heart.classList.toggle('on', on);
+        it.heart.setAttribute('aria-pressed', on ? 'true' : 'false');
+        it.heart.setAttribute('aria-label', `Favorite: ${it.name}`); // (pressed says whether it is one)
+      }
       it.node.setAttribute('aria-label', `${it.name}, ${owned ? (use ? 'in use' : 'yours') : it.g.earned ? 'from an achievement' : it.g.price + ' points'}${trying ? ', trying on' : ''}`);
       it.price.textContent = owned ? (use ? 'in use' : 'yours') : it.g.earned ? '★' : String(it.g.price);
     }

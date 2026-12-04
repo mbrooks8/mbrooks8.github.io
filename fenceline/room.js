@@ -11,6 +11,8 @@ export const PENCILS = 5;
 /** Pencils bought in the store are numbered from 100 (see sketch.js EXTRA_PENCILS); older phones draw them in a plain colour. */
 export const EXTRA_PENCIL_BASE = 100, EXTRA_PENCILS = EXTRA_PENCIL_COUNT; // the store's pencils are numbered from 100 (web/pencils.js lists them; add only at the end)
 export const RECENT_MS = 15000;
+/** What a host's app can do, said in LOBBY: 1 = it passes on a New map vote and picks the next board when it passes. */
+export const HOST_V = 1;
 
 const clean = (s, max = 24) => String(s ?? '').replace(/[\t\u001f\n\r]/g, ' ').slice(0, max);
 // What another phone may send (it may not be the game at all: anyone can dial a room). Nothing longer, nobody outside
@@ -34,7 +36,7 @@ export const Msg = {
       case 'LOBBY': {
         const seats = m.names.map((_, i) =>
           `${clean(m.names[i] ?? '')}\u001f${m.pencils[i] ?? 0}\u001f${m.away[i] ? 1 : 0}\u001f${clean(m.ids[i] ?? '')}`);
-        return `LOBBY\t${clean(m.room)}\u001f${m.term}\u001f${m.host}\u001f${clean(m.setup, 60)}\u001f${clean(m.bg || '', 20)}\u001f${m.open === false ? 0 : 1}\t` + seats.join('\t');
+        return `LOBBY\t${clean(m.room)}\u001f${m.term}\u001f${m.host}\u001f${clean(m.setup, 60)}\u001f${clean(m.bg || '', 20)}\u001f${m.open === false ? 0 : 1}\u001f${m.v || 0}\t` + seats.join('\t'); // v: what this host's app can do (HOST_V; older phones ignore it)
       }
       case 'START': return `START\t${m.mode}\t${m.round}\t${m.puzzle}`;
       case 'PROG': return `PROG\t${m.player}\t${m.fraction}`;
@@ -46,6 +48,7 @@ export const Msg = {
       case 'LEFT': return `LEFT\t${m.player}`;
       case 'VOTE': return `VOTE\t${m.player}\t${m.kind === 'clear' ? 'clear' : 'hint'}`; // co-op: asks everyone to vote on a Hint or Clear mistakes (older phones ignore it)
       case 'BALLOT': return `BALLOT\t${m.player}\t${m.for}\t${m.yes ? 1 : 0}`; // a vote on the open question asked by seat [for]
+      case 'VOTE2': return `VOTE2\t${m.player}\t${m.kind}`; // a vote older phones are not asked in (they ignore it): 'map', a new map for the room (vote-ui.js)
       case 'VOTEEND': return `VOTEEND\t${m.player}\t${m.pass ? 1 : 0}`; // the asker tells everyone how it went
       case 'LOOK': return `LOOK\t${m.player}\t${m.lines}`; // versus: a racer's fence so far, for friends who finished to watch (older phones ignore it)
       case 'TAPS': return `TAPS\t${m.player}\t${m.taps}\t${m.credit}\t${m.pct}\t${m.helper ? 1 : 0}\t${m.right}\t${m.wrong}${m.noClean ? '\t1' : ''}`; // solved: this player's taps, credit, % right (-1 = none), helper, then right and wrong taps, then 1 for no Clean (hint, Clear mistakes or Start over); added later, older phones ignore it all
@@ -83,6 +86,7 @@ export const Msg = {
             away: seats.map((s) => s[2] === '1'), room: plain(meta[0], 8), term: int(meta[1]), host: seat(meta[2]),
             ids: seats.map((s) => plain(s[3]) || null), setup: plain(meta[3] ?? '', 60), bg: plain(meta[4] ?? '', 20), // paper the host plays on (older phones ignore it)
             open: meta[5] !== '0', // 0: a private room (a typed code asks the host first)
+            v: /^\d{1,3}$/.test(meta[6] ?? '') ? +meta[6] : 0, // what the host's app can do (HOST_V; 0 from a host that doesn't say)
           };
         }
         case 'START': if (f[1] !== 'VERSUS' && f[1] !== 'COOP') return null; return { t: 'START', mode: f[1], puzzle: f[3], round: int(f[2]) };
@@ -118,6 +122,7 @@ export const Msg = {
         }
         case 'LOOK': return /^[0-9a-f]{0,4000}$/.test(f[2] || '') ? { t: 'LOOK', player: who(f[1]), lines: f[2] || '' } : null;
         case 'VOTE': return { t: 'VOTE', player: who(f[1]), kind: f[2] === 'clear' ? 'clear' : 'hint' };
+        case 'VOTE2': return f[2] === 'map' ? { t: 'VOTE2', player: who(f[1]), kind: 'map' } : null; // a kind this app doesn't know is ignored
         case 'BALLOT': return { t: 'BALLOT', player: who(f[1]), for: who(f[2]), yes: f[3] === '1' };
         case 'VOTEEND': return { t: 'VOTEEND', player: who(f[1]), pass: f[2] === '1' };
         case 'ASKING': return { t: 'ASKING' };
@@ -189,6 +194,7 @@ export class Room {
     this.roomId = isHost ? newRoomId() : '';
     this.term = 0;
     this.key = isHost ? newRoomKey() : ''; // the room secret (seated players only)
+    this.hostV = isHost ? HOST_V : 0; // what the host's app can do (LOBBY tells guests; 0 = an older host)
     this.open = true;  // false: a private room, where a typed code asks the host first (the host sets it; LOBBY tells the rest)
     this.pass = isHost ? newPass() : ''; // what an invite link carries to go straight in (seated players get it in WELCOME)
     this.offer = '';   // guest: the pass from the link we came by
@@ -361,7 +367,7 @@ export class Room {
         this.L('onLobby');
         return;
       }
-      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'BALLOT': case 'VOTEEND': case 'LOOK': case 'TAPS': case 'FKEY': {
+      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'VOTE2': case 'BALLOT': case 'VOTEEND': case 'LOOK': case 'TAPS': case 'FKEY': {
         if (!this.peerPlayer.has(peer)) return;
         const from = this.peerPlayer.get(peer);
         let fixed = { ...msg, player: from };
@@ -507,6 +513,7 @@ export class Room {
         if (msg.setup) this._setup = msg.setup;
         this.background = msg.bg || '';
         this.open = msg.open !== false;
+        this.hostV = msg.v || 0;
         for (let i = 0; i < SEATS; i++) {
           this.seatIds[i] = msg.ids[i] ?? null;
           this.names[i] = msg.names[i] ?? null;
@@ -565,7 +572,7 @@ export class Room {
     const n = Math.max(1, last + 1);
     return {
       t: 'LOBBY', names: this.names.slice(0, n), pencils: this.pencils.slice(0, n), away: this.away.slice(0, n),
-      room: this.roomId, term: this.term, host: this.hostSeat, open: this.open, ids: this.seatIds.slice(0, n), setup: this._setup, bg: this.background,
+      room: this.roomId, term: this.term, host: this.hostSeat, open: this.open, ids: this.seatIds.slice(0, n), setup: this._setup, bg: this.background, v: HOST_V,
     };
   }
 

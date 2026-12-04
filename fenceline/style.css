@@ -806,3 +806,14 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 /* The Shop's die at the start of a shelf: a different one of yours each board (any-look.js). */
 .anydie { display: flex; align-items: center; justify-content: center; width: 44px; height: 30px; color: var(--inkSoft); }
 .good.sel .anydie { color: var(--accent); }
+/* The heart on one of yours (shop.js): a favourite, which the shelf's die then picks from. Quiet until it is on; a 44 px tap area. */
+.goodbox { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.goodbox > .good { flex: 1; width: 100%; }
+.favheart { position: absolute; top: -6px; right: -2px; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: flex-start; justify-content: flex-end; color: var(--inkSoft); opacity: .55; }
+.favheart[hidden] { display: none; }
+.favheart .ic { margin: 8px 6px 0 0; }
+.shelf.pings .favheart { top: auto; bottom: -4px; right: 0; align-items: flex-end; }
+.shelf.pings .favheart .ic { margin: 0 6px 9px 0; }
+.favheart.on { color: var(--accent); opacity: 1; }
+.favheart.on .ic path { fill: currentColor; fill-opacity: .45; stroke-width: 2.2; }
+.favheart:focus-visible { outline: 2px dashed var(--hint); outline-offset: -6px; }

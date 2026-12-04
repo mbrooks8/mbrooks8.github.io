@@ -1,4 +1,4 @@
-// The co-op hint vote: a small taped note at the top left of every player's screen (it floats, so the board never moves).
+// The team vote (co-op: Hint, Clear mistakes; any room: New map): a small taped note at the top left of every player's screen (it floats, so the board never moves).
 // Rules are in votes.js. Whoever asked runs the count and tells the others; if they drop out, the card just closes by itself.
 // The card shows the seconds left; taps on the board never close it. Its × hides it (the vote still runs).
 // It holds still while it shows (same place, same size, the same pencil lines; only the numbers change), and it
@@ -7,15 +7,17 @@ import { VoteBox, VOTE_MS, LATE_MS } from './votes.js';
 import { el, chip, sk } from './ui.js';
 import { tune } from './config.js';
 
-/** ctx: { root, getRoom(), nameOf(p), setNote(s) }. Returns { ask(kind, go), onMessage(msg), dispose() }. */
-export function createVotes({ root, getRoom, nameOf, setNote }) {
+/** ctx: { root, getRoom(), nameOf(p), setNote(s), onPass(kind, asker): someone else's vote passed }. Returns { ask(kind, go), onMessage(msg), dispose() }. */
+export function createVotes({ root, getRoom, nameOf, setNote, onPass }) {
   const opts = globalThis.FENCELINE_VOTES || {}; // (tests shorten the pauses)
   const box = new VoteBox(opts);
   const voteMs = () => opts.ms ?? (tune('vote_s') * 1000 || VOTE_MS);
   let card = null, numsEl = null, secsEl = null, endTimer = 0, tick = 0, mine = false, go = null, myVote = null;
   const now = () => performance.now();
-  const WORDS = { hint: 'a hint', clear: 'to clear mistakes' };
-  const noNote = kind => `Not enough yes votes, so ${kind === 'clear' ? 'the mistakes stay' : 'no hint'} this time.`;
+  const WANTS = { hint: 'a hint', clear: 'to clear mistakes', map: 'a new map' };
+  const ASKED = { hint: 'for a hint', clear: 'to clear mistakes', map: 'for a new map' };
+  const STAYS = { hint: 'no hint', clear: 'the mistakes stay', map: 'this map stays' };
+  const noNote = kind => `Not enough yes votes, so ${STAYS[kind]} this time.`;
 
   const hide = () => { clearInterval(tick); tick = 0; if (card) card.remove(); card = null; root.classList.remove('voting'); };
   const secsLeft = () => (box.cur ? Math.max(0, Math.ceil((box.cur.at + box.cur.ms - now()) / 1000)) : 0);
@@ -29,7 +31,7 @@ export function createVotes({ root, getRoom, nameOf, setNote }) {
     hide();
     const v = box.cur, room = getRoom();
     mine = v.player === room.me;
-    const titleEl = el('div', { class: 'votetitle', text: mine ? `You asked ${WORDS[v.kind] === 'a hint' ? 'for a hint' : 'to clear mistakes'}.` : `${nameOf(v.player)} wants ${WORDS[v.kind]}.` });
+    const titleEl = el('div', { class: 'votetitle', text: mine ? `You asked ${ASKED[v.kind]}.` : `${nameOf(v.player)} wants ${WANTS[v.kind]}.` });
     numsEl = el('span');
     // The handwriting's digits are not all one width: the seconds get a fixed space, wide enough for the first number.
     secsEl = el('span', { class: 'votesecs', style: `width:${String(Math.ceil(v.ms / 1000)).length * 0.66}em` });
@@ -90,7 +92,7 @@ export function createVotes({ root, getRoom, nameOf, setNote }) {
   };
 
   return {
-    /** This player asked for a hint ('hint') or Clear mistakes ('clear'); [run] does it if the vote passes. */
+    /** This player asked for a hint ('hint'), Clear mistakes ('clear') or a new map ('map'); [run] does it if the vote passes. */
     ask(kind, run) {
       const room = getRoom();
       if (!room) { run(); return; }
@@ -99,13 +101,13 @@ export function createVotes({ root, getRoom, nameOf, setNote }) {
       if (why) { setNote(why === 'busy' ? 'A vote is already open.' : 'Give it a moment before the next vote.'); return; }
       box.open(room.me, kind, room.here, now(), voteMs());
       go = run; myVote = null;
-      room.broadcast({ t: 'VOTE', player: room.me, kind });
+      room.broadcast({ t: kind === 'map' ? 'VOTE2' : 'VOTE', player: room.me, kind }); // (older phones are not asked about a new map)
       show(); startTimers(); maybeFinish();
     },
     onMessage(msg) {
       const room = getRoom();
       if (!room || msg.player === room.me && msg.t !== 'BALLOT') return;
-      if (msg.t === 'VOTE') {
+      if (msg.t === 'VOTE' || msg.t === 'VOTE2') {
         if (box.canAsk(msg.player, now())) return; // a vote is open or it's too soon: ignore floods
         box.open(msg.player, msg.kind, room.here, now(), voteMs());
         myVote = null; go = null;
@@ -116,7 +118,7 @@ export function createVotes({ root, getRoom, nameOf, setNote }) {
         if (box.cur && box.cur.player === msg.player && !mine) {
           const kind = box.cur.kind;
           finish(msg.pass);
-          if (!msg.pass) setNote(noNote(kind));
+          if (!msg.pass) setNote(noNote(kind)); else if (onPass) onPass(kind, msg.player);
         }
       }
     },

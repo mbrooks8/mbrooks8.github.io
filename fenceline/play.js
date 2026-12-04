@@ -69,7 +69,20 @@ export function createPlay(ctx) {
   const laterNote = t => setNote(performance.now() - hostNoteAt < 6000 ? `${hostNote} ${t}` : t);
   const isHost = () => !!(room && room.isHost);
   const nameOf = p => (room && p === room.me) ? 'You' : (room && room.names[p]) || 'Friend';
-  const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote });
+  const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote, onPass: (kind) => { if (kind === 'map') newMap(true); } });
+  // ⋯ New map: the team votes (alone: no vote), then the host picks the next board and the whole room goes to it.
+  // The board left behind is not solved: nothing is paid, counted or kept in History.
+  let pickingMap = false, mapD = null, mapAsker = -1; // pickingMap: a vote passed and the host hasn't started the board yet (a new host picks then)
+  const newMap = voted => {
+    const r = room;
+    if (!r || !ctx.game || ctx.mode !== 'mp' || ctx.disposed) return;
+    pickingMap = !!voted;
+    stats.track('room_new_map', { mode: statMode(), players: stats.playersBucket(r.here.length) });
+    if (r.isHost) { if (!mapD) nextBoardDialog(voted); } else setNote(`${nameOf(hostSeat(r))} is picking a new map.`);
+  };
+  /** May this phone ask for a new map now? (A started round nobody here has finished, and a host that can pick.) */
+  const canNewMap = () => !!room && room.me >= 0 && ctx.mode === 'mp' && !!ctx.game && !solvedHere() && !countingDown && (room.isHost || room.hostV >= 1);
+  const askNewMap = () => { if (canNewMap()) { const team = room.here.length > 1; votes.ask('map', () => newMap(team)); } };
   const knocks = createKnocks({ root: ctx.root, getRoom: () => room }); // asks to join a game in progress (corner notes)
   // Joining: which step we are on ('find', 'connect', 'asking'), and the "host hasn't answered" note after a while.
   let joinStep = '', slowHost = false, slowTimer = 0, noRoom = ''; // noRoom: the code that found no room (the card says so)
@@ -186,7 +199,11 @@ export function createPlay(ctx) {
             board.invalidate(); refresh();
           }
           break;
-        case 'VOTE': case 'BALLOT': case 'VOTEEND': if (coop) votes.onMessage(msg); break; // co-op: vote on a Hint or Clear mistakes (vote-ui.js)
+        case 'VOTE': if (coop) votes.onMessage(msg); break; // co-op: vote on a Hint or Clear mistakes (vote-ui.js)
+        // Any room: vote on a new map. A racer who finished is not asked (their card is over the board), only told if it passes.
+        case 'VOTE2': if (ctx.game && ctx.mode === 'mp') { if (solvedHere()) mapAsker = msg.player; else votes.onMessage(msg); } break;
+        case 'VOTEEND': if (msg.player === mapAsker) { mapAsker = -1; if (msg.pass) newMap(true); } votes.onMessage(msg); break;
+        case 'BALLOT': votes.onMessage(msg); break;
         case 'CLEARED': // someone used Clear mistakes: a hint for the whole team
           if (coop && coop.apply(msg)) { setNote(`${nameOf(msg.player)} cleared mistakes.`); refresh(); }
           break;
@@ -236,6 +253,7 @@ export function createPlay(ctx) {
       if (ctx.game && ctx.mode === 'mp') moveNote(msg); else lobbyStatus = msg;
       prepareNextPuzzle();
       if (rematch.started) tickSoon(); // carry on with the countdown the last host left
+      if (pickingMap && ctx.game && ctx.mode === 'mp' && !mapD) nextBoardDialog(true); // the team voted for a new map and the last host never started it
       if (coop) scheduleSync();
       fillLobby(); fillResults(); updatePlayers();
     },
@@ -586,6 +604,7 @@ export function createPlay(ctx) {
     closeLobbyFriends();
     ctx.root.classList.remove('inlobby');
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
+    if (!keep) { pickingMap = false; if (mapD) mapD.close(); }
     // Back in the same round with our board: we still know it is the room's (coop-board.js), even as a guest.
     const sameBoard = !!(keep && coop && coop.game === ctx.game), knewBoard = sameBoard && coop.known;
     const mine = sameBoard ? coop.mine : null; // my moves the room may not have yet go with it (coop-board.js)
@@ -791,7 +810,7 @@ export function createPlay(ctx) {
   };
 
   /** Host, after a round: pick the shape, size and difficulty of the next one, then start it. */
-  const nextBoardDialog = () => nextBoardCard({ shape: mpShape, w: mpW, h: mpH, diff: mpDiff, coop: mpMode === Mode.COOP, rand: mpRand }, (shape, w, h, diff, rand) => {
+  const nextBoardDialog = (must = false) => { const d = mapD = nextBoardCard({ shape: mpShape, w: mpW, h: mpH, diff: mpDiff, coop: mpMode === Mode.COOP, rand: mpRand }, (shape, w, h, diff, rand) => {
     const changed = shape !== mpShape || w !== mpW || h !== mpH || diff !== mpDiff || randFlags(rand) !== randFlags(mpRand);
     if (changed) { mpRand = rand; mpCells = cellsOf(shape, w, h); }
     mpShape = shape; mpW = w; mpH = h; mpDiff = diff;
@@ -801,7 +820,7 @@ export function createPlay(ctx) {
     }
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
     launchRound();
-  });
+  }, { must, onLeave: () => leaveGame() }); const was = d.close; d.close = () => { if (mapD === d) mapD = null; was(); }; };
 
   const lostDialog = () => lostCard({ rejoin, keep: () => { setNote('Playing solo.'); updatePlayers(); } });
 
@@ -812,14 +831,14 @@ export function createPlay(ctx) {
     get countingDown() { return countingDown; },
     /** A Next game countdown is running (tests check that Change board stopped it). */
     get soonRunning() { return rematch.started || !!soonTimer; },
-    ask: votes.ask,
+    ask: votes.ask, askNewMap, canNewMap,
     nearby, shared, colorOf, sendProgress, mpSolved, startMultiplayer, hostFromSolo,
     /** The game screen is closing. */
     dispose() {
       document.removeEventListener('visibilitychange', onWake);
       for (const t of leftTimers.values()) clearTimeout(t);
       clearTimeout(awayTimer);
-      votes.dispose(); knocks.clear(); stopWaiting();
+      votes.dispose(); knocks.clear(); stopWaiting(); mapD = null;
       clearTimeout(syncTimer); clearTimeout(countTimer); clearTimeout(progTimer); clearTimeout(soonTimer);
       scores.clear(); tie.dispose(); closeLobbyFriends();
       if (coop) coop.detach();

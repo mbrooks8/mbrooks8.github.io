@@ -118,12 +118,28 @@ export const store = {
   /** The Shop's dice that are on (any-look.js): the kinds of look that change with each new board, e.g. ['pencil', 'paper']. */
   get anyLook() { return get('anyLook', '').split(',').filter(k => LOOK_KINDS.includes(k)); },
   setAnyLook(kind, on) { if (LOOK_KINDS.includes(kind)) set('anyLook', LOOK_KINDS.filter(k => (k === kind ? on : this.anyLook.includes(k))).join(',')); },
+  /** The hearted looks (the Shop's hearts): { kind: [values as text] }, e.g. { pencil: ['3', '104'], paper: ['mint'] }.
+   *  Saved as "pencil:3,pencil:104,paper:mint"; a die that is on rolls among a kind's hearts when it has any (any-look.js). */
+  get favLook() {
+    const out = {};
+    for (const f of get('favLook', '').split(',')) { const i = f.indexOf(':'), k = f.slice(0, i), v = f.slice(i + 1); if (i > 0 && v && LOOK_KINDS.includes(k)) (out[k] ||= []).push(v); }
+    return out;
+  },
+  isFav(kind, value) { return (this.favLook[kind] || []).includes(String(value)); },
+  /** Hearts or un-hearts one look. Returns true when it is a favourite now. */
+  toggleFav(kind, value) {
+    if (!LOOK_KINDS.includes(kind) || /[,:]/.test(String(value))) return false;
+    const favs = this.favLook, v = String(value), on = !(favs[kind] || []).includes(v);
+    favs[kind] = on ? [...(favs[kind] || []), v] : favs[kind].filter(x => x !== v);
+    set('favLook', LOOK_KINDS.flatMap(k => (favs[k] || []).map(x => k + ':' + x)).join(','));
+    return on;
+  },
   /** A new board: puts on another look of yours for every die that is on (not the kinds in [skip], and not a value in
    *  [taken], e.g. { pencil: [3, 104] }, while another is free). True when something changed. */
   rollLook(skip = [], taken = {}) {
     const kinds = this.anyLook.filter(k => !skip.includes(k));
     if (!kinds.length) return false;
-    const got = rollLook(kinds, this.owned, { pencil: this.pencil, paper: this.background, ...this.win, sticker: this.sticker, pings: this.pingPack }, Math.random, taken);
+    const got = rollLook(kinds, this.owned, { pencil: this.pencil, paper: this.background, ...this.win, sticker: this.sticker, pings: this.pingPack }, Math.random, taken, this.favLook);
     for (const [k, v] of Object.entries(got)) {
       if (k === 'pencil') this.pencil = v; else if (k === 'paper') this.background = v; else if (k === 'sticker') this.sticker = v;
       else if (k === 'pings') this.pingPack = v; else this.setWin(k, v);
