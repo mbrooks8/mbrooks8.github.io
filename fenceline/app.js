@@ -30,6 +30,7 @@ import { startReminders, reminderTapped } from './daily-remind.js';
 import { noteVisit } from './visits.js';
 import { welcomeBack } from './welcome.js';
 import { remindOnHome } from './remind-ui.js';
+import { hello } from './hello.js';
 import { startWidget, widgetTapped } from './widget.js';
 
 const app = document.getElementById('app');
@@ -255,7 +256,7 @@ function boot() {
   setTimeout(() => { startAds(); signal('ads-started'); }, pause(3000));
   if (!(hasLink && openLinkUrl(startUrl)) && !store.seenIntro) {
     store.seenIntro = true;
-    openGame({ mode: 'tutorial', step: 0 });
+    hello(() => openGame({ mode: 'tutorial', step: 0 })); // first what they go by, and notifications in the app (hello.js)
   }
   const away = noteVisit(); // stats: a visit, a return after days away, a streak found lost (visits.js)
   if (screen && screen.name === 'menu') welcomeBack(away); // a week or more away: a small note with a few points (welcome.js)

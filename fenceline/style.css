@@ -247,6 +247,8 @@ canvas.board {
 
 /* cards */
 .overlay { background: rgba(60,46,30,.22); }
+/* The first launch's cards (hello.js): plain paper behind them, nothing else on show yet. */
+.overlay.firstpage { background: var(--paper); }
 .overlay.place-bottom { background: none; align-items: flex-end; pointer-events: none; padding-bottom: calc(14px + var(--sab)); }
 .overlay.place-bottom .card { pointer-events: auto; }
 .overlay.place-note { background: rgba(60,46,30,.1); align-items: flex-start; justify-content: flex-end; padding-top: calc(58px + var(--sat)); padding-right: calc(12px + var(--sar)); }

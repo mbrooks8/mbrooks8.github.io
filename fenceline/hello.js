@@ -1,0 +1,72 @@
+// The first cards of a first launch, before The goal (LRN-15, LRN-16; Michael 2026-12-03).
+// 1. "Hi! What do you go by?": a name field, Continue, and a quiet Maybe later. The name is the same one the Me tab and
+//    rooms use (store.playerName: 20 letters at most, never a rude word, words.js). A player who already has a name is
+//    not asked, and closing the card any way keeps the name they had ("Player" in the app).
+// 2. Android app only: what the game's notifications are (the three kinds in CLAUDE.md, nothing else), and whether to
+//    turn them on. Yes asks the phone and turns the daily reminder on if it agrees (daily-remind.js); friends' invites
+//    and news follow the phone's permission by themselves (invite-push.js). Not now, × or Back leave everything off.
+//    Either answer counts as the daily reminder's one-time ask, so home doesn't ask again after the first daily.
+// Each card shows once, on the first launch only, on plain paper: nothing else is on show yet (the home page under it is
+// covered), and the first lesson opens when the last card closes.
+import { store } from './store.js';
+import * as stats from './stats.js';
+import { rude } from './words.js';
+import { shouldAsk, answerAsk } from './daily-remind.js';
+import { syncPush } from './invite-push.js';
+import { el, text, button, dialog, sk } from './ui.js';
+
+/** The card's backdrop becomes plain paper, so nothing shows behind it. */
+const cover = box => box.closest('.overlay').classList.add('firstpage');
+
+/** Shows the card, then calls [then] once however it closes (Continue, Maybe later, ×, Back). */
+export function askName(then) {
+  let d, named = false;
+  const input = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false', enterkeyhint: 'done' });
+  const note = text('', { size: 14, color: 'error', cls: 'center namenote' });
+  const go = () => {
+    const v = input.value.trim();
+    if (rude(v)) { note.textContent = 'Try another name.'; return; }
+    if (v) { store.playerName = v; named = true; }
+    d.close();
+  };
+  input.addEventListener('input', () => { note.textContent = ''; });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  const box = el('div', { class: 'col hello' },
+    text('Hi! What do you go by?', { size: 22 }),
+    el('div', { class: 'gap8' }, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note),
+    text('Friends see this name when you play together.', { size: 15, color: 'inkSoft' }),
+    el('div', { class: 'gap14' }, button('Continue', go, { size: 18, kind: 'primary' })),
+    el('div', { class: 'gap8' }, button('Maybe later', () => d.close(), { size: 16, kind: 'link' })),
+  );
+  d = dialog(box, { onClose: () => { stats.track('name_ask', { named: named ? 1 : 0 }); then(); } });
+  cover(box);
+}
+
+/** Android app, when the daily reminder was never asked about: says what the notifications are and asks. Then [then]. */
+export function askNotify(then) {
+  if (!shouldAsk()) { then(); return; }
+  let d, answered = false;
+  const answer = yes => {
+    if (answered) return;
+    answered = true;
+    stats.track('notify_offer', { answer: yes ? 'yes' : 'no' });
+    if (yes) store.pushAsked = true; // the Friends page's own question is answered too
+    answerAsk(yes).then(() => syncPush()); // the phone's own question shows over the next card
+    d.close();
+  };
+  const box = el('div', { class: 'col hello' },
+    text('Fenceline can send you a few notifications.', { size: 20 }),
+    text('You get a reminder for the daily puzzle, a note when a friend asks you to play, and a little news now and then.', { size: 16, color: 'inkSoft' }),
+    text('Would you like to turn them on?', { size: 18 }),
+    el('div', { class: 'gap14' }, button('Yes, turn them on', () => answer(true), { size: 18, kind: 'primary' })),
+    el('div', { class: 'gap8' }, button('Not now', () => answer(false), { size: 16, kind: 'link' })),
+  );
+  d = dialog(box, { onClose: () => { answer(false); then(); } });
+  cover(box);
+}
+
+/** The first launch's cards in order: the name (unless there is one), then notifications (Android app), then [then]. */
+export function hello(then) {
+  const next = () => askNotify(then);
+  if (store.playerName) next(); else askName(next);
+}
