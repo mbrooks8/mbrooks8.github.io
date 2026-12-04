@@ -53,7 +53,7 @@ export function daysBetween(a, b) {
   const t = s => { const [y, m, d] = String(s).split('-').map(Number); return Date.UTC(y, (m || 1) - 1, d || 1); };
   return Math.round((t(b) - t(a)) / 86400000);
 }
-/** One rain day a week: a missed daily that keeps the streak's candle lit. */
+/** One rain day a week: a missed daily that keeps the streak going. */
 export const RAIN_EVERY = 7;
 
 /**

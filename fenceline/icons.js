@@ -21,7 +21,8 @@ const PATHS = {
   sun: 'M12 12 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 M12 2.5 v2.2 M12 19.3 v2.2 M2.5 12 h2.2 M19.3 12 h2.2 M5.3 5.3 l1.6 1.6 M17.1 17.1 l1.6 1.6 M5.3 18.7 l1.6 -1.6 M17.1 6.9 l1.6 -1.6',
   moon: 'M19 14.5 A7.5 7.5 0 1 1 9.5 5 A6 6 0 0 0 19 14.5 Z',
   sprig: 'M5 21 C9 16 12 11 18 4 M8.3 17 C6.2 15.2 6 12.8 7.6 11.2 C9.3 12.8 9.6 15.2 8.3 17 Z M11.3 13 C9.6 10.9 9.8 8.5 11.6 7.2 C13 9 12.9 11.4 11.3 13 Z M10 15 C12.6 16.4 15 16 16.4 14.2 C14.6 12.6 12 13 10 15 Z M13.4 10.4 C16 11.6 18.3 11 19.5 9 C17.6 7.6 15.2 8.2 13.4 10.4 Z',
-  candle: 'M12 3.5 C14.2 6 15 7.6 15 9 C15 10.7 13.7 12 12 12 C10.3 12 9 10.7 9 9 C9 7.6 9.8 6 12 3.5 Z M9.5 13.5 H14.5 V21 H9.5 Z',
+  // The daily streak (Michael, 2026-12-04: "an actual fire icon"; it was a candle): a flame with a small one inside, shaded a little so it reads at 16 px.
+  flame: 'M12 2.5 C12.4 6.2 17.6 8.6 17.6 14.2 C17.6 18.4 15.2 21.5 12 21.5 C8.8 21.5 6.4 18.6 6.4 14.8 C6.4 12.4 7.3 10.6 8.6 9.4 C8.8 11 9.5 12 10.6 12.3 C10 8.6 10.4 5.2 12 2.5 Z M12 21.5 C10.4 21.5 9.6 20.2 9.6 18.8 C9.6 17.2 11 16.2 12 14.4 C13 16.2 14.4 17.2 14.4 18.8 C14.4 20.2 13.6 21.5 12 21.5 Z',
   umbrella: 'M3.5 12 C4 7 7.7 4 12 4 C16.3 4 20 7 20.5 12 C19 10.8 17.2 10.8 15.8 12 C14.4 10.8 13.2 10.6 12 11.8 C10.8 10.6 9.6 10.8 8.2 12 C6.8 10.8 5 10.8 3.5 12 Z M12 11.8 V18.5 C12 20.2 10 20.4 9.6 19',
   arrow: 'M5 12 H19 M13 6 L19 12 L13 18',
   back: 'M15 5 L8 12 L15 19',
@@ -52,7 +53,8 @@ export function icon(name, size = 24, color = 'currentColor', width = 1.8) {
   s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
   const p = document.createElementNS(NS, 'path');
   p.setAttribute('d', PATHS[name] || '');
-  p.setAttribute('fill', 'none'); p.setAttribute('stroke', color);
+  p.setAttribute('fill', name === 'flame' ? color : 'none'); p.setAttribute('stroke', color);
+  if (name === 'flame') { p.setAttribute('fill-opacity', '.28'); p.setAttribute('fill-rule', 'evenodd'); }
   p.setAttribute('stroke-width', name === 'dots' ? 3.2 : width);
   p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
   s.append(p);

@@ -48,7 +48,7 @@ export function friendCardContent(f, now = Date.now()) {
     const [e, m, h] = st.s;
     kids.push(el('div', { class: 'stat3 fcnums' },
       cell(num(e + m + h), 'solved', [[e, 'easy'], [m, 'medium'], [h, 'hard']].filter(([n]) => n).map(([n, w]) => `${num(n)} ${w}`).join('\n')),
-      cell(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), num(st.d)), 'streak', `best ${num(st.b)}`),
+      cell(el('span', { style: 'display:inline-flex;align-items:center' }, icon('flame', 22, 'var(--hint)'), num(st.d)), st.d === 1 ? 'day in a row' : 'days in a row', `best ${num(st.b)}`),
       cell(num(st.pt), st.pt === 1 ? 'point' : 'points')));
     kids.push(el('div', { class: 'stat3 statmore fcnums' }, cell(num(st.a), 'achievements'), cell(num(st.dl), 'dailies'), cell(num(st.cl), 'clean')));
     const when = st.at ? whenText(st.at, now) : '';

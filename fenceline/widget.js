@@ -1,10 +1,10 @@
 // The home screen widget (Android app only; Michael 2026-12-02, retention audit w4): a scrap of paper the player adds
-// to their phone's home screen themselves, with the streak candle and a tick once today's daily is done. Tapping it
+// to their phone's home screen themselves, with the streak flame and a tick once today's daily is done. Tapping it
 // opens today's daily (fenceline://daily?from=widget). It is not a notification: it never rings, buzzes or pops up.
 //
 // The page decides what it shows, the app only draws it (DailyWidget.kt). Whenever the game opens or goes to the
 // background, the page hands over the next few days, assuming the player doesn't come back: [{day, streak, done}].
-// A day that isn't listed shows an unlit candle and no tick, so a streak that ran out goes out by itself at midnight.
+// A day that isn't listed shows an unlit flame and no tick, so a streak that ran out goes out by itself at midnight.
 // Nothing is sent anywhere. See docs/widget.md.
 import { native, isApp } from './native.js';
 import { store, dayString } from './store.js';

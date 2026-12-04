@@ -35,7 +35,7 @@ import * as goals from './goals.js';
 import { winCollect } from './win-collect.js';
 import { GROUP_SIZES } from './common.js';
 import { stampClean, clearClean } from './clean.js';
-import { streakPoints, streakWords, giftWords } from './streak.js';
+import { streakPoints, streakWords, giftWords, daysWords } from './streak.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 import { tintText, readTint } from './tint.js';
 import { trickWatcher, hintTricks } from './tricks.js';
@@ -811,16 +811,17 @@ export function showGame(opts) {
     // A lesson's hints don't count: its card shows just the time (audit 3).
     const hintWords = mode === 'tutorial' ? '' : ` · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`;
     const line = el('div', { class: 'line' }, formatTime(g.elapsedMs) + hintWords);
-    if (mode === 'daily' && isTodaysDaily(g.puzzle)) line.append(' · ', icon('candle', 16, 'var(--hint)'), String(store.dailyStreak));
+    if (mode === 'daily' && isTodaysDaily(g.puzzle)) line.append(' · ', icon('flame', 16, 'var(--hint)'), daysWords(store.dailyStreak));
     kids.push(line);
     // The streak's small print (store.lastDaily): rain days that kept it, one saved up, or a kind word after it ended.
     const sd = dailyInfo;
     const soft = words => kids.push(text(words, { size: 15, color: 'inkSoft', cls: 'center' }));
-    if (rained) soft(sd.rainDays > 1 ? 'You used two rain days, and your candle stayed lit.' : 'Yesterday was a rain day, so your candle stayed lit.');
+    if (rained) soft(sd.rainDays > 1 ? 'You used two rain days, and your streak kept going.' : 'Yesterday was a rain day, so your streak kept going.');
     if (sd.spareEarned) soft('A full week! You saved a rain day for later.');
+    if (streak && streak.days === 1 && store.bestStreak === 1 && !sd.restartedFrom) soft('That is day 1 of your streak. It grows each day you do the daily.'); // a first ever daily: what the flame is, once
     if (sd.restartedFrom) soft(`It is day 1 again, and your best is ${store.bestStreak} days.`);
     const pts = n => `+${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
-    if (giftWords(streak)) kids.push(el('div', { class: 'streakgift' }, icon('candle', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })));
+    if (giftWords(streak)) kids.push(el('div', { class: 'streakgift' }, icon('flame', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })));
     if (earned > 0) {
       // One short line: "+19 points · clean +4 · streak +1" (audit 3).
       const parts = [clean ? `clean +${clean}` : '', streakWords(streak)].filter(Boolean);

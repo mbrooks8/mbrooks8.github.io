@@ -33,6 +33,8 @@ import { friendsView } from './friends-ui.js';
 import { moreStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
 import { goalsDialog } from './goals-ui.js';
+import { daysWords } from './streak.js';
+import { streakNote } from './streak-note.js';
 import * as goals from './goals.js';
 
 const num = n => n.toLocaleString('en-US');
@@ -203,9 +205,16 @@ export function meDialog(onDone, tab = 'me') {
   const solvedAny = () => store.history.length > 0 || ['EASY', 'MEDIUM', 'HARD'].some(dd => store.solved(dd) > 0);
   /** The name tag's three numbers: solved, the daily streak, and points to spend (the scraps under it hold the rest). */
   const stat = (n, k) => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }));
+  /** The streak: its flame and days; a tap says what it is (streak-note.js). */
+  const streakStat = () => {
+    const b = el('button', { type: 'button', class: 'streakstat', 'aria-label': `Streak, ${daysWords(store.dailyStreak)} in a row` },
+      el('div', { class: 'n' }, icon('flame', 22, 'var(--hint)'), String(store.dailyStreak)), el('div', { class: 'k', text: store.dailyStreak === 1 ? 'day in a row' : 'days in a row' }));
+    b.addEventListener('click', () => streakNote());
+    return b;
+  };
   const numbers = () => el('div', { class: 'stat3' },
     stat(num(['EASY', 'MEDIUM', 'HARD'].reduce((n, dd) => n + store.solved(dd), 0)), 'solved'),
-    stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak'),
+    streakStat(),
     stat(num(spendable()), spendable() === 1 ? 'point' : 'points'));
   // Leaderboards (Google Play Games, Android app only).
   // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.

@@ -31,6 +31,7 @@ import { noteVisit } from './visits.js';
 import { welcomeBack } from './welcome.js';
 import { remindOnHome } from './remind-ui.js';
 import { hello } from './hello.js';
+import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
 
 const app = document.getElementById('app');
@@ -69,21 +70,22 @@ export function showMenu() {
     kids.push(el('div', { class: 'titlerow' }, el('h1', { class: 'title', text: 'Fenceline' }),
       iconButton('gear', '', timedCard('settings', () => settingsDialog(build)), { aria: 'Settings', size: 24, cls: 'titlegear' })));
 
-    // Daily, with the streak as a little candle. Done today: just the tick and the candle, on one line (no arrow).
-    // The day after a missed daily that a rain day covers (store.rainCovers), a little umbrella sits by the candle: today's
+    // Daily, with the streak as a little flame and its days ("4 days"). Done today: just the tick and the flame, on one
+    // line (no arrow), and a tap says what the streak is (streak-note.js).
+    // The day after a missed daily that a rain day covers (store.rainCovers), a little umbrella sits by the flame: today's
     // daily is the one that keeps the streak. Just a fact on the row, no words or nudges.
     const streak = store.dailyStreak, done = store.dailyDoneToday;
     const rain = !done && streak > 0 && store.rainCovers;
-    const daily = el('button', { type: 'button', class: 'daily' + (done ? ' done' : ''),
-      'aria-label': 'Daily puzzle' + (streak ? `, streak ${streak}` : '') + (rain ? ', rain day' : '') + (done ? ', done today' : '') },
+    const daily = el('button', { type: 'button', class: 'daily' + (done ? ' done' : '') + (streak > 0 ? ' hasstreak' : '') + (rain ? ' rainy' : ''),
+      'aria-label': 'Daily puzzle' + (streak ? `, ${streak} day${streak === 1 ? '' : 's'} in a row` : '') + (rain ? ', rain day' : '') + (done ? ', done today' : '') },
       icon('sun', 30, 'var(--hint)', 1.7),
       el('span', { class: 'grow', text: 'Daily puzzle' }),
       done ? icon('check', 20, 'var(--done)', 2.2) : '',
       streak > 0 ? el('span', { class: 'streak' },
         rain ? el('span', { class: 'rain', title: 'Rain day' }, icon('umbrella', 20, 'var(--hint)')) : '',
-        icon('candle', 18, 'var(--hint)'), String(streak)) : '',
-      done ? '' : icon('arrow', 22, 'var(--accent)'));
-    daily.addEventListener('click', () => { if (!store.dailyDoneToday) openGame({ mode: 'daily' }); }); // done: locked until tomorrow
+        icon('flame', 18, 'var(--hint)'), el('span', {}, String(streak), el('span', { class: 'w', text: streak === 1 ? ' day' : ' days' }))) : '',
+      done ? '' : el('span', { class: 'go' }, icon('arrow', 22, 'var(--accent)')));
+    daily.addEventListener('click', () => { if (!store.dailyDoneToday) openGame({ mode: 'daily' }); else if (store.dailyStreak > 0) streakNote(); }); // done: locked until tomorrow, and a tap explains the streak
     kids.push(el('div', { class: 'gap22' }, sk(daily, { stroke: 'inkSoft', width: 1.8 })));
 
     // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves.
@@ -263,7 +265,7 @@ function boot() {
   const away = noteVisit(); // stats: a visit, a return after days away, a streak found lost (visits.js)
   if (screen && screen.name === 'menu') welcomeBack(away); // a week or more away: a small note with a few points (welcome.js)
   startReminders(); // the daily reminder, if the player turned it on (Android app; daily-remind.js)
-  startWidget(); // the home screen widget's candle and tick (Android app; widget.js)
+  startWidget(); // the home screen widget's flame and tick (Android app; widget.js)
   setTimeout(() => startFriendNotes(), pause(2000)); // friends (friends-ui.js): only goes online after games together
   // Progress came back from Play Games (cloud.js): show it, unless a game is being played.
   window.addEventListener('fenceline-restored', () => { applyTheme(); if (screen && screen.name === 'menu') showMenu(); });
