@@ -26,14 +26,16 @@ export const canRoll = (kind, owned) => lookChoices(kind, owned).length > 1;
 /**
  * Rolls the looks of [kinds] for a new board. [now]: what is worn ({ pencil, paper, trace, ... }), never picked again
  * when there is another choice. Returns { kind: new value } for the kinds that have two or more choices.
+ * [taken]: { kind: [values] } left out while something else is free (a room: the pencils the other players hold).
  */
-export function rollLook(kinds, owned, now = {}, random = Math.random) {
+export function rollLook(kinds, owned, now = {}, random = Math.random, taken = {}) {
   const out = {};
   for (const kind of LOOK_KINDS) {
     if (!kinds.includes(kind)) continue;
     const all = lookChoices(kind, owned);
     if (all.length < 2) continue;
-    const picks = all.filter(v => v !== now[kind]);
+    const other = all.filter(v => v !== now[kind]), free = other.filter(v => !(taken[kind] || []).includes(v));
+    const picks = free.length ? free : other;
     out[kind] = picks[Math.min(picks.length - 1, Math.floor(random() * picks.length))];
   }
   return out;

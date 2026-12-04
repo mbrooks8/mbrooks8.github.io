@@ -51,6 +51,7 @@ export function createPlay(ctx) {
   const nearby = opts.via === 'nearby'; // Android app, same room over Nearby (else online)
   const progress = new Map(), finished = new Map(); // finished: player -> [ms, hints, place]
   const wantsRematch = new Set(); // players who asked for another round
+  let rolledIn = false; // the dice rolled on the way into the room, and its first board has not started yet (roomLook)
   const scores = createScores({ room: () => room, onChange: () => fillResults() }); // taps, credit, co-op shares (coop-score.js)
   const tie = createFriendTie(opts.invite, t => { lobbyStatus = t; fillLobby(); }); // friend keys, Played with, invites (friends-room.js)
 
@@ -309,7 +310,7 @@ export function createPlay(ctx) {
     if (window.__fenceline) window.__fenceline.link = link;
     lobbyStatus = nearby ? 'Starting Nearby…' : role === 'host' ? 'Making a room…' : `Looking for room ${roomCode.toUpperCase()}…`;
     showLobby();
-    freshLook(); // the Shop's dice (any-look.js): a room gets one roll of your pencil and paper, which then stay for the whole room
+    freshLook(); rolledIn = true; // the Shop's dice (any-look.js) roll on the way in; the room's first board keeps that pencil and paper (roomLook)
     const myLink = link;
     const myName = defaultName();
     crashKeys({ room: nearby ? 'nearby' : 'online', role }); breadcrumb(`room ${role} ${nearby ? 'nearby' : 'online'}`);
@@ -544,6 +545,21 @@ export function createPlay(ctx) {
   };
   const stopSoon = () => { clearTimeout(soonTimer); soonTimer = 0; rematch.stop(); if (soonText) soonText.textContent = ''; };
 
+  /**
+   * A new board of a room: every Shop die that is on rolls again, the pencil and the paper too (Michael, 2026-12-04:
+   * "the random cosmetics don't change when playing again on multiplayer"). The new pencil is one no friend here holds
+   * while there is such a one, and goes to the room like any pencil change (Room.setPencil); a co-op room plays on the
+   * host's paper, so the host's roll is everyone's next paper. The first board keeps the pencil and paper rolled on the
+   * way in (the lobby showed them). A board picked up again (keep) never comes here.
+   */
+  const roomLook = r => {
+    if (rolledIn) { rolledIn = false; freshLook(['pencil', 'paper']); return; }
+    const was = store.pencil;
+    freshLook([], { pencil: r.here.filter(s => s !== r.me).map(s => r.pencils[s] || 0) });
+    if (store.pencil !== was) r.setPencil(store.pencil);
+    applyPaper();
+  };
+
   /** Host: start a round with the prepared puzzle (or as soon as it's ready). */
   const launchRound = () => {
     const r = room;
@@ -580,6 +596,7 @@ export function createPlay(ctx) {
     watch.clear(); clearTimeout(lookTimer); lookTimer = 0; lastLook = '';
     const g = keep ? ctx.game : new Game(p);
     g.localPlayer = Math.max(0, r.me);
+    if (!keep) roomLook(r);
     if (mpMode === Mode.COOP) {
       coop = new CoopBoard(g, r, r.isHost || knewBoard, mine);
       const send = g.onLocalChange;
@@ -593,7 +610,6 @@ export function createPlay(ctx) {
     }
     ctx.mode = 'mp';
     stats.track('room_started', { mode: statMode(), players: stats.playersBucket(r.here.length), host: r.isHost, kept: !!keep });
-    if (!keep) freshLook(['pencil', 'paper']); // each board of a room: the win, sticker and ping set only (your seat's pencil and the room's paper stay)
     if (!keep) start(g); else { board.invalidate(); if (keepNote) laterNote(keepNote); }
     playersText.hidden = false;
     updatePlayers();

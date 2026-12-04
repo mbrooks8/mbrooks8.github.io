@@ -20,8 +20,8 @@ let previewPaper = '';
 export function setPreviewPaper(id) { const v = id || ''; if (v === previewPaper) return false; previewPaper = v; applyTheme(); onThemeChange.forEach(f => f()); return true; }
 
 /** A new board is starting: every Shop die that is on puts on another look of yours (any-look.js), and the screen follows.
- *  [skip]: kinds left alone (a room keeps your pencil and paper from board to board). */
-export function freshLook(skip = []) { if (!store.rollLook(skip)) return false; applyTheme(); onThemeChange.forEach(f => f()); return true; }
+ *  [skip]: kinds left alone; [taken]: values left to others (a room: the pencils your friends hold), see store.rollLook. */
+export function freshLook(skip = [], taken = {}) { if (!store.rollLook(skip, taken)) return false; applyTheme(); onThemeChange.forEach(f => f()); return true; }
 
 /** The paper on show right now (the try-on, the room's, or yours): an entry of cosmetics.js BACKGROUNDS. */
 export const paperInUse = () => backgroundById(previewPaper || roomPaper || store.background);
