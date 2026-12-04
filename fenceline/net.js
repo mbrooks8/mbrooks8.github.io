@@ -34,6 +34,8 @@ const JOIN_WAIT_MS = 120000;
 const HOST_AWAY_MS = 5 * 60000;
 /** How long a guest keeps trying its host (with the app open) before deciding the host has left. */
 const HOST_GRACE_MS = 10000;
+/** A watcher (room-watch.js) can't take over, so it looks this long for the next host before it gives up. */
+const WATCH_GRACE_MS = 45000;
 /** The same, when the service says the host's id is gone (its app closed or lost the internet, it did not just sleep). */
 const HOST_GONE_MS = 1500;
 /** The same, when the host's side closed the line itself (its page went away): one quick look for it, no more. */
@@ -219,7 +221,7 @@ export class Link {
     for (const p of [this.peer, this.hostPeer]) if (p && !p.destroyed && p.disconnected && p._flRetry) p._flRetry();
     const room = this.room;
     if (room.isHost) { if (this.hostPeer && this.hostPeer.destroyed) this.reopenHost(); this.heal(); return; }
-    if (room.me < 0) return;
+    if (room.me < 0 && !room.watch) return;
     const c = this.hostConn;
     const pc = c && c.peerConnection;
     const healthy = c && c.open && pc && ['connected', 'completed', 'checking', 'new'].includes(pc.iceConnectionState);
@@ -292,7 +294,9 @@ export class Link {
     if (this.recovering || this.closed) return;
     const room = this.room;
     if (!room || room.isHost) return;
-    if (room.me < 0 || !room.roomId) { room.disconnected('host'); return; }
+    const watching = !!room.watch && room.watchingOk; // a watcher has no seat and never hosts: it only looks for the host again
+    if ((room.me < 0 && !watching) || !room.roomId) { room.disconnected('host'); return; }
+    if (watching) closed = false;
     this.recovering = true;
     const shout = setTimeout(() => { if (this.recovering) this.emit('onStatus', 'Reconnecting…'); }, 3000);
     let since = Date.now();
@@ -311,7 +315,7 @@ export class Link {
         }
         if (this.closed || room.isHost || this.hostConn) return;
         const waited = Date.now() - since;
-        if (closed || waited > HOST_GRACE_MS || (missing && waited > HOST_GONE_MS)) { room.disconnected('host'); return; }
+        if (watching ? waited > WATCH_GRACE_MS : (closed || waited > HOST_GRACE_MS || (missing && waited > HOST_GONE_MS))) { room.disconnected('host'); return; }
         await sleep(1500);
       }
     } finally {
@@ -372,6 +376,7 @@ export class Link {
     if (c.length !== 4) throw new Error('Room codes have 4 letters.');
     const room = this.makeRoom(false, name, pencil, id);
     room.offer = more.pass || ''; room.myKey = more.fkey || ''; // the pass from an invite link; my friend key
+    room.watch = more.watch || null; // { id, ticket }: here to watch, not to play (room-watch.js)
     this.peer = await takeSpare(); // warmed up while the join card was open
     if (!this.peer) {
       step('find');
@@ -430,7 +435,7 @@ export class Link {
       if (!bye || this.hostConn !== conn || this.closed) return;
       this.hostConn = null; // no waiting for the line to close: the next host is on now
       try { conn.close(); } catch (_) {}
-      this.room.disconnected('host');
+      if (this.room.watch) this.recover(); else this.room.disconnected('host'); // a watcher waits for the next host
     });
     const gone = () => {
       if (this.hostConn !== conn || this.closed) return;
@@ -487,7 +492,9 @@ export class Link {
 
   send(peer, text) {
     if (this.room && this.room.isHost) {
-      if (peer == null) { for (const c of this.conns.values()) safeSend(c, text); }
+      // To everyone the room knows: players, people asking to join, watchers. Anyone can dial a host id, and a line that
+      // only dialed in (or showed no good ticket to watch) hears nothing of the game.
+      if (peer == null) { for (const [id, c] of this.conns) if (this.room.knows(id)) safeSend(c, text); }
       else { const c = this.conns.get(peer); if (c) safeSend(c, text); }
     } else if (this.hostConn) safeSend(this.hostConn, text);
   }

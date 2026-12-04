@@ -60,6 +60,9 @@ export async function inviteToPlay(f, show, room = currentRoom()) {
   show(res === 'here' ? 'Asked!' : res === 'sent' ? 'Sent to their phone' : 'Not on now', res ? '' : room);
   stats.track('friend_invited', { ok: res ? 1 : 0, push: res === 'sent' ? 1 : 0 });
 }
+/** Watch friend [f]'s room (watch-game.js): a friend whose phone says its game can be watched, and only while we are in no room ourselves. */
+export const canWatch = f => !!(f && f.here && f.now && f.now.wa) && !currentRoom();
+export function watchFriend(f) { stats.track('friend_watch', {}); closeAllDialogs(); openGame({ mode: 'watch', k: f.k, name: f.n }); }
 /** Sends the room's link with the phone's share sheet (or copies it); [note] says when it was copied. */
 export const sendLink = (room, note) => shareRoom(room, note);
 
@@ -90,6 +93,7 @@ export function friendsView(onBack) {
       // Invite always shows: a friend who's here gets a note, one with the app closed a push, else you send the link.
       if (note) right.push(note.room ? chip('Send link', false, () => sendLink(note.room, t => { sent.set(f.k, { t }); fill(); }), { size: 15 }) : text(note.t, { size: 14, color: 'inkSoft' }));
       else right.push(chip('Invite', false, () => invite(f), { size: 15 }));
+      if (canWatch(f)) right.unshift(chip('Watch', true, () => watchFriend(f), { size: 15 }));
       // Tap the name: their card, in their paper and pencil, and the one place a friend is removed (friend-card.js; Michael, 2026-12-04).
       kids.push(el('div', { class: 'frrow' + (f.here ? ' here' : '') },
         el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}${now ? `, ${now.head}` : ''}${daily ? `, today’s ${daily}` : ''}: see their card`, onclick: () => { friendCard(f, inviteToPlay, () => friends.remove(f.k)); stats.track('friend_card', {}); } },

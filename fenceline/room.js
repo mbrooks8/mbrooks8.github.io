@@ -3,6 +3,7 @@
 import { Puzzle } from './core.js';
 import { EXTRA_PENCILS as STORE_PENCILS } from './pencils.js';
 import { kind } from './words.js';
+import { goodTicket, validTicket, watchId, WATCH_MAX } from './room-watch.js';
 import { inviteTag } from './room-pass.js';
 const EXTRA_PENCIL_COUNT = STORE_PENCILS.length;
 
@@ -12,8 +13,8 @@ export const PENCILS = 5;
 /** Pencils bought in the store are numbered from 100 (see sketch.js EXTRA_PENCILS); older phones draw them in a plain colour. */
 export const EXTRA_PENCIL_BASE = 100, EXTRA_PENCILS = EXTRA_PENCIL_COUNT; // the store's pencils are numbered from 100 (web/pencils.js lists them; add only at the end)
 export const RECENT_MS = 15000;
-/** What a host's app can do, said in LOBBY: 1 = it passes on a New map vote and picks the next board when it passes. */
-export const HOST_V = 1;
+/** What a host's app can do, said in LOBBY: 1 = it passes on a New map vote and picks the next board when it passes; 2 = it also takes watchers (room-watch.js). */
+export const HOST_V = 2;
 
 const clean = (s, max = 24) => String(s ?? '').replace(/[\t\u001f\n\r]/g, ' ').slice(0, max);
 // What another phone may send (it may not be the game at all: anyone can dial a room). Nothing longer, nobody outside
@@ -63,7 +64,11 @@ export const Msg = {
       case 'FKEY': return `FKEY\t${m.player}\t${m.key}` + (m.shy ? '\t1' : ''); // my friend key, for friends.js, then 1 = Friend requests off (older phones ignore it all)
       case 'INV': return `INV\t${m.player}\t${m.tag}`; // I invited a friend to this room (room-pass.js inviteTag): whoever hosts lets them in without asking (older phones ignore it)
       case 'YIELD': return `YIELD\t${m.player}`; // host -> guests, just before its LEFT: I am stepping down as host but still playing (host-handoff.js; older phones ignore it)
-      case 'RESYNC': return 'RESYNC'; // co-op guest: my board's check differs, send me the whole board; host without the board: send me yours (coop-board.js)
+      case 'RESYNC': return 'RESYNC';
+      // Watching (room-watch.js; older phones ignore all three):
+      case 'WATCH': return `WATCH\t${clean(m.name)}\t${watchId(m.id)}\t${m.ticket || ''}`; // a friend of a player -> host: let me watch (the ticket is from that player's phone)
+      case 'WATCHING': return `WATCHING\t${m.ok ? 1 : 0}\t${m.why || ''}`; // host -> that phone: you are watching, or not ('full', 'no')
+      case 'WATCHERS': return 'WATCHERS\t' + (m.names || []).slice(0, 8).map((n) => clean(n)).join('\t'); // host -> everyone: who is watching now // co-op guest: my board's check differs, send me the whole board; host without the board: send me yours (coop-board.js)
     }
     return '';
   },
@@ -112,6 +117,9 @@ export const Msg = {
         case 'CLEARED': return { t: 'CLEARED', player: who(f[1]) };
         case 'SUM': return /^[0-9a-z]{1,13}$/.test(f[1] || '') ? { t: 'SUM', check: f[1] } : null;
         case 'RESYNC': return { t: 'RESYNC' };
+        case 'WATCH': return watchId(f[2]) && validTicket(f[3]) ? { t: 'WATCH', name: name(f[1] ?? ''), id: watchId(f[2]), ticket: f[3] } : null;
+        case 'WATCHING': return { t: 'WATCHING', ok: f[1] === '1', why: f[2] === 'full' ? 'full' : 'no' };
+        case 'WATCHERS': return { t: 'WATCHERS', names: f.slice(1, 9).filter((n) => n).map((n) => name(n)) };
         case 'YIELD': return { t: 'YIELD', player: who(f[1]) };
         case 'TAPS': {
           const taps = int(f[2]), credit = int(f[3]), pct = int(f[4]);
@@ -228,6 +236,12 @@ export class Room {
     this.removedIds = new Set(); // host: devices it took out of the room (they can't come back to it)
     this.removed = false; // guest: the host took me out
     this.stepped = -1; // the seat that stopped hosting but is still playing (YIELD), until the next host is on
+    // Watching (room-watch.js): friends who look on. They have no seat, so nothing above knows them.
+    this.watchers = new Map(); // host: connection -> { name, id }
+    this.watchMax = WATCH_MAX;
+    this.watchNames = [];      // players: who the host says is watching
+    this.watch = null;         // a watcher's own room: { id, ticket } (it says WATCH, never HELLO, and sends nothing else)
+    this.watchingOk = false;   // a watcher: the host let us in
   }
 
   L(name, ...args) { const f = this.listener && this.listener[name]; if (f) return f.call(this.listener, this, ...args); if (name === 'onJoinRequest') this.approve(args[0]); }
@@ -248,7 +262,10 @@ export class Room {
   get isFull() { return this.here.length >= Math.min(this.capacity, SEATS); }
 
   // ---- transport events ----
-  connected(peer) { if (!this.isHost) this._send(peer, Msg.encode({ t: 'HELLO', name: this.myName, pencil: this.myPencil, id: this.myId, pass: this.offer || this.pass, fk: this.myKey })); }
+  connected(peer) {
+    if (!this.isHost && this.watch) { this._send(peer, Msg.encode({ t: 'WATCH', name: this.myName, id: this.watch.id, ticket: this.watch.ticket })); return; }
+    if (!this.isHost) this._send(peer, Msg.encode({ t: 'HELLO', name: this.myName, pencil: this.myPencil, id: this.myId, pass: this.offer || this.pass, fk: this.myKey }));
+  }
 
   disconnected(peer) {
     if (!this.isHost) {
@@ -259,6 +276,7 @@ export class Room {
       return;
     }
     if (this.pending.delete(peer)) this.endKnock(peer);
+    if (this.watchers.delete(peer)) this.tellWatchers();
     if (!this.peerPlayer.has(peer)) return;
     const p = this.peerPlayer.get(peer); this.peerPlayer.delete(peer);
     this.away[p] = true;
@@ -297,6 +315,7 @@ export class Room {
     this.waitingFor = -1;
     this.skipped.clear();
     this.peerPlayer.clear(); this.pending.clear(); this.removedPeers.clear(); this.knockIds.clear();
+    this.watchers.clear(); this.watchNames = []; // watchers find the new host themselves and say WATCH again
     this.dropKnocks();
     if (!this.key) this.key = newRoomKey(); // the room had none: the others get it as they come back
     if (!this.pass) this.pass = newPass();
@@ -380,10 +399,13 @@ export class Room {
         if (msg.t === 'DONE') { fixed = this.placed(fixed); if (!fixed) return; }
         const text = Msg.encode(fixed);
         for (const other of this.peerPlayer.keys()) if (other !== peer || fixed.t === 'DONE') this._send(other, text);
+        for (const w of this.watchers.keys()) this._send(w, text);
         this.L('onMessage', fixed);
         return;
       }
+      case 'WATCH': this.askedToWatch(peer, msg); return;
       case 'RESYNC': { // only the host answers it, with the whole board, to that one guest (play.js)
+        if (this.watchers.has(peer)) { this.L('onMessage', { t: 'RESYNC', player: -1, peer }); return; } // a watcher's board differs
         if (this.peerPlayer.has(peer)) this.L('onMessage', { t: 'RESYNC', player: this.peerPlayer.get(peer), peer });
         return;
       }
@@ -392,6 +414,48 @@ export class Room {
         return;
       }
     }
+  }
+
+  /**
+   * Host: [peer] asks to watch. A good ticket (made by a player's phone for exactly this watcher, room-watch.js) and
+   * room for one more: they get the room as it stands and every move from here on, and the players are told who is
+   * looking. They get no seat and no secret, and nothing they send is passed on.
+   */
+  askedToWatch(peer, msg) {
+    if (this.peerPlayer.has(peer) || this.pending.has(peer) || this.removedPeers.has(peer)) return;
+    if (this.watchers.has(peer)) { this.showRoomTo(peer); return; } // said again (its line was slow): catch it up again
+    goodTicket(this.key, this.roomId, msg.id, msg.ticket).then((ok) => {
+      if (!this.isHost || this.peerPlayer.has(peer) || this.watchers.has(peer)) return;
+      const same = [...this.watchers].find(([, w]) => w.id === msg.id); // the same phone on a new line
+      if (!ok || (!same && this.watchers.size >= this.watchMax)) { this._send(peer, Msg.encode({ t: 'WATCHING', ok: false, why: ok ? 'full' : 'no' })); return; }
+      if (same) this.watchers.delete(same[0]);
+      this.watchers.set(peer, { name: (msg.name || '').trim() || 'A friend', id: msg.id });
+      this.showRoomTo(peer);
+      this.tellWatchers();
+    }, () => {});
+  }
+
+  /** Host: the room as it stands, to one watcher. */
+  showRoomTo(peer) {
+    this._send(peer, Msg.encode({ t: 'WATCHING', ok: true }));
+    this._send(peer, Msg.encode(this.lobby()));
+    if (this.current) {
+      this._send(peer, Msg.encode(this.current));
+      for (const d of this.dones) this._send(peer, Msg.encode(d));
+    }
+    this.L('onWatcher', peer);
+  }
+
+  /** Host: is [peer] someone this room talks to (a player, someone asking to join, a watcher)? A line that only dialed in is not (net.js sends it nothing). */
+  knows(peer) { return this.peerPlayer.has(peer) || this.pending.has(peer) || this.watchers.has(peer); }
+
+  /** Who is watching, for the players row (the host knows, the others are told). */
+  get watching() { return this.isHost ? [...this.watchers.values()].map((w) => w.name) : this.watchNames; }
+
+  /** Host: tells everyone who is watching now. */
+  tellWatchers() {
+    this.broadcast({ t: 'WATCHERS', names: this.watching });
+    this.L('onWatchers');
   }
 
   /**
@@ -500,6 +564,9 @@ export class Room {
     if (('player' in msg && msg.player < 0) || ('for' in msg && msg.for < 0)) return;
     switch (msg.t) {
       case 'YIELD': if (msg.player === this.hostSeat) this.stepped = msg.player; return;
+      case 'WATCHING': if (this.watch) { this.watchingOk = msg.ok; this.L('onWatching', msg.ok, msg.why); } return;
+      case 'WATCHERS': this.watchNames = msg.names; this.L('onWatchers'); return;
+      case 'WATCH': return;
       case 'INV': this.noteInvite(msg.tag); return;
       case 'WELCOME': this.stepped = -1; this.me = msg.player; if (msg.key) this.key = msg.key; if (msg.pass) this.pass = msg.pass; this.waitingFor = -1; this.skipped.clear(); return;
       case 'ASKING': if (this.me < 0) this.L('onAsking'); return;
@@ -518,7 +585,7 @@ export class Room {
       case 'LOBBY': {
         if (this.removed) return;
         if (msg.term < this.term && msg.room === this.roomId) return;
-        if (msg.term > this.term) this.dropKnocks(); // a new host: the old one's asks are gone
+        if (msg.term > this.term) { this.dropKnocks(); this.watchNames = []; } // a new host: the old one's asks are gone, and it says who watches
         this.roomId = msg.room; this.term = msg.term; this.hostSeat = msg.host;
         if (msg.setup) this._setup = msg.setup;
         this.background = msg.bg || '';
@@ -588,9 +655,10 @@ export class Room {
 
   // ---- local actions ----
   broadcast(msg) {
+    if (this.watch && msg.t !== 'RESYNC') return; // a watcher only looks on (and may ask for the board again)
     const text = Msg.encode(msg);
     // Someone was taken out but may still be connected: send to the others one by one.
-    if (this.isHost && this.removedPeers.size) { for (const p of new Set([...this.peerPlayer.keys(), ...this.pending.keys()])) this._send(p, text); return; }
+    if (this.isHost && this.removedPeers.size) { for (const p of new Set([...this.peerPlayer.keys(), ...this.pending.keys(), ...this.watchers.keys()])) this._send(p, text); return; }
     this._send(null, text);
   }
 

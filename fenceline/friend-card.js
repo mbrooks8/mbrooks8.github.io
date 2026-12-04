@@ -10,7 +10,7 @@ import { paperColors, pencilColor } from './sketch.js';
 import { backgroundById } from './cosmetics.js';
 import { motifTile, motifCorner, motifEdge, tileSize } from './stationery.js';
 import { pencilCanvas } from './pencil-canvas.js';
-import { whenText, sendLink } from './friends-ui.js';
+import { whenText, sendLink, canWatch, watchFriend } from './friends-ui.js';
 import { stickerNode } from './stickers.js';
 import { playingText } from './playing-now.js';
 
@@ -79,7 +79,10 @@ export function friendCard(f, invite, remove) {
     const foot = el('div', { class: 'col fcinvite' });
     const show = (t, room) => foot.replaceChildren(text(t, { size: 15, color: 'inkSoft', cls: 'center' }),
       ...(room ? [button('Send link', () => sendLink(room, n => show(n, '')), { size: 17 })] : []));
-    foot.append(button('Invite to play', () => invite(f, show), { size: 19, kind: 'primary' }));
+    // In a room that can be watched: Watch is the main button, Invite to play the outlined one under it.
+    const watch = canWatch(f);
+    if (watch) foot.append(button('Watch', () => watchFriend(f), { size: 19, kind: 'primary', icon: 'eye' }));
+    foot.append(button('Invite to play', () => invite(f, show), { size: 19, kind: watch ? 'outline' : 'primary' }));
     box.append(foot);
   }
   if (remove) {

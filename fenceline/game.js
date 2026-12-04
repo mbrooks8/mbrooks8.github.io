@@ -40,7 +40,8 @@ import { streakPoints, streakWords, giftWords, daysWords } from './streak.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 import { tintText, readTint } from './tint.js';
 import { trickWatcher, hintTricks } from './tricks.js';
-import { setPlayingSource, describePlaying } from './playing-now.js';
+import { setPlayingSource, describePlaying, setWatchRoom } from './playing-now.js';
+import { showWatch } from './watch-game.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -48,6 +49,7 @@ const NUDGE_MS = 6000;
 const wide = () => !!(window.matchMedia && window.matchMedia('(min-aspect-ratio: 6/5)').matches);
 
 export function showGame(opts) {
+  if (opts.mode === 'watch') return showWatch(opts); // looking on at a friend's room: its own small screen (watch-game.js)
   let mode = opts.mode, step = opts.step || 0;
   // From opening this screen to the first board drawn (Firebase Performance, app only): the wait players feel.
   const paintTrace = stats.startTrace('board_first_paint');
@@ -906,14 +908,15 @@ export function showGame(opts) {
   };
   const mp = createPlay(ctx);
   // Friends who are on see what this is (playing-now.js; Settings' Show friends what I'm playing).
-  const stopPlayingNow = setPlayingSource(() => describePlaying({ mode, game, today: !!game && isTodaysDaily(game.puzzle), room: mp.room, mpMode: mp.mpMode }));
+  const stopPlayingNow = setPlayingSource(() => describePlaying({ mode, game, today: !!game && isTodaysDaily(game.puzzle), room: mp.room, mpMode: mp.mpMode, online: !mp.nearby }));
+  const stopWatchRoom = setWatchRoom(() => (mode === 'mp' && !mp.nearby ? mp.room : null)); // a friend may ask this phone for a ticket to watch (room-watch.js)
   if (window.__fenceline) window.__fenceline.mp = mp; // tests wait for mp.countingDown instead of a fixed pause
 
   setScreen('game', root, () => {
     statQuit();
     drawSpeed.end();
     disposed = true;
-    stopPlayingNow();
+    stopPlayingNow(); stopWatchRoom();
     ads.banner(false);
     save();
     clearInterval(ticker);

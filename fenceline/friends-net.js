@@ -15,7 +15,8 @@ import { store } from './store.js';
 import { defaultName } from './common.js';
 import { tune } from './config.js';
 import { noteInvited } from './room-pass.js';
-import { playingNow } from './playing-now.js';
+import { playingNow, watchTicketFor } from './playing-now.js';
+import { watchId } from './room-watch.js';
 
 const PREFIX = 'fenceline-v1-f-';
 /** How long one dial may take (a phone that isn't on is reported missing in about 5 s). */
@@ -85,7 +86,9 @@ function open() {
         if (!got) { try { conn.close(); } catch (_) { /* gone */ } return; }
         const { m, proven } = got;
         heard(m, proven);
-        try { conn.send(await writeHi(m.k, { re: m.nd })); } catch (_) { /* gone */ }
+        // A friend (proven, never anyone else) asks to watch my game: a ticket for my room, if I show friends what I play.
+        const wt = proven && m.wq && friends.isFriend(m.k) && store.sharePlaying ? await watchTicketFor(m.wq).catch(() => null) : null;
+        try { conn.send(await writeHi(m.k, { re: m.nd, ...(wt ? { more: { wt } } : {}) })); } catch (_) { /* gone */ }
         setTimeout(() => { try { conn.close(); } catch (_) { /* gone */ } }, 3000); // the caller hangs up first
       });
       conn.on('error', () => {});
@@ -113,9 +116,10 @@ function close() {
 
 /**
  * Says hi to phone [k] (or sends an invite to room [room]). Resolves with what happened (friends.meet), or null
- * when that phone isn't on.
+ * when that phone isn't on. [more]: locked extras for this hi (watching's wq); [pick](got) chooses what to resolve
+ * with instead, from the answer { m, proven }.
  */
-export async function dial(k, room = '') {
+export async function dial(k, room = '', more = null, pick = null) {
   const p = await open();
   if (!p) return null;
   const id = PREFIX + k;
@@ -132,9 +136,9 @@ export async function dial(k, room = '') {
     p.on('error', onErr);
     try { conn = p.connect(id, { reliable: true, serialization: 'raw' }); } catch (_) { finish(null); return; }
     conn.on('open', async () => {
-      try { conn.send(await writeHi(k, { room, nd })); } catch (_) { finish(null); }
+      try { conn.send(await writeHi(k, { room, nd, ...(more ? { more } : {}) })); } catch (_) { finish(null); }
     });
-    conn.on('data', async d => { const got = await readHi(d, nd).catch(() => null); if (got && got.m.k === k && !done) finish(heard(got.m, got.proven)); });
+    conn.on('data', async d => { const got = await readHi(d, nd).catch(() => null); if (got && got.m.k === k && !done) { const what = heard(got.m, got.proven); finish(pick ? pick(got) : what); } });
     conn.on('error', () => finish(null));
   });
 }
@@ -171,6 +175,14 @@ export function lookForFriends() {
   if (looking === 1) tick();
   return () => { looking = Math.max(0, looking - 1); if (!looking) { clearTimeout(lookTimer); lookTimer = 0; } };
 }
+
+/** This phone's id as a watcher (room-watch.js). */
+export const myWatchId = () => watchId(store.installId);
+/**
+ * Asks friend [k]'s phone to let me watch their game. Resolves { r: room code, t: ticket } (their phone made it for
+ * my id, only for a proven friend), or null: not on, not in a game that can be watched, or they keep it to themselves.
+ */
+export const askToWatch = k => dial(k, '', { wq: myWatchId() }, got => (got.proven && got.m.wt) || null).catch(() => null);
 
 /** Asks [k] to be friends, and tries to hand it over now. */
 export function askFriend(k) { const ok = friends.ask(k); if (ok) dial(k).catch(() => {}); return ok; }

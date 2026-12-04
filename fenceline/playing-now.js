@@ -5,6 +5,7 @@
 // `pl` reads as on the Friends page and their card (playingText).
 import { Shape, Boards } from './core.js';
 import { Mode } from './room.js';
+import { watchable, watchTicket, watchId } from './room-watch.js';
 
 let source = null;
 /** The game screen is up: [fn]() -> what is being played ({ m, sh, w, h, d, n, wn }, friends.js cleanPlaying) or null. Returns a function that takes it away. */
@@ -12,11 +13,27 @@ export function setPlayingSource(fn) { source = fn; return () => { if (source ==
 /** What I am playing now, or null (on the menu, in a lesson, on a finished board). */
 export function playingNow() { try { return source ? source() : null; } catch (_) { return null; } }
 
+let watchRoom = null;
+/** The Play together screen has a room friends may watch ([fn]() -> the room, or null). Returns a function that takes it away. */
+export function setWatchRoom(fn) { watchRoom = fn; return () => { if (watchRoom === fn) watchRoom = null; }; }
+/**
+ * A friend (proven, friends-net.js) asks to watch: a ticket for the room I am playing in, { r: its code, t: the
+ * ticket for their id [wid] } (room-watch.js), or null when there is no room to watch.
+ */
+export async function watchTicketFor(wid) {
+  let room = null;
+  try { room = watchRoom ? watchRoom() : null; } catch (_) { room = null; }
+  if (!watchable(room) || !room.started || !watchId(wid)) return null;
+  const t = await watchTicket(room.key, room.roomId, wid);
+  return t ? { r: room.roomId, t } : null;
+}
+
 /**
  * The game screen's answer: [mode] is its mode ('free', 'daily', 'code', 'tutorial', 'mp'), [game] its game (or null),
- * [today] whether a daily is today's, [room] and [mpMode] the Play together room (play.js).
+ * [today] whether a daily is today's, [room] and [mpMode] the Play together room (play.js), [online] false for a
+ * same-room Nearby game. A room friends can watch says so (wa; room-watch.js).
  */
-export function describePlaying({ mode, game, today, room, mpMode }) {
+export function describePlaying({ mode, game, today, room, mpMode, online = true }) {
   if (mode === 'tutorial') return null;
   const p = game && game.puzzle;
   const board = p ? { sh: p.shape.code, w: p.width, h: p.height, ...(p.difficulty ? { d: p.difficulty } : {}) } : {};
@@ -25,7 +42,7 @@ export function describePlaying({ mode, game, today, room, mpMode }) {
     const others = room.here.filter(s => s !== room.me);
     const people = { n: others.length, wn: others.slice(0, 2).map(s => room.names[s] || 'a friend') };
     if (!p || !room.started) return { m: 'lobby', ...people };
-    return { m: mpMode === Mode.COOP ? 'coop' : 'versus', ...board, ...people };
+    return { m: mpMode === Mode.COOP ? 'coop' : 'versus', ...board, ...people, ...(watchable(room, online) ? { wa: 1 } : {}) };
   }
   if (!p || game.isSolved()) return null;
   return mode === 'daily' && today ? { m: 'daily' } : { m: 'solo', ...board };

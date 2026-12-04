@@ -10,7 +10,9 @@ import { winnerBonus, winPoints, boardOf } from './points.js';
 import * as goals from './goals.js';
 import { theme, el, text, button, dialog, setRoomPaper, freshLook } from './ui.js';
 import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
-import { Mode, CoopBoard, SEATS, parsePuzzle as roomParse } from './room.js';
+import { Mode, Msg, CoopBoard, SEATS, parsePuzzle as roomParse } from './room.js';
+import { watchingText } from './room-watch.js';
+import { tune } from './config.js';
 import { Link } from './net.js';
 import { NearbyLink } from './nearby.js';
 import { play } from './sound.js';
@@ -56,6 +58,9 @@ export function createPlay(ctx) {
   const tie = createFriendTie(opts.invite, t => { lobbyStatus = t; fillLobby(); }); // friend keys, Played with, invites (friends-room.js)
 
   // ---- play together (online) ----------------------------------------------
+
+  let lookTimer = 0, lastLookAt = 0, lastLook = ''; // versus: our lines for friends who finished, or who watch (sendLook)
+  let watchedBy = []; // the names of friends watching, as last told (room-watch.js)
 
   const statMode = () => (mpMode === Mode.COOP ? 'coop' : 'versus');
   const shared = () => ctx.mode === 'mp' && mpMode === Mode.COOP && !!room;
@@ -138,6 +143,7 @@ export function createPlay(ctx) {
 
   const linkUi = {
     onLobby(r) {
+      r.watchMax = tune('watch_max'); // how many friends may watch (room-watch.js)
       applyPaper();
       if (!r.isHost && r.me >= 0) { if (lobbyStatus === 'Asking to join…') lobbyStatus = ''; stopWaiting(); }
       tie.lobby(r, nearby ? '' : r.roomId);
@@ -278,6 +284,21 @@ export function createPlay(ctx) {
       link = null; room = null; applyPaper();
       if (ctx.game && ctx.mode === 'mp' && !lobbyD) { setNote(lobbyStatus); updatePlayers(); }
       fillLobby();
+    },
+    // Watching (room-watch.js). Host: a friend started to watch; they get the board as it stands.
+    onWatcher(r, peer) {
+      if (!ctx.game || ctx.mode !== 'mp') return;
+      if (mpMode === Mode.COOP) { if (coop) coop.sendTo(peer); return; }
+      for (const [p, f] of progress) if (!finished.has(p)) r._send(peer, Msg.encode({ t: 'PROG', player: p, fraction: Math.round(f * 1000) / 1000 }));
+      lastLook = ''; sendLook(true);
+    },
+    // Everyone: who is watching changed. Players always know who is looking: a note for each new name, an eye on the players row.
+    onWatchers(r) {
+      const names = r.watching, fresh = names.filter(n => !watchedBy.includes(n));
+      watchedBy = [...names];
+      if (fresh.length && ctx.game && ctx.mode === 'mp') { setNote(watchingText(fresh)); play('join'); }
+      if (names.length) { lastLook = ''; sendLook(true); } // versus: watchers see every racer's lines from the start
+      updatePlayers();
     },
     onHostsChanged() { fillLobby(); },
     onError(t) { report('room.error', t); lobbyStatus = t; fillLobby(); if (!lobbyD) setNote(t); },
@@ -688,10 +709,9 @@ export function createPlay(ctx) {
   };
 
   /** Versus, once someone has finished: our fence so far (about once a second), for them to watch. */
-  let lookTimer = 0, lastLookAt = 0, lastLook = '';
   const sendLook = now => {
     const r = room, g = ctx.game;
-    if (!r || mpMode !== Mode.VERSUS || r.me < 0 || !g || !finished.size || finished.has(r.me)) return;
+    if (!r || mpMode !== Mode.VERSUS || r.me < 0 || !g || !(finished.size || r.watching.length) || finished.has(r.me)) return;
     const lines = packLines(g.marks);
     if (lines === lastLook) return;
     const go = () => { lookTimer = 0; lastLookAt = performance.now(); if (room && ctx.game === g) { lastLook = packLines(g.marks); room.broadcast({ t: 'LOOK', player: room.me, lines: lastLook }); } };
@@ -714,6 +734,13 @@ export function createPlay(ctx) {
       const f = finished.get(p);
       return dotLine(p, mpMode === Mode.VERSUS ? `${label} ${f && f[2] > 0 ? ordinal(f[2]) : `${pct(p)}%`}` : label);
     }));
+    // Friends looking on (room-watch.js): an eye and how many; a tap says who.
+    const eyes = r.watching;
+    if (eyes.length) {
+      const b = el('button', { type: 'button', class: 'pl watcheye', 'aria-label': watchingText(eyes) }, icon('eye', 18), String(eyes.length));
+      b.addEventListener('click', e => { e.stopPropagation(); setNote(watchingText(eyes)); });
+      playersText.append(b);
+    }
     playersText.classList.toggle('tap', mpMode === Mode.VERSUS && finished.size > 0);
   };
 

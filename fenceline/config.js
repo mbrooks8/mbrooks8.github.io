@@ -55,6 +55,8 @@ export const PARAMS = {
   remind_give_up: { def: 7, min: 1, max: 30 },
   // Co-op votes on a Hint or Clear mistakes (votes.js, vote-ui.js).
   vote_s: { def: 25, min: 5, max: 120 },             // seconds everyone has to vote (it ends early once all have)
+  // Watching a friend's room (room-watch.js): how many friends may watch one room (its host sends every move to each).
+  watch_max: { def: 8, min: 0, max: 30 },
   // Daily and weekly tasks and achievements (goals.js, docs/goals.md). Points.
   task_friends: { def: 10, min: 0, max: 10000 },     // daily: the game with friends
   task_small: { def: 5, min: 0, max: 10000 },        // daily: the small task

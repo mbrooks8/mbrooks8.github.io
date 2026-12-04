@@ -16,7 +16,10 @@
 import { cleanName, validKey, validHandle, validPaper, validSticker, validPub, cleanStats, cleanPlaying } from './friends.js';
 
 /** What only a friend may see: these fields leave the plain hi and go into the box. */
-export const PRIVATE = ['ph', 'bg', 'sk', 'st', 'pl'];
+export const PRIVATE = ['ph', 'bg', 'sk', 'st', 'pl', 'wq', 'wt'];
+/** Watching (room-watch.js): wq = "may I watch your game?" with my watcher id; wt = the answer, { r: room code, t: ticket }. */
+const validAsk = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v);
+const validTicketFor = v => !!v && typeof v === 'object' && /^[a-z0-9]{4}$/.test(v.r) && /^[0-9a-f]{32}$/.test(v.t);
 /** A hi older (or newer) than this by the clock is not taken; an invite must be much fresher. */
 export const HI_MAX_AGE_MS = 24 * 3600 * 1000, INVITE_MAX_AGE_MS = 3600 * 1000;
 
@@ -102,6 +105,8 @@ function takePrivate(m, out) {
   if (validSticker(m.sk)) out.sk = m.sk;
   if (m.st === '-') out.st = '-'; else { const st = cleanStats(m.st); if (st) out.st = st; }
   const pl = cleanPlaying(m.pl); if (pl) out.pl = pl; // what they are playing now
+  if (validAsk(m.wq)) out.wq = m.wq;
+  if (validTicketFor(m.wt)) out.wt = { r: m.wt.r, t: m.wt.t };
 }
 
 /** Only plain fields from another phone. */
@@ -147,11 +152,14 @@ export async function readHi(book, raw, { nd = null, now = Date.now() } = {}) {
   return { m, proven };
 }
 
-/** My hi for phone [k] ([extra]: room for an invite, nd / re call numbers), locked when we share a secret. */
-export async function writeHi(book, k, { room = '', nd, re, now = Date.now() } = {}) {
+/**
+ * My hi for phone [k] ([extra]: room for an invite, nd / re call numbers), locked when we share a secret.
+ * [more]: watching's wq or wt, which only ever go locked (without a secret they are left out).
+ */
+export async function writeHi(book, k, { room = '', nd, re, more = null, now = Date.now() } = {}) {
   await ensurePair(book);
   const hi = book.hiFor(k);
   const msg = room ? { ...hi, t: 'inv', r: room } : hi;
   const secret = book.secret(k);
-  return JSON.stringify(secret ? await sealHi(secret, k, msg, { nd, re, now }) : msg);
+  return JSON.stringify(secret ? await sealHi(secret, k, more ? { ...msg, ...more } : msg, { nd, re, now }) : msg);
 }

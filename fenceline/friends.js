@@ -74,7 +74,8 @@ const statNum = v => { const n = Math.floor(+v); return Number.isFinite(n) && n 
 /**
  * What a friend is playing right now, riding in their hi as `pl` (Michael, 2026-12-04: "see what kind of game one of
  * my online friends is playing"; playing-now.js writes it). m = solo / daily / coop / versus / lobby; sh, w, h, d = the
- * board (shape code, sides, difficulty); n = how many others are in their room; wn = up to two of their names.
+ * board (shape code, sides, difficulty); n = how many others are in their room; wn = up to two of their names;
+ * wa = 1: their room can be watched.
  * Anything else is dropped, and a bad one is no news at all (the friend is plainly "here").
  */
 export const PLAYING = ['solo', 'daily', 'coop', 'versus', 'lobby'];
@@ -86,6 +87,7 @@ export function cleanPlaying(v) {
   if (['EASY', 'MEDIUM', 'HARD'].includes(v.d)) out.d = v.d;
   if (Number.isInteger(v.n) && v.n >= 0 && v.n < 32) out.n = v.n;
   if (Array.isArray(v.wn)) out.wn = v.wn.slice(0, 2).map(shownName);
+  if (v.wa === 1 && (v.m === 'coop' || v.m === 'versus')) out.wa = 1; // their room can be watched (room-watch.js)
   return out;
 }
 
