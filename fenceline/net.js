@@ -11,21 +11,27 @@ import { Room } from './room.js';
 import { Listing, findOpenRooms } from './openrooms.js';
 import { breadcrumb } from './crash.js';
 import { roomOpen } from './native.js';
+import { pause } from './testing.js';
+import { loadPeerJS, openPeer, warmUp, takeSpare, borrowSpare } from './peer-open.js';
+export { loadPeerJS, warmUp };
 import { PROVE, giveProof, askProof } from './room-proof.js';
 import { notePass, wasInvited } from './room-pass.js';
 import { BYE_MS, stepDown, waitSent, watchIce, wasClosed } from './host-handoff.js';
 
 const PREFIX = 'fenceline-v1-';
-/** PeerJS ships with the game (web/vendor), in the app and on the website: no CDN to wait on or be blocked by. */
-const PEERJS_URL = new URL('./vendor/peerjs.min.js', import.meta.url).href;
 /** After the first host answers, a newer host (a later term) still gets this long to answer; then we quietly switch to it. */
 const NEWER_MS = 1000;
-/** A warmed-up connection to the signalling server nobody used is closed after this long. */
-const SPARE_MS = 60000;
 /** How long a guest waits for the next host to show up before trying the one after. */
 const FIND_HOST_MS = 12000;
 /** How many terms to try when joining by code (hosting may have moved a few times). */
 const JOIN_TERMS = 6;
+/**
+ * How long joining keeps trying a room that doesn't answer. A host who is off screen (say, in another app, sending
+ * the invite) often can't answer until they are back: phones hold an app still in the background.
+ */
+const JOIN_WAIT_MS = 120000;
+/** A host that is off screen keeps mending its link to the service for this long (the app pauses everything later). */
+const HOST_AWAY_MS = 5 * 60000;
 /** How long a guest keeps trying its host (with the app open) before deciding the host has left. */
 const HOST_GRACE_MS = 10000;
 /** The same, when the service says the host's id is gone (its app closed or lost the internet, it did not just sleep). */
@@ -39,81 +45,8 @@ const SIGNAL_ERRORS = new Set(['network', 'server-error', 'socket-error', 'socke
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
 
-let peerjsLoad = null;
-export function loadPeerJS() {
-  if (window.Peer) return Promise.resolve(window.Peer);
-  if (!peerjsLoad) {
-    const load = peerjsLoad = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = PEERJS_URL; s.async = true;
-      s.onload = () => (window.Peer ? resolve(window.Peer) : reject(new Error('PeerJS did not load')));
-      const fail = () => { if (peerjsLoad !== load) return; peerjsLoad = null; s.remove(); reject(new Error("Couldn't reach the play-together service. Check your connection.")); };
-      s.onerror = fail;
-      setTimeout(() => { if (!window.Peer) fail(); }, openWaitMs()); // a download that hangs
-      document.head.appendChild(s);
-    });
-  }
-  return peerjsLoad;
-}
-
-// ---- warming up: the join card is open or an invite link was tapped, so reach the service while the player types ----
-let spare = null, spareTimer = 0;
-
-/** Loads PeerJS and connects a peer to the signalling server now, so Join (and the open-rooms list) can start at once. */
-export function warmUp() {
-  if (typeof window === 'undefined') return Promise.resolve(null);
-  clearTimeout(spareTimer);
-  spareTimer = setTimeout(dropSpare, SPARE_MS);
-  if (!spare) {
-    const mine = spare = loadPeerJS().then((Peer) => openPeer(Peer)).then((p) => {
-      if (spare !== mine) { try { p.destroy(); } catch (_) {} return null; }
-      return p;
-    }, () => { if (spare === mine) spare = null; return null; });
-  }
-  return spare;
-}
-
-/** The warmed-up peer, if there is one still connected (it is ours from now on: nobody else gets it). */
-async function takeSpare() {
-  const want = spare;
-  if (!want) return null;
-  spare = null; clearTimeout(spareTimer);
-  const p = await want;
-  return p && !p.destroyed && p.open ? p : (p && p.destroy(), null);
-}
-
-/** Lends the warmed-up peer (still the spare afterwards), for the open-rooms list. */
-async function borrowSpare() {
-  const p = spare ? await spare : null;
-  return p && !p.destroyed && p.open ? p : null;
-}
-
-function dropSpare() {
-  const want = spare; spare = null; clearTimeout(spareTimer);
-  if (want) want.then((p) => { try { if (p) p.destroy(); } catch (_) {} });
-}
-
 export const cleanCode = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/[o]/g, '0').replace(/[il]/g, '1').slice(0, 4);
 const hostId = (room, term) => `${PREFIX}${room}-${term}`;
-
-/** Options for new Peer(): window.FENCELINE_PEER (e.g. a local test server) wins over the public cloud. */
-function peerOptions() { return Object.assign({ debug: 0 }, window.FENCELINE_PEER || {}); }
-
-/** How long to wait for the signalling server before saying so (it can hang without an error). Tests may shorten it. */
-const openWaitMs = () => (typeof window !== 'undefined' && window.FENCELINE_PEER_WAIT) || 15000;
-
-function openPeer(Peer, id) {
-  return new Promise((resolve, reject) => {
-    let p;
-    try { p = id ? new Peer(id, peerOptions()) : new Peer(peerOptions()); } catch (e) { reject(e); return; }
-    const fail = (e) => { cleanup(); try { p.destroy(); } catch (_) {} reject(e); };
-    const ok = () => { cleanup(); resolve(p); };
-    // A server that never answers would leave "Making a room…" up forever with no code to share.
-    const timer = setTimeout(() => fail({ type: 'network', message: 'timed out' }), openWaitMs());
-    const cleanup = () => { clearTimeout(timer); p.off('open', ok); p.off('error', fail); };
-    p.on('open', ok); p.on('error', fail);
-  });
-}
 
 /**
  * A link to one online room. Set `link.ui` to an object with any of Room's listener methods
@@ -213,6 +146,9 @@ export class Link {
 
   listen(p) {
     p.on('connection', (conn) => {
+      // A host that just stepped down keeps its old id a moment for its goodbye: a friend dialing in then is not ours to
+      // seat (taking the line, then losing it, looked like a lost host and split the room). Unanswered, they find the new host.
+      if (this.closed || !this.room.isHost || p !== this.hostPeer) { try { conn.close(); } catch (_) {} return; }
       conn.on('open', () => { if (this.closed) { try { conn.close(); } catch (_) {} return; } this.conns.set(conn.peer, conn); this.room.connected(conn.peer); });
       conn.on('data', (d) => {
         if (typeof d !== 'string' || this.closed || this.conns.get(conn.peer) !== conn) return;
@@ -250,7 +186,8 @@ export class Link {
       if (this.closed || p.destroyed || !p.disconnected) return;
       t = setTimeout(() => {
         if (this.closed || p.destroyed || !p.disconnected) return;
-        if (!visible()) return; // try again when the app is back
+        // Off screen: try again when the app is back. A host keeps trying a while, so a friend with the invite finds the room.
+        if (!visible() && !(p === this.hostPeer && Date.now() - this.hiddenAt < HOST_AWAY_MS)) return;
         n++;
         try { p.reconnect(); } catch (_) { /* already reconnecting */ }
         retry(false); // check again later in case this attempt goes nowhere
@@ -435,8 +372,23 @@ export class Link {
     // Hosting may have moved, so the room could be on a later term: try them all. The first host to answer
     // seats us right away; if a newer one answers just after, we move over to it.
     room.roomId = c;
-    const got = await this.dialNewest(c, 0, JOIN_TERMS - 1, 8000, (g) => this.switchHost(g));
-    if (!got) { this.peer.destroy(); this.peer = null; throw Object.assign(new Error(`No room ${c.toUpperCase()} right now. Check the code with your friend.`), { noRoom: c }); }
+    // No answer is not yet "no room": a host who is off screen answers once they are back. An invite link (the code
+    // is right) keeps trying, and so does a typed code while the service says someone holds the room ([more.wait]).
+    let got = null;
+    for (const until = Date.now() + pause(JOIN_WAIT_MS); ;) {
+      const missing = new Set(), from = Date.now();
+      got = await this.dialNewest(c, 0, JOIN_TERMS - 1, 8000, (g) => this.switchHost(g), (t) => missing.add(t));
+      if (got || this.closed) break;
+      const held = missing.size > 0 && missing.size < JOIN_TERMS; // someone holds the room and didn't answer
+      if (!(more.wait || held) || Date.now() >= until) break;
+      step('wait');
+      if (!missing.size) { try { this.peer.destroy(); } catch (_) {} } // not a word from the service: our own line may be dead
+      await sleep(Math.max(0, 2000 - (Date.now() - from)));
+      if (this.closed) break;
+      if (!(await this.ensurePeer().catch(() => false))) await sleep(2000);
+    }
+    if (this.closed && !got) return room;
+    if (!got) { try { this.peer.destroy(); } catch (_) {} this.peer = null; throw Object.assign(new Error(`No room ${c.toUpperCase()} right now. Check the code with your friend.`), { noRoom: c }); }
     if (this.closed) { try { got.conn.close(); } catch (_) {} return room; }
     // A newer host may already have answered and taken over (switchHost) before we got here.
     if (!this.hostConn) { room.term = got.t; this.attachHost(got.conn); } else if (got.conn !== this.hostConn) { try { got.conn.close(); } catch (_) {} }

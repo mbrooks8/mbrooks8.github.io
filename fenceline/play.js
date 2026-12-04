@@ -332,7 +332,7 @@ export function createPlay(ctx) {
         stats.track('room_joined', { via: 'nearby' });
       } else {
         joinStep = 'find'; lobbyStatus = ''; noRoom = '';
-        room = await link.join(roomCode, myName || '', store.pencil, store.installId, s => { if (link === myLink && joinStep !== 'asking') { joinStep = s; fillLobby(); } }, { pass: opts.pass || '', fkey: friends.key });
+        room = await link.join(roomCode, myName || '', store.pencil, store.installId, s => { if (link === myLink && joinStep !== 'asking') { joinStep = s; fillLobby(); } }, { pass: opts.pass || '', fkey: friends.key, wait: !!opts.byLink });
         if (ctx.disposed || link !== myLink) { myLink.close(); return; }
         if (room.me < 0) waitForHost();
         stats.track('room_joined', { via: 'online', from_list: !!opts.fromList });
@@ -343,7 +343,7 @@ export function createPlay(ctx) {
       stopWaiting();
       // A wrong code: the title says it ("No room ZZZZ") and the line under it what to do (audit 3).
       noRoom = (e && e.noRoom) || '';
-      lobbyStatus = noRoom ? 'Check the code with your friend.' : (e && e.message) || 'Something went wrong. Try again.';
+      lobbyStatus = noRoom ? (opts.byLink ? 'The game may be over. Ask your friend for a new invite.' : 'Check the code with your friend.') : (e && e.message) || 'Something went wrong. Try again.';
       try { link.close(); } catch (_) { /* ignore */ }
       link = null; room = null;
     }
@@ -472,6 +472,8 @@ export function createPlay(ctx) {
       kids.push(text(head, { size: 24, bold: true }));
       if (lobbyStatus === head) lobbyStatus = ''; // don't say it twice
       if (roomCode && !nearby && !noRoom && !(opts.byLink && joinStep !== 'asking')) kids.push(text(`Room ${roomCode.toUpperCase()}`, { size: 15, color: 'inkSoft' }));
+      // Nobody answered yet (net.js keeps trying): usually the host is in another app, sending this very invite.
+      if (joinStep === 'wait' && !noRoom && !r) kids.push(text(`No answer yet. ${opts.hostName ? `${opts.hostName}’s` : 'Your friend’s'} game may be off screen. Still trying…`, { size: 16 }));
       if (slowHost && r && !r.isHost && r.me < 0) {
         kids.push(text("The host hasn't answered yet.", { size: 16 }));
         kids.push(el('div', { class: 'row gap14' },
