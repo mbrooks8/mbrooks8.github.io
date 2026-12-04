@@ -41,6 +41,7 @@ import { pencilFx, pencilAccent } from './sketch.js';
 import { tintText, readTint } from './tint.js';
 import { trickWatcher, hintTricks } from './tricks.js';
 import { setPlayingSource, describePlaying, setWatchRoom } from './playing-now.js';
+import { watchingText } from './room-watch.js';
 import { showWatch } from './watch-game.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
@@ -632,6 +633,8 @@ export function showGame(opts) {
     });
     if (multi && mp.canNewMap()) item('newp', 'New map', () => mp.askNewMap()); // a team vote, then the host picks the next board (play.js)
     if (multi) item('leave', 'Leave game', () => leaveGame());
+    // Friends looking on (room-watch.js): only here, as a quiet line with how many; nothing announces them (Michael, 2026-12-04).
+    if (multi && mp.room && mp.room.watching.length) col.append(el('div', { class: 'notewatch' }, icon('eye', 20), el('span', { text: watchingText(mp.room.watching.length) })));
     // Effects and Music, as in Settings (Michael, 2026-12-02). Not with Sound off, and not in a lesson (its note stays short).
     if (store.sound && mode !== 'tutorial') col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }), el('div', { class: 'notevol' }, volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')));
     // A lesson that asked for Hint or Clear mistakes: closing the menu without it glows ⋯ again (never a dead end).

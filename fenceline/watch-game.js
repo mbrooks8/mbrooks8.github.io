@@ -3,7 +3,7 @@
 // for a ticket (friends-net.js askToWatch), then joins their room as a watcher (room-watch.js): no seat, and nothing
 // it sends reaches anyone. Co-op shows the shared board live, each line in its player's pencil; versus shows one
 // racer's board at a time (tap a name). No drawing tools at all: the board only pans and zooms. Ask to join leaves
-// the watching and knocks on the room like anyone joining a started game.
+// the watching and knocks on the room like anyone joining a started game; in versus it waits for the race to end.
 import { el, theme, button, sk } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
@@ -35,6 +35,7 @@ export function showWatch(opts) {
   const friend = opts.name || 'your friend';
   let link = null, room = null, game = null, coop = null, mode = '', disposed = false, over = false;
   let viewing = -1; // versus: the racer whose board is on show
+  let waiting = false; // versus: Ask to join was tapped during the race, and goes once it is over
   const lines = new Map(), progress = new Map(), finished = new Map(); // versus: seat -> their fence so far (hex), share done, place
 
   const back = el('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Back' }, icon('back', 26));
@@ -115,7 +116,8 @@ export function showWatch(opts) {
     loading.hidden = true; joinBtn.hidden = false;
     title.replaceChildren(el('div', { class: 'head', text: `${mode === Mode.COOP ? 'Co-op' : 'Versus'} · ${Boards.label(p.shape, p.width, p.height)} ${diffLabel(p.difficulty)}` }));
     showRacer(); fillPlayers();
-    setNote(mode === Mode.VERSUS ? `${watchingNote()} Tap a name to see their board.` : watchingNote());
+    if (mode === Mode.COOP) { askIfWaiting(); if (disposed) return; } // the next board is co-op: nothing to wait for
+    setNote(waiting ? 'You will ask to join when this race is over.' : mode === Mode.VERSUS ? `${watchingNote()} Tap a name to see their board.` : watchingNote());
   };
 
   const ui = {
@@ -123,7 +125,7 @@ export function showWatch(opts) {
       if (ok) { stats.track('watch_started', {}); return; }
       end(why === 'full' ? 'Too many friends are watching this game already.' : `${friend}’s game can’t be watched right now.`);
     },
-    onLobby() { look(); fillPlayers(); if (game && mode === Mode.VERSUS) showRacer(); board.invalidate(); },
+    onLobby() { look(); fillPlayers(); if (game && mode === Mode.VERSUS) showRacer(); board.invalidate(); askIfWaiting(); },
     onMessage(r, msg) {
       switch (msg.t) {
         case 'START': startRound(msg); break;
@@ -144,22 +146,35 @@ export function showWatch(opts) {
           setNote(msg.place === 1 ? `${nameOf(msg.player)} finished first!` : `${nameOf(msg.player)} came ${ordinal(msg.place)}.`);
           if (msg.player === viewing) showRacer();
           fillPlayers();
+          if (waiting && racing()) setNote(`${note.textContent} You will ask to join when this race is over.`);
+          askIfWaiting();
           break;
       }
     },
-    onPlayerLeft() { fillPlayers(); },
+    onPlayerLeft() { fillPlayers(); askIfWaiting(); },
     onHostLost() { if (!over && !disposed) end(game ? 'The game is over, or the line was lost.' : `${friend}’s game can’t be watched right now.`); },
-    onStatus(t) { if (over || !game) return; if (t) setNote('Finding the game again…'); else setNote(watchingNote()); },
+    onStatus(t) { if (over || !game) return; setNote(t ? 'Finding the game again…' : waiting ? 'You will ask to join when this race is over.' : watchingNote()); },
     onError() { if (!over) end('The game is over, or the line was lost.'); },
   };
 
-  /** Ask to join: stop watching and knock on the room, as anyone joining a started game does. */
+  /** Versus: is the race still on? Over once every racer still here has finished. */
+  const racing = () => mode === Mode.VERSUS && shown().some(p => !finished.has(p));
+  const joinLabel = () => { joinBtn.querySelector('.lbltext').textContent = waiting ? 'Don’t ask' : 'Ask to join'; };
+  /**
+   * Ask to join: stop watching and knock on the room, as anyone joining a started game does. Co-op: at once. Versus:
+   * never into a race that is on (Michael, 2026-12-04): the ask waits here and goes when the race is over; a second
+   * tap takes it back.
+   */
   const askToJoin = () => {
     const code = room && room.roomId;
     if (!code) return;
+    if (waiting) { waiting = false; joinLabel(); setNote(watchingNote()); return; }
+    if (racing()) { waiting = true; joinLabel(); setNote('You will ask to join when this race is over.'); return; }
     stats.track('watch_asked_to_join', {});
     openGame({ mode: 'mp', role: 'join', code });
   };
+  /** The ask that waited for the race: send it now that the race is over. */
+  const askIfWaiting = () => { if (waiting && !over && !disposed && !racing()) { waiting = false; askToJoin(); } };
 
   setScreen('game', root, () => {
     disposed = true;

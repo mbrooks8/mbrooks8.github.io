@@ -535,7 +535,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .watchpick { font: inherit; color: inherit; background: none; border: 0; padding: 6px 2px; min-height: 40px; cursor: pointer; border-bottom: 2px solid transparent; }
 .watchpick.sel { border-bottom: 2.2px dashed var(--accent); }
 @media (min-aspect-ratio: 6/5) { .game.watching { display: flex; } }
-.watcheye { font: inherit; color: var(--accent); background: none; border: 0; padding: 0 2px; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.notewatch { display: flex; align-items: center; gap: 12px; padding: 6px 6px 2px; font-size: 16px; color: var(--inkSoft); }
 .racebig { align-items: center; }
 /* The store's try-on: a little fence (or the ping pack) at the top. Only it moves, and only while trying something on. */
 /* The store card wears the paper (yours, or the one being tried): its colour, lines and doodles. The top (tabs,

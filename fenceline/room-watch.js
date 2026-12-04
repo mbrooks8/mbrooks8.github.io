@@ -37,11 +37,5 @@ export async function goodTicket(key, roomId, wid, ticket) {
 /** May friends watch the room this phone is in? Online, seated, with a secret, and a host that takes watchers (LOBBY's v). */
 export const watchable = (room, online = true) => !!room && online && room.me >= 0 && !!room.key && !!room.roomId && (room.isHost || room.hostV >= 2);
 
-/** "Sam is watching." / "Sam and Ivy are watching." / "Sam and 2 others are watching." */
-export function watchingText(names) {
-  const n = names.length;
-  if (!n) return '';
-  if (n === 1) return `${names[0]} is watching.`;
-  if (n === 2) return `${names[0]} and ${names[1]} are watching.`;
-  return `${names[0]} and ${n - 1} others are watching.`;
-}
+/** How many are looking on, for the ⋯ menu: "1 friend is watching." / "3 friends are watching." (none: ''). No note, no names (Michael, 2026-12-04). */
+export const watchingText = (n) => !n ? '' : n === 1 ? '1 friend is watching.' : `${n} friends are watching.`;
