@@ -17,6 +17,7 @@ import { shareRoom } from './play-cards.js';
 import { playTogetherDialog } from './dialogs.js';
 import { tune } from './config.js';
 import * as stats from './stats.js';
+import { playingText } from './playing-now.js';
 
 /** "today", "yesterday", "3 days ago". */
 export function whenText(at, now = Date.now()) {
@@ -84,14 +85,16 @@ export function friendsView(onBack) {
     for (const f of fs) {
       const note = sent.get(f.k);
       const daily = dailyText(f);
+      const now = playingText(f.now); // what they are playing, when their phone says (playing-now.js)
       const right = [];
       // Invite always shows: a friend who's here gets a note, one with the app closed a push, else you send the link.
       if (note) right.push(note.room ? chip('Send link', false, () => sendLink(note.room, t => { sent.set(f.k, { t }); fill(); }), { size: 15 }) : text(note.t, { size: 14, color: 'inkSoft' }));
       else right.push(chip('Invite', false, () => invite(f), { size: 15 }));
       // Tap the name: their card, in their paper and pencil, and the one place a friend is removed (friend-card.js; Michael, 2026-12-04).
       kids.push(el('div', { class: 'frrow' + (f.here ? ' here' : '') },
-        el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}${daily ? `, today’s ${daily}` : ''}: see their card`, onclick: () => { friendCard(f, inviteToPlay, () => friends.remove(f.k)); stats.track('friend_card', {}); } },
-          who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(note && note.room ? 'not on now' : f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' }),
+        el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}${now ? `, ${now.head}` : ''}${daily ? `, today’s ${daily}` : ''}: see their card`, onclick: () => { friendCard(f, inviteToPlay, () => friends.remove(f.k)); stats.track('friend_card', {}); } },
+          who(f), f.here ? el('span', { class: 'frhere' }, now ? `● ${now.head}` : '● here') : text(note && note.room ? 'not on now' : f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' }),
+          now && now.sub ? text(now.sub, { size: 14, color: 'inkSoft', cls: 'frboard' }) : null,
           daily ? el('span', { class: 'frdaily' }, icon('check', 15), daily) : null),
         el('div', { class: 'frbtns' }, ...right)));
     }

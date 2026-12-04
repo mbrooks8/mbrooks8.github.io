@@ -3,6 +3,7 @@
 import { Puzzle } from './core.js';
 import { EXTRA_PENCILS as STORE_PENCILS } from './pencils.js';
 import { kind } from './words.js';
+import { inviteTag } from './room-pass.js';
 const EXTRA_PENCIL_COUNT = STORE_PENCILS.length;
 
 export const Mode = { VERSUS: 'VERSUS', COOP: 'COOP' };
@@ -60,6 +61,7 @@ export const Msg = {
       case 'KNOCKED': return `KNOCKED\t${m.id}`; // host -> co-op players: that ask is over (let in, turned down or gone)
       case 'SUM': return `SUM\t${m.check}`; // co-op host: a short check number of the board (older phones ignore it)
       case 'FKEY': return `FKEY\t${m.player}\t${m.key}` + (m.shy ? '\t1' : ''); // my friend key, for friends.js, then 1 = Friend requests off (older phones ignore it all)
+      case 'INV': return `INV\t${m.player}\t${m.tag}`; // I invited a friend to this room (room-pass.js inviteTag): whoever hosts lets them in without asking (older phones ignore it)
       case 'YIELD': return `YIELD\t${m.player}`; // host -> guests, just before its LEFT: I am stepping down as host but still playing (host-handoff.js; older phones ignore it)
       case 'RESYNC': return 'RESYNC'; // co-op guest: my board's check differs, send me the whole board; host without the board: send me yours (coop-board.js)
     }
@@ -129,6 +131,7 @@ export const Msg = {
         case 'KNOCK': return { t: 'KNOCK', id: int(f[1]), name: name(f[2] ?? ''), back: f[3] === '1' };
         case 'LETIN': return { t: 'LETIN', id: int(f[1]) };
         case 'KNOCKED': return { t: 'KNOCKED', id: int(f[1]) };
+        case 'INV': return /^[a-z0-9]{6,13}$/.test(f[2] || '') ? { t: 'INV', player: who(f[1]), tag: f[2] } : null;
         case 'FKEY': return /^[a-z0-9]{8,24}$/.test(f[2] || '') ? { t: 'FKEY', player: who(f[1]), key: f[2], ...(f[3] === '1' ? { shy: 1 } : {}) } : null;
       }
     } catch (e) { /* bad message */ }
@@ -200,6 +203,7 @@ export class Room {
     this.offer = '';   // guest: the pass from the link we came by
     this.myKey = '';   // my friend key, said in HELLO
     this.invited = null; // host: (friendKey) => did this phone invite them? (net.js)
+    this.invites = new Set(); // tags of the friends the other players invited (INV), kept by everyone for when hosting moves
     this._setup = '';
     this.background = ''; // the host's paper (an id from cosmetics.js); co-op plays on it
     this.waitingFor = -1;
@@ -341,10 +345,11 @@ export class Room {
         if (this.isFull) { this._send(peer, Msg.encode({ t: 'DENIED' })); return; }
         // Mid-game, only the same device walks straight back in. Someone matched just by name could be
         // a different person with the same name, so the host is asked first ("Sam is back!").
-        // Before the start an open room takes anyone; a private one takes an invite link (it carries the pass) and friends
-        // this phone invited. A typed code asks the host, as joining a started game always does.
-        const known = this.open || (!!this.pass && msg.pass === this.pass) || !!(this.invited && msg.fk && this.invited(msg.fk));
-        if ((!this.started && known) || this.sameDeviceSeat(msg) >= 0) { this.seat(peer, msg); return; }
+        // Someone who was invited walks in, before the start and after it (Michael, 2026-12-04: "if I invited the person
+        // they don't need me to tap let in"): an invite link carries the pass, and a friend invited by anyone here is
+        // known by their friend key. Before the start an open room takes anyone. Everyone else asks first.
+        const asked = (!!this.pass && msg.pass === this.pass) || !!(msg.fk && ((this.invited && this.invited(msg.fk)) || this.invites.has(inviteTag(this.roomId, msg.fk))));
+        if (asked || (!this.started && this.open) || this.sameDeviceSeat(msg) >= 0) { this.seat(peer, msg); return; }
         this.pending.set(peer, msg);
         const id = ++this.knockN, name = (msg.name || '').trim() || 'A friend', back = this.returningSeat(msg) >= 0;
         this.knockIds.set(peer, id);
@@ -367,8 +372,9 @@ export class Room {
         this.L('onLobby');
         return;
       }
-      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'VOTE2': case 'BALLOT': case 'VOTEEND': case 'LOOK': case 'TAPS': case 'FKEY': {
+      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'VOTE2': case 'BALLOT': case 'VOTEEND': case 'LOOK': case 'TAPS': case 'FKEY': case 'INV': {
         if (!this.peerPlayer.has(peer)) return;
+        if (msg.t === 'INV') this.noteInvite(msg.tag);
         const from = this.peerPlayer.get(peer);
         let fixed = { ...msg, player: from };
         if (msg.t === 'DONE') { fixed = this.placed(fixed); if (!fixed) return; }
@@ -443,6 +449,9 @@ export class Room {
     this.L('onKnockEnd', id);
   }
 
+  /** Someone here invited a friend (their tag): kept by every phone, as any of them may host later. */
+  noteInvite(tag) { if (this.invites.size < 200) this.invites.add(tag); }
+
   approve(peer) {
     const hello = this.pending.get(peer); if (!hello) return;
     this.pending.delete(peer);
@@ -491,6 +500,7 @@ export class Room {
     if (('player' in msg && msg.player < 0) || ('for' in msg && msg.for < 0)) return;
     switch (msg.t) {
       case 'YIELD': if (msg.player === this.hostSeat) this.stepped = msg.player; return;
+      case 'INV': this.noteInvite(msg.tag); return;
       case 'WELCOME': this.stepped = -1; this.me = msg.player; if (msg.key) this.key = msg.key; if (msg.pass) this.pass = msg.pass; this.waitingFor = -1; this.skipped.clear(); return;
       case 'ASKING': if (this.me < 0) this.L('onAsking'); return;
       case 'KNOCK':

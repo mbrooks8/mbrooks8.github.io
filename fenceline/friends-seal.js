@@ -13,10 +13,10 @@
 // as a friend. The first time two phones meet there is nothing to check a key against yet: whoever answers then is
 // taken for that friend, and their key is kept from the first box that opens. Pure apart from
 // crypto.subtle (browsers, the app's WebView and Node all have it).
-import { cleanName, validKey, validHandle, validPaper, validSticker, validPub, cleanStats } from './friends.js';
+import { cleanName, validKey, validHandle, validPaper, validSticker, validPub, cleanStats, cleanPlaying } from './friends.js';
 
 /** What only a friend may see: these fields leave the plain hi and go into the box. */
-export const PRIVATE = ['ph', 'bg', 'sk', 'st'];
+export const PRIVATE = ['ph', 'bg', 'sk', 'st', 'pl'];
 /** A hi older (or newer) than this by the clock is not taken; an invite must be much fresher. */
 export const HI_MAX_AGE_MS = 24 * 3600 * 1000, INVITE_MAX_AGE_MS = 3600 * 1000;
 
@@ -79,7 +79,7 @@ export async function sealHi(secret, to, hi, { nd, re, now = Date.now() } = {}) 
 
 /**
  * Opens the box of hi [m] (as it came, already cleaned) sent to me ([me] = my friend key). Returns what was inside
- * ({ ts, nd, re, ph, bg, sk, st }), or null when the box wasn't made with [secret] for exactly this hi, or is too old.
+ * ({ ts, nd, re, ph, bg, sk, st, pl }), or null when the box wasn't made with [secret] for exactly this hi, or is too old.
  */
 export async function openHi(secret, me, m, now = Date.now()) {
   if (!secret || !m || !validBox(m.x)) return null;
@@ -95,12 +95,13 @@ export async function openHi(secret, me, m, now = Date.now()) {
 
 // ---- a whole hi, in and out, for one phone's friends book (friends-net.js uses these with the real book) ----
 
-/** What only friends share (push address, paper, sticker, numbers), checked, from [m] onto [out]. */
+/** What only friends share (push address, paper, sticker, numbers, what they are playing), checked, from [m] onto [out]. */
 function takePrivate(m, out) {
   if (m.ph !== undefined) out.ph = validHandle(m.ph) ? m.ph : '-';
   if (validPaper(m.bg)) out.bg = m.bg;
   if (validSticker(m.sk)) out.sk = m.sk;
   if (m.st === '-') out.st = '-'; else { const st = cleanStats(m.st); if (st) out.st = st; }
+  const pl = cleanPlaying(m.pl); if (pl) out.pl = pl; // what they are playing now
 }
 
 /** Only plain fields from another phone. */

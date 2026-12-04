@@ -12,6 +12,7 @@ import { motifTile, motifCorner, motifEdge, tileSize } from './stationery.js';
 import { pencilCanvas } from './pencil-canvas.js';
 import { whenText, sendLink } from './friends-ui.js';
 import { stickerNode } from './stickers.js';
+import { playingText } from './playing-now.js';
 
 const num = n => (n || 0).toLocaleString('en-US');
 const cell = (n, k, s = '') => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
@@ -43,6 +44,9 @@ export function friendCardContent(f, now = Date.now()) {
     stroke,
     text([f.here ? 'here now' : f.at ? `played ${whenText(f.at, now)}` : '', f.g ? `${plural(f.g, 'game', 'games')} together` : ''].filter(Boolean).join(' · '), { size: 14, color: 'inkSoft', cls: 'center' }),
   ];
+  // What they are playing right now, when their phone says (Michael, 2026-12-04).
+  const pl = f.here ? playingText(f.now) : null;
+  if (pl) kids.push(el('div', { class: 'fcnow' }, el('div', { text: `${f.n} is ${pl.head}.` }), pl.sub ? el('div', { class: 'fcnowsub', text: pl.sub }) : null));
   const st = f.st;
   if (st) {
     const [e, m, h] = st.s;

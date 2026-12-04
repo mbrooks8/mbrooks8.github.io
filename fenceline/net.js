@@ -15,7 +15,7 @@ import { pause } from './testing.js';
 import { loadPeerJS, openPeer, warmUp, takeSpare, borrowSpare } from './peer-open.js';
 export { loadPeerJS, warmUp };
 import { PROVE, giveProof, askProof } from './room-proof.js';
-import { notePass, wasInvited } from './room-pass.js';
+import { notePass, wasInvited, onInvite, invitesFor } from './room-pass.js';
 import { BYE_MS, stepDown, waitSent, watchIce, wasClosed } from './host-handoff.js';
 
 const PREFIX = 'fenceline-v1-';
@@ -92,6 +92,16 @@ export class Link {
       },
     });
     room.invited = (k) => wasInvited(room.roomId, k); // friends this phone invited walk into its private room
+    // Each friend this phone invites is told to the room, and told again when the people here change, so the host
+    // of the moment (this phone or another, now or after hosting moved) lets them in without asking.
+    const tell = (tag) => { if (this.room === room && room.me >= 0 && room.playerCount > 1) room.broadcast({ t: 'INV', player: room.me, tag }); };
+    onInvite((code, tag) => { if (code === String(room.roomId || '').toLowerCase()) tell(tag); });
+    this.tellInvites = () => {
+      const here = room.here.join(',');
+      if (here === this.toldHere) return;
+      this.toldHere = here;
+      for (const tag of invitesFor(room.roomId)) tell(tag);
+    };
     this.room = room;
     return room;
   }
@@ -99,6 +109,7 @@ export class Link {
   /** Room events: the link reacts to hosting changes, then the UI hears about everything. */
   event(name, room, ...args) {
     if (name === 'onLobby') notePass(room.roomId, room.pass); // for this room's invite links (room-pass.js)
+    if (name === 'onLobby' && this.tellInvites && room === this.room) this.tellInvites();
     if (name === 'onHostMoving') this.findHost(room.term + 1);
     if (name === 'onBecameHost') this.becomeHost();
     if (name === 'onJoinRequest' && !(this.ui && this.ui.onJoinRequest)) { room.approve(args[0]); return; }

@@ -83,6 +83,8 @@ export function settingsDialog(onDone) {
       toggle('Friend requests', 'friendAsks'),
       // Off: friends who tap your name see your paper and pencil but no numbers (friend-card.js).
       toggle('Show my numbers to friends', 'shareStats'),
+      // Off: friends who are on see only that you are here, not what you are playing (playing-now.js).
+      toggle('Show friends what I’m playing', 'sharePlaying'),
       // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
       // Holding it shows this phone's Messaging token, for the Firebase console's "Send test message" (Michael, 2026-12-01).
       ...(canGetPush() ? [onHold(toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites), pushTokenDialog)] : []),

@@ -15,6 +15,7 @@ import { store } from './store.js';
 import { defaultName } from './common.js';
 import { tune } from './config.js';
 import { noteInvited } from './room-pass.js';
+import { playingNow } from './playing-now.js';
 
 const PREFIX = 'fenceline-v1-f-';
 /** How long one dial may take (a phone that isn't on is reported missing in about 5 s). */
@@ -38,6 +39,7 @@ export const friends = createFriends({
   paper: () => store.background,
   sticker: () => store.sticker,
   stats: () => (store.shareStats ? statsForFriends() : null), // Settings' Show my numbers to friends
+  playing: () => (store.sharePlaying ? playingNow() : null), // Settings' Show friends what I'm playing
 });
 
 const listeners = { asked: new Set(), invited: new Set(), change: new Set() };

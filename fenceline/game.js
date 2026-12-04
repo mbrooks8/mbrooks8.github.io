@@ -40,6 +40,7 @@ import { streakPoints, streakWords, giftWords, daysWords } from './streak.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 import { tintText, readTint } from './tint.js';
 import { trickWatcher, hintTricks } from './tricks.js';
+import { setPlayingSource, describePlaying } from './playing-now.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -904,12 +905,15 @@ export function showGame(opts) {
     get disposed() { return disposed; },
   };
   const mp = createPlay(ctx);
+  // Friends who are on see what this is (playing-now.js; Settings' Show friends what I'm playing).
+  const stopPlayingNow = setPlayingSource(() => describePlaying({ mode, game, today: !!game && isTodaysDaily(game.puzzle), room: mp.room, mpMode: mp.mpMode }));
   if (window.__fenceline) window.__fenceline.mp = mp; // tests wait for mp.countingDown instead of a fixed pause
 
   setScreen('game', root, () => {
     statQuit();
     drawSpeed.end();
     disposed = true;
+    stopPlayingNow();
     ads.banner(false);
     save();
     clearInterval(ticker);

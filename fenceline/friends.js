@@ -71,6 +71,24 @@ export function cleanDaily(v) {
 }
 const sameDaily = (x, y) => (!x && !y) || (!!x && !!y && x.d === y.d && x.t === y.t && !!x.c === !!y.c);
 const statNum = v => { const n = Math.floor(+v); return Number.isFinite(n) && n >= 0 ? Math.min(n, 99999999) : 0; };
+/**
+ * What a friend is playing right now, riding in their hi as `pl` (Michael, 2026-12-04: "see what kind of game one of
+ * my online friends is playing"; playing-now.js writes it). m = solo / daily / coop / versus / lobby; sh, w, h, d = the
+ * board (shape code, sides, difficulty); n = how many others are in their room; wn = up to two of their names.
+ * Anything else is dropped, and a bad one is no news at all (the friend is plainly "here").
+ */
+export const PLAYING = ['solo', 'daily', 'coop', 'versus', 'lobby'];
+export function cleanPlaying(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || !PLAYING.includes(v.m)) return null;
+  const out = { m: v.m };
+  const side = x => Number.isInteger(x) && x >= 1 && x <= 40;
+  if (typeof v.sh === 'string' && /^[A-Za-z]{0,3}$/.test(v.sh) && side(v.w) && side(v.h)) { out.sh = v.sh; out.w = v.w; out.h = v.h; }
+  if (['EASY', 'MEDIUM', 'HARD'].includes(v.d)) out.d = v.d;
+  if (Number.isInteger(v.n) && v.n >= 0 && v.n < 32) out.n = v.n;
+  if (Array.isArray(v.wn)) out.wn = v.wn.slice(0, 2).map(shownName);
+  return out;
+}
+
 export function cleanStats(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v) || !Array.isArray(v.s)) return null;
   const out = { s: [0, 1, 2].map(i => statNum(v.s[i])) };
@@ -157,7 +175,8 @@ export function merge(rawA, rawB) {
  * The friends book. io: { read() -> saved text, write(text), now() -> ms, name() -> my name, pencil() -> my pencil,
  * asksOn() -> false when Friend requests is off in Settings (optional, on by default), pushHandle() -> this phone's sealed
  * push address for friends, '' for none (optional: phones without it say nothing about one), paper() -> my paper id and
- * stats() -> my numbers for friends, or null when Settings' Show my numbers is off (both optional) }.
+ * stats() -> my numbers for friends, or null when Settings' Show my numbers is off (both optional),
+ * playing() -> what I am playing now for friends (cleanPlaying's shape), or null: nothing to say, or Settings' Show friends what I'm playing is off (optional) }.
  * Friend requests off (Michael, 2026-11-30, "so you don't get bothered"): asks to me are not kept or shown, and my
  * hi says nothing about them, so the asker's ask just stays waiting, as if I were never on. Asks already here hide
  * until it's on again. Friends stay friends, and I can still ask others (an ask both ways is a Yes, as always).
@@ -166,6 +185,7 @@ export function merge(rawA, rawB) {
 export function createFriends(io) {
   let d = parse(io.read());
   const here = new Map(); // friend key -> when we last heard from them (ms; this visit only)
+  const playing = new Map(); // friend key -> what their last hi said they are playing (this visit only, never saved)
   const listeners = new Set();
   const now = () => io.now();
   const asksOn = () => !io.asksOn || io.asksOn() !== false;
@@ -205,7 +225,7 @@ export function createFriends(io) {
     lists() {
       const arr = part => Object.entries(d[part]).map(([k, v]) => ({ k, ...v }));
       const recent = (x, y) => y.at - x.at;
-      const friends = arr('f').map(x => ({ ...x, here: book.isHere(x.k) })).sort((x, y) => (y.here - x.here) || recent(x, y));
+      const friends = arr('f').map(x => ({ ...x, here: book.isHere(x.k) })).map(x => (x.here && playing.has(x.k) ? { ...x, now: playing.get(x.k) } : x)).sort((x, y) => (y.here - x.here) || recent(x, y));
       const asks = asksOn() ? arr('in').sort(recent) : [];
       const asked = arr('out').sort(recent);
       const met = arr('met').filter(x => !d.f[x.k] && !d.out[x.k] && !d.in[x.k]).sort(recent);
@@ -282,6 +302,8 @@ export function createFriends(io) {
         if (io.paper) msg.bg = io.paper();
         if (io.sticker) msg.sk = io.sticker();
         if (io.stats) msg.st = io.stats() || '-';
+        const pl = io.playing ? io.playing() : null; // older phones ignore it
+        if (pl) msg.pl = pl;
       }
       else if (d.out[k]) msg.ask = 1;
       else if (d.in[k] && asksOn()) msg.wait = 1;
@@ -303,6 +325,8 @@ export function createFriends(io) {
       if (d.f[k]) {
         if (hi.f || hi.ask) {
           here.set(k, t);
+          const pl = cleanPlaying(hi.pl); // each hi says it anew: none means only "here"
+          if (pl) playing.set(k, pl); else playing.delete(k);
           const f = d.f[k], next = person(hi, f);
           if (hi.f) delete next.tell; // they know
           if (hi.ph !== undefined) { if (validHandle(hi.ph)) next.ph = hi.ph; else delete next.ph; } // older phones say nothing
@@ -312,7 +336,7 @@ export function createFriends(io) {
           return 'here';
         }
         // Their phone answered but has no friendship or ask for me (they removed me, or took their ask back).
-        delete d.f[k]; here.delete(k); d.gone[k] = t; save();
+        delete d.f[k]; here.delete(k); playing.delete(k); d.gone[k] = t; save();
         return 'removed';
       }
       if (d.out[k]) {
