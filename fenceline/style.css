@@ -793,6 +793,12 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 .fcnums .n { color: var(--fpen); }
 .fcnone { padding: 18px 0 6px; }
 .fcinvite { align-items: center; gap: 8px; padding-top: 10px; }
+/* Remove friend: quiet, under Invite to play; a tap asks first (Keep / Remove). */
+.fcremove { align-items: center; gap: 8px; }
+.fcremove .btn-link { color: var(--inkSoft); }
+.fcremove .row > * { width: auto; min-width: 96px; }
+/* Friends with Invite on an in-game card (invite-friends.js). */
+.invrows { gap: 10px; }
 .frtap { background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; align-items: flex-start; }
 
 /* Stickers (stickers.js): one on the corner of the win card and of a friend's card, a little askew. */

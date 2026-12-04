@@ -53,7 +53,7 @@ export function learnDialog() {
     return b;
   };
   const anyDone = Tutorial.steps.some((s, i) => store.lessonDone(i));
-  const subs = ['tap for fence, hold for X', 'two fence pieces or none', 'solve one, hint in the ⋯ menu'];
+  const subs = ['tap for a fence piece, hold for X', 'two fence pieces or none', 'solve one, hint in the ⋯ menu'];
   const lessons = Tutorial.steps.map((s, i) => {
     const p = Tutorial.puzzle(i);
     let lines = null;

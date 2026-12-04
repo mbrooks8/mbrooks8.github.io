@@ -34,9 +34,10 @@ export const shareRoom = (code, note) => {
 /**
  * Solo game: draw this same board with friends (co-op). Private unless Open room is picked (Michael, 2026-11-28).
  * [go(open)] makes the room and resolves to its code, or throws with a message to show.
+ * [friendRows(code)]: your friends with Invite for the new room ({ el, stop } or null; invite-friends.js), shown above Share invite.
  */
-export function inviteSoloCard(go) {
-  let d, open = false, busy = false, status = '';
+export function inviteSoloCard(go, friendRows) {
+  let d, open = false, busy = false, status = '', rows = null;
   const col = el('div', { class: 'col' });
   // The name lives on the Me tab; asked here only until one is set.
   const nameRow = needsName() ? nameField(defaultName()) : null;
@@ -60,8 +61,10 @@ export function inviteSoloCard(go) {
     busy = false;
     if (!code) { fill(); return; }
     const note = t => { status = t; shown(); };
+    rows = friendRows ? friendRows(code) : null;
     const shown = () => col.replaceChildren(
       el('div', { class: 'roomcode' }, el('div', { class: 'lbl2', text: 'Room code' }), el('div', { class: 'big', text: code.toUpperCase() })),
+      ...(rows ? [rows.el] : []),
       button('Share invite', () => shareRoom(code, note), { size: 18, kind: 'primary' }),
       text("You'll be asked before anyone joins.", { size: 14, color: 'inkSoft', cls: 'center' }),
       ...(status ? [text(status, { size: 15, color: 'inkSoft', cls: 'center' })] : []),
@@ -70,7 +73,7 @@ export function inviteSoloCard(go) {
     shown();
   };
   fill();
-  d = dialog(col, { onClose: () => { if (!busy) keepName(); } });
+  d = dialog(col, { onClose: () => { if (!busy) keepName(); if (rows) rows.stop(); } });
   return d;
 }
 

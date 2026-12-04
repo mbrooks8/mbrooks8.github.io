@@ -65,10 +65,12 @@ export function friendCardContent(f, now = Date.now()) {
 /**
  * Opens friend [f]'s card on top of the Friends page, with Invite to play at the bottom (Michael, 2026-12-01: "you can't
  * invite your friends"). [invite](f, show) is friends-ui.js inviteToPlay: it says how it went, and offers the room's link
- * when they can't be reached. Returns { close }.
+ * when they can't be reached. [remove](): takes them off your friends; the card's quiet Remove friend asks first, and it
+ * is the only place a friend is removed (Michael, 2026-12-04: "friend removal should be from their player card"). Returns { close }.
  */
-export function friendCard(f, invite) {
+export function friendCard(f, invite, remove) {
   const box = friendCardContent(f);
+  let d = null;
   if (invite) {
     const foot = el('div', { class: 'col fcinvite' });
     const show = (t, room) => foot.replaceChildren(text(t, { size: 15, color: 'inkSoft', cls: 'center' }),
@@ -76,7 +78,17 @@ export function friendCard(f, invite) {
     foot.append(button('Invite to play', () => invite(f, show), { size: 19, kind: 'primary' }));
     box.append(foot);
   }
-  const d = dialog(box, { onClose: () => box.stroke.live(false) });
+  if (remove) {
+    const foot = el('div', { class: 'col fcremove' });
+    const quiet = () => foot.replaceChildren(button('Remove friend', ask, { size: 15, kind: 'link' }));
+    const ask = () => foot.replaceChildren(text(`Remove ${f.n} from your friends?`, { size: 16, cls: 'center' }),
+      el('div', { class: 'row gap14' },
+        button('Keep', quiet, { size: 16 }),
+        button('Remove', () => { remove(); if (d) d.close(); }, { size: 16 })));
+    quiet();
+    box.append(foot);
+  }
+  d = dialog(box, { onClose: () => box.stroke.live(false) });
   const card = box.closest('.card');
   if (card) {
     card.classList.add('friendcard'); const bg = wearPaper(card, f.bg || 'cream');

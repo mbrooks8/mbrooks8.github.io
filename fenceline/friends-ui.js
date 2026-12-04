@@ -1,7 +1,7 @@
 // The Friends page (a tab of the Me card, and opened inside the Play together card or the room's lobby card with a back
 // arrow) and the small
 // notes when someone asks to be friends or a friend asks you to play (docs/friends.md). The page: asks to you, your
-// friends (here now first, each with Invite, inviteToPlay; tap a name for their card, friend-card.js), your own asks still waiting, and the people you played with, each with Add
+// friends (here now first, each with Invite, inviteToPlay; tap a name for their card, friend-card.js, which also has Remove friend), your own asks still waiting, and the people you played with, each with Add
 // (not for someone who turned Friend requests off in Settings: their phone said so in the room, FKEY).
 import { el, text, button, chip, sk, theme, closeAllDialogs } from './ui.js';
 import { icon } from './icons.js';
@@ -36,7 +36,7 @@ export function dailyText(f, day = today()) {
   return `daily ${time}` + (td.c ? ' · clean' : '');
 }
 const games = g => (g === 1 ? '1 game' : `${g || 0} games`);
-const who = x => el('span', { class: 'pl frname' }, pencilSwatch(x.p || 0, theme.night), x.n);
+export const who = x => el('span', { class: 'pl frname' }, pencilSwatch(x.p || 0, theme.night), x.n);
 
 /** Hosts a private co-op room on your home picks and invites friend [k] once it has a code. */
 function hostFor(k) {
@@ -50,9 +50,9 @@ function hostFor(k) {
  * Invites friend [f] to play (Michael, 2026-12-01: "you can't invite your friends"): to the online room we're in, else
  * a new private co-op room on the home picks, whose lobby says how the invite went. In a room, [show](text, room)
  * says how it went; room is set when they couldn't be reached, so the page can offer the room's link instead.
+ * [room]: the room to invite to when the caller knows it (invite-friends.js, in a game).
  */
-export async function inviteToPlay(f, show) {
-  const room = currentRoom();
+export async function inviteToPlay(f, show, room = currentRoom()) {
   if (!room) { stats.track('friend_invited', { ok: 1, push: 0, fresh: 1 }); hostFor(f.k); return; }
   show('Inviting…', '');
   const res = await inviteFriend(f.k, room);
@@ -73,7 +73,6 @@ export function friendsView(onBack) {
   const back = el('button', { type: 'button', class: 'cardback', 'aria-label': 'Back' }, icon('back', 22));
   back.addEventListener('click', () => onBack && onBack());
   const sent = new Map(); // friend key -> { t: 'Asked!' / 'Not on now', room: set when Send link is offered } after Invite
-  let removing = '';
   const fill = () => {
     const { friends: fs, asks, asked, met } = friends.lists();
     const kids = [];
@@ -83,21 +82,15 @@ export function friendsView(onBack) {
     for (const a of asks) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('wants to be friends', { size: 14, color: 'inkSoft' })),
       el('div', { class: 'frbtns' }, chip('Not now', false, () => answerFriend(a.k, false), { size: 15 }), chip('Yes', false, () => answerFriend(a.k, true), { size: 15 }))));
     for (const f of fs) {
-      if (removing === f.k) {
-        kids.push(el('div', { class: 'frrow' }, text(`Remove ${f.n}?`, { size: 16 }),
-          el('div', { class: 'frbtns' }, chip('No', false, () => { removing = ''; fill(); }, { size: 15 }), chip('Remove', false, () => { removing = ''; friends.remove(f.k); }, { size: 15 }))));
-        continue;
-      }
       const note = sent.get(f.k);
       const daily = dailyText(f);
       const right = [];
       // Invite always shows: a friend who's here gets a note, one with the app closed a push, else you send the link.
       if (note) right.push(note.room ? chip('Send link', false, () => sendLink(note.room, t => { sent.set(f.k, { t }); fill(); }), { size: 15 }) : text(note.t, { size: 14, color: 'inkSoft' }));
       else right.push(chip('Invite', false, () => invite(f), { size: 15 }));
-      right.push(el('button', { type: 'button', class: 'plx', 'aria-label': `Remove ${f.n}`, onclick: () => { removing = f.k; fill(); } }, '×'));
-      // Tap the name: their card, in their paper and pencil (friend-card.js).
+      // Tap the name: their card, in their paper and pencil, and the one place a friend is removed (friend-card.js; Michael, 2026-12-04).
       kids.push(el('div', { class: 'frrow' + (f.here ? ' here' : '') },
-        el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}${daily ? `, today’s ${daily}` : ''}: see their card`, onclick: () => { friendCard(f, inviteToPlay); stats.track('friend_card', {}); } },
+        el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${f.n}${daily ? `, today’s ${daily}` : ''}: see their card`, onclick: () => { friendCard(f, inviteToPlay, () => friends.remove(f.k)); stats.track('friend_card', {}); } },
           who(f), f.here ? el('span', { class: 'frhere' }, '● here') : text(note && note.room ? 'not on now' : f.at ? `played ${whenText(f.at)}` : '', { size: 14, color: 'inkSoft' }),
           daily ? el('span', { class: 'frdaily' }, icon('check', 15), daily) : null),
         el('div', { class: 'frbtns' }, ...right)));

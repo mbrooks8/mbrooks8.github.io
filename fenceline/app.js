@@ -163,7 +163,7 @@ function askPutAway(startNew) {
   let d;
   d = dialog(el('div', { class: 'col putaway' },
     text('Start a new puzzle?', { size: 24, bold: true }),
-    text(`Your ${Boards.label(p.shape, p.width, p.height)} and its ${n} ${n === 1 ? 'fence' : 'fences'} will be gone.`, { size: 16, color: 'inkSoft' }),
+    text(`Your ${Boards.label(p.shape, p.width, p.height)} and its ${n} ${n === 1 ? 'fence piece' : 'fences'} will be gone.`, { size: 16, color: 'inkSoft' }),
     el('div', { class: 'gap14' }, button('Start a new one', () => { d.close(); startNew(); }, { size: 20, kind: 'primary' })),
     button('Keep going with it', () => { d.close(); openGame({ mode: 'continue', slot: 'free' }); }, { size: 18 })));
   return true;

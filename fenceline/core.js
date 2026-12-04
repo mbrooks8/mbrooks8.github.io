@@ -1424,7 +1424,7 @@ export const Tutorial = {
         }
         if (zeros.length) {
           const gaps = Array.from(g.cellEdges[zeros[0]]);
-          cross('A 0 has no fence around it. Hold a side to make an X.', gaps.slice(0, 1), { cell: zeros[0] });
+          cross('A 0 has no fences. Hold a side to make an X.', gaps.slice(0, 1), { cell: zeros[0] });
           cross('Now put an X on its other sides too.', gaps.slice(1), { cell: zeros[0] });
         }
         finish('Now it is your turn. Close the loop.');

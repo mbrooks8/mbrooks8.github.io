@@ -15,7 +15,8 @@ import { pingMark, hasPingArt } from './ping-art.js';
 import { pingPackInUse } from './cosmetics.js';
 import { isTodaysDaily, SHARE_BASE, shareText, diffLabel, factory, isAndroid, keepAwake } from './common.js';
 import { createPlay } from './play.js';
-import { inviteSoloCard, shareRoom } from './play-cards.js';
+import { inviteSoloCard } from './play-cards.js';
+import { friendRows, inviteRoomCard } from './invite-friends.js';
 import { showGoal } from './learn.js';
 import { nextStep } from './step-up.js';
 import { usualMs, isQuicker, QUICKER_WORDS } from './usual.js';
@@ -365,7 +366,7 @@ export function showGame(opts) {
     // No headline (the board says what it is; the code lives in Share), except which lesson this is.
     const head = mode === 'tutorial' ? `Lesson ${step + 1} of ${Tutorial.steps.length}` : '';
     title.replaceChildren(head ? el('div', { class: 'head', text: head }) : '');
-    setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : skipped ? 'Tap a gap to draw a fence, and hold one to make an X.' : stepNote);
+    setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : skipped ? 'Tap a gap to draw a fence piece, and hold one to make an X.' : stepNote);
     skipped = false; stepNote = '';
     startGuide(g);
     resumedAt = performance.now();
@@ -616,7 +617,7 @@ export function showGame(opts) {
     // A finished daily stays finished: no starting it over for another go.
     if (!multi && !(game && dailyLocked(game.puzzle))) item('restart', 'Start over', confirmReset, undefined, 'wipes the board');
     col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }));
-    if (multi && mp.room && !mp.nearby && mp.room.roomId) item('invite', 'Invite friends', () => shareRoom(mp.room.roomId, setNote));
+    if (multi && mp.room && !mp.nearby && mp.room.roomId) item('invite', 'Invite friends', () => inviteRoomCard(mp.room.roomId, setNote)); // your friends with Invite, then the link (invite-friends.js)
     // Share sends the puzzle to play alone: not in co-op, where Invite friends is what's meant (audit 3).
     if (mode !== 'tutorial' && game && PuzzleCode.of(game.puzzle) && !(multi && mp.mpMode === Mode.COOP)) item('share', 'Share', () => sharePuzzle(null));
     // A solo board (not the daily, not a lesson) can become a co-op room with everything on it. Online only.
@@ -644,7 +645,7 @@ export function showGame(opts) {
     try { code = await mp.hostFromSolo(open); } finally { if (!code && mode !== 'mp') { soloFrom = ''; soloGame = null; } }
     if (code) { ads.banner(false); refresh(); save(); goals.note('invite'); }
     return code;
-  });
+  }, friendRows);
 
   const confirmReset = () => {
     let d;
