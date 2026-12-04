@@ -91,8 +91,8 @@ export class BoardFriends {
       ctx.restore();
       // What the ping says rides just inside the arrow, so you know before you look for it.
       if (this.drawFeeling && (pingGlyph(pm.kind) || hasPingArt(pm.pack, pm.kind))) {
-        const size = 26, back = s + size * 0.85 + 4;
-        this.drawFeeling(ctx, pm, off.x - Math.cos(off.angle) * back, off.y - Math.sin(off.angle) * back, size, pal, 1.6);
+        const size = 24, back = s + size * 0.85 + 2;
+        this.drawFeeling(ctx, pm, off.x - Math.cos(off.angle) * back, off.y - Math.sin(off.angle) * back, size, pal);
       }
     }
   }

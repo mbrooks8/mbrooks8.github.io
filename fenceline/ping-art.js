@@ -14,7 +14,7 @@ const FILTER = '<filter id="p" x="-8%" y="-8%" width="116%" height="116%">' +
   '<feComposite in="w" in2="m" operator="in"/></filter>';
 
 // A line style as an SVG dash pattern, in the drawing's 24-unit box. Gentle on purpose (2026-12-04): short gaps, so a
-// dotted pencil's drawing still reads; on the board the ring around a ping shows the line style in full (board-draw.js).
+// dotted pencil's drawing still reads, yet a friend's ping on the board can be told from yours without colour.
 const DASH = { dashed: '3 1.7', dotted: '.9 1.7', zigzag: '3 1.6 .5 1.6' };
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);

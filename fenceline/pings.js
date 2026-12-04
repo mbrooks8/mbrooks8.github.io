@@ -36,10 +36,13 @@ export function pingWord(key) {
   return k ? k.word : '';
 }
 
-/** How big a feeling is on the board, in screen px, for a square [unit] px wide: it grows with the board, but stays between 30 and 52 however far the board is zoomed. */
+/**
+ * How big a feeling is on the board for a square [unit] px wide: it is 1.7 times this across, so 51 to 88 screen px,
+ * growing with the board but never tiny however far the board is zoomed out.
+ */
 export const pingSize = unit => Math.max(30, Math.min(52, unit * 0.8));
-/** A pencil's line style as a canvas dash pattern, for the ring around a ping of [r] px. */
-export const ringDash = (style, r) => (style === 'dashed' ? [r * 0.42, r * 0.3] : style === 'dotted' ? [r * 0.08, r * 0.27] : style === 'zigzag' ? [r * 0.5, r * 0.22, r * 0.12, r * 0.22] : []);
+/** An emoji's font size as a share of the square a drawn ping gets, so both look the same size side by side (an emoji is wider than its font size). */
+export const EMOJI_FILL = 0.8;
 
 /**
  * Anti-spam for pings. Three pings in any three seconds are free; after that each ping must wait

@@ -168,7 +168,7 @@ export function meDialog(onDone, tab = 'me') {
   const pingShelf = () => {
     // Ping sets have no names on show: the pictures say it. The one in use is the set you bring to a game.
     return el('div', { class: 'shelf pings' }, ...arrange([...die('pings', false), ...PING_PACKS.filter(p => shopOn() || !p.price).map((p, k) => [p.price ? 'pings-' + p.id : '', () => good(p.price ? 'pings-' + p.id : '',
-      el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 44, p.id))), p.name,
+      el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 46, p.id))), p.name,
       { ...worn('pings', () => store.pingPack === p.id, () => { store.pingPack = p.id; }), trial: { pings: p }, seed: 500 + k, showName: false })])]));
   };
 

@@ -4,7 +4,7 @@ import { drawTrace, traceEase, GLOW_FADE_MS } from './winfx-trace.js';
 import { fillCell, fillMoves, fillLive } from './winfx-fill.js';
 import { drawShow } from './winfx-show.js';
 import { Edge } from './core.js';
-import { pingGlyph, pingSize, ringDash } from './pings.js';
+import { pingGlyph, pingSize, EMOJI_FILL } from './pings.js';
 import { hasPingArt, pingImage } from './ping-art.js';
 import { rgba, blend, pencilLine, pencilCircle } from './sketch.js';
 import { drawFx, isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
@@ -325,9 +325,8 @@ export class BoardDraw {
           ctx.restore();
         }
       }
-      // A feeling ping also floats up from the spot on a paper disc ringed in the player's pencil:
-      // an emoji, or a pencil drawing in that player's colour and line style. Never smaller than a fingertip,
-      // however far out the board is zoomed (pingSize).
+      // A feeling ping also floats up from the spot: an emoji, or a pencil drawing in that player's colour and line
+      // style. Never smaller than a fingertip, however far out the board is zoomed (pingSize).
       for (const pm of this.pings) {
         if (!pingGlyph(pm.kind) && !hasPingArt(pm.pack, pm.kind)) continue;
         const t = (now - pm.start) / PING_MS;
@@ -335,7 +334,7 @@ export class BoardDraw {
         const px = this.offX + pm.x * this.scale, py = this.offY + pm.y * this.scale - (unit * 0.25 + size * 0.85) * (0.6 + 0.4 * Math.min(1, t * 3));
         ctx.save();
         ctx.globalAlpha = t > 0.7 ? Math.max(0, (1 - t) / 0.3) : 1;
-        this.drawFeeling(ctx, pm, px, py, size, pal, Math.max(2, lineW * 0.7));
+        this.drawFeeling(ctx, pm, px, py, size, pal);
         ctx.restore();
       }
       return this.pings.length > 0;
@@ -344,24 +343,24 @@ export class BoardDraw {
   }
 
   /**
-   * One feeling on its paper disc at [px, py]: the emoji [size] px tall, or the drawing a little larger, ringed in the
-   * sender's pencil and line style (dashed, dotted...: whose it is reads without colour), with a line [ring] px thick.
+   * One feeling at [px, py], [size] * 1.7 px across: the emoji, or the drawing in the sender's pencil and line style.
+   * No disc or ring around it (Michael, 2026-12-04: the feeling is as big as its circle was, and the circle is gone);
+   * only a soft patch of paper behind, fading out, so it reads over the numbers.
    */
-  drawFeeling(ctx, pm, px, py, size, pal, ring) {
-    const drawn = hasPingArt(pm.pack, pm.kind);
-    ctx.fillStyle = drawn ? rgba(pal.paper, 0.96) : 'rgba(245,237,220,.94)';
-    ctx.strokeStyle = pm.color; ctx.lineWidth = ring; ctx.lineCap = 'round';
+  drawFeeling(ctx, pm, px, py, size, pal) {
     const r = size * 0.85;
-    ctx.beginPath(); ctx.arc(px, py, r, 0, 6.2832); ctx.fill();
-    ctx.setLineDash(ringDash(pm.style, r)); ctx.stroke(); ctx.setLineDash([]);
-    if (drawn) {
-      const img = pingImage(pm.pack, pm.kind, pm.color, pm.style, pal.paper), s = size * 1.2;
+    const glow = ctx.createRadialGradient(px, py, r * 0.5, px, py, r * 1.12);
+    glow.addColorStop(0, rgba(pal.paper, 0.88)); glow.addColorStop(1, rgba(pal.paper, 0));
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(px, py, r * 1.12, 0, 6.2832); ctx.fill();
+    if (hasPingArt(pm.pack, pm.kind)) {
+      const img = pingImage(pm.pack, pm.kind, pm.color, pm.style, pal.paper), s = r * 2;
       if (img) ctx.drawImage(img, px - s / 2, py - s / 2, s, s);
     } else {
       ctx.fillStyle = '#000';
-      ctx.font = `${size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.font = `${r * 2 * EMOJI_FILL}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(pingGlyph(pm.kind), px, py + size * 0.05);
+      ctx.fillText(pingGlyph(pm.kind), px, py + r * 0.08);
     }
   }
 

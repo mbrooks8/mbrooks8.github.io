@@ -97,6 +97,8 @@ const FACES = {
     l(`M${n(mx - 2 * k)} ${my} L${n(mx - 1 * k)} ${n(my - 0.7 * k)} L${mx} ${my} L${n(mx + 1 * k)} ${n(my - 0.7 * k)} L${n(mx + 2 * k)} ${my}`),
 };
 
+// The character fills most of the square, as an emoji fills its own (Michael, 2026-12-04: beside the emoji the drawings
+// looked smaller); the mark sits over its corner on a rim of paper.
 // ---- Poses (2026-12-02, Michael: the sets were one face seven times with a small badge) ----
 // Every feeling is its own pose: the character leans, jumps, ducks or tilts ([t], a transform in the 24-unit box), moves
 // its arms ([arms]: what the left and the right one do), and the feeling's mark is drawn big beside it ([mark]) with a
@@ -119,19 +121,19 @@ function arm(side, [x, y], what, face) {
 
 const POSES = {
   // Good: leaning in with one arm up, under a big tick.
-  thumbs: { t: 'translate(0.4 5.8) rotate(-6 12 14) scale(.74)', arms: ['', 'up'], mark: big('M14.2 5 L17.2 8.4 L22.4 1.8') },
+  thumbs: { t: 'translate(-0.67 4.64) rotate(-6 12 14) scale(0.84)', arms: ['', 'up'], mark: big('M14.2 5 L17.2 8.4 L22.4 1.8') },
   // No: leaning away, one arm held out flat, a big cross and two shake lines.
-  no: { t: 'translate(6 5.8) rotate(8 12 14) scale(.74)', arms: ['out', ''], mark: big('M1.8 2 L7.6 7.8 M7.6 2 L1.8 7.8') + l('M1.6 12.6 Q0.8 14.2 1.6 15.8 M22.6 10.4 Q23.4 12 22.6 13.6', 1) },
+  no: { t: 'translate(4.27 4.34) rotate(8 12 14) scale(0.84)', arms: ['out', ''], mark: big('M1.8 2 L7.6 7.8 M7.6 2 L1.8 7.8') + l('M1.6 12.6 Q0.8 14.2 1.6 15.8 M22.6 10.4 Q23.4 12 22.6 13.6', 1) },
   // Love it: hugging a big heart, little hearts floating off.
-  heart: { t: 'translate(2.9 0.6) scale(.76)', arms: ['in', 'in'], mark: `<g stroke-width="1.7">${heart(12, 18.6, 2.3, ['P', 'P'])}${heart(12, 18.6, 2.3, DARK)}</g>` + heart(3.6, 4.4, 0.8, LIGHT) + heart(20.6, 3.6, 1.05, LIGHT) },
+  heart: { t: 'translate(1.62 -0.73) scale(0.87)', arms: ['in', 'in'], mark: `<g stroke-width="1.7">${heart(12, 18.6, 2.3, ['P', 'P'])}${heart(12, 18.6, 2.3, DARK)}</g>` + heart(3.6, 4.4, 0.8, LIGHT) + heart(20.6, 3.6, 1.05, LIGHT) },
   // Yay: jumping off the ground, both arms up, stars either side.
-  cheer: { t: 'translate(3.1 1.6) scale(.74)', arms: ['up', 'up'], mark: l('M7.6 22.6 L16.4 22.6 M4.2 19.4 L3 21 M19.8 19.4 L21 21', 1) + star(2.9, 3.4, 2.4) + star(21.2, 2.9, 2) + dot(1.8, 10.4, 0.6) + dot(22.4, 9.2, 0.6) },
+  cheer: { t: 'translate(1.86 0.31) scale(0.84)', arms: ['up', 'up'], mark: l('M7.6 22.6 L16.4 22.6 M4.2 19.4 L3 21 M19.8 19.4 L21 21', 1) + star(2.9, 3.4, 2.4) + star(21.2, 2.9, 2) + dot(1.8, 10.4, 0.6) + dot(22.4, 9.2, 0.6) },
   // Hmm: leaning back, a hand on the chin, thought bubbles climbing away.
-  think: { t: 'translate(-0.2 6) rotate(-9 12 14) scale(.74)', arms: ['', 'chin'], mark: o(15.6, 8.6, 0.9, WHITE) + o(17.9, 6.2, 1.5, WHITE) + o(20.8, 3.4, 2.4, WHITE) },
+  think: { t: 'translate(-0.5 4.92) rotate(-9 12 14) scale(0.84)', arms: ['', 'chin'], mark: o(15.6, 8.6, 0.9, WHITE) + o(17.9, 6.2, 1.5, WHITE) + o(20.8, 3.4, 2.4, WHITE) },
   // Huh?: head on one side, scratching it, beside a big question mark.
-  question: { t: 'translate(-1 5.8) rotate(12 12 14) scale(.74)', arms: ['head', ''], mark: big('M16.4 5.4 Q16.5 1.7 19.6 1.7 Q22.7 1.7 22.4 4.8 Q22.2 6.8 19.7 7.8 L19.7 9.8') + dot(19.7, 12.6, 1.15, 'P') + dot(19.7, 12.6, 0.85) },
+  question: { t: 'translate(-1.78 4.27) rotate(12 12 14) scale(0.84)', arms: ['head', ''], mark: big('M16.4 5.4 Q16.5 1.7 19.6 1.7 Q22.7 1.7 22.4 4.8 Q22.2 6.8 19.7 7.8 L19.7 9.8') + dot(19.7, 12.6, 1.15, 'P') + dot(19.7, 12.6, 0.85) },
   // Oops: ducked down small with both hands on its head, sweat flying.
-  oops: { t: 'translate(2.6 8) scale(.78 .66)', arms: ['head', 'head'], mark: drop(19.6, 4.4, 1.05) + drop(4.2, 6.2, 0.7) + l('M1.6 22.8 L22.4 22.8', 1) },
+  oops: { t: 'translate(1.29 6.85) scale(0.89 0.75)', arms: ['head', 'head'], mark: drop(19.6, 4.4, 1.05) + drop(4.2, 6.2, 0.7) + l('M1.6 22.8 L22.4 22.8', 1) },
 };
 
 // ---- Each set's own things (2026-12-04) ----
@@ -205,7 +207,7 @@ const THEMES = {
 /** A whole drawing: the character in the feeling's pose (body, face, arms), then the big mark: the set's own, or the plain one. */
 const draw = (who, key, own) => {
   const P = POSES[key];
-  return `<g transform="${P.t}" stroke-width="1.4">${who.body}${FACES[key](who.face)}${arm(-1, who.arms[0], P.arms[0], who.face)}${arm(1, who.arms[1], P.arms[1], who.face)}</g>` + (own && own[key] || P.mark);
+  return `<g transform="${P.t}" stroke-width="1.3">${who.body}${FACES[key](who.face)}${arm(-1, who.arms[0], P.arms[0], who.face)}${arm(1, who.arms[1], P.arms[1], who.face)}</g>` + (own && own[key] || P.mark);
 };
 
 const SETS = { garden: flower, critters: puppy, sea: octopus, kitties: kitty, pond: frog, cosmos: planet, woods: fox };
