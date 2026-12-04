@@ -430,7 +430,8 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .voterow { align-items: center; }
 .voterow .chip { flex: 1; min-width: 0; }
 .votemsg { font-size: 14px; color: var(--inkSoft); }
-.votecount { margin-top: 6px; font-size: 13px; color: var(--inkSoft); font-variant-numeric: tabular-nums; }
+.votecount { margin-top: 6px; font-size: 13px; color: var(--inkSoft); white-space: nowrap; }
+.votesecs { display: inline-block; text-align: right; }
 .voting .note.float { top: calc(190px + var(--sat)); }
 /* Someone wants into the game: notes floating at the top right, out of the board's way (knock-ui.js). */
 .knocks { position: absolute; right: 10px; top: calc(60px + var(--sat)); z-index: 5; width: min(210px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px; }
