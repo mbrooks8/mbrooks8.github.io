@@ -1,7 +1,7 @@
 // Two cards built the same way, each one row of ringed words on top (Michael, 2026-12-01: Goals and Shop take the two
 // free home slots, so less sits inside Me):
-// - Me (the Me icon): Me · History · Friends. Me: your name, numbers (solved, streak, points to spend, more in
-//   me-stats.js) and Leaderboards. History (history.js). Friends (friends-ui.js, the same page as Play together's).
+// - Me (the Me icon): Me · History · Friends. Me: a name tag (your name, solved, streak, points to spend), the other
+//   numbers on taped scraps (me-stats.js) and Leaderboards. History (history.js). Friends (friends-ui.js, the same page as Play together's).
 // - Shop (the Shop icon): Pencils · Paper · Wins · Pings, each its own shelf. Wins holds the win's Trace, Fill and Show
 //   behind small words under the try-on (shop-win.js); the web has no Wins (only free goods there, and the win has one).
 // The shelves are the store and the wardrobe in one: spend points on paper, ping feelings and pencils, and tap one you
@@ -32,7 +32,8 @@ import { play } from './sound.js';
 import { friendsView } from './friends-ui.js';
 import { moreStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
-import { nextDailyWords } from './streak.js';
+import { goalsDialog } from './goals-ui.js';
+import * as goals from './goals.js';
 
 const num = n => n.toLocaleString('en-US');
 
@@ -167,7 +168,7 @@ export function meDialog(onDone, tab = 'me') {
   const pingShelf = () => {
     // Ping sets have no names on show: the pictures say it. The one in use is the set you bring to a game.
     return el('div', { class: 'shelf pings' }, ...arrange([...die('pings', false), ...PING_PACKS.filter(p => shopOn() || !p.price).map((p, k) => [p.price ? 'pings-' + p.id : '', () => good(p.price ? 'pings-' + p.id : '',
-      el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 22, p.id))), p.name,
+      el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 44, p.id))), p.name,
       { ...worn('pings', () => store.pingPack === p.id, () => { store.pingPack = p.id; }), trial: { pings: p }, seed: 500 + k, showName: false })])]));
   };
 
@@ -200,15 +201,12 @@ export function meDialog(onDone, tab = 'me') {
   const spendable = () => (shopOn() ? store.balance : store.points);
   /** Has this player solved anything yet (solo, daily or together)? */
   const solvedAny = () => store.history.length > 0 || ['EASY', 'MEDIUM', 'HARD'].some(dd => store.solved(dd) > 0);
-  /** The Me tab's three numbers: solved (with the split as small text), the daily streak, and points to spend. */
-  const stat = (n, k, s) => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
-  const numbers = () => {
-    const by = ['EASY', 'MEDIUM', 'HARD'].map(dd => store.solved(dd));
-    return el('div', { class: 'stat3' },
-      stat(String(by[0] + by[1] + by[2]), 'solved', ['easy', 'medium', 'hard'].map((w, i) => (by[i] ? `${by[i]} ${w}` : '')).filter(Boolean).join(' · ')),
-      stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak', `best ${store.bestStreak}` + (store.dailyStreak && !store.rainCovers && store.rainHeld ? (store.rainHeld > 1 ? ` · ${store.rainHeld} rain days ready` : ' · rain day ready') : '') + (nextDailyWords(store.dailyStreak) ? '\n' + nextDailyWords(store.dailyStreak) : '')),
-      stat(num(spendable()), spendable() === 1 ? 'point' : 'points', ''));
-  };
+  /** The name tag's three numbers: solved, the daily streak, and points to spend (the scraps under it hold the rest). */
+  const stat = (n, k) => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }));
+  const numbers = () => el('div', { class: 'stat3' },
+    stat(num(['EASY', 'MEDIUM', 'HARD'].reduce((n, dd) => n + store.solved(dd), 0)), 'solved'),
+    stat(el('span', { style: 'display:inline-flex;align-items:center' }, icon('candle', 22, 'var(--hint)'), String(store.dailyStreak)), 'streak'),
+    stat(num(spendable()), spendable() === 1 ? 'point' : 'points'));
   // Leaderboards (Google Play Games, Android app only).
   // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.
   const lb = el('div', { class: 'gap8' });
@@ -247,7 +245,7 @@ export function meDialog(onDone, tab = 'me') {
       if (!glyphs) { glyphs = el('div', { class: 'stage pingstage live', 'aria-hidden': 'true' }); if (stage) stage.live(false); stageBox.replaceChildren(glyphs); stage = null; }
       if (glyphs.dataset.pack !== pack.id) {
         glyphs.dataset.pack = pack.id;
-        glyphs.replaceChildren(...pack.kinds.map((k, n) => el('span', { style: { animationDelay: n * 0.35 + 's' } }, pingMark(k.key, myLook(), 34, pack.id))));
+        glyphs.replaceChildren(...pack.kinds.map((k, n) => el('span', { style: { animationDelay: n * 0.35 + 's' } }, pingMark(k.key, myLook(), 40, pack.id))));
       }
       return;
     }
@@ -339,14 +337,20 @@ export function meDialog(onDone, tab = 'me') {
     update();
   };
 
-  /** The Me tab: the numbers, Leaderboards (Android, signed in to Play Games), Buy points (Play Store app only), more numbers. */
+  /**
+   * The Me tab (Michael's pick, 2026-12-04, "Taped scraps"): a shaded name tag with solved, streak and points, the rest
+   * of the numbers on scraps of paper (me-stats.js; Your month on the last one), then Leaderboards (Android, signed in
+   * to Play Games), Buy points (Play Store app only) and a quiet line that opens Goals.
+   */
   const meTab = () => {
-    const nums = el('div', { class: 'metabnums' }, numbers());
-    // Before the first solve, one line instead of a page of zeros (audit 3, finding 8).
-    const more = solvedAny() ? moreStats() : text('Solve a puzzle, and your numbers will start to show up here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
+    const tag = sk(el('div', { class: 'col metag' }, nameField(defaultName()), el('div', { class: 'metabnums' }, numbers())), { fill: 'accentTint', stroke: 'inkSoft', width: 1.6 });
     const month = monthCard(); // from the 1st: the month before, as a picture (month-card.js)
-    return [el('div', { class: 'col metab' }, nameField(defaultName()), ...(month ? [month] : []), nums, ...(leaderboardsOn() ? [lb] : []),
-    ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []), more)];
+    // Before the first solve, one line instead of a page of zeros (audit 3, finding 8).
+    const more = solvedAny() ? moreStats(month) : text('Solve a puzzle, and your numbers will start to show up here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
+    const all = goals.achievements(), done = all.filter(r => r.done).length;
+    const badges = button(`${done} of ${all.length} achievements`, () => { d.close(); goalsDialog(onDone); }, { size: 15, kind: 'link' });
+    return [el('div', { class: 'col metab' }, tag, more, ...(!solvedAny() && month ? [month] : []), ...(leaderboardsOn() ? [lb] : []),
+    ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []), el('div', { class: 'center megoals' }, badges))];
   };
   const openTab = k => {
     tab = k; selected = ''; note = '';

@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import * as stats from './stats.js';
 import { winPoints, boardOf, scoresForWin, BOARDS } from './points.js';
+import { report } from './crash.js';
 import { gamesOn, gamesSubmit, gamesShow, gamesSignedIn, gamesSignIn, onNative } from './native.js';
 
 /** Call right after store.recordWin: adds the points and sends the scores. Returns the points earned. */
@@ -44,13 +45,16 @@ const OPEN_WAIT = 8000;
 let opening = false, openTimer = 0;
 let showNote = ''; // the boards didn't open: one short line under the button
 let scoreNote = ''; // a score didn't reach Play Games: one short line, so a quiet failure can be seen
+// Players read a plain line (Michael, 2026-12-04: no "code 26508" on the Me tab); Play's own reason goes to the crash log.
+const told = (where, detail) => { if (detail) report(where, new Error(String(detail))); };
 onNative('games-score', r => {
-  if (r && r.ok === false) { scoreNote = "Your scores didn't reach Play Games yet" + (r.detail ? ` (${r.detail})` : '') + '.'; tell(); }
+  if (r && r.ok === false) { told('games.score', r.detail); scoreNote = "Your scores haven't reached Play Games yet. They will be sent again after your next win."; tell(); }
 });
 onNative('games-show', r => {
   clearTimeout(openTimer);
   opening = false;
-  showNote = r && r.ok ? '' : "The leaderboards didn't open. Try again in a moment" + (r && r.detail ? ` (${r.detail})` : '') + '.';
+  if (!(r && r.ok)) told('games.show', r && r.detail);
+  showNote = r && r.ok ? '' : "The leaderboards didn't open. Please try again in a moment.";
   tell();
 });
 export { BOARDS };
@@ -63,7 +67,7 @@ const listeners = new Set();
 let asking = false;
 let offering = false; // the sign-in the app opened by itself at start (no error line if it doesn't work)
 let offered = false;
-let note = ''; // only after the player tapped Sign in and it didn't work: a short line with Play's reason
+let note = ''; // only after the player tapped Sign in and it didn't work: one plain line
 const tell = () => listeners.forEach(f => f(gamesSignedIn(), asking, note, opening, showNote || scoreNote));
 /** Opt back in: Play shows its own sign-in. */
 export function signInToGames() { asking = true; note = ''; tell(); gamesSignIn(); }
@@ -74,7 +78,7 @@ onNative('games-auth', r => {
   stats.track('games_sign_in', { result: r && r.signedIn ? 'ok' : 'no', how: tapped ? 'tapped' : auto ? 'offered' : 'quiet' });
   if (r && r.signedIn) { note = ''; store.gamesDeclined = false; sendTotals(); } // newly signed in: send what they already have
   else if (auto) store.gamesDeclined = true; // said no to the sign-in offered at start: don't offer it again
-  else if (tapped) note = "Play Games didn't sign you in" + (r && r.detail ? ` (${r.detail})` : '') + '.';
+  else if (tapped) { told('games.signin', r && r.detail); note = "Play Games didn't sign you in. Please try again in a moment."; }
   // First check at start, not signed in: open Play's sign-in, but only the very first time on this phone. After that,
   // Play's own quiet sign-in at start is the only try (it opened Play's sheet on every start when that didn't stick).
   else if (!offered && !store.gamesDeclined && !store.gamesOffered && gamesOn()) {

@@ -224,13 +224,14 @@ export function createPlay(ctx) {
       lostDialog();
     },
     onHostMoving(r, from, to) {
-      const msg = `${r.names[from] || 'The host'} left. ${r.names[to] || 'A friend'} is hosting now…`;
+      // A host that only stepped down (its app went off screen) has not left.
+      const msg = from === r.me ? `${r.names[to] || 'A friend'} is hosting now.` : `${r.stepped === from ? '' : `${r.names[from] || 'The host'} left. `}${r.names[to] || 'A friend'} is hosting now…`;
       if (ctx.game && ctx.mode === 'mp') moveNote(msg); else { lobbyStatus = msg; fillLobby(); }
       updatePlayers();
     },
     onBecameHost(r, from) {
       loadSetup(r.setup);
-      const msg = `${r.names[from] || 'The host'} left. You're hosting now.`;
+      const msg = `${r.stepped === from ? '' : `${r.names[from] || 'The host'} left. `}You're hosting now.`;
       if (ctx.game && ctx.mode === 'mp') moveNote(msg); else lobbyStatus = msg;
       prepareNextPuzzle();
       if (rematch.started) tickSoon(); // carry on with the countdown the last host left
@@ -568,7 +569,8 @@ export function createPlay(ctx) {
     ctx.root.classList.remove('inlobby');
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
     // Back in the same round with our board: we still know it is the room's (coop-board.js), even as a guest.
-    const knewBoard = !!(keep && coop && coop.game === ctx.game && coop.known);
+    const sameBoard = !!(keep && coop && coop.game === ctx.game), knewBoard = sameBoard && coop.known;
+    const mine = sameBoard ? coop.mine : null; // my moves the room may not have yet go with it (coop-board.js)
     if (coop) { coop.detach(); coop = null; }
     progress.clear(); finished.clear(); wantsRematch.clear(); stopSoon(); lastSentProgress = -1;
     if (!keep) scores.clear();
@@ -577,7 +579,7 @@ export function createPlay(ctx) {
     const g = keep ? ctx.game : new Game(p);
     g.localPlayer = Math.max(0, r.me);
     if (mpMode === Mode.COOP) {
-      coop = new CoopBoard(g, r, r.isHost || knewBoard);
+      coop = new CoopBoard(g, r, r.isHost || knewBoard, mine);
       const send = g.onLocalChange;
       g.onLocalChange = (e, v, h) => { lastLocalEdit = performance.now(); if (send) send(e, v, h); };
       board.ownerColors = Array.from({ length: SEATS }, (_, i) => colorOf(i)); board.ownerStyles = Array.from({ length: SEATS }, (_, i) => styleOf(i)); setFx();
@@ -596,7 +598,7 @@ export function createPlay(ctx) {
     clearTimeout(syncTimer);
     // Versus: everyone (and anyone joining late) gets a 3-2-1; your own time starts after it.
     if (mpMode === Mode.VERSUS) { if (!keep) countdown(3); else refresh(); }
-    else if (r.isHost) scheduleSync();
+    else if (r.isHost) { if (!keep && coop) coop.syncAll(); scheduleSync(); } // the whole (empty) board at once: from then on every friend knows they have the room's board
     // The first co-op game says it once: the feelings are behind a hold.
     if (mpMode === Mode.COOP && !store.pingTipSeen) { store.pingTipSeen = true; laterNote('Hold Ping for feelings.'); }
   };

@@ -154,14 +154,14 @@ export function showGame(opts) {
     board.pingKind = key; store.pingKind = key;
     board.pingPack = pingSet();
     const ring = pingBtn.querySelector('.ring');
-    ring.querySelector('svg, .glyph, .pingart').replaceWith(pingMark(key, myLook(), 28, board.pingPack));
+    ring.querySelector('svg, .glyph, .pingart').replaceWith(pingMark(key, myLook(), 40, board.pingPack));
     pingBtn.setAttribute('aria-label', key ? 'Ping ' + pingWord(key) : 'Ping');
   };
   const closePicker = () => { pickerOpen = false; picker.hidden = true; };
   const pickBtn = (key, word) => el('button', {
     type: 'button', class: 'pick' + (board.pingKind === key ? ' sel' : ''), 'aria-label': word,
     onclick: () => { setKind(key); closePicker(); board.pingArmed = true; refresh(); setNote('Tap anywhere to show everyone.'); },
-  }, pingMark(key, myLook(), 28, pingSet()));
+  }, pingMark(key, myLook(), 42, pingSet()));
   const openPicker = () => {
     picker.replaceChildren(pickBtn('', 'Plain ping'), ...pingPackInUse(store.owned, store.pingPack).kinds.map(k => pickBtn(k.key, k.word)));
     picker.hidden = false; pickerOpen = true;

@@ -57,6 +57,7 @@ export const Msg = {
       case 'KNOCKED': return `KNOCKED\t${m.id}`; // host -> co-op players: that ask is over (let in, turned down or gone)
       case 'SUM': return `SUM\t${m.check}`; // co-op host: a short check number of the board (older phones ignore it)
       case 'FKEY': return `FKEY\t${m.player}\t${m.key}` + (m.shy ? '\t1' : ''); // my friend key, for friends.js, then 1 = Friend requests off (older phones ignore it all)
+      case 'YIELD': return `YIELD\t${m.player}`; // host -> guests, just before its LEFT: I am stepping down as host but still playing (host-handoff.js; older phones ignore it)
       case 'RESYNC': return 'RESYNC'; // co-op guest: my board's check differs, send me the whole board; host without the board: send me yours (coop-board.js)
     }
     return '';
@@ -105,6 +106,7 @@ export const Msg = {
         case 'CLEARED': return { t: 'CLEARED', player: who(f[1]) };
         case 'SUM': return /^[0-9a-z]{1,13}$/.test(f[1] || '') ? { t: 'SUM', check: f[1] } : null;
         case 'RESYNC': return { t: 'RESYNC' };
+        case 'YIELD': return { t: 'YIELD', player: who(f[1]) };
         case 'TAPS': {
           const taps = int(f[2]), credit = int(f[3]), pct = int(f[4]);
           if (!(taps >= 0 && credit >= 0 && pct >= -1 && pct <= 100)) return null;
@@ -215,6 +217,7 @@ export class Room {
     this.removedPeers = new Set(); // host: connections it took out of the room (they get nothing more)
     this.removedIds = new Set(); // host: devices it took out of the room (they can't come back to it)
     this.removed = false; // guest: the host took me out
+    this.stepped = -1; // the seat that stopped hosting but is still playing (YIELD), until the next host is on
   }
 
   L(name, ...args) { const f = this.listener && this.listener[name]; if (f) return f.call(this.listener, this, ...args); if (name === 'onJoinRequest') this.approve(args[0]); }
@@ -290,6 +293,7 @@ export class Room {
     for (const p of this.players) if (p !== this.me) this.away[p] = true;
     this.L('onBecameHost', from);
     this.L('onLobby');
+    this.stepped = -1;
   }
 
   /** The seat this same device (same id) had, even if its old connection hasn't timed out yet, or -1. */
@@ -480,7 +484,8 @@ export class Room {
     // From the host every player is a real seat (it writes them itself): anything else is not from the game.
     if (('player' in msg && msg.player < 0) || ('for' in msg && msg.for < 0)) return;
     switch (msg.t) {
-      case 'WELCOME': this.me = msg.player; if (msg.key) this.key = msg.key; if (msg.pass) this.pass = msg.pass; this.waitingFor = -1; this.skipped.clear(); return;
+      case 'YIELD': if (msg.player === this.hostSeat) this.stepped = msg.player; return;
+      case 'WELCOME': this.stepped = -1; this.me = msg.player; if (msg.key) this.key = msg.key; if (msg.pass) this.pass = msg.pass; this.waitingFor = -1; this.skipped.clear(); return;
       case 'ASKING': if (this.me < 0) this.L('onAsking'); return;
       case 'KNOCK':
         if (this.me < 0 || this.knocks.has(msg.id)) return;

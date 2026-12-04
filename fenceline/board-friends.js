@@ -1,8 +1,10 @@
 // Co-op on a big board: where friends are working, and pings you can't see.
 // Each friend gets a small ring in their pencil where they last drew, with the first letter of their name
-// (so it reads without colour). A friend or a ping off the screen shows at the edge: a small arrow for a ping,
+// (so it reads without colour). A friend or a ping off the screen shows at the edge: an arrow for a ping, with its feeling beside it,
 // a small letter disc for a friend, on the line from the middle of the screen towards it.
 import { rgba } from './sketch.js';
+import { pingGlyph } from './pings.js';
+import { hasPingArt } from './ping-art.js';
 
 /** How long a friend's mark stays strong; after that it is drawn lighter (it stays until they draw again). */
 export const FRIEND_FRESH_MS = 20000;
@@ -87,6 +89,11 @@ export class BoardFriends {
       ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * 0.7, -s * 0.75); ctx.lineTo(-s * 0.35, 0); ctx.lineTo(-s * 0.7, s * 0.75); ctx.closePath();
       ctx.stroke(); ctx.fill();
       ctx.restore();
+      // What the ping says rides just inside the arrow, so you know before you look for it.
+      if (this.drawFeeling && (pingGlyph(pm.kind) || hasPingArt(pm.pack, pm.kind))) {
+        const size = 26, back = s + size * 0.85 + 4;
+        this.drawFeeling(ctx, pm, off.x - Math.cos(off.angle) * back, off.y - Math.sin(off.angle) * back, size, pal, 1.6);
+      }
     }
   }
 }

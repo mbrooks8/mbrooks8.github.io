@@ -1,8 +1,10 @@
 // The pencil drawings for ping-art.js: every themed set draws the same seven feelings (cosmetics.js PING_SLOTS), so a
 // ping means the same thing whichever set a friend brought. Each set has one character (a flower, a puppy, an octopus,
 // a kitty, a frog, a ringed planet, a fox) that acts the feeling out: its own pose and arms for each, the feeling's face, and the feeling's
-// mark drawn big beside it: a tick (Good), a cross (No), a heart (Love), stars (Yay), thought bubbles (Hmm), a question
-// mark (Huh?), sweat drops (Oops). Pose, face and mark all say it, so it reads small, in any pencil colour, and without colour.
+// mark drawn big beside it: a tick (Good), a cross (No), a heart (Love), a question mark (Huh?) in every set, and for Yay,
+// Hmm and Oops the set's own things (Michael, 2026-12-04: the sets all drew the same symbols): the puppy throws bones,
+// thinks of a bone and goes dizzy; the octopus blows bubbles, thinks of a fish and spills ink... (THEMES below). The pose
+// and the face stay the same in every set, so a friend reads the feeling whichever set it came from, in any pencil colour, and without colour.
 // Original drawings, plain SVG markup in a 24 x 24 box.
 
 // Every drawing is in one pencil (the player's): C = the pencil line, T = a light shading of it, D = heavy shading,
@@ -38,7 +40,7 @@ const puppy = {
 };
 const octopus = {
   body: f('M5.4 10.6 Q4.8 2.8 12 2.8 Q19.2 2.8 18.6 10.6 Q18.2 13.6 16 14 L8 14 Q5.8 13.6 5.4 10.6 Z', LIGHT) +
-    ['M7.4 13.6 Q5 17 3.4 16.2', 'M9.6 14 Q9 19 6.4 20.6', 'M12 14 Q12.4 19.4 11 21.8', 'M14.4 14 Q15 19 17.6 20.6', 'M16.6 13.6 Q19 17 20.6 16.2'].map(d => l(d, 1.9)).join('') +
+    ['M7.4 13.6 Q5 17 3.4 16.2', 'M9.6 14 Q9 19 6.4 20.6', 'M12 14 Q12.4 19.4 11 21.8', 'M14.4 14 Q15 19 17.6 20.6', 'M16.6 13.6 Q19 17 20.6 16.2'].map(d => l(d, 1.6)).join('') +
     o(7.6, 11.2, 0.9, LIGHT) + o(16.4, 11.2, 0.9, LIGHT),
   face: { lx: 9.4, rx: 14.6, ey: 8.4, mx: 12, my: 11.2, k: 0.85 },
   arms: [[5.8, 11.6], [18.2, 11.6]],
@@ -101,7 +103,7 @@ const FACES = {
 // rim of paper so it reads over the character. The silhouette alone says which feeling it is.
 
 /** A big mark: the line [d] in pencil, over a wider rim of paper. */
-const big = (d, w = 2.3) => `<path d="${d}" fill="none" stroke="P" stroke-width="${w + 2.4}"/><path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}"/>`;
+const big = (d, w = 1.9) => `<path d="${d}" fill="none" stroke="P" stroke-width="${w + 2.2}"/><path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}"/>`;
 const drop = (x, y, s) => f(`M${x} ${n(y - 2.8 * s)} Q${n(x + 2.2 * s)} ${n(y + 0.1 * s)} ${n(x + 1.8 * s)} ${n(y + 1.2 * s)} Q${n(x + 1.3 * s)} ${n(y + 2.8 * s)} ${x} ${n(y + 2.8 * s)} ` +
   `Q${n(x - 1.3 * s)} ${n(y + 2.8 * s)} ${n(x - 1.8 * s)} ${n(y + 1.2 * s)} Q${n(x - 2.2 * s)} ${n(y + 0.1 * s)} ${x} ${n(y - 2.8 * s)} Z`, LIGHT);
 const star = (x, y, s) => f([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(q => { const a = q * 0.6283 - 1.5708, r = q % 2 ? s * 0.45 : s; return `${q ? 'L' : 'M'}${n(x + Math.cos(a) * r)} ${n(y + Math.sin(a) * r)}`; }).join(' ') + ' Z', LIGHT);
@@ -112,7 +114,7 @@ function arm(side, [x, y], what, face) {
     : what === 'head' ? [x - side * 0.6, y - 8.2] : what === 'chin' ? [face.mx + side * 2.6, face.my + 1.4] : null;
   if (!to) return '';
   const cx = (x + to[0]) / 2 + side * 1.6, cy = (y + to[1]) / 2 + (what === 'in' ? 1.6 : 0.4);
-  return l(`M${n(x)} ${n(y)} Q${n(cx)} ${n(cy)} ${n(to[0])} ${n(to[1])}`, 2) + o(n(to[0]), n(to[1]), 1.25, LIGHT);
+  return l(`M${n(x)} ${n(y)} Q${n(cx)} ${n(cy)} ${n(to[0])} ${n(to[1])}`, 1.7) + o(n(to[0]), n(to[1]), 1.25, LIGHT);
 }
 
 const POSES = {
@@ -132,13 +134,81 @@ const POSES = {
   oops: { t: 'translate(2.6 8) scale(.78 .66)', arms: ['head', 'head'], mark: drop(19.6, 4.4, 1.05) + drop(4.2, 6.2, 0.7) + l('M1.6 22.8 L22.4 22.8', 1) },
 };
 
-/** A whole drawing: the character in the feeling's pose (body, face, arms), then the big mark. */
-const draw = (who, key) => {
+// ---- Each set's own things (2026-12-04) ----
+/** Something small drawn around 0, 0, moved to x, y and turned [rot] degrees. Its lines are thinner than the character's. */
+const at = (x, y, rot, inner) => `<g transform="translate(${x} ${y})${rot ? ` rotate(${rot})` : ''}" stroke-width="0.9">${inner}</g>`;
+const leaf = (x, y, s, rot = 0) => at(x, y, rot, f(`M0 ${n(-1.25 * s)} Q${n(1.05 * s)} 0 0 ${n(1.25 * s)} Q${n(-1.05 * s)} 0 0 ${n(-1.25 * s)} Z`, LIGHT) + l(`M0 ${n(-0.7 * s)} L0 ${n(1.25 * s)}`, 0.8));
+const blossom = (x, y, s) => at(x, y, 0, [0, 72, 144, 216, 288].map(a => o(n(0.72 * s * Math.sin(a * Math.PI / 180)), n(-0.72 * s * Math.cos(a * Math.PI / 180)), n(0.5 * s), LIGHT)).join('') + dot(0, 0, n(0.36 * s)));
+const bone = (x, y, s, rot = 0) => at(x, y, rot, l(`M${n(-0.8 * s)} 0 L${n(0.8 * s)} 0`, n(0.62 * s)) + [-1, 1].map(e => dot(n(e * s), n(-0.42 * s), n(0.48 * s)) + dot(n(e * s), n(0.42 * s), n(0.48 * s))).join(''));
+const bubble = (x, y, r) => o(x, y, r, WHITE) + (r > 1 ? l(`M${n(x - 0.5 * r)} ${n(y - 0.1 * r)} Q${n(x - 0.45 * r)} ${n(y - 0.5 * r)} ${n(x - 0.05 * r)} ${n(y - 0.55 * r)}`, 0.8) : '');
+const fish = (x, y, s, rot = 0) => at(x, y, rot, f(`M${n(-0.5 * s)} 0 L${n(-1.3 * s)} ${n(-0.7 * s)} L${n(-1.3 * s)} ${n(0.7 * s)} Z`, DARK) +
+  f(`M${n(-0.7 * s)} 0 Q${n(0.2 * s)} ${n(-1.1 * s)} ${n(1.2 * s)} 0 Q${n(0.2 * s)} ${n(1.1 * s)} ${n(-0.7 * s)} 0 Z`, LIGHT) + dot(n(0.55 * s), n(-0.12 * s), n(0.22 * s)));
+const yarn = (x, y, s) => at(x, y, 0, o(0, 0, s, LIGHT) + l(`M${n(-0.8 * s)} ${n(-0.4 * s)} Q0 ${n(-0.1 * s)} ${n(0.6 * s)} ${n(-0.8 * s)} M${n(-0.9 * s)} ${n(0.3 * s)} Q0 ${n(0.5 * s)} ${n(0.95 * s)} ${n(-0.2 * s)} M${n(0.4 * s)} ${n(0.9 * s)} Q${n(1.5 * s)} ${n(1.5 * s)} ${n(1.3 * s)} ${n(0.5 * s)}`, 0.8));
+const fly = (x, y, s) => at(x, y, 0, o(n(-0.5 * s), n(-0.55 * s), n(0.55 * s), WHITE) + o(n(0.5 * s), n(-0.55 * s), n(0.55 * s), WHITE) + dot(0, n(0.2 * s), n(0.6 * s)));
+const note = (x, y, s, rot = 0) => at(x, y, rot, l(`M${n(-0.2 * s)} ${n(0.8 * s)} L${n(-0.2 * s)} ${n(-1.2 * s)} L${n(0.9 * s)} ${n(-0.8 * s)}`, n(0.45 * s)) + dot(n(-0.7 * s), n(0.8 * s), n(0.55 * s)));
+const moon = (x, y, s) => at(x, y, 0, f(`M${n(0.5 * s)} ${n(-1.1 * s)} Q${n(-1.2 * s)} ${n(-0.9 * s)} ${n(-1.1 * s)} ${n(0.2 * s)} Q${n(-0.8 * s)} ${n(1.3 * s)} ${n(0.8 * s)} ${n(0.9 * s)} Q${n(-0.3 * s)} ${n(0.4 * s)} ${n(0.5 * s)} ${n(-1.1 * s)} Z`, DARK));
+const acorn = (x, y, s) => at(x, y, 0, f(`M${n(-0.75 * s)} ${n(-0.1 * s)} Q${n(-0.7 * s)} ${n(1.1 * s)} 0 ${n(1.3 * s)} Q${n(0.7 * s)} ${n(1.1 * s)} ${n(0.75 * s)} ${n(-0.1 * s)} Z`, LIGHT) +
+  f(`M${-s} ${n(-0.1 * s)} Q0 ${n(-1.5 * s)} ${s} ${n(-0.1 * s)} Z`, DARK) + l(`M0 ${n(-0.9 * s)} L${n(0.3 * s)} ${n(-1.4 * s)}`, 0.8));
+
+/** Yay: the set's own things thrown in the air, a big one top left and top right ([a], [b]: (x, y, size) => drawing). */
+const toss = (a, b = a) => l('M7.6 22.6 L16.4 22.6 M4.2 19.4 L3 21 M19.8 19.4 L21 21', 1) + a(3.2, 3.6, 2.7, -1) + b(20.8, 3.4, 2.5, 1) + dot(1.8, 10.4, 0.6) + dot(22.4, 9.2, 0.6);
+/** Hmm: thought bubbles climbing away, the set's own thing in the big one. */
+const thought = thing => o(15.3, 10, 0.8, WHITE) + o(16.6, 8, 1.2, WHITE) + o(19.7, 4.2, 3.5, WHITE) + thing(19.7, 4.2);
+const GROUND = l('M1.6 22.8 L22.4 22.8', 1);
+
+// What each set draws for Yay, Hmm and Oops (anything left out is the plain mark in POSES).
+const THEMES = {
+  // The flower: blossoms pop, it thinks of a leaf, its petals fall.
+  garden: {
+    cheer: toss((x, y, s) => blossom(x, y, s)),
+    think: thought((x, y) => leaf(x, y, 1.9, 25)),
+    oops: leaf(19.4, 3.6, 1.7, 55) + leaf(4.4, 5.4, 1.4, -50) + leaf(20.8, 9.2, 1.1, 110) + l('M17.2 1.2 L16.2 2.6 M6.4 2.6 L7.2 4', 0.9) + GROUND,
+  },
+  // The puppy: bones fly, it thinks of a bone, it goes dizzy.
+  critters: {
+    cheer: toss((x, y, s, side) => bone(x, y, n(s * 0.8), side * 35)),
+    think: thought((x, y) => bone(x, y, 1.75, -30)),
+    oops: big('M19.4 4.9 Q20.5 4.7 20.3 3.7 Q19.9 2.4 18.4 2.8 Q16.6 3.6 17.2 5.6 Q18 7.6 20.4 7 Q22.8 6 22.2 3.2', 1.5) + drop(4.2, 6.2, 0.7) + GROUND,
+  },
+  // The octopus: bubbles rise, it thinks of a fish, it spills its ink.
+  sea: {
+    cheer: toss((x, y, s, side) => bubble(x, y, n(s * 0.95)) + bubble(n(x - side * 0.4), n(y + 4.4), n(s * 0.45)) + bubble(n(x + side * 1.5), n(y + 3.4), n(s * 0.28))),
+    think: thought((x, y) => fish(x, y, 1.75)),
+    oops: f('M16.6 4 Q17 1.4 19.4 2.2 Q21.4 0.8 22.2 3 Q23.6 4.6 22.2 6 Q22 8 20 7.2 Q18 8.2 17.2 6.4 Q15.8 5.4 16.6 4 Z', DARK) + dot(18.4, 10, 0.75) + dot(21.6, 10.4, 0.55) + dot(4.4, 5.8, 1) + dot(2.6, 8.2, 0.6) + GROUND,
+  },
+  // The kitty: a ball of yarn and a fish, it thinks of the yarn, its fur stands on end.
+  kitties: {
+    cheer: toss((x, y, s) => yarn(x, y, n(s * 0.8)), (x, y, s) => fish(x, y, n(s * 0.85), -20)),
+    think: thought((x, y) => yarn(n(x - 0.3), n(y - 0.2), 1.75)),
+    oops: big('M18.6 1.4 L21.2 3.8 L19 4.6 L21.8 7.4', 1.6) + big('M5.6 2.6 L3.4 4.6 L5.4 5.4 L3 7.8', 1.4) + GROUND,
+  },
+  // The frog: it sings, it thinks of a fly, it lands with a splash.
+  pond: {
+    cheer: toss((x, y, s, side) => note(x, y, n(s * 0.85), side * 10)),
+    think: thought((x, y) => fly(x, n(y + 0.3), 1.9) + l(`M${n(x - 2.4)} ${n(y + 1.6)} Q${n(x - 1.6)} ${n(y + 2.4)} ${n(x - 0.8)} ${n(y + 1.9)}`, 0.7)),
+    oops: drop(19.6, 4.4, 1.05) + drop(4.2, 6.2, 0.7) + drop(21.6, 10.6, 0.55) + l('M3.4 22.2 Q12 20.4 20.6 22.2 M1.2 23.3 Q12 21.4 22.8 23.3', 1),
+  },
+  // The planet: stars and a shooting star, it thinks of the moon, a comet comes down.
+  cosmos: {
+    cheer: toss((x, y, s) => star(x, y, n(s * 1.05)), (x, y, s) => star(n(x - 0.6), n(y + 0.6), s) + l(`M${n(x + 0.9)} ${n(y - 1)} L${n(x + 2.6)} ${n(y - 2.8)} M${n(x + 1.6)} ${n(y + 0.2)} L${n(x + 3)} ${n(y - 1.2)}`, 0.9)),
+    think: thought((x, y) => moon(x, y, 1.9)),
+    oops: star(18.2, 6, 2.3) + l('M19.8 4.2 L22.8 1 M20.8 5.8 L23.2 3.4 M18.2 3.2 L20.4 0.8', 1) + dot(4.4, 5.6, 0.7) + dot(2.6, 8.4, 0.5) + GROUND,
+  },
+  // The fox: leaves fly, it thinks of an acorn, the leaves come down on it.
+  woods: {
+    cheer: toss((x, y, s, side) => leaf(x, y, n(s * 0.85), side * 40)),
+    think: thought((x, y) => acorn(x, n(y + 0.1), 1.75)),
+    oops: acorn(19.4, 5, 2.1) + l('M19.4 0.6 L19.4 1.6 M16.6 1.6 L17.3 2.6 M22.2 1.6 L21.5 2.6', 0.9) + drop(4.2, 6.2, 0.7) + GROUND,
+  },
+};
+
+/** A whole drawing: the character in the feeling's pose (body, face, arms), then the big mark: the set's own, or the plain one. */
+const draw = (who, key, own) => {
   const P = POSES[key];
-  return `<g transform="${P.t}" stroke-width="1.72">${who.body}${FACES[key](who.face)}${arm(-1, who.arms[0], P.arms[0], who.face)}${arm(1, who.arms[1], P.arms[1], who.face)}</g>` + P.mark;
+  return `<g transform="${P.t}" stroke-width="1.4">${who.body}${FACES[key](who.face)}${arm(-1, who.arms[0], P.arms[0], who.face)}${arm(1, who.arms[1], P.arms[1], who.face)}</g>` + (own && own[key] || P.mark);
 };
 
 const SETS = { garden: flower, critters: puppy, sea: octopus, kitties: kitty, pond: frog, cosmos: planet, woods: fox };
 
 /** ART[set][feeling] = SVG markup for ping-art.js. */
-export const ART = Object.fromEntries(Object.entries(SETS).map(([id, who]) => [id, Object.fromEntries(Object.keys(POSES).map(k => [k, draw(who, k)]))]));
+export const ART = Object.fromEntries(Object.entries(SETS).map(([id, who]) => [id, Object.fromEntries(Object.keys(POSES).map(k => [k, draw(who, k, THEMES[id])]))]));

@@ -13,6 +13,7 @@ import { breadcrumb } from './crash.js';
 import { roomOpen } from './native.js';
 import { PROVE, giveProof, askProof } from './room-proof.js';
 import { notePass, wasInvited } from './room-pass.js';
+import { BYE_MS, stepDown, waitSent, watchIce, wasClosed } from './host-handoff.js';
 
 const PREFIX = 'fenceline-v1-';
 /** PeerJS ships with the game (web/vendor), in the app and on the website: no CDN to wait on or be blocked by. */
@@ -27,8 +28,10 @@ const FIND_HOST_MS = 12000;
 const JOIN_TERMS = 6;
 /** How long a guest keeps trying its host (with the app open) before deciding the host has left. */
 const HOST_GRACE_MS = 10000;
-/** A host leaving on purpose keeps its lines open at most this long, so its goodbye (LEFT) gets there first. */
-const BYE_MS = 1500;
+/** The same, when the service says the host's id is gone (its app closed or lost the internet, it did not just sleep). */
+const HOST_GONE_MS = 1500;
+/** The same, when the host's side closed the line itself (its page went away): one quick look for it, no more. */
+const HOST_CLOSED_MS = 2000;
 /** A guest that was away this long reconnects on return, even if the old channel looks open. */
 const STALE_MS = 30000;
 /** Signalling-server trouble: never shown mid-game; the link quietly reconnects. */
@@ -129,9 +132,9 @@ export class Link {
     this.findTimer = 0;
     this.recovering = false; this.healing = false; this.healTimer = 0; this.hiddenAt = 0;
     this.onVis = () => {
-      if (!visible()) { this.hiddenAt = Date.now(); return; }
+      if (!visible()) { this.hiddenAt = Date.now(); stepDown(this); return; } // a host going off screen mid-game hands hosting on at once (host-handoff.js)
       const away = this.hiddenAt ? Date.now() - this.hiddenAt : 0;
-      this.hiddenAt = 0;
+      this.hiddenAt = 0; this.stepped = false;
       this.wake(away);
     };
     this.onOnline = () => this.wake(0);
@@ -166,7 +169,9 @@ export class Link {
     if (name === 'onHostMoving') this.findHost(room.term + 1);
     if (name === 'onBecameHost') this.becomeHost();
     if (name === 'onJoinRequest' && !(this.ui && this.ui.onJoinRequest)) { room.approve(args[0]); return; }
-    return this.emit(name, room, ...args);
+    const out = this.emit(name, room, ...args);
+    if (name === 'onJoined') stepDown(this); // hosting reached a phone that is off screen: on to someone who is here
+    return out;
   }
 
   // ---- hosting ----
@@ -210,7 +215,7 @@ export class Link {
     p.on('connection', (conn) => {
       conn.on('open', () => { if (this.closed) { try { conn.close(); } catch (_) {} return; } this.conns.set(conn.peer, conn); this.room.connected(conn.peer); });
       conn.on('data', (d) => {
-        if (typeof d !== 'string' || this.closed) return;
+        if (typeof d !== 'string' || this.closed || this.conns.get(conn.peer) !== conn) return;
         if (d.startsWith(PROVE)) { giveProof(conn, this.room, d); return; }
         this.room.received(conn.peer, d);
       });
@@ -298,8 +303,9 @@ export class Link {
    * Missing ids only fail after the signalling server's ~5 s timeout, so nobody waits for them: a newer host
    * (a later term: hosting moved and an old host is still around) that answers within NEWER_MS of the first
    * goes to [onNewer] ({ conn, t }), which can switch to it quietly. Without onNewer it is hung up.
+   * [onMissing] hears each term the service says nobody holds.
    */
-  async dialNewest(room, from, to, timeout, onNewer = null) {
+  async dialNewest(room, from, to, timeout, onNewer = null, onMissing = null) {
     if (!this.peer || !this.peer.open) return null;
     let best = -1, firstAt = 0, done = null, left = 0;
     const first = new Promise((resolve) => { done = resolve; });
@@ -311,7 +317,7 @@ export class Link {
         if (best < 0) { best = t; firstAt = Date.now(); done({ conn, t }); return; }
         best = t;
         onNewer({ conn, t });
-      }, () => {}).finally(() => { if (--left === 0) done(null); });
+      }, (e) => { if (e && e.gone && onMissing) onMissing(t); }).finally(() => { if (--left === 0) done(null); });
     }
     if (!left) return null;
     return first;
@@ -331,8 +337,10 @@ export class Link {
   /**
    * Guest: the line to the host broke. Usually the host (or this phone) just slept for a moment,
    * so find the host again quietly, and only if it's really gone hand hosting on (Room.moveHost).
+   * That takes HOST_GRACE_MS at most; far less when the host is known to be gone: its side closed the line
+   * ([closed]: one quick look), or the service says nobody holds its id any more (HOST_GONE_MS).
    */
-  async recover() {
+  async recover(closed = false) {
     if (this.recovering || this.closed) return;
     const room = this.room;
     if (!room || room.isHost) return;
@@ -344,14 +352,18 @@ export class Link {
       while (!this.closed && !room.isHost && !this.hostConn) {
         if (!visible()) { await untilVisible(); since = Date.now(); continue; }
         await this.ensurePeer();
-        const got = await this.dialNewest(room.roomId, room.term, room.term + 3, 4000, (g) => this.switchHost(g));
+        const term = room.term;
+        let missing = false;
+        const got = await this.dialNewest(room.roomId, term, term + 3, closed ? HOST_CLOSED_MS : 4000, (g) => this.switchHost(g), (t) => { if (t === term) missing = true; });
         if (got) {
           if (this.closed || room.isHost || this.hostConn) { try { got.conn.close(); } catch (_) {} return; }
           if (got.t > room.term) room.term = got.t;
           this.attachHost(got.conn);
           return;
         }
-        if (Date.now() - since > HOST_GRACE_MS) { room.disconnected('host'); return; }
+        if (this.closed || room.isHost || this.hostConn) return;
+        const waited = Date.now() - since;
+        if (closed || waited > HOST_GRACE_MS || (missing && waited > HOST_GONE_MS)) { room.disconnected('host'); return; }
         await sleep(1500);
       }
     } finally {
@@ -436,12 +448,12 @@ export class Link {
     return new Promise((resolve, reject) => {
       const conn = this.peer.connect(id, { reliable: true, serialization: 'raw' });
       let done = false;
-      const fail = () => { if (done) return; done = true; this.peer.off('error', onErr); try { conn.close(); } catch (_) {} reject(new Error('no answer')); };
-      const onErr = (e) => { if (e && e.type === 'peer-unavailable' && String(e.message || '').includes(id)) fail(); };
+      const fail = (gone) => { if (done) return; done = true; this.peer.off('error', onErr); try { conn.close(); } catch (_) {} reject(Object.assign(new Error('no answer'), { gone: gone === true })); }; // gone: the service says nobody holds that id
+      const onErr = (e) => { if (e && e.type === 'peer-unavailable' && String(e.message || '').includes(id)) fail(true); };
       this.peer.on('error', onErr);
-      setTimeout(fail, timeout);
+      setTimeout(() => fail(), timeout);
       conn.on('open', () => { if (done) return; done = true; this.peer.off('error', onErr); resolve(conn); });
-      conn.on('error', fail);
+      conn.on('error', () => fail());
     });
   }
 
@@ -450,13 +462,19 @@ export class Link {
     conn.on('data', (d) => {
       if (typeof d !== 'string' || this.hostConn !== conn) return;
       // The host saying goodbye (it left on purpose): hand hosting on right away, no waiting.
-      if (d === `LEFT\t${this.room.hostSeat}`) conn._flBye = true;
+      const bye = d === `LEFT\t${this.room.hostSeat}`;
       this.room.received('host', d);
+      if (!bye || this.hostConn !== conn || this.closed) return;
+      this.hostConn = null; // no waiting for the line to close: the next host is on now
+      try { conn.close(); } catch (_) {}
+      this.room.disconnected('host');
     });
     const gone = () => {
       if (this.hostConn !== conn || this.closed) return;
       this.hostConn = null;
-      if (conn._flBye) this.room.disconnected('host'); else this.recover();
+      const closed = wasClosed(conn);
+      try { conn.close(); } catch (_) {} // a line that only went quiet is still open: we dial a fresh one
+      this.recover(closed);
     };
     conn.on('close', gone); conn.on('error', gone);
     watchIce(conn, gone);
@@ -537,16 +555,6 @@ export class Link {
   }
 }
 
-/** Resolves once every connection has handed over what it was given to send (or after [ms]), then a breath more for it to travel. */
-function waitSent(conns, ms) {
-  const end = Date.now() + ms;
-  const queued = (c) => { const dc = c.dataChannel; return (dc && dc.readyState === 'open' && dc.bufferedAmount > 0) || (c._buffer && c._buffer.length > 0); };
-  return new Promise((resolve) => {
-    const check = () => { if (Date.now() >= end || !conns.some(queued)) setTimeout(resolve, Math.min(250, Math.max(0, end - Date.now()))); else setTimeout(check, 50); };
-    check();
-  });
-}
-
 function waitOpen(p, ms) {
   return new Promise((resolve) => {
     if (p.open) { resolve(true); return; }
@@ -566,19 +574,6 @@ function untilVisible() {
 }
 
 function safeSend(conn, text) { try { if (conn.open) conn.send(text); } catch (_) {} }
-
-/** Phones that sleep or lose signal don't always close the channel; watch the connection itself. */
-function watchIce(conn, gone) {
-  const pc = conn.peerConnection;
-  if (!pc) return;
-  let t = 0;
-  pc.addEventListener('iceconnectionstatechange', () => {
-    const s = pc.iceConnectionState;
-    clearTimeout(t);
-    if (s === 'failed' || s === 'closed') gone();
-    else if (s === 'disconnected') t = setTimeout(gone, 6000);
-  });
-}
 
 function randomRoom() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';

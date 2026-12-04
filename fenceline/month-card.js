@@ -1,6 +1,6 @@
 // The Your month card on the Me tab (Michael, 2026-12-02): from the 1st, a picture of the month before on your paper in
 // your pencil: loops closed, favourite shape, best time, dailies in a row (month.js counts them), with Share as a
-// picture. A month with almost no play shows no card; the × puts it away until next month.
+// picture. It sits small on the last scrap of the Me tab (Michael's pick, 2026-12-04); a tap on it shows it large. A month with almost no play shows no card; the × puts it away until next month.
 import { PuzzleCode } from './core.js';
 import { store } from './store.js';
 import { el, text, button, theme, paperInUse } from './ui.js';
@@ -117,6 +117,9 @@ export function monthCard(now = new Date()) {
   const card = el('div', { class: 'monthcard' });
   const x = el('button', { type: 'button', class: 'closex', 'aria-label': 'Put the month away' }, icon('x', 20));
   x.addEventListener('click', () => { store.monthPutAway = s.ym; stats.track('month_card', { how: 'away' }); card.remove(); });
-  card.append(el('div', { class: 'tape', 'aria-hidden': 'true' }), canvas, x, el('div', { class: 'center' }, share), note);
+  // On its scrap the picture is small beside its name; a tap on it shows it large, and another makes it small again.
+  const pic = el('button', { type: 'button', class: 'monthtap', 'aria-label': 'Show the picture larger', 'aria-pressed': 'false' }, canvas);
+  pic.addEventListener('click', () => { const big = card.classList.toggle('big'); pic.setAttribute('aria-pressed', String(big)); pic.setAttribute('aria-label', big ? 'Show the picture smaller' : 'Show the picture larger'); });
+  card.append(pic, el('div', { class: 'monthside' }, el('div', { class: 'monthname', text: 'Your ' + monthName(s.ym).split(' ')[0] }), share, note), x);
   return card;
 }
