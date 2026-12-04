@@ -5,6 +5,7 @@ import { EXTRA_PENCILS as STORE_PENCILS } from './pencils.js';
 import { kind } from './words.js';
 import { goodTicket, validTicket, watchId, WATCH_MAX } from './room-watch.js';
 import { inviteTag } from './room-pass.js';
+import { AskLimit, askKeys } from './room-asks.js';
 const EXTRA_PENCIL_COUNT = STORE_PENCILS.length;
 
 export const Mode = { VERSUS: 'VERSUS', COOP: 'COOP' };
@@ -218,6 +219,7 @@ export class Room {
     this.skipped = new Set();
     this.leftAt = new Array(SEATS).fill(-1e15);
     this.now = () => Date.now();
+    this.asks = new AskLimit(() => this.now()); // host: how often strangers may ask to join (room-asks.js)
     this.names = new Array(SEATS).fill(null); if (isHost) this.names[0] = myName;
     this.pencils = new Array(SEATS).fill(0); if (isHost) this.pencils[0] = myPencil;
     this.away = new Array(SEATS).fill(false);
@@ -369,6 +371,7 @@ export class Room {
         // known by their friend key. Before the start an open room takes anyone. Everyone else asks first.
         const asked = (!!this.pass && msg.pass === this.pass) || !!(msg.fk && ((this.invited && this.invited(msg.fk)) || this.invites.has(inviteTag(this.roomId, msg.fk))));
         if (asked || (!this.started && this.open) || this.sameDeviceSeat(msg) >= 0) { this.seat(peer, msg); return; }
+        if (!this.asks.allow(askKeys(peer, msg), this.pending.size)) { this._send(peer, Msg.encode({ t: 'DENIED' })); return; } // asking too fast
         this.pending.set(peer, msg);
         const id = ++this.knockN, name = (msg.name || '').trim() || 'A friend', back = this.returningSeat(msg) >= 0;
         this.knockIds.set(peer, id);
@@ -524,7 +527,7 @@ export class Room {
     this.seat(peer, hello);
   }
 
-  deny(peer) { if (this.pending.delete(peer)) { this.endKnock(peer); this._send(peer, Msg.encode({ t: 'DENIED' })); } }
+  deny(peer) { const hello = this.pending.get(peer); if (this.pending.delete(peer)) { this.asks.no(askKeys(peer, hello)); this.endKnock(peer); this._send(peer, Msg.encode({ t: 'DENIED' })); } }
 
   seat(peer, hello) {
     const back = this.returningSeat(hello);
