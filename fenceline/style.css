@@ -238,9 +238,8 @@ canvas.board {
 .daily .streak .rain { display: inline-flex; margin-right: 4px; }
 .daily .streak { display: inline-flex; align-items: center; gap: 2px; font-size: 16px; color: var(--inkSoft); }
 .daily .what { font-size: 15px; color: var(--inkSoft); }
-.continue { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; cursor: pointer; padding: 10px 18px; font-size: 19px; color: var(--ink); text-align: left; min-height: 48px; }
-.continue .grow { flex: 1; }
-.continue .what { font-size: 15px; color: var(--inkSoft); }
+/* Continue on home: the main button while a game is saved, with what it is and its time in small words beside it. */
+.continue .what { font-size: 15px; -webkit-text-stroke: 0; opacity: .9; }
 .home .shapes { padding: 0 6px; margin-top: 26px; }
 .home .shapechip { height: 64px; }
 .homefoot { margin-top: auto; padding-top: 20px; display: flex; justify-content: space-around; }
@@ -340,6 +339,10 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .tricks .trickpics { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .tricks .trickto { font-size: 22px; color: var(--inkSoft); }
 .tricks .trickwords { font-size: 17px; margin-top: 4px; }
+.tricks .tricknew { display: inline-block; font-size: 14px; color: var(--accent); border: 1.6px dashed var(--accent); border-radius: 10px; padding: 0 9px; margin-bottom: 6px; transform: rotate(-2deg); }
+.tricks .newstar { font-size: 11px; color: var(--accent); margin-left: 3px; vertical-align: super; }
+.tricks .tabsrow { margin-top: 4px; }
+.tricks .metabs { justify-content: space-around; }
 .rowitem .tipspic canvas.trickart { width: 54px; height: 54px; }
 .gestures { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 17px; }
 .gestures .k { display: block; font-size: 14px; color: var(--inkSoft); }
@@ -480,7 +483,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
    comfortable phone height on tablets. */
 .card.paper.shopcard { height: min(100%, 780px); }
 .shopcard .card-inner { display: flex; flex-direction: column; overflow: hidden; position: relative; }
-/* A living paper's creatures on the card (paperfx.js copies them from the layer behind the app), under the card's words. */
+/* A living paper's creatures on the card (paperfx.js copies them faintly from the layer behind the app), under the card's words. */
 .paperlive-card { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .shopcol { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .shelfbox { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px; }
@@ -522,7 +525,6 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   .menu.home { padding-top: calc(8px + var(--sat)); padding-bottom: calc(10px + var(--sab)); }
   .home .title { margin-top: 4px; }
   .home > .gap22 { margin-top: 6px; }
-  .home .continue { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
   .home .shapes { margin-top: 12px; }
   .home .picks { margin-top: 6px; }
   .home .more + .picks, .home .picks.around { margin-top: 8px; }
@@ -538,6 +540,8 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   .home .outlinechip { --hity: 3px; margin-top: -3px; margin-bottom: -3px; }
   .home .daily { min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
   .home > .gap26 { margin-top: 6px; }
+  /* With Continue there are three big buttons: each is a little lower (still 48 px to tap), so Learn and Me stay in view. */
+  .home.resume .btn-primary, .home.resume .btn-outline { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
 }
 
 /* ---- website ads (ads-web.js): a strip under the game screen; the game and its cards sit above it, never over it ---- */
@@ -579,9 +583,12 @@ body.hasadbar .game { padding-bottom: 6px; }
 }
 /* Ink flung from the stamp as it lands (clean.js). */
 .cleanspeck { position: absolute; border-radius: 50%; background: var(--done); opacity: 0; }
-/* Play together's results card: the stamp sits on the card's top right corner, half off it, clear of the names. */
+/* On a card (the win card, Play together's results card): the stamp sits on the top right corner, half off it, clear of
+   the words. The win card's sticker has that corner, so it moves to the left one. */
 .cleanstamp.oncard { position: absolute; top: -18px; right: -6px; left: auto; z-index: 4; }
 .cleanstamp.oncard span { font-size: 28px; padding: 6px 12px 4px; border-width: 3px; }
+.overlay.place-bottom .cleanstamp.oncard { top: -24px; } /* the win card: a touch higher, clear of the timelapse buttons on a small phone */
+.card.hasclean > .sticker { right: auto; left: 12px; transform: rotate(-11deg); }
 .plparts { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .cleanstamp { animation: none; } }
 /* The same stamp, small, on a History row (history.js). */
@@ -614,11 +621,19 @@ body.hasadbar .game { padding-bottom: 6px; }
 .calday.clean .calmark { transform: rotate(-8deg); border: 1.5px solid currentColor; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--card), inset 0 0 0 2px currentColor; }
 .calday.clean .calmark .ic { width: 14px; height: 14px; }
 button.calday { cursor: pointer; }
-button.calday::before { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50% 46% 52% 48%; border: 1.6px dashed var(--inkSoft); opacity: .7; transform: rotate(-6deg); }
+button.calday.missed::before, button.calday.today::before { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50% 46% 52% 48%; border: 1.6px dashed var(--inkSoft); opacity: .7; transform: rotate(-6deg); }
 button.calday.today::before { border: 2px solid var(--accent); opacity: 1; }
 button.calday.today .caln { color: var(--accent); }
 button.calday:focus-visible { outline: 2px dashed var(--hint); outline-offset: -2px; }
 .calnote { margin-top: 6px; text-wrap: balance; }
+/* A picked day: a pencil box around its square (a shape, not only a colour), and a short row under the month. */
+button.calday.sel::after { content: ''; position: absolute; inset: 1px 2px; border: 1.8px solid var(--ink); border-radius: 9px 11px 8px 12px / 11px 8px 12px 9px; background: rgba(128,118,104,.13); transform: rotate(-1.5deg); pointer-events: none; }
+button.calday.sel.missed::before { display: none; } /* the box takes the dashed ring's place: both don't fit a small phone's square */
+.calpick { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; min-height: 44px; }
+.calpickday { font-size: 17px; }
+.calpick .btn { width: auto; min-height: 40px; padding: 6px 14px; }
+.calpick .btn.calall { padding: 6px 4px; color: var(--inkSoft); }
+.histnone { padding: 14px 0; }
 
 /* Wider than tall (a phone on its side, a tablet, a foldable): Undo, Redo, Ping and Pen go down the right side so the
    board keeps the full height; the win card sits beside the board instead of under it. Same test as WIDE in game.js. */
@@ -635,6 +650,7 @@ button.calday:focus-visible { outline: 2px dashed var(--hint); outline-offset: -
   .game.won .boardframe { margin-bottom: 0; margin-right: var(--wonSide, 0px); }
   .overlay.place-bottom { align-items: center; justify-content: flex-end; padding-right: calc(16px + var(--sar)); }
   .overlay.place-bottom .card { width: min(46vw, 400px); max-height: calc(100% - 8px); }
+  .overlay.place-bottom .cleanstamp.oncard { top: 4px; right: 2px; } /* the card reaches the top here: the stamp stays on the screen */
 }
 /* A phone on its side: little height, so smaller rings. */
 @media (min-aspect-ratio: 6/5) and (max-height: 460px) {

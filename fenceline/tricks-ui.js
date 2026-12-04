@@ -1,9 +1,9 @@
 // The tricks notebook's card (Learn > Tricks): one page per trick found, each a before and after picture drawn in
 // pencil with one line under it. The pages and when they are found: tricks.js.
 import { store } from './store.js';
-import { el, dialog, theme } from './ui.js';
+import { el, dialog, theme, chip } from './ui.js';
 import { pencilLine } from './sketch.js';
-import { TRICKS } from './tricks.js';
+import { TRICKS, TRICK_TABS } from './tricks.js';
 
 const BOARD = 6; // every picture is a piece of a 6x6 square board
 /** 'H2,3' -> [x0, y0, x1, y1] in dots. */
@@ -61,16 +61,38 @@ export function tricksRow(lesson) {
   return lesson(pic, 'Tricks', sub, false, tricksDialog);
 }
 
+/** The Tricks card: ringed words at the top pick a kind of trick (the Shop's tabs), and its found pages show under them. */
 export function tricksDialog() {
-  const have = store.tricks();
-  const pages = TRICKS.filter((t) => have.includes(t.id));
-  const left = TRICKS.length - pages.length;
-  const more = !pages.length ? 'Pages turn up here as you play, one for each trick you meet.'
-    : left ? `There ${left === 1 ? 'is 1 more page' : `are ${left} more pages`} to find as you play.` : '';
-  dialog(el('div', { class: 'col tricks', style: 'gap:2px' },
-    ...pages.map((t) => el('div', { class: 'trick', 'data-trick': t.id },
-      el('div', { class: 'trickpics' }, trickArt(t.pic, false), el('span', { class: 'trickto', 'aria-hidden': 'true', text: '→' }), trickArt(t.pic, true)),
-      el('div', { class: 'trickwords', text: t.words }))),
-    more ? el('div', { class: 'tip', text: more }) : ''));
+  const have = store.tricks(), seen = store.tricksSeen();
+  const of = (key) => TRICKS.filter((t) => t.tab === key);
+  // New: found since the card was last open. They stay marked until this card closes (Michael, 2026-12-03).
+  const isNew = (t) => have.includes(t.id) && !seen.includes(t.id);
+  // Opens where there is something new, else where there is something at all.
+  const first = (ok) => (TRICK_TABS.find(([key]) => of(key).some(ok)) || [])[0];
+  let tab = first(isNew) || first((t) => have.includes(t.id)) || TRICK_TABS[0][0];
+  const tabsRow = el('div', { class: 'tabsrow' }), list = el('div', { class: 'col tricklist', style: 'gap:2px' });
+  const open = (key) => {
+    tab = key;
+    tabsRow.replaceChildren(el('div', { class: 'metabs' }, ...TRICK_TABS.map(([k, label]) => {
+      const c = chip(label, k === tab, () => { if (k !== tab) open(k); }, { size: 15 });
+      c.setAttribute('aria-pressed', k === tab ? 'true' : 'false');
+      // A small star beside the word: this tab holds a page found since the card was last open.
+      if (of(k).some(isNew)) { c.classList.add('hasnew'); c.title = 'A new page'; c.append(el('span', { class: 'newstar', 'aria-hidden': 'true', text: '★' })); }
+      return c;
+    })));
+    const all = of(tab), found = all.filter((t) => have.includes(t.id)), left = all.length - found.length;
+    const pages = [...found.filter(isNew), ...found.filter((t) => !isNew(t))]; // the new ones first
+    const more = !pages.length ? 'Pages turn up here as you play, one for each trick you meet.'
+      : left ? `There ${left === 1 ? 'is 1 more page' : `are ${left} more pages`} to find here as you play.` : '';
+    list.replaceChildren(
+      ...pages.map((t) => el('div', { class: 'trick' + (isNew(t) ? ' isnew' : ''), 'data-trick': t.id },
+        ...(isNew(t) ? [el('div', { class: 'tricknew', text: '★ New' })] : []),
+        el('div', { class: 'trickpics' }, trickArt(t.pic, false), el('span', { class: 'trickto', 'aria-hidden': 'true', text: '→' }), trickArt(t.pic, true)),
+        el('div', { class: 'trickwords', text: t.words }))),
+      ...(more ? [el('div', { class: 'tip', text: more })] : []));
+    list.scrollTop = 0;
+  };
+  open(tab);
+  dialog(el('div', { class: 'col tricks' }, tabsRow, list));
   store.markTricksSeen();
 }

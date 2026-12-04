@@ -418,6 +418,8 @@ function boardRect() {
 // A card that wears the paper (the Shop and Me cards) covers the layer, so the same picture is copied onto a canvas
 // on the card: the part of the screen the card sits on, as if the card were see-through (Michael, 2026-12-02: trying
 // Deep space on in the Shop changed the paper but nothing moved). One copy per picture; no second scene is drawn.
+// The copy is faint, as over the board: the creatures are behind the page, seen through it, and its words stay easy
+// to read (Michael, 2026-12-04: koi at full strength looked like they swam over the Shop's words).
 let cardCanvas = null, cardRect = null, cardRectAt = 0;
 function copyToCard(from, dpr, now) {
   const m = cardCanvas;
@@ -430,10 +432,11 @@ function copyToCard(from, dpr, now) {
   if (m.width !== w || m.height !== h) { m.width = w; m.height = h; }
   const x = m.getContext('2d');
   x.clearRect(0, 0, w, h);
+  x.globalAlpha = LOW;
   x.drawImage(from, Math.round(r.left * dpr), Math.round(r.top * dpr), w, h, 0, 0, w, h);
   m.dataset.paints = (+m.dataset.paints || 0) + 1;
 }
-/** A see-through canvas to lay over a card that wears the paper: a living paper's creatures show on it while it is on screen. */
+/** A see-through canvas to lay over a card that wears the paper: a living paper's creatures show faintly on it while it is on screen. */
 export function paperFxOnCard() {
   const m = document.createElement('canvas');
   m.className = 'paperlive-card'; m.setAttribute('aria-hidden', 'true');

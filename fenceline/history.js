@@ -1,4 +1,5 @@
-// The History tab: the daily calendar (calendar.js), then the solved puzzles, newest first: a small picture, when and how long, and watch / play again / share
+// The History tab: the daily calendar (calendar.js), then the solved puzzles, newest first (only one day's, when a day
+// is picked on the calendar; a puzzle belongs to the day it was finished on, the phone's own date, as History saves it): a small picture, when and how long, and watch / play again / share
 // (a daily shares its result as a few lines of text, share-daily.js).
 // Shown on the Me card (shop.js). A win that got the Clean stamp (clean.js) keeps a small one here.
 import { PuzzleCode, Boards } from './core.js';
@@ -29,23 +30,22 @@ const cleanMini = () => el('span', { class: 'cleanmini', role: 'img', 'aria-labe
 
 /** The rows for the Me card. [close] closes that card (Play again leaves it). */
 export function historyRows(close) {
-  const kids = [calendar(close)]; // the daily calendar first (calendar.js), then every solved puzzle
   const note = text('', { size: 15, color: 'inkSoft' });
-  const items = store.history;
-  if (!items.length) kids.push(text('Every puzzle you solve will show up here.', { size: 16, color: 'inkSoft', cls: 'center' }));
-  let thumbs = 0;
+  const list = el('div', { class: 'histlist' });
   const watchable = timelapseIds();
-  for (const hh of items) {
+  const pics = new Map(); // code -> its small picture, drawn once however often the list is shown
+  let thumbs = 0;
+  const row = hh => {
     const code = PuzzleCode.find(hh.code);
-    if (!code) continue;
+    if (!code) return null;
     const board = `${Boards.label(code.shape, code.width, code.height)} ${diffLabel(code.difficulty)}`;
     const what = ({ daily: 'Daily ', coop: 'Co-op ', versus: 'Versus ' }[hh.kind] || '') + board;
     const hints = hh.hints === 0 ? 'no hints' : `${hh.hints} hint${hh.hints === 1 ? '' : 's'}`;
     const pic = el('div', { style: 'width:54px;height:54px;flex:none' });
     // The board pictures are drawn in the background, newest first.
-    let made = null;
-    const puzzle = () => made || (made = factory.gen('thumb', code.width, code.height, code.difficulty, code.seed, code.shape));
-    if (thumbs++ < 12) puzzle().then(p => pic.replaceChildren(thumb(p, { faded: false })), () => {});
+    const key = code.toString();
+    if (!pics.has(key) && thumbs++ < 12) pics.set(key, factory.gen('thumb', code.width, code.height, code.difficulty, code.seed, code.shape));
+    if (pics.has(key)) pics.get(key).then(p => pic.replaceChildren(thumb(p, { faded: false })), () => {});
     // Watch it again: the timelapse of every move (kept for the newest games).
     const watch = watchable.has(hh.tl) ? el('button', { type: 'button', 'aria-label': 'Watch ' + what }, icon('play', 22)) : null;
     if (watch) watch.addEventListener('click', () => replayDialog(hh));
@@ -58,10 +58,18 @@ export function historyRows(close) {
       shareResult(r, s => { note.textContent = s; });
     });
     else share.addEventListener('click', () => shareText(`Try this ${board} Fenceline puzzle! I did it in ${formatTime(hh.ms)}.\n${SHARE_BASE}${code}\nCode: ${code}`, s => { note.textContent = s; }));
-    kids.push(el('div', { class: 'rowitem' }, pic,
+    return el('div', { class: 'rowitem' }, pic,
       el('div', { class: 'grow' }, what, el('span', { class: 'sub', text: `${shortDate(hh.date)} · ${formatTime(hh.ms)}` }), el('span', { class: 'sub' }, hints, ...(hh.clean ? [cleanMini()] : []))),
-      el('div', { class: 'acts' }, ...(watch ? [watch] : []), replay, share)));
-  }
-  kids.push(note);
-  return kids;
+      el('div', { class: 'acts' }, ...(watch ? [watch] : []), replay, share));
+  };
+  /** Shows every solved puzzle, or only those finished on [day] (picked on the calendar). */
+  const show = day => {
+    const items = store.history;
+    const rows = (day ? items.filter(hh => hh.date === day) : items).map(row).filter(Boolean);
+    note.textContent = '';
+    if (rows.length) list.replaceChildren(...rows);
+    else list.replaceChildren(text(day && items.length ? 'Nothing played this day.' : 'Every puzzle you solve will show up here.', { size: 16, color: 'inkSoft', cls: 'center histnone' }));
+  };
+  show(null);
+  return [calendar(close, show), list, note]; // the daily calendar first (calendar.js), then the solved puzzles
 }

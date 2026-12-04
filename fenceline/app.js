@@ -86,19 +86,6 @@ export function showMenu() {
     daily.addEventListener('click', () => { if (!store.dailyDoneToday) openGame({ mode: 'daily' }); }); // done: locked until tomorrow
     kids.push(el('div', { class: 'gap22' }, sk(daily, { stroke: 'inkSoft', width: 1.8 })));
 
-    // Continue, a quiet line under the daily: the newest of the saved games (the daily, a free puzzle, a lesson).
-    const last = newestSave();
-    if (last) {
-      const p = last.game.puzzle;
-      const label = last.mode === 'daily' && isTodaysDaily(p) ? 'daily' : last.mode === 'tutorial' ? 'lesson'
-        : `${Boards.label(p.shape, p.width, p.height)}`;
-      const cont = el('button', { type: 'button', class: 'continue', 'aria-label': `Continue ${label}` },
-        icon('restart', 24, 'var(--done)'), el('span', { class: 'grow', text: 'Continue' }),
-        el('span', { class: 'what', text: `${label} · ${formatTime(last.game.elapsedMs)}` }));
-      cont.addEventListener('click', () => openGame({ mode: 'continue', slot: last.slot }));
-      kids.push(cont);
-    }
-
     // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves.
     const cur = store.lastShape;
     // The dice: a different shape / outline each game (Start drawing and Next puzzle), about the picked size.
@@ -116,7 +103,21 @@ export function showMenu() {
       if (nextRandom) lastRolled = nextRandom.shape;
       openGame({ mode: 'free', w: b.w, h: b.h, d: store.lastDifficulty, shape: b.shape });
     };
-    kids.push(el('div', { class: 'gap26' }, button('Start drawing', () => askPutAway(startNew) || startNew(), { size: 23, kind: 'primary' })));
+    // Continue, the main button while a game is saved (Michael, 2026-12-04: as a quiet line under the daily, people didn't
+    // see it): the newest of the saved games (the daily, a free puzzle, a lesson), with what it is and its time in small
+    // words. Start drawing then sits right under it as the quieter, outlined button. Nothing saved: Start drawing is the main one.
+    const last = newestSave();
+    if (last) {
+      const p = last.game.puzzle;
+      const label = last.mode === 'daily' && isTodaysDaily(p) ? 'daily' : last.mode === 'tutorial' ? 'lesson'
+        : `${Boards.label(p.shape, p.width, p.height)}`;
+      const cont = button('Continue', () => openGame({ mode: 'continue', slot: last.slot }),
+        { size: 23, kind: 'primary', cls: 'continue', aria: `Continue ${label}` });
+      cont.querySelector('.lbl').append(el('span', { class: 'what', text: `${label} · ${formatTime(last.game.elapsedMs)}` }));
+      kids.push(el('div', { class: 'gap26' }, cont));
+    }
+    kids.push(el('div', { class: last ? 'gap14' : 'gap26' }, button('Start drawing', () => askPutAway(startNew) || startNew(),
+      { size: 23, kind: last ? 'outline' : 'primary' })));
     kids.push(el('div', { class: 'gap14' }, button('Play together', timedCard('play_together', () => playTogetherDialog()), { size: 23, kind: 'outline', icon: 'people' })));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
@@ -126,6 +127,7 @@ export function showMenu() {
       iconButton('me', 'Me', timedCard('me', () => meDialog(build))),
       goalsButton(build),
       iconButton('bag', 'Shop', timedCard('shop', () => shopDialog(build)))));
+    col.classList.toggle('resume', !!last); // three big buttons: a very short screen makes them a little lower (style.css)
     col.replaceChildren(...kids);
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);

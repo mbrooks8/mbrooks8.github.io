@@ -802,7 +802,6 @@ export function showGame(opts) {
 
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
   const showWin = (g, newBest, earned = 0, tlEntry = null, repeat = false, clean = 0, streak = null) => {
-    if (clean) stampClean(ms => board.buzz(ms));
     if (streak) play('streak'); // today's daily, first time: the streak grew
     let d;
     const cheers = ['Lovely loop!', 'Neatly fenced!', 'All closed up!', 'Beautifully done!', "That's the one!"];
@@ -887,6 +886,8 @@ export function showGame(opts) {
     // Your sticker, on the card's corner (stickers.js; lessons have none).
     const st = mode === 'tutorial' ? null : stickerNode(store.sticker, theme.accent, 46, theme.night), stCard = document.querySelector('.overlay.place-bottom .card');
     if (st && stCard) stCard.append(st);
+    // The Clean stamp lands on the card's top right corner, as in Play together (Michael, 2026-12-04); the sticker moves left for it.
+    if (clean) stampClean(ms => board.buzz(ms), stCard);
     makeRoom();
   };
 

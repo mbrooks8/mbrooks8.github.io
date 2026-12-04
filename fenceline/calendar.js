@@ -2,10 +2,12 @@
 // shows a tick (solved that day), the Clean stamp, or nothing. A day you missed can be tapped to play that daily:
 // it opens as an ordinary puzzle (free play), pays like one and never mends the streak; afterwards the day shows a
 // softer tick. Today's square opens today's daily. Free everywhere: no video in front of an old day.
+// A tapped day is picked (Michael, 2026-12-04): History's list below then shows only that day's puzzles (history.js),
+// and a short row under the month names the day, with Play for a missed day or today and Show all to go back.
 // The days come from store.dailyDays (daily-days.js); past dailies are made from their date, so they never change.
 import { Shape } from './core.js';
 import { store, today } from './store.js';
-import { el, text } from './ui.js';
+import { el, text, button } from './ui.js';
 import { icon } from './icons.js';
 import { openGame } from './app.js';
 import * as stats from './stats.js';
@@ -23,10 +25,13 @@ function playMissed(day) {
   openGame({ w: 10, h: 10, d: 'MEDIUM', shape: Shape.SQUARE, seed: seedOfDay(day) });
 }
 
-/** The calendar, opening on this month. [close] closes the Me card (a tapped day leaves it for the board). */
-export function calendar(close) {
+/**
+ * The calendar, opening on this month. [close] closes the Me card (Play leaves it for the board).
+ * [onPick] hears the picked day ('YYYY-MM-DD'), or null when all days show again.
+ */
+export function calendar(close, onPick = () => {}) {
   const now = today(), first = FIRST_DAY.slice(0, 7), last = now.slice(0, 7);
-  let month = last;
+  let month = last, picked = null;
   const days = store.dailyDays;
   const box = el('div', { class: 'cal' });
   const arrow = (dir, label) => {
@@ -36,28 +41,33 @@ export function calendar(close) {
     b.addEventListener('click', () => { month = to; draw(); });
     return b;
   };
+  const pick = day => { picked = picked === day ? null : day; draw(); onPick(picked); };
   const cell = c => {
-    const name = dayName(c.day);
-    const num = el('span', { class: 'caln', text: String(c.n) });
-    if (c.state === 'done' || c.state === 'late') {
-      const words = (c.state === 'done' ? 'solved' : 'played later') + (c.clean ? ', clean' : '');
-      return el('div', { class: `calday ${c.state}` + (c.clean ? ' clean' : ''), role: 'img', 'aria-label': `${name}, ${words}`, 'data-day': c.day },
-        num, el('span', { class: 'calmark' }, icon('check', 17, 'currentColor', c.state === 'done' ? 2.6 : 1.8)));
-    }
-    if (c.state === 'missed' || c.state === 'today') {
-      const b = el('button', { type: 'button', class: `calday ${c.state}`, 'data-day': c.day,
-        'aria-label': c.state === 'today' ? "Today, play today's daily" : `${name}, missed, play it` }, num);
-      b.addEventListener('click', () => { close(); if (c.state === 'today') openGame({ mode: 'daily' }); else playMissed(c.day); });
-      return b;
-    }
-    return el('div', { class: 'calday off', 'aria-hidden': 'true' }, num);
+    if (c.state === 'ahead' || c.state === 'before') return el('div', { class: 'calday off', 'aria-hidden': 'true' }, el('span', { class: 'caln', text: String(c.n) }));
+    const name = c.state === 'today' ? 'Today' : dayName(c.day);
+    const words = { done: 'solved', late: 'played later', missed: 'missed', today: 'still to play' }[c.state] + (c.clean ? ', clean' : '');
+    const on = picked === c.day;
+    const b = el('button', { type: 'button', class: `calday ${c.state}` + (c.clean ? ' clean' : '') + (on ? ' sel' : ''), 'data-day': c.day,
+      'aria-label': `${name}, ${words}`, 'aria-pressed': on ? 'true' : 'false' }, el('span', { class: 'caln', text: String(c.n) }));
+    if (c.state === 'done' || c.state === 'late') b.append(el('span', { class: 'calmark' }, icon('check', 17, 'currentColor', c.state === 'done' ? 2.6 : 1.8)));
+    b.addEventListener('click', () => pick(c.day));
+    return b;
+  };
+  /** Under the month, for the picked day: its name, Play when its daily is still open, and the way back to every day. */
+  const pickedRow = () => {
+    const mark = days.get(picked), isToday = picked === now;
+    const kids = [el('span', { class: 'calpickday', text: isToday ? 'Today' : dayName(picked) })];
+    if (!mark) kids.push(button(isToday ? "Play today's daily" : 'Play this daily', () => { close(); if (isToday) openGame({ mode: 'daily' }); else playMissed(picked); }, { size: 15, cls: 'calplay' }));
+    kids.push(button('Show all', () => pick(picked), { size: 15, kind: 'link', cls: 'calall' }));
+    return el('div', { class: 'calpick' }, ...kids);
   };
   const draw = () => {
     const page = monthPage(month, days, now);
     const kids = [el('div', { class: 'calhead' }, arrow(-1, 'The month before'), el('span', { class: 'calmonth', text: monthName(month) }), arrow(1, 'The month after')),
       el('div', { class: 'calgrid', 'aria-hidden': 'true' }, ...WEEK.map(w => el('span', { class: 'calwd', text: w }))),
       el('div', { class: 'calgrid' }, ...Array.from({ length: page.lead }, () => el('span')), ...page.cells.map(cell))];
-    if (page.cells.some(c => c.state === 'missed')) kids.push(text('Missed a day? Tap it to play. Your streak stays as it is.', { size: 14, color: 'inkSoft', cls: 'center calnote' }));
+    if (picked) kids.push(pickedRow());
+    else if (page.cells.some(c => c.state === 'missed')) kids.push(text('Missed a day? Tap it and you can still play it. Your streak stays as it is.', { size: 14, color: 'inkSoft', cls: 'center calnote' }));
     box.replaceChildren(...kids);
   };
   draw();

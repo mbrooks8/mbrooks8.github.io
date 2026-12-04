@@ -54,15 +54,25 @@ export class BoardInput {
 
   buzz(ms = 8) { if (this.haptics) vibrate(ms); }
 
+  /**
+   * Keeps the board in reach. Fully zoomed out it sits in the middle; zoomed in, any edge or corner can be
+   * dragged as far as the middle of the screen, where a thumb reaches it (Michael, 2026-12-04). The extra room
+   * grows with the first quarter of zoom, so pinching back out glides the board home instead of jumping.
+   */
   clampPan() {
     const g = this.game && this.game.grid;
     if (!g) return;
     const bw = (g.maxX - g.minX) * this.scale, bh = (g.maxY - g.minY) * this.scale;
     const m = g.edgeLength * this.scale;
     const left = this.offX + g.minX * this.scale, top = this.offY + g.minY * this.scale;
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    const newLeft = bw + 2 * m <= this.w ? (this.w - bw) / 2 : clamp(left, this.w - bw - m, m);
-    const newTop = bh + 2 * m <= this.h ? (this.h - bh) / 2 : clamp(top, this.h - bh - m, m);
+    const t = Math.max(0, Math.min(1, (this.scale / this.fitScale - 1) / 0.25));
+    const axis = (v, size, view) => {
+      const fits = size + 2 * m <= view, mid = (view - size) / 2;
+      const lo = fits ? mid : view - size - m, hi = fits ? mid : m; // the limits with no extra room
+      const lo2 = Math.min(lo, view / 2 - size), hi2 = Math.max(hi, view / 2); // far edge / near edge at the middle
+      return Math.max(lo + (lo2 - lo) * t, Math.min(hi + (hi2 - hi) * t, v));
+    };
+    const newLeft = axis(left, bw, this.w), newTop = axis(top, bh, this.h);
     this.offX += newLeft - left; this.offY += newTop - top;
   }
 

@@ -4,43 +4,48 @@
 // without hints fills the notebook too). No DOM here: the card is tricks-ui.js. See docs/tricks.md.
 import { Edge, Shape } from './core.js';
 import { pieceReason } from './hints.js';
+import { PATTERN_PAGES, patternsOfMark } from './trick-patterns.js';
 import { store } from './store.js';
 
+/** The card's tabs (Michael, 2026-12-03), in order: every page is on one. */
+export const TRICK_TABS = [['basics', 'Basics'], ['threes', '3s'], ['twos', '2s'], ['ones', '1s']];
+
 /**
- * The pages, in the order the card shows them. `pic` is a 6x6 square board: `view` the cells drawn [row0, col0, row1, col1],
+ * The pages, in the order the card shows them (each tab its own). `tab` is the page's tab. `pic` is a 6x6 square board: `view` the cells drawn [row0, col0, row1, col1],
  * `clues` [row, col, number], and marks named like the pattern sheets: 'H2,3' is the gap on dot row 2 from dot column 3
  * to 4, 'V2,3' the gap on dot column 3 from dot row 2 to 3. pre* are on the board before, exp* are what the trick gives
  * (tests/tricks.test.mjs asks the solver that each one is forced).
  */
 export const TRICKS = [
-  { id: 'zero', words: 'A 0 has no fence on any side.',
+  { id: 'zero', tab: 'basics', words: 'A 0 never has a fence on any of its sides.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 0]], expX: ['H2,2', 'H3,2', 'V2,2', 'V2,3'] } },
-  { id: 'needs', words: 'When just enough free sides are left, they are all fence.',
+  { id: 'needs', tab: 'basics', words: 'When a number has just enough free sides left, they are all fence.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preX: ['V2,2'], expL: ['H2,2', 'H3,2', 'V2,3'] } },
-  { id: 'done', words: 'A number with all its fence is done, so X the rest.',
+  { id: 'done', tab: 'basics', words: 'When a number has all its fence, you can X its other sides.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 1]], preL: ['H2,2'], expX: ['H3,2', 'V2,2', 'V2,3'] } },
-  { id: 'dot', words: 'A dot with two fence pieces is full, so X its other gaps.',
+  { id: 'dot', tab: 'basics', words: 'A dot with two fence pieces is full, so its other gaps are X.',
     pic: { view: [1, 1, 2, 2], preL: ['H2,1', 'H2,2'], expX: ['V1,2', 'V2,2'] } },
-  { id: 'end', words: 'A fence can’t stop, so when there is one way on, draw it.',
+  { id: 'end', tab: 'basics', words: 'A fence can’t stop, so when there is only one way on, draw it.',
     pic: { view: [1, 1, 2, 2], preL: ['H2,1'], preX: ['V1,2', 'V2,2'], expL: ['H2,2'] } },
-  { id: 'deadend', words: 'A gap that leads to a dead end is an X.',
+  { id: 'deadend', tab: 'basics', words: 'A gap that leads to a dead end can only be an X.',
     pic: { view: [0, 0, 1, 1], preX: ['H0,0'], expX: ['V0,0'] } },
-  { id: 'soon', words: 'Don’t close a small loop while numbers still wait.',
+  { id: 'soon', tab: 'basics', words: 'Don’t close a small loop while other numbers are still waiting for fence.',
     pic: { view: [1, 1, 3, 4], clues: [[2, 4, 2]], preL: ['H2,2', 'V2,2', 'H3,2'], expX: ['V2,3'] } },
-  { id: 'corner3', words: 'A 3 in a corner has fence on both outside sides.',
+  { id: 'corner3', tab: 'threes', words: 'A 3 in a corner always has fence on both of its outside sides.',
     pic: { view: [0, 0, 1, 1], clues: [[0, 0, 3]], expL: ['H0,0', 'V0,0'] } },
-  { id: 'n30', words: 'A 3 next to a 0 has fence on its other three sides.',
+  { id: 'n30', tab: 'threes', words: 'A 3 next to a 0 always has fence on its other three sides.',
     pic: { view: [1, 1, 3, 4], clues: [[2, 2, 0], [2, 3, 3]], expL: ['H2,3', 'H3,3', 'V2,4'], expX: ['H2,2', 'H3,2', 'V2,2', 'V2,3'] } },
-  { id: 'n33', words: 'Two 3s side by side have fence on all three lines across.',
+  { id: 'n33', tab: 'threes', words: 'When two 3s sit side by side, all three lines across them are fence.',
     pic: { view: [1, 1, 3, 4], clues: [[2, 2, 3], [2, 3, 3]], expL: ['V2,2', 'V2,3', 'V2,4'], expX: ['V1,3', 'V3,3'] } },
-  { id: 'd33', words: 'Two 3s corner to corner have fence on their far corners.',
+  { id: 'd33', tab: 'threes', words: 'When two 3s touch at a corner, each has fence on both far sides.',
     pic: { view: [1, 1, 4, 4], clues: [[2, 2, 3], [3, 3, 3]], expL: ['H2,2', 'V2,2', 'H4,3', 'V3,4'] } },
-  { id: 'd30', words: 'A 3 at a 0’s corner has fence on its two sides there.',
+  { id: 'd30', tab: 'threes', words: 'When a 3 touches a 0 at a corner, both sides there are fence.',
     pic: { view: [1, 1, 4, 4], clues: [[2, 2, 3], [3, 3, 0]], expL: ['H3,2', 'V2,3'], expX: ['H3,3', 'H4,3', 'V3,3', 'V3,4'] } },
-  { id: 'without', words: 'Stuck? Picture a gap empty. If something breaks, it’s fence.',
+  { id: 'without', tab: 'basics', words: 'When you are stuck, picture a gap empty. If something breaks, it is fence.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preL: ['V1,2'], expL: ['H3,2', 'V2,3'], expX: ['H2,1'] } },
-  { id: 'ahead', words: 'Picture a fence there. If it gets stuck, it’s an X.',
+  { id: 'ahead', tab: 'basics', words: 'Picture a fence in a gap. If it gets stuck, put an X there.',
     pic: { view: [0, 0, 1, 1], clues: [[0, 0, 1]], expX: ['H0,0', 'V0,0'] } },
+  ...PATTERN_PAGES, // the pattern sheets' other cards (trick-patterns.js)
 ];
 export const TRICK_IDS = TRICKS.map((t) => t.id);
 
@@ -108,15 +113,17 @@ export function tricksOfLine(game, e) {
   try { reason = pieceReason(game, e); } finally { marks[e] = was; }
   const out = tricksOfReason(reason);
   for (const id of patternsOfLine(game, e, marks)) if (!out.includes(id)) out.push(id);
+  out.push(...patternsOfMark(game, e, Edge.LINE, store.tricks()));
   return out;
 }
 
-/** The pages a right X on gap e stands for: a 1 in a square board's corner (a fence there would get stuck). */
+/** The pages a right X on gap e stands for: a number pattern's X, or a 1 in a square board's corner (a fence there would get stuck). */
 export function tricksOfCross(game, e) {
-  const g = game.grid;
-  if (g.edgeCells[e].length !== 1) return [];
+  const g = game.grid, out = patternsOfMark(game, e, Edge.CROSS, store.tricks());
+  if (g.edgeCells[e].length !== 1) return out;
   const c = g.edgeCells[e][0];
-  return game.puzzle.clues[c] === 1 && game.isCornerCell(c) ? ['ahead'] : [];
+  if (game.puzzle.clues[c] === 1 && game.isCornerCell(c)) out.push('ahead');
+  return out;
 }
 
 /** Adds pages to the notebook; gives back the ones that are new. */

@@ -1,7 +1,8 @@
 // The Clean stamp (Michael, 2026-11-30): when a finished board was played clean (taps.js, docs/scoring.md), a big
-// stamp lands at the top left of the finish screen (on the results card's corner in Play together), after the win show.
+// stamp lands on the top right corner of the win card (and of the results card in Play together; the same look in both,
+// Michael 2026-12-04), after the win show.
 // Nothing to tap: it only shows. The landing is a teacher's slam (Michael, 2026-12-02): it lifts up big, waits a beat,
-// then slams down with the thunk; the screen jolts and a few ink specks fly. Reduce motion: it just appears, same thunk.
+// then slams down with the thunk; the card jolts and a few ink specks fly. Reduce motion: it just appears, same thunk.
 import { el } from './ui.js';
 import { play } from './sound.js';
 import { pause } from './testing.js';
@@ -11,8 +12,9 @@ let current = null;
 const IMPACT = 517;
 
 /**
- * Stamps "Clean" on the screen (once; a second call does nothing until clearClean). [card]: on that card's top
- * right corner instead (Play together's results card, so it never covers the players' names).
+ * Stamps "Clean" (once; a second call does nothing until clearClean) on [card]'s top right corner, half off it, so
+ * it covers no words: the win card, or Play together's results card. A sticker on that corner moves to the left
+ * one (style.css .card.hasclean). Without a card it lands at the top left of the screen.
  */
 export function stampClean(buzz = null, card = null) {
   if (current) return current;
@@ -20,6 +22,7 @@ export function stampClean(buzz = null, card = null) {
     el('span', { text: 'Clean' }));
   current = stamp;
   (card || document.body).append(stamp);
+  if (card) card.classList.add('hasclean');
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   setTimeout(() => {
     if (current !== stamp) return;
@@ -46,6 +49,6 @@ function land(stamp, shake) {
 
 /** Takes the stamp away (a new board, leaving the screen). */
 export function clearClean() {
-  if (current) current.remove();
+  if (current) { if (current.parentElement) current.parentElement.classList.remove('hasclean'); current.remove(); }
   current = null;
 }
