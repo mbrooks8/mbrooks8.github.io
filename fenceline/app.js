@@ -252,9 +252,9 @@ function boot() {
   if (hasLink) {
     // Keep the address clean, so a reload or a home-screen launch opens the menu.
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
-    // Android: the link did not open the app by itself, so try it once and offer it.
-    if (params.has('p') || params.has('join')) { offerApp(startUrl); tryApp(startUrl); }
-  }
+    // Android: the link did not open the app by itself, so try it once and offer it (daily links too, Michael 2026-12-04).
+    offerApp(startUrl); tryApp(startUrl);
+  } else if (!location.search && !location.hash) tryApp(startUrl); // the plain address: one quiet try, no strip over the menu
   showMenu();
   // Website with ads on: Google's ad script loads a few seconds after the menu is up, never before it.
   setTimeout(() => { startAds(); signal('ads-started'); }, pause(3000));

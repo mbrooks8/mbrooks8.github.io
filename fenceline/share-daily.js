@@ -28,14 +28,14 @@ const hintWords = n => (n === 0 ? 'no hints' : `${n} hint${n === 1 ? '' : 's'}`)
  * The words. [r]: { day (Date or "yyyy-mm-dd"), ms, hints, clean, streak (0 when unknown) }.
  *   Fenceline #1 ✏️
  *   ⏱️ 4:12 · no hints · Clean ✨
- *   🕯️ 5 days in a row        (only from 2 days on)
+ *   🔥 5 days in a row        (only from 2 days on)
  *   https://penguinsoftware.dev/fenceline/?daily
  */
 export function resultText(r) {
   const num = dailyNumber(r.day);
   const lines = [`${num ? `Fenceline #${num}` : `Fenceline daily, ${dayLabel(r.day)}`} ✏️`,
     `⏱️ ${[formatTime(r.ms), hintWords(r.hints), ...(r.clean ? ['Clean ✨'] : [])].join(' · ')}`];
-  if (r.streak > 1) lines.push(`🕯️ ${r.streak} days in a row`);
+  if (r.streak > 1) lines.push(`🔥 ${r.streak} days in a row`);
   lines.push(DAILY_LINK);
   return lines.join('\n');
 }
