@@ -30,6 +30,7 @@ export function goodValue(k, v) {
     try { const o = JSON.parse(v); return !!o && typeof o === 'object' && !Array.isArray(o); } catch (e) { return false; }
   }
   if (k === 'dailyDays') return /^(\d{4}-\d{2}=[.tclk]{1,31}(\n|$))*$/.test(v);
+  if (k === 'dailyTimes') return /^(\d{4}-\d{2}=[\d,]{1,250}(\n|$))*$/.test(v);
   if (k === 'owned' || k === 'tricks' || k === 'tricksSeen') return v === '' || /^[\w-]+(,[\w-]+)*$/.test(v);
   return true;
 }

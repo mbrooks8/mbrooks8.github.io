@@ -1,5 +1,6 @@
 // The Goals card (the Goals icon on home, Michael 2026-12-01; before that this sat on the Me tab; sketch picked
-// 2026-11-30, docs/goals.md): Ready to collect (only while something is), Today (four tasks, new at midnight), This week (three, new on Monday; neither header says when, Michael 2026-11-30), then a short shelf of achievements with "see all". Each row is the
+// 2026-11-30; every group on its own taped scrap, like the scraps on Me, Michael 2026-12-05;
+// docs/goals.md): Ready to collect (only while something is), Today (four tasks, new at midnight), This week (three, new on Monday; neither header says when, Michael 2026-11-30), then a short shelf of achievements with "see all". Each row is the
 // task's words, a thin pencil bar and, on the right, its points, a shaded Collect button, or a tick once collected.
 // Collect counts the points into your total with a small pencil star and the stamp's thunk. No pop-ups, no reminders.
 import { el, text, button, dialog } from './ui.js';
@@ -94,7 +95,17 @@ function shelfRows(all) {
 }
 
 /**
- * The Me tab's goals: Today, This week and the achievements shelf. [onChange] runs after anything is collected
+ * One group of goals on its own scrap of paper taped to the card (Michael's pick, 2026-12-05: the groups were hard to
+ * tell apart): a piece of tape, the group's [word] with [side] at the right of it (a count, a link), then its [rows].
+ * A new group (an event's tasks, say) is one more call.
+ */
+export function group(word, rows, { cls = '', side = null } = {}) {
+  return el('div', { class: ('scrap goalgroup ' + cls).trim() }, el('div', { class: 'tape', 'aria-hidden': 'true' }),
+    el('div', { class: 'goalhead' }, el('span', { text: word }), side), ...rows);
+}
+
+/**
+ * The Goals card: Ready to collect, Today, This week and the achievements shelf, each on its own taped scrap. [onChange] runs after anything is collected
  * (the points number above goes up).
  */
 export function goalsSection(onChange = () => {}) {
@@ -108,38 +119,35 @@ export function goalsSection(onChange = () => {}) {
     // Ready to collect: everything the Me bubble counts, first, each with its Collect (only while something is ready).
     // With two or more, the big shaded Collect all comes first, with what it pays (audit 3, finding 5).
     if (ready) {
-      const box2 = el('div', { class: 'goalready' }, el('div', { class: 'goalhead' }, el('span', { text: 'Ready to collect' })));
+      const rows = [];
       if (ready > 1) {
         const all2 = collectButton(`Collect all +${num(goals.readyPoints())}`, () => { const p = goals.collectAll(); if (p) { pop(all2, p); redraw(); } }, 19, 'collectall');
-        box2.append(el('div', { class: 'gap8 goalallrow' }, all2));
+        rows.push(el('div', { class: 'gap8 goalallrow' }, all2));
       }
-      for (const r of t.list) if (r.done && !r.got) box2.append(taskRow(r, 'day', redraw, null, true));
-      if (t.bonusReady) box2.append(bonusRow(DAY_BONUS, t, 'dayBonus', redraw, true));
-      for (const r of w.list) if (r.done && !r.got) box2.append(taskRow(r, 'week', redraw, null, true));
-      if (w.bonusReady) box2.append(bonusRow(WEEK_BONUS, w, 'weekBonus', redraw, true));
-      for (const r of all) if (r.done && !r.got) box2.append(achRow(r, redraw));
-      kids.push(box2);
+      for (const r of t.list) if (r.done && !r.got) rows.push(taskRow(r, 'day', redraw, null, true));
+      if (t.bonusReady) rows.push(bonusRow(DAY_BONUS, t, 'dayBonus', redraw, true));
+      for (const r of w.list) if (r.done && !r.got) rows.push(taskRow(r, 'week', redraw, null, true));
+      if (w.bonusReady) rows.push(bonusRow(WEEK_BONUS, w, 'weekBonus', redraw, true));
+      for (const r of all) if (r.done && !r.got) rows.push(achRow(r, redraw));
+      kids.push(group('Ready to collect', rows, { cls: 'goalready' }));
     }
-    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'Today' })));
     // A finished task waiting to be collected leaves Today and This week: its Collect is in Ready to collect.
     const waiting = r => r.done && !r.got;
+    const day = [];
     t.list.forEach((r, i) => {
       if (waiting(r)) return;
       const canSwap = i > 0 && !t.swapUsed && !r.done && !r.got;
       const sw = canSwap ? el('button', { type: 'button', class: 'goalswap', 'aria-label': 'Swap this task (once a day)' }, icon('restart', 15)) : null;
       if (sw) sw.addEventListener('click', () => { if (goals.swap(i)) fill(); });
-      kids.push(taskRow(r, 'day', redraw, sw));
+      day.push(taskRow(r, 'day', redraw, sw));
     });
-    kids.push(bonusRow(DAY_BONUS, t, 'dayBonus', redraw));
-    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'This week' })));
-    for (const r of w.list) if (!waiting(r)) kids.push(taskRow(r, 'week', redraw));
-    kids.push(bonusRow(WEEK_BONUS, w, 'weekBonus', redraw));
+    kids.push(group('Today', [...day, bonusRow(DAY_BONUS, t, 'dayBonus', redraw)]));
+    kids.push(group('This week', [...w.list.filter(r => !waiting(r)).map(r => taskRow(r, 'week', redraw)), bonusRow(WEEK_BONUS, w, 'weekBonus', redraw)]));
     // Achievements: your shelf, then the nearest ones still to do.
     const got = all.filter(r => r.got && !r.a.hidden).length, toCollect = all.filter(waiting).length;
     const seeAll = el('button', { type: 'button', class: 'goalall', text: `${got} of ${goals.allCount()}${toCollect ? ` · ${num(toCollect)} to collect` : ''} · see all` });
     seeAll.addEventListener('click', () => allDialog(redraw));
-    kids.push(el('div', { class: 'goalhead' }, el('span', { text: 'Achievements' }), seeAll));
-    kids.push(el('div', { class: 'goalshelf' }, ...shelfRows(all).map(r => badge(r, (x, b) => tapBadge(x, b, redraw)))));
+    kids.push(group('Achievements', [el('div', { class: 'goalshelf' }, ...shelfRows(all).map(r => badge(r, (x, b) => tapBadge(x, b, redraw))))], { side: seeAll }));
     box.replaceChildren(...kids);
   };
   fill();

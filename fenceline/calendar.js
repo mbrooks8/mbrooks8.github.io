@@ -4,9 +4,11 @@
 // softer tick. Today's square opens today's daily. Free everywhere: no video in front of an old day.
 // A tapped day is picked (Michael, 2026-12-04): History's list below then shows only that day's puzzles (history.js),
 // and a short row under the month names the day, with Play for a missed day or today and Show all to go back.
+// A picked day whose daily was solved shows its time there, and Clean (Michael, 2026-12-05: every past daily keeps its
+// time; store.dailyTimes, which outlasts History's rows).
 // The days come from store.dailyDays (daily-days.js); past dailies are made from their date, so they never change.
 import { Shape } from './core.js';
-import { store, today } from './store.js';
+import { store, today, formatTime } from './store.js';
 import { el, text, button } from './ui.js';
 import { icon } from './icons.js';
 import { openGame } from './app.js';
@@ -32,7 +34,8 @@ function playMissed(day) {
 export function calendar(close, onPick = () => {}) {
   const now = today(), first = FIRST_DAY.slice(0, 7), last = now.slice(0, 7);
   let month = last, picked = null;
-  const days = store.dailyDays;
+  const days = store.dailyDays, times = store.dailyTimes;
+  const timeOf = day => (days.has(day) && times.has(day) ? formatTime(times.get(day) * 1000) : '');
   const box = el('div', { class: 'cal' });
   const arrow = (dir, label) => {
     const to = monthFrom(month, dir), ok = to >= first && to <= last;
@@ -45,7 +48,7 @@ export function calendar(close, onPick = () => {}) {
   const cell = c => {
     if (c.state === 'ahead' || c.state === 'before') return el('div', { class: 'calday off', 'aria-hidden': 'true' }, el('span', { class: 'caln', text: String(c.n) }));
     const name = c.state === 'today' ? 'Today' : dayName(c.day);
-    const words = { done: 'solved', late: 'played later', missed: 'missed', today: 'still to play' }[c.state] + (c.clean ? ', clean' : '');
+    const words = { done: 'solved', late: 'played later', missed: 'missed', today: 'still to play' }[c.state] + (c.clean ? ', clean' : '') + (timeOf(c.day) ? `, ${timeOf(c.day)}` : '');
     const on = picked === c.day;
     const b = el('button', { type: 'button', class: `calday ${c.state}` + (c.clean ? ' clean' : '') + (on ? ' sel' : ''), 'data-day': c.day,
       'aria-label': `${name}, ${words}`, 'aria-pressed': on ? 'true' : 'false' }, el('span', { class: 'caln', text: String(c.n) }));
@@ -57,6 +60,7 @@ export function calendar(close, onPick = () => {}) {
   const pickedRow = () => {
     const mark = days.get(picked), isToday = picked === now;
     const kids = [el('span', { class: 'calpickday', text: isToday ? 'Today' : dayName(picked) })];
+    if (timeOf(picked)) kids.push(el('span', { class: 'calpicktime' }, timeOf(picked), ...(mark === 'c' || mark === 'k' ? [el('span', { class: 'cleanmini', role: 'img', 'aria-label': 'Played clean', text: 'Clean' })] : [])));
     if (!mark) kids.push(button(isToday ? "Play today's daily" : 'Play this daily', () => { close(); if (isToday) openGame({ mode: 'daily' }); else playMissed(picked); }, { size: 15, cls: 'calplay' }));
     kids.push(button('Show all', () => pick(picked), { size: 15, kind: 'link', cls: 'calall' }));
     return el('div', { class: 'calpick' }, ...kids);

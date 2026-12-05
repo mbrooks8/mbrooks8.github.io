@@ -6,6 +6,8 @@
 //   'l' a missed day played later (from the calendar), 'k' the same and Clean.
 // A day played later is an ordinary puzzle: it never touches the streak (store.js recordWin only knows today's daily).
 // Saved as one line per month, "2026-12=tc.l" (the 1st first, '.' for nothing, dots at the end left off).
+// Each day's time (Michael, 2026-12-05: every past daily keeps its time) is saved beside it the same way, in whole
+// seconds: "2026-12=252,,310". It is the time of the first finish of that day's daily.
 import { dailySeed, PuzzleCode, Shape } from './core.js';
 
 /** The calendar's first day: daily #1 (share-daily.js dailyNumber, core.js DAILY_GEN2). */
@@ -78,6 +80,49 @@ export function mergeDays(a, b) {
   const out = readDays(a);
   for (const [day, mark] of readDays(b)) markDay(out, day, mark);
   return writeDays(out);
+}
+
+/** The saved times as a Map of day -> seconds. Anything odd in it is skipped. */
+export function readTimes(text) {
+  const out = new Map();
+  for (const line of String(text || '').split('\n')) {
+    const m = /^(\d{4}-(?:0[1-9]|1[0-2]))=([\d,]{1,250})$/.exec(line.trim());
+    if (!m) continue;
+    const len = monthLength(m[1]);
+    m[2].split(',').slice(0, len).forEach((v, i) => { if (/^\d{1,7}$/.test(v) && +v > 0) out.set(`${m[1]}-${two(i + 1)}`, +v); });
+  }
+  return out;
+}
+
+/** A Map of day -> seconds as the text to save. */
+export function writeTimes(times) {
+  const months = new Map();
+  for (const [day, s] of times) {
+    if (!(s > 0) || seedOfDay(day) === null) continue;
+    const month = day.slice(0, 7);
+    if (!months.has(month)) months.set(month, Array(31).fill(''));
+    months.get(month)[+day.slice(8) - 1] = String(Math.min(9999999, Math.floor(s)));
+  }
+  return [...months.keys()].sort().map(m => `${m}=${months.get(m).join(',').replace(/,+$/, '')}`).join('\n');
+}
+
+/**
+ * The time of every daily: the [saved] Map, plus the days only History (newest first) still knows. A day keeps the
+ * time of its first finish, so playing a daily again never changes it.
+ */
+export function timesWith(saved, history) {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const w = dayOfWin(history[i]);
+    if (w && !saved.has(w.day) && history[i].ms >= 0) saved.set(w.day, Math.max(1, Math.floor(history[i].ms / 1000)));
+  }
+  return saved;
+}
+
+/** Two saved copies of the times as one (cloud.js): every day either phone has, the quicker time where both do. */
+export function mergeTimes(a, b) {
+  const out = readTimes(a);
+  for (const [day, s] of readTimes(b)) if (!out.has(day) || s < out.get(day)) out.set(day, s);
+  return writeTimes(out);
 }
 
 /** 'YYYY-MM' [n] months from [month]. */

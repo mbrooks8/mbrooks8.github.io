@@ -710,6 +710,7 @@ button.calday.sel::after { content: ''; position: absolute; inset: 1px 2px; bord
 button.calday.sel.missed::before { display: none; } /* the box takes the dashed ring's place: both don't fit a small phone's square */
 .calpick { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; min-height: 44px; }
 .calpickday { font-size: 17px; }
+.calpicktime { font-size: 17px; color: var(--inkSoft); white-space: nowrap; }
 .calpick .btn { width: auto; min-height: 40px; padding: 6px 14px; }
 .calpick .btn.calall { padding: 6px 4px; color: var(--inkSoft); }
 .histnone { padding: 14px 0; }
@@ -744,7 +745,18 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 @media (prefers-reduced-motion: reduce) { .streakgift svg { animation: none; } }
 
 /* Goals on the Me tab (goals-ui.js): Today, This week, achievements. */
-.goals { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 6px; }
+/* Every group sits on its own scrap of paper taped to the card, with room between them (Michael, 2026-12-05). */
+.goals { display: flex; flex-direction: column; gap: 20px; width: 100%; margin-top: 6px; padding: 6px 2px 12px; }
+.goalgroup { display: flex; flex-direction: column; gap: 2px; padding: 14px 12px 10px; transform: none; }
+.goalgroup:nth-child(odd) { transform: rotate(-.25deg); }
+.goalgroup:nth-child(even) { transform: rotate(.25deg); }
+.goalgroup .tape { transform: rotate(-2deg); }
+.goalgroup:nth-child(even) .tape { transform: rotate(2.5deg); left: 54%; }
+.goalgroup > .goalhead { margin-top: 0; }
+.goalgroup .goalring > span { background: var(--paper); }
+.goalgroup .goalbadge.t2 .goalring > span { box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3.5px var(--accent); }
+.goalgroup .goalbadge.t3 .goalring { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--hint); }
+.goalgroup .goalbadge.t3 .goalring > span { box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3.5px var(--hint); }
 .goalhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 12px 0 2px; font-size: 19px; color: var(--inkSoft); }
 .goalhead i { font-style: normal; font-size: 13.5px; }
 .goalrow { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 15.5px; }
@@ -783,7 +795,6 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 .goalstars { color: var(--hint); letter-spacing: 1px; }
 .goalgoal { font-size: 13.5px; color: var(--inkSoft); }
 .goalscroll { max-height: 70vh; overflow-y: auto; min-width: min(340px, 80vw); }
-.goalready { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; border-bottom: 1.5px dashed color-mix(in srgb, var(--inkSoft) 45%, transparent); }
 /* The win card's Collect rows (win-collect.js). */
 .wincollect { display: flex; flex-direction: column; gap: 0; width: 100%; }
 .wincollect .goalrow { padding: 1px 0; font-size: 15.5px; gap: 8px; text-align: left; line-height: 1.2; }

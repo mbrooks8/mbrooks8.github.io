@@ -8,7 +8,7 @@ import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefun
 import { pingFrom } from './pings.js';
 import { LOOK_KINDS, rollLook } from './any-look.js';
 import { rude } from './words.js';
-import { readDays, writeDays, markDay, dayOfWin } from './daily-days.js';
+import { readDays, writeDays, markDay, dayOfWin, readTimes, writeTimes, timesWith } from './daily-days.js';
 import { tune } from './config.js';
 
 const P = 'fenceline.';
@@ -410,6 +410,7 @@ export const store = {
     const rest = (get('history', '') || '').split('\n').filter(l => l.trim()).slice(0, HISTORY_MAX - 1);
     set('history', [line, ...rest].join('\n'));
     set('dailyDays', writeDays(this.dailyDays)); // the calendar keeps its days when History's oldest rows drop off
+    set('dailyTimes', writeTimes(this.dailyTimes)); // and each day's time
   },
   /**
    * The calendar's days (daily-days.js): a Map of 'YYYY-MM-DD' -> mark, for every daily solved on its day or played
@@ -420,6 +421,8 @@ export const store = {
     for (const h of this.history) { const w = dayOfWin(h); if (w) markDay(days, w.day, w.mark); }
     return days;
   },
+  /** Each daily's time for the calendar: a Map of 'YYYY-MM-DD' -> seconds (the first finish; daily-days.js). */
+  get dailyTimes() { return timesWith(readTimes(get('dailyTimes', '')), this.history); },
 };
 
 export function formatTime(ms) {
