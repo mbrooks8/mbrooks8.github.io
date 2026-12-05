@@ -5,10 +5,13 @@
 import { Edge, Shape } from './core.js';
 import { pieceReason } from './hints.js';
 import { PATTERN_PAGES, patternsOfMark } from './trick-patterns.js';
+import { SHAPE_PAGES, shapePatternsOfMark } from './trick-shapes.js';
 import { store } from './store.js';
 
 /** The card's tabs (Michael, 2026-12-03), in order: every page is on one. */
-export const TRICK_TABS = [['basics', 'Basics'], ['threes', '3s'], ['twos', '2s'], ['ones', '1s']];
+export const TRICK_TABS = [['basics', 'Basics'], ['fives', '5s'], ['fours', '4s'], ['threes', '3s'], ['twos', '2s'], ['ones', '1s']];
+/** The card's shape picks (Michael, 2026-12-05: so players see which shapes a trick works for), by Shape name. */
+export const TRICK_SHAPES = [['SQUARE', 'Square'], ['HEX', 'Hexagon'], ['TRIANGLE', 'Triangle'], ['CAIRO', 'Cairo']];
 
 /**
  * The pages, in the order the card shows them (each tab its own). `tab` is the page's tab. `pic` is a 6x6 square board: `view` the cells drawn [row0, col0, row1, col1],
@@ -46,7 +49,11 @@ export const TRICKS = [
   { id: 'ahead', tab: 'basics', words: 'Picture a fence piece in a gap. If it gets stuck, put an X there.',
     pic: { view: [0, 0, 1, 1], clues: [[0, 0, 1]], expX: ['H0,0', 'V0,0'] } },
   ...PATTERN_PAGES, // the pattern sheets' other cards (trick-patterns.js)
+  ...SHAPE_PAGES, // hexagon, triangle and Cairo pages (trick-shapes.js)
 ];
+// `shapes`: the boards a page's trick works on. The Basics are reasons a hint gives on every shape; the square pages
+// above are square only (their pictures and matchers are); the shape pages say their own.
+for (const t of TRICKS) if (!t.shapes) t.shapes = t.tab === 'basics' ? TRICK_SHAPES.map(([k]) => k) : ['SQUARE'];
 export const TRICK_IDS = TRICKS.map((t) => t.id);
 
 /** The pages a hint's (or a piece's) reason words are about. */
@@ -113,13 +120,13 @@ export function tricksOfLine(game, e) {
   try { reason = pieceReason(game, e); } finally { marks[e] = was; }
   const out = tricksOfReason(reason);
   for (const id of patternsOfLine(game, e, marks)) if (!out.includes(id)) out.push(id);
-  out.push(...patternsOfMark(game, e, Edge.LINE, store.tricks()));
+  out.push(...patternsOfMark(game, e, Edge.LINE, store.tricks()), ...shapePatternsOfMark(game, e, Edge.LINE, store.tricks()));
   return out;
 }
 
 /** The pages a right X on gap e stands for: a number pattern's X, or a 1 in a square board's corner (a fence there would get stuck). */
 export function tricksOfCross(game, e) {
-  const g = game.grid, out = patternsOfMark(game, e, Edge.CROSS, store.tricks());
+  const g = game.grid, out = [...patternsOfMark(game, e, Edge.CROSS, store.tricks()), ...shapePatternsOfMark(game, e, Edge.CROSS, store.tricks())];
   if (g.edgeCells[e].length !== 1) return out;
   const c = g.edgeCells[e][0];
   if (game.puzzle.clues[c] === 1 && game.isCornerCell(c)) out.push('ahead');

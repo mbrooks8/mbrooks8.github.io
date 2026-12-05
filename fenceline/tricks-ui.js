@@ -3,7 +3,8 @@
 import { store } from './store.js';
 import { el, dialog, theme, chip } from './ui.js';
 import { pencilLine } from './sketch.js';
-import { TRICKS, TRICK_TABS } from './tricks.js';
+import { TRICKS, TRICK_TABS, TRICK_SHAPES } from './tricks.js';
+import { Grid, Shape } from './core.js';
 
 const BOARD = 6; // every picture is a piece of a 6x6 square board
 /** 'H2,3' -> [x0, y0, x1, y1] in dots. */
@@ -11,6 +12,7 @@ const gap = (s) => { const [r, c] = s.slice(1).split(',').map(Number); return s[
 
 /** One picture of a trick: the board before (`after` false) or with what the trick gives. */
 export function trickArt(pic, after, size = 118) {
+  if (pic.shape) return shapeArt(pic, after, size);
   const [r0, c0, r1, c1] = pic.view;
   const cols = c1 - c0 + 1, rows = r1 - r0 + 1, small = size < 80, pad = small ? 5 : 13, z = small ? 0.7 : 1;
   const k = (size - 2 * pad) / Math.max(cols, rows, 3);
@@ -51,6 +53,67 @@ export function trickArt(pic, after, size = 118) {
   return c;
 }
 
+/**
+ * A picture on a hexagon, triangle or Cairo board (trick-shapes.js): a window onto a real board around the numbers and
+ * marks, its faint lines running off the picture where the board goes on.
+ */
+function shapeArt(pic, after, size) {
+  const g = Grid.create(Shape[pic.shape], pic.w, pic.h), L = g.edgeLength, pad = 10;
+  const marks = [...(pic.preL || []), ...(pic.preX || []), ...(pic.expL || []), ...(pic.expX || [])];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const take = (v) => { x0 = Math.min(x0, g.vx[v]); x1 = Math.max(x1, g.vx[v]); y0 = Math.min(y0, g.vy[v]); y1 = Math.max(y1, g.vy[v]); };
+  for (const [c] of pic.clues || []) for (const v of g.cellVertices[c]) take(v);
+  for (const e of marks) { take(g.edgeVertices[2 * e]); take(g.edgeVertices[2 * e + 1]); }
+  const m = 0.3 * L; x0 -= m; y0 -= m; x1 += m; y1 += m;
+  const tri = pic.shape === 'TRIANGLE'; // small cells: drawn a little bigger, and their numbers too
+  const k = Math.min((size - 2 * pad) / (x1 - x0), (size - 2 * pad) / (y1 - y0), (tri ? 46 : 34) / L); // px per board unit
+  const W = Math.round((x1 - x0) * k + 2 * pad), H = Math.round((y1 - y0) * k + 2 * pad);
+  const c = el('canvas', { class: 'trickart', 'aria-hidden': 'true' });
+  c.style.width = W + 'px'; c.style.height = H + 'px';
+  const draw = () => {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const X = (v) => pad + (g.vx[v] - x0) * k, Y = (v) => pad + (g.vy[v] - y0) * k;
+    const inside = (v) => X(v) > -1 && X(v) < W + 1 && Y(v) > -1 && Y(v) < H + 1;
+    const soft = theme.pal.inkSoft, ink = theme.pal.ink;
+    // Off the board is lightly shaded, so a picture at the board's edge shows it (the pattern sheets' look).
+    ctx.save(); ctx.globalAlpha = 0.1; ctx.fillStyle = soft; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath();
+    for (const p of g.cellVertices) { p.forEach((v, i) => (i ? ctx.lineTo(X(v), Y(v)) : ctx.moveTo(X(v), Y(v)))); ctx.closePath(); }
+    ctx.fill(); ctx.restore();
+    ctx.save(); ctx.globalAlpha = 0.22; ctx.strokeStyle = soft; ctx.lineWidth = 1; ctx.beginPath();
+    for (let e = 0; e < g.edgeCount; e++) { const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1]; ctx.moveTo(X(a), Y(a)); ctx.lineTo(X(b), Y(b)); }
+    ctx.stroke(); ctx.restore();
+    let seed = 1;
+    const line = (e, color, w) => { const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1]; pencilLine(ctx, X(a), Y(a), X(b), Y(b), color, w, seed++ * 7, 2); };
+    const cross = (e, color, w, h) => {
+      const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1], x = (X(a) + X(b)) / 2, y = (Y(a) + Y(b)) / 2;
+      pencilLine(ctx, x - h, y - h, x + h, y + h, color, w, seed++ * 5, 1); pencilLine(ctx, x + h, y - h, x - h, y + h, color, w, seed++ * 5, 1);
+    };
+    for (const e of pic.preL || []) line(e, soft, 2.6);
+    for (const e of pic.preX || []) cross(e, soft, 1.5, 3);
+    if (after) {
+      for (const e of pic.expL || []) line(e, theme.accent, 3.2);
+      for (const e of pic.expX || []) cross(e, theme.accent, 2, 3.4);
+    }
+    ctx.fillStyle = ink;
+    for (let v = 0; v < g.vertexCount; v++) if (inside(v)) { ctx.beginPath(); ctx.arc(X(v), Y(v), 2, 0, 6.283); ctx.fill(); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${Math.max(13, Math.round(g.cellInnerRadius * k * (tri ? 1.8 : 1.16)))}px "Coming Soon", cursive`;
+    for (const [q, n] of pic.clues || []) ctx.fillText(String(n), pad + (g.cellCenterX[q] - x0) * k, pad + (g.cellCenterY[q] - y0) * k + 1);
+  };
+  requestAnimationFrame(draw);
+  return c;
+}
+
+/** The small tag on a page that says which boards its trick works on. */
+const shapeTag = (t) => t.shapes.length === TRICK_SHAPES.length ? 'Every shape'
+  : t.shapes.map((k) => TRICK_SHAPES.find(([s]) => s === k)[1]).join(', ');
+
+/** The shape picked on the card the last time it was open ('all' or a Shape name), for this visit to the app. */
+let shapePick = 'all';
+
 /** Learn's row for the notebook, made with Learn's own row maker. */
 export function tricksRow(lesson) {
   const have = store.tricks().length, seen = store.tricksSeen();
@@ -61,19 +124,33 @@ export function tricksRow(lesson) {
   return lesson(pic, 'Tricks', sub, false, tricksDialog);
 }
 
-/** The Tricks card: ringed words at the top pick a kind of trick (the Shop's tabs), and its found pages show under them. */
+/**
+ * The Tricks card: a row of shape words picks the boards (All, Square, Hexagon...; Michael, 2026-12-05), ringed words
+ * under it pick a kind of trick (the Shop's tabs), and the found pages for both show under them, each with its shapes.
+ */
 export function tricksDialog() {
   const have = store.tricks(), seen = store.tricksSeen();
-  const of = (key) => TRICKS.filter((t) => t.tab === key);
+  let shape = shapePick;
+  const fits = (t) => shape === 'all' || t.shapes.includes(shape);
+  const of = (key) => TRICKS.filter((t) => t.tab === key && fits(t));
   // New: found since the card was last open. They stay marked until this card closes (Michael, 2026-12-03).
   const isNew = (t) => have.includes(t.id) && !seen.includes(t.id);
-  // Opens where there is something new, else where there is something at all.
-  const first = (ok) => (TRICK_TABS.find(([key]) => of(key).some(ok)) || [])[0];
-  let tab = first(isNew) || first((t) => have.includes(t.id)) || TRICK_TABS[0][0];
-  const tabsRow = el('div', { class: 'tabsrow' }), list = el('div', { class: 'col tricklist', style: 'gap:2px' });
+  // Only the tabs that have pages for the shape picked; opens where there is something new, else something at all.
+  const tabs = () => TRICK_TABS.filter(([key]) => of(key).length);
+  const first = (ok) => (tabs().find(([key]) => of(key).some(ok)) || [])[0];
+  let tab = null;
+  const shapesRow = el('div', { class: 'subtabs trickshapes' }), tabsRow = el('div', { class: 'tabsrow' }), list = el('div', { class: 'col tricklist', style: 'gap:2px' });
+  const pickShape = (key) => {
+    shape = shapePick = key;
+    shapesRow.replaceChildren(...[['all', 'All'], ...TRICK_SHAPES].map(([k, label]) => {
+      const c = chip(label, k === shape, () => { if (k !== shape) { pickShape(k); if (!tabs().some(([t]) => t === tab)) tab = null; open(tab || first(isNew) || first((t) => have.includes(t.id)) || tabs()[0][0]); } }, { size: 14 });
+      c.setAttribute('aria-pressed', k === shape ? 'true' : 'false');
+      return c;
+    }));
+  };
   const open = (key) => {
     tab = key;
-    tabsRow.replaceChildren(el('div', { class: 'metabs' }, ...TRICK_TABS.map(([k, label]) => {
+    tabsRow.replaceChildren(el('div', { class: 'metabs' }, ...tabs().map(([k, label]) => {
       const c = chip(label, k === tab, () => { if (k !== tab) open(k); }, { size: 15 });
       c.setAttribute('aria-pressed', k === tab ? 'true' : 'false');
       // A small star beside the word: this tab holds a page found since the card was last open.
@@ -88,11 +165,13 @@ export function tricksDialog() {
       ...pages.map((t) => el('div', { class: 'trick' + (isNew(t) ? ' isnew' : ''), 'data-trick': t.id },
         ...(isNew(t) ? [el('div', { class: 'tricknew', text: '★ New' })] : []),
         el('div', { class: 'trickpics' }, trickArt(t.pic, false), el('span', { class: 'trickto', 'aria-hidden': 'true', text: '→' }), trickArt(t.pic, true)),
-        el('div', { class: 'trickwords', text: t.words }))),
+        el('div', { class: 'trickwords', text: t.words }),
+        el('div', { class: 'trickshape', text: shapeTag(t) }))),
       ...(more ? [el('div', { class: 'tip', text: more })] : []));
     list.scrollTop = 0;
   };
-  open(tab);
-  dialog(el('div', { class: 'col tricks' }, tabsRow, list));
+  pickShape(shape);
+  open(first(isNew) || first((t) => have.includes(t.id)) || tabs()[0][0]);
+  dialog(el('div', { class: 'col tricks' }, shapesRow, tabsRow, list));
   store.markTricksSeen();
 }
