@@ -3,7 +3,7 @@
 import { store } from './store.js';
 import { el, dialog, theme, chip } from './ui.js';
 import { pencilLine } from './sketch.js';
-import { TRICKS, TRICK_TABS, TRICK_SHAPES } from './tricks.js';
+import { TRICKS, TRICK_TABS, TRICK_SHAPES, trickPic } from './tricks.js';
 import { Grid, Shape } from './core.js';
 
 const BOARD = 6; // every picture is a piece of a 6x6 square board
@@ -17,7 +17,7 @@ export function trickArt(pic, after, size = 118) {
   const cols = c1 - c0 + 1, rows = r1 - r0 + 1, small = size < 80, pad = small ? 5 : 13, z = small ? 0.7 : 1;
   const k = (size - 2 * pad) / Math.max(cols, rows, 3);
   const W = Math.round(cols * k + 2 * pad), H = Math.round(rows * k + 2 * pad);
-  const c = el('canvas', { class: 'trickart', 'aria-hidden': 'true' });
+  const c = el('canvas', { class: 'trickart', 'aria-hidden': 'true', 'data-shape': 'SQUARE' });
   c.style.width = W + 'px'; c.style.height = H + 'px';
   const draw = () => {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -68,7 +68,7 @@ function shapeArt(pic, after, size) {
   const tri = pic.shape === 'TRIANGLE'; // small cells: drawn a little bigger, and their numbers too
   const k = Math.min((size - 2 * pad) / (x1 - x0), (size - 2 * pad) / (y1 - y0), (tri ? 46 : 34) / L); // px per board unit
   const W = Math.round((x1 - x0) * k + 2 * pad), H = Math.round((y1 - y0) * k + 2 * pad);
-  const c = el('canvas', { class: 'trickart', 'aria-hidden': 'true' });
+  const c = el('canvas', { class: 'trickart', 'aria-hidden': 'true', 'data-shape': pic.shape });
   c.style.width = W + 'px'; c.style.height = H + 'px';
   const draw = () => {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -100,7 +100,7 @@ function shapeArt(pic, after, size) {
     }
     ctx.fillStyle = ink;
     for (let v = 0; v < g.vertexCount; v++) if (inside(v)) { ctx.beginPath(); ctx.arc(X(v), Y(v), 2, 0, 6.283); ctx.fill(); }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${Math.max(13, Math.round(g.cellInnerRadius * k * (tri ? 1.8 : 1.16)))}px "Coming Soon", cursive`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${Math.max(size < 90 ? 9 : 13, Math.round(g.cellInnerRadius * k * (tri ? 1.8 : 1.16)))}px "Coming Soon", cursive`;
     for (const [q, n] of pic.clues || []) ctx.fillText(String(n), pad + (g.cellCenterX[q] - x0) * k, pad + (g.cellCenterY[q] - y0) * k + 1);
   };
   requestAnimationFrame(draw);
@@ -164,7 +164,9 @@ export function tricksDialog() {
     list.replaceChildren(
       ...pages.map((t) => el('div', { class: 'trick' + (isNew(t) ? ' isnew' : ''), 'data-trick': t.id },
         ...(isNew(t) ? [el('div', { class: 'tricknew', text: '★ New' })] : []),
-        el('div', { class: 'trickpics' }, trickArt(t.pic, false), el('span', { class: 'trickto', 'aria-hidden': 'true', text: '→' }), trickArt(t.pic, true)),
+        el('div', { class: 'trickpics' }, trickArt(trickPic(t, shape), false), el('span', { class: 'trickto', 'aria-hidden': 'true', text: '→' }), trickArt(trickPic(t, shape), true)),
+        // Under All, a page for every shape also shows its trick on the other shapes, small (Michael, 2026-12-05).
+        ...(shape === 'all' && t.pics ? [el('div', { class: 'trickalso' }, ...Object.values(t.pics).map((p) => trickArt(p, true, 78)))] : []),
         el('div', { class: 'trickwords', text: t.words }),
         el('div', { class: 'trickshape', text: shapeTag(t) }))),
       ...(more ? [el('div', { class: 'tip', text: more })] : []));

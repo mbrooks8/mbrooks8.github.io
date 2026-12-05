@@ -21,19 +21,40 @@ export const TRICK_SHAPES = [['SQUARE', 'Square'], ['HEX', 'Hexagon'], ['TRIANGL
  */
 export const TRICKS = [
   { id: 'zero', tab: 'basics', words: 'A 0 never has a fence piece on any of its sides.',
-    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 0]], expX: ['H2,2', 'H3,2', 'V2,2', 'V2,3'] } },
+    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 0]], expX: ['H2,2', 'H3,2', 'V2,2', 'V2,3'] },
+    pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 0]], expX: [62, 63, 61, 38, 42, 64] },
+      TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 0]], expX: [29, 44, 42] },
+      CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 0]], expX: [43, 47, 48, 49, 50] } } },
   { id: 'needs', tab: 'basics', words: 'When a number has just enough free sides left, they are all fences.',
-    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preX: ['V2,2'], expL: ['H2,2', 'H3,2', 'V2,3'] } },
+    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preX: ['V2,2'], expL: ['H2,2', 'H3,2', 'V2,3'] },
+    pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 5]], preX: [62], expL: [63, 61, 38, 42, 64] },
+      TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 2]], preX: [29], expL: [44, 42] },
+      CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 4]], preX: [43], expL: [47, 48, 49, 50] } } },
   { id: 'done', tab: 'basics', words: 'When a number has all its fences, you can X its other sides.',
-    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 1]], preL: ['H2,2'], expX: ['H3,2', 'V2,2', 'V2,3'] } },
+    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 1]], preL: ['H2,2'], expX: ['H3,2', 'V2,2', 'V2,3'] },
+    pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 1]], preL: [62], expX: [63, 61, 38, 42, 64] },
+      TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 1]], preL: [29], expX: [44, 42] },
+      CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 1]], preL: [43], expX: [47, 48, 49, 50] } } },
   { id: 'dot', tab: 'basics', words: 'A dot with two fence pieces is full, so its other gaps are X.',
-    pic: { view: [1, 1, 2, 2], preL: ['H2,1', 'H2,2'], expX: ['V1,2', 'V2,2'] } },
+    pic: { view: [1, 1, 2, 2], preL: ['H2,1', 'H2,2'], expX: ['V1,2', 'V2,2'] },
+    pics: { HEX: { shape: 'HEX', w: 6, h: 6, preL: [59, 61], expX: [63] },
+      TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, preL: [28, 29], expX: [30, 32, 44, 45] },
+      CAIRO: { shape: 'CAIRO', w: 5, h: 5, preL: [48, 49], expX: [74] } } },
   { id: 'end', tab: 'basics', words: 'A fence can’t stop, so when there is only one way on, draw it.',
-    pic: { view: [1, 1, 2, 2], preL: ['H2,1'], preX: ['V1,2', 'V2,2'], expL: ['H2,2'] } },
+    pic: { view: [1, 1, 2, 2], preL: ['H2,1'], preX: ['V1,2', 'V2,2'], expL: ['H2,2'] },
+    pics: { HEX: { shape: 'HEX', w: 6, h: 6, preL: [59], preX: [63], expL: [61] },
+      TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, preL: [28], preX: [30, 32, 44, 45], expL: [29] },
+      CAIRO: { shape: 'CAIRO', w: 5, h: 5, preL: [48], preX: [74], expL: [49] } } },
   { id: 'deadend', tab: 'basics', words: 'A gap that leads to a dead end can only be an X.',
-    pic: { view: [0, 0, 1, 1], preX: ['H0,0'], expX: ['V0,0'] } },
+    pic: { view: [0, 0, 1, 1], preX: ['H0,0'], expX: ['V0,0'] },
+    pics: { HEX: { shape: 'HEX', w: 6, h: 6, preX: [18], expX: [19] },
+      TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, preX: [0], expX: [2] },
+      CAIRO: { shape: 'CAIRO', w: 5, h: 5, preX: [13], expX: [14] } } },
   { id: 'soon', tab: 'basics', words: 'Don’t close a small loop while other numbers are still waiting for fences.',
-    pic: { view: [1, 1, 3, 4], clues: [[2, 4, 2]], preL: ['H2,2', 'V2,2', 'H3,2'], expX: ['V2,3'] } },
+    pic: { view: [1, 1, 3, 4], clues: [[2, 4, 2]], preL: ['H2,2', 'V2,2', 'H3,2'], expX: ['V2,3'] },
+    pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[28, 2]], preL: [62, 63, 61, 38, 42], expX: [64] },
+      TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[35, 2]], preL: [29, 44], expX: [42] },
+      CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[32, 2]], preL: [43, 47, 48, 49], expX: [50] } } },
   { id: 'corner3', tab: 'threes', words: 'A 3 in a corner always has fences on both of its outside sides.',
     pic: { view: [0, 0, 1, 1], clues: [[0, 0, 3]], expL: ['H0,0', 'V0,0'] } },
   { id: 'n30', tab: 'threes', words: 'A 3 next to a 0 always has fences on its other three sides.',
@@ -45,16 +66,26 @@ export const TRICKS = [
   { id: 'd30', tab: 'threes', words: 'When a 3 touches a 0 at a corner, both sides there are fences.',
     pic: { view: [1, 1, 4, 4], clues: [[2, 2, 3], [3, 3, 0]], expL: ['H3,2', 'V2,3'], expX: ['H3,3', 'H4,3', 'V3,3', 'V3,4'] } },
   { id: 'without', tab: 'basics', words: 'When you are stuck, picture a gap empty. If it breaks, draw a fence piece.',
-    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preL: ['V1,2'], expL: ['H3,2', 'V2,3'], expX: ['H2,1'] } },
+    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preL: ['V1,2'], expL: ['H3,2', 'V2,3'], expX: ['H2,1'] },
+    pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 5]], preL: [66], expL: [63, 61, 38, 42] },
+      TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 2]], preL: [25], expL: [44] },
+      CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 4]], preL: [74], expL: [43, 50, 47] } } },
   { id: 'ahead', tab: 'basics', words: 'Picture a fence piece in a gap. If it gets stuck, put an X there.',
-    pic: { view: [0, 0, 1, 1], clues: [[0, 0, 1]], expX: ['H0,0', 'V0,0'] } },
+    pic: { view: [0, 0, 1, 1], clues: [[0, 0, 1]], expX: ['H0,0', 'V0,0'] },
+    pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[2, 1]], expX: [13, 14] },
+      TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[0, 1]], expX: [0, 2] },
+      CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[3, 1]], expX: [13, 14] } } },
   ...PATTERN_PAGES, // the pattern sheets' other cards (trick-patterns.js)
   ...SHAPE_PAGES, // hexagon, triangle and Cairo pages (trick-shapes.js)
 ];
-// `shapes`: the boards a page's trick works on. The Basics are reasons a hint gives on every shape; the square pages
-// above are square only (their pictures and matchers are); the shape pages say their own.
+// `shapes`: the boards a page's trick works on. The Basics are reasons a hint gives on every shape, so each has a
+// picture on every shape (`pics`, by Shape name, drawn like the shape pages'; Michael, 2026-12-05: a square picture
+// read as square only); the square pages above are square only (their pictures and matchers are); the shape pages
+// say their own.
 for (const t of TRICKS) if (!t.shapes) t.shapes = t.tab === 'basics' ? TRICK_SHAPES.map(([k]) => k) : ['SQUARE'];
 export const TRICK_IDS = TRICKS.map((t) => t.id);
+/** A page's picture on a shape (a Shape name): its own for that shape, else its one picture. */
+export const trickPic = (t, shape) => (t.pics && t.pics[shape]) || t.pic;
 
 /** The pages a hint's (or a piece's) reason words are about. */
 export function tricksOfReason(reason) {
