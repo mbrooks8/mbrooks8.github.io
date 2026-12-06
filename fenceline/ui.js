@@ -18,6 +18,9 @@ export function setRoomPaper(id) { const v = id || ''; if (v === roomPaper) retu
 /** The store's try-on: a paper shown everywhere while you think about buying it ('' puts yours back). Never saved. */
 let previewPaper = '';
 export function setPreviewPaper(id) { const v = id || ''; if (v === previewPaper) return false; previewPaper = v; applyTheme(); onThemeChange.forEach(f => f()); return true; }
+/** An event page's try-on (event-ui.js): the pencil whose colour everything wears for now (null puts yours back). Never saved. */
+let previewPencil = null;
+export function setPreviewPencil(n) { const v = Number.isInteger(n) ? n : null; if (v === previewPencil) return false; previewPencil = v; applyTheme(); onThemeChange.forEach(f => f()); return true; }
 
 /** A new board is starting: every Shop die that is on puts on another look of yours (any-look.js), and the screen follows.
  *  [skip]: kinds left alone; [taken]: values left to others (a room: the pencils your friends hold), see store.rollLook. */
@@ -35,7 +38,7 @@ export function applyTheme() {
   // (A dark paper, like Blackboard, is dark by day too: the whole app wears its night look while it is on.)
   theme.night = !!bg.dark || t === 'night' || (t === 'system' && !!(darkQuery && darkQuery.matches));
   theme.pal = theme.night ? NIGHT : DAY;
-  theme.accent = pencilColor(store.pencil, theme.night);
+  theme.accent = pencilColor(previewPencil ?? store.pencil, theme.night);
   const root = document.documentElement;
   root.dataset.theme = theme.night ? 'dark' : 'light';
   const p = theme.pal;

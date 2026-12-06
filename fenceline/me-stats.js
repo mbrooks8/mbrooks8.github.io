@@ -7,6 +7,7 @@ import { el } from './ui.js';
 import { shapeChip } from './shapes.js';
 import * as goals from './goals.js';
 import { nextDailyWords } from './streak.js';
+import { marksScrap } from './marks-ui.js';
 
 const num = n => n.toLocaleString('en-US');
 /** A scrap of paper taped to the card: a small word saying what it holds, then its numbers. */
@@ -34,13 +35,14 @@ export function dailyWords(streak = store.dailyStreak, rain = store.dailyStreak 
 
 /**
  * The Me tab under the name tag (Michael's pick, 2026-12-04, "Taped scraps"): every number on its own scrap of paper,
- * grouped by what it is about: Solving, Daily, Together, Fastest on your usual board, Shapes (a bar each, so the
+ * grouped by what it is about: Marks (the stars per kind of board, first and full width), Solving, Daily, Together, Fastest on your usual board, Shapes (a bar each, so the
  * favourite shows at a glance), and [month], the Your month card, on the last scrap.
  */
 export function moreStats(month = null) {
   const st = goals.state(), c = st.c;
   const words = dailyWords();
   const kids = [
+    marksScrap(st), // mastery marks (marks-ui.js): a tap opens them all
     scrap('Solving', [pair('easy', num(store.solved('EASY'))), pair('medium', num(store.solved('MEDIUM'))), pair('hard', num(store.solved('HARD'))), pair('clean', num(c.clean || 0)), pair('no hints', num(store.noHintWins))]),
     scrap('Daily', [pair('dailies', num(c.dailies || 0)), pair('streak', num(store.dailyStreak)), pair('best', num(store.bestStreak)), ...(words ? [el('div', { class: 'scrapnote', text: words })] : [])]),
     scrap('Together', [pair('co-op', num(c.coop || 0)), pair('races won', num(c.raceWins || 0)), pair('played with', num((st.s.friends || []).length))]),

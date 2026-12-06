@@ -59,6 +59,7 @@ export const WIN_SHOWS = [
   { id: 'fireflies', name: 'Firefly gathering', rarity: 'legendary' },
   { id: 'birds', name: 'Bird flock', rarity: 'legendary' },
   { id: 'sunrise', name: 'Sunrise', rarity: 'legendary', earned: 'streak_365' },
+  { id: 'starshower', name: 'Star shower', rarity: 'legendary', earned: 'marks_3' }, // the mastery marks' gift (marks.js)
 ];
 /** The three shelves, in the order they play: [slot, the word on the shelf, its list]. A good's id is `slot-id`. */
 export const WIN_SLOTS = [['trace', 'Trace', WIN_TRACES], ['fill', 'Fill', WIN_FILLS], ['show', 'Show', WIN_SHOWS]];

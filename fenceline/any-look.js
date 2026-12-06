@@ -5,6 +5,7 @@
 // Pure (no DOM, no storage) so the tests can run it. Lessons and boards picked up again keep the look they had.
 import { BACKGROUNDS, PING_PACKS, hasBackground, ownedPencils } from './cosmetics.js';
 import { WIN_SLOTS } from './wins.js';
+import { pencilBase } from './pencils.js';
 import { STICKERS } from './stickers.js';
 
 /** The looks a die can change, in the Shop's order, and the word after "Any" on its die. */
@@ -45,7 +46,9 @@ export function rollLook(kinds, owned, now = {}, random = Math.random, taken = {
     if (all.length < 2) continue;
     const fav = favChoices(kind, owned, favs), pool = fav.length ? fav : all;
     if (pool.length === 1) { out[kind] = pool[0]; continue; }
-    const other = pool.filter(v => v !== now[kind]), free = other.filter(v => !(taken[kind] || []).includes(v));
+    // (A friend's pattern is taken in every shade: one pattern in two shades reads as one pencil without colour.)
+    const held = kind === 'pencil' ? (taken[kind] || []).map(pencilBase) : taken[kind] || [], same = v => held.includes(kind === 'pencil' ? pencilBase(v) : v);
+    const other = pool.filter(v => v !== now[kind]), free = other.filter(v => !same(v));
     const picks = free.length ? free : other;
     out[kind] = picks[Math.min(picks.length - 1, Math.floor(random() * picks.length))];
   }

@@ -33,6 +33,8 @@ import * as stats from './stats.js';
 import { winPoints, boardOf, cleanBonus } from './points.js';
 import { watchTaps, creditBoard, playedClean, noteRestart, knobs, packTaps, unpackTaps, tapHooks } from './taps.js';
 import * as goals from './goals.js';
+import { landed } from './marks.js';
+import { winMark } from './marks-ui.js';
 import * as events from './events.js';
 import { eventPoints } from './event-bits.js';
 import { winCollect } from './win-collect.js';
@@ -709,6 +711,7 @@ export function showGame(opts) {
     return { shape: p.shape, w: p.width, h: p.height, difficulty: p.difficulty || 'EASY', hints: g.hintsUsed,
       clean: playedClean(g), crosses, drawPen: !!board.drawPen, ...extra };
   };
+  let markDone = null; // what this win did to its board's mastery mark: a small bar on the win card (marks-ui.js)
   let eventGot = []; // what this win put into each running event (events.js earn)
   let goalsDone = []; // daily / weekly tasks this win finished: a Collect row each on the win card
 
@@ -771,9 +774,15 @@ export function showGame(opts) {
     dailyInfo = streakUp ? store.lastDaily || {} : {};
     if (goalsBefore) {
       let info = null;
-      goalsDone = goalsSafe(() => { info = goalInfo(g, { mode: daily ? 'daily' : mode, daily, repeat, rained, dice: mode === 'free' && !!soloBoard(p.shape) }); goals.won(info); return goals.newlyDone(goalsBefore); }, []);
+      markDone = null;
+      goalsDone = goalsSafe(() => {
+        info = goalInfo(g, { mode: daily ? 'daily' : mode, daily, repeat, rained, dice: mode === 'free' && !!soloBoard(p.shape) });
+        goals.won(info);
+        markDone = landed(goalsBefore, goals.state(), info); // this board's mastery mark (marks.js)
+        return goals.newlyDone(goalsBefore);
+      }, []);
       goalsSafe(() => events.won(info)); // the running events' tasks (events.js)
-    } else goalsDone = [];
+    } else { goalsDone = []; markDone = null; }
     const boardPts = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
     const clean = mode !== 'tutorial' ? cleanFor(g, boardPts) : 0; // played clean: a bonus on top (docs/scoring.md)
     if (clean) store.addPoints(clean);
@@ -875,6 +884,7 @@ export function showGame(opts) {
         });
       }
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
+    if (markDone) kids.push(winMark(markDone));
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
     else if (quicker && store.showTimer) kids.push(text(QUICKER_WORDS, { size: 15, color: 'inkSoft', cls: 'center quicker' }));
     if (goalsDone.length) kids.push(winCollect(goalsDone)); // one Collect row for the finished tasks (win-collect.js)

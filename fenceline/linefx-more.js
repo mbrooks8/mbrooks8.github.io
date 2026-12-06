@@ -107,6 +107,19 @@ export const MORE_FX = {
       ctx.restore();
     }
   },
+  /** Star pupil (the mastery marks' gift): a warm pencil line with a row of little gold stars stuck along it. */
+  starpupil(ctx, { ax, ay, bx, by, col, w, seed, L, at, accent, night }) {
+    pencilLine(ctx, ax, ay, bx, by, col, w * 0.8, seed);
+    const n = Math.max(1, Math.round(L / (w * 5)));
+    for (let i = 0; i < n; i++) {
+      const [x, y] = at((i + 0.5) / n), r = w * (1.25 + ((seed + i * 3) % 3) * 0.12), turn = ((seed + i * 5) % 7) * 0.12 - 0.4;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.beginPath();
+      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, q = k % 2 ? r * 0.46 : r; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+      ctx.closePath(); ctx.globalAlpha = 0.97; ctx.fillStyle = accent; ctx.fill();
+      ctx.strokeStyle = blend(col, night ? '#1E1B18' : '#000000', 0.25); ctx.lineWidth = Math.max(0.7, w * 0.16); ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.restore();
+    }
+  },
   /** Kitten yarn: a strand of yarn with a gentle wave; now and then a little ball of yarn rolls along it. */
   yarn(ctx, { ax, ay, bx, by, col, w, seed, t, clock, accent, night, part, L, at }) {
     if (part !== 'over') {

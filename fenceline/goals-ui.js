@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { play } from './sound.js';
 import * as goals from './goals.js';
 import { badgeIcon } from './badges.js';
+import { eventScraps } from './event-ui.js';
 
 const num = n => n.toLocaleString('en-US');
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -143,6 +144,7 @@ export function goalsSection(onChange = () => {}) {
     });
     kids.push(group('Today', [...day, bonusRow(DAY_BONUS, t, 'dayBonus', redraw)]));
     kids.push(group('This week', [...w.list.filter(r => !waiting(r)).map(r => taskRow(r, 'week', redraw)), bonusRow(WEEK_BONUS, w, 'weekBonus', redraw)]));
+    kids.push(...eventScraps(redraw)); // the month's and the season's event, a scrap each (event-ui.js)
     // Achievements: your shelf, then the nearest ones still to do.
     const got = all.filter(r => r.got && !r.a.hidden).length, toCollect = all.filter(waiting).length;
     const seeAll = el('button', { type: 'button', class: 'goalall', text: `${got} of ${goals.allCount()}${toCollect ? ` · ${num(toCollect)} to collect` : ''} · see all` });

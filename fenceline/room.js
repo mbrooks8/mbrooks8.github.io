@@ -1,7 +1,7 @@
 // Play together: a port of the Android app's core/Room.kt (same text protocol), so the
 // transport underneath (here WebRTC through PeerJS) is the only thing that differs.
 import { Puzzle } from './core.js';
-import { EXTRA_PENCILS as STORE_PENCILS } from './pencils.js';
+import { EXTRA_PENCILS as STORE_PENCILS, pencilBase, pencilShade, withShade, SHADE_LIMIT } from './pencils.js';
 import { kind } from './words.js';
 import { goodTicket, validTicket, watchId, WATCH_MAX } from './room-watch.js';
 import { inviteTag } from './room-pass.js';
@@ -32,13 +32,13 @@ const name = (s) => kind(plain(s));
 export const Msg = {
   encode(m) {
     switch (m.t) {
-      case 'HELLO': return `HELLO\t${clean(m.name)}\t${m.pencil}\t${clean(m.id)}\t${m.pass || ''}\t${m.fk || ''}`; // pass: the room's, from an invite link; fk: my friend key (the host may have invited it)
-      case 'PENCIL': return `PENCIL\t${m.pencil}`;
+      case 'HELLO': return `HELLO\t${clean(m.name)}\t${pencilBase(m.pencil)}\t${clean(m.id)}\t${m.pass || ''}\t${m.fk || ''}\t${pencilShade(m.pencil)}`; // pass: the room's, from an invite link; fk: my friend key (the host may have invited it); last: the pencil's shade (pencils.js; older phones ignore it and draw the pattern's own colour)
+      case 'PENCIL': return `PENCIL\t${pencilBase(m.pencil)}\t${pencilShade(m.pencil)}`; // then its shade (older phones ignore it)
       case 'WELCOME': return `WELCOME\t${m.player}\t${m.key || ''}\t${m.pass || ''}`;
       case 'DENIED': return 'DENIED';
       case 'LOBBY': {
         const seats = m.names.map((_, i) =>
-          `${clean(m.names[i] ?? '')}\u001f${m.pencils[i] ?? 0}\u001f${m.away[i] ? 1 : 0}\u001f${clean(m.ids[i] ?? '')}`);
+          `${clean(m.names[i] ?? '')}\u001f${pencilBase(m.pencils[i] ?? 0)}\u001f${m.away[i] ? 1 : 0}\u001f${clean(m.ids[i] ?? '')}\u001f${pencilShade(m.pencils[i] ?? 0)}`); // last: the pencil's shade (older phones ignore it)
         return `LOBBY\t${clean(m.room)}\u001f${m.term}\u001f${m.host}\u001f${clean(m.setup, 60)}\u001f${clean(m.bg || '', 20)}\u001f${m.open === false ? 0 : 1}\u001f${m.v || 0}\t` + seats.join('\t'); // v: what this host's app can do (HOST_V; older phones ignore it)
       }
       case 'START': return `START\t${m.mode}\t${m.round}\t${m.puzzle}`;
@@ -80,17 +80,17 @@ export const Msg = {
       const int = (x) => { const v = parseInt(x, 10); if (Number.isNaN(v)) throw new Error('bad'); return v; };
       const seat = (x) => { const v = int(x); if (v < 0 || v >= SEATS) throw new Error('bad'); return v; }; // a player is one of the seats
       const who = (x) => { const v = int(x); return v >= 0 && v < SEATS ? v : -1; }; // the sender's seat: the host writes the real one over it, a guest drops -1 (guestReceive)
-      const pencil = (x) => { const v = int(x); return v >= 0 && v < 1000 ? v : -1; }; // -1: no pencil (Room.freePencil then keeps the one they had)
+      const pencil = (x, sh) => { const v = int(x), s = parseInt(sh ?? '0', 10); return v >= 0 && v < 1000 ? (v >= EXTRA_PENCIL_BASE && s > 0 && s < SHADE_LIMIT ? withShade(v, s) : v) : -1; }; // [sh]: its shade, from phones that have shades; -1: no pencil (Room.freePencil then keeps the one they had)
       switch (f[0]) {
-        case 'HELLO': return { t: 'HELLO', name: name(f[1]), pencil: pencil(f[2]), id: plain(f[3] ?? ''), pass: PASS.test(f[4] ?? '') ? f[4] : '', fk: FKEY.test(f[5] ?? '') ? f[5] : '' };
-        case 'PENCIL': return { t: 'PENCIL', pencil: pencil(f[1]) }; // a guest picks another colour (phones that don't know it ignore it)
+        case 'HELLO': return { t: 'HELLO', name: name(f[1]), pencil: pencil(f[2], f[6]), id: plain(f[3] ?? ''), pass: PASS.test(f[4] ?? '') ? f[4] : '', fk: FKEY.test(f[5] ?? '') ? f[5] : '' };
+        case 'PENCIL': return { t: 'PENCIL', pencil: pencil(f[1], f[2]) }; // a guest picks another colour (phones that don't know it ignore it)
         case 'WELCOME': return { t: 'WELCOME', player: seat(f[1]), key: ROOM_KEY.test(f[2] ?? '') ? f[2] : '', pass: PASS.test(f[3] ?? '') ? f[3] : '' }; // key: the room secret, for seated players only
         case 'DENIED': return { t: 'DENIED' };
         case 'LOBBY': {
           const meta = f[1].split('\u001f');
           const seats = f.slice(2, 2 + SEATS).map((x) => x.split('\u001f'));
           return {
-            t: 'LOBBY', names: seats.map((s) => name(s[0]) || null), pencils: seats.map((s) => (s[1] != null ? Math.max(0, pencil(s[1])) : 0)),
+            t: 'LOBBY', names: seats.map((s) => name(s[0]) || null), pencils: seats.map((s) => (s[1] != null ? Math.max(0, pencil(s[1], s[4])) : 0)),
             away: seats.map((s) => s[2] === '1'), room: plain(meta[0], 8), term: int(meta[1]), host: seat(meta[2]),
             ids: seats.map((s) => plain(s[3]) || null), setup: plain(meta[3] ?? '', 60), bg: plain(meta[4] ?? '', 20), // paper the host plays on (older phones ignore it)
             open: meta[5] !== '0', // 0: a private room (a typed code asks the host first)
@@ -624,7 +624,8 @@ export class Room {
    * Friends may share a pencil: they keep the colour and each gets another line pattern (sketch.js seatStyles).
    */
   freePencil(wanted, seat, keep = -1) {
-    const real = (wanted >= 0 && wanted < PENCILS) || (wanted >= EXTRA_PENCIL_BASE && wanted < EXTRA_PENCIL_BASE + EXTRA_PENCILS);
+    const base = pencilBase(wanted); // (in any shade: a shade this phone doesn't know draws as the pattern's own colour)
+    const real = (wanted >= 0 && wanted < PENCILS) || (base >= EXTRA_PENCIL_BASE && base < EXTRA_PENCIL_BASE + EXTRA_PENCILS && pencilShade(wanted) < SHADE_LIMIT);
     if (real) return wanted;
     return keep >= 0 ? keep : 0;
   }

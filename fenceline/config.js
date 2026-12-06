@@ -19,6 +19,7 @@ export const PARAMS = {
   price_rare: { def: 180, min: 1, max: 100000 },
   price_epic: { def: 450, min: 1, max: 100000 },
   price_legendary: { def: 1000, min: 1, max: 100000 },
+  price_shade: { def: 75, min: 1, max: 100 },        // another shade of a pattern you own: this % of the pattern's price (cosmetics.js)
   // Ads, production app only (ads.js; nothing else has ads, whatever these say).
   ads_free_hints: { def: 3, min: 0, max: 20 },       // free hints per puzzle before Hint offers a video
   ads_video_every: { def: 3, min: 1, max: 50 },      // a video between puzzles after every Nth finished puzzle...
@@ -66,6 +67,14 @@ export const PARAMS = {
   task_week_bonus: { def: 30, min: 0, max: 10000 },  // all three weekly tasks
   task_starter_days: { def: 7, min: 0, max: 60 },   // a new player's first days: only the four easy daily tasks (0 = off)
   goal_points: { def: 100, min: 0, max: 1000 },      // weekly task and achievement rewards x this %
+  // Mastery marks (marks.js, docs/marks.md): solves of one kind of board for its first, second and third star (must
+  // rise, else all three are their defaults), and the points each star pays.
+  mark_1: { def: 10, min: 1, max: 100000 },
+  mark_2: { def: 50, min: 2, max: 100000 },
+  mark_3: { def: 200, min: 3, max: 100000 },
+  mark_pay_1: { def: 10, min: 0, max: 10000 },
+  mark_pay_2: { def: 30, min: 0, max: 10000 },
+  mark_pay_3: { def: 80, min: 0, max: 10000 },
   // Per-goal changes as JSON: {"hard_300": 600} sets a reward, {"w_fence": [400, 40]} a target and a reward.
   goals_tune: { def: '', text: 2000 },
   // Events (events.js, docs/events.md). The list: a JSON list of events that changes or adds to the ones in event-list.js.

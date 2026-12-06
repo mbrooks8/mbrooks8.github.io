@@ -12,6 +12,7 @@ import { readHi as readHiFor, writeHi as writeHiFor, callNumber } from './friend
 import { statsForFriends } from './me-stats.js';
 import { sendPushInvite, startInvitePush } from './invite-push.js';
 import { store } from './store.js';
+import { pencilBase } from './pencils.js';
 import { defaultName } from './common.js';
 import { tune } from './config.js';
 import { noteInvited } from './room-pass.js';
@@ -34,7 +35,7 @@ export const friends = createFriends({
   write: v => { store.friendsRaw = v; },
   now: () => Date.now(),
   name: () => defaultName() || 'A friend',
-  pencil: () => store.pencil,
+  pencil: () => pencilBase(store.pencil), // the pattern only: a friend's row and card show its own colour (the shade is not sent yet)
   asksOn: () => store.friendAsks,
   pushHandle: () => store.pushHandle,
   paper: () => store.background,

@@ -574,6 +574,27 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   .pingstage { font-size: 24px; gap: 3px; }
   .pingstage .pingart { width: 30px; height: 30px; }
 }
+/* Pencils: the dots of the pencil on show, one per shade (shop-shades.js). A ring marks the one in use and a tick the
+   ones that are yours, so it reads without colour; a small heart sits on a favourite. Only the name is under them. */
+.shadebox { flex: none; }
+.shadebox[hidden], .shaderow[hidden] { display: none; }
+.shadedots { display: flex; flex-wrap: wrap; justify-content: center; }
+.shadedot { position: relative; width: 36px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.shadedot .dot { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--paper); }
+.shadedot.trying .dot { outline: 2px dashed var(--inkSoft); outline-offset: 3px; }
+.shadedot .dotfav { position: absolute; top: 1px; right: 1px; color: var(--accent); line-height: 0; }
+.shadedot .dotfav .ic path { fill: currentColor; fill-opacity: .45; }
+.shadedot:focus-visible { outline: 2px dashed var(--hint); outline-offset: -2px; }
+.shadename { text-align: center; font-size: 15px; color: var(--inkSoft); min-height: 1.3em; }
+/* Short phones: the dots sit beside the try-on on one line and slide sideways, so the shelf keeps its three rows. */
+@media (max-height: 600px) and (orientation: portrait) {
+  .shopcol.shades { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 8px; }
+  .shopcol.shades > * { grid-column: 1 / -1; }
+  .shopcol.shades > .stagebox { grid-column: 1; }
+  .shopcol.shades > .shadebox { grid-column: 2; min-width: 0; align-self: center; }
+  .shadedots { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
+  .shadedot { flex: none; height: 34px; }
+}
 .shopfoot { flex: none; }
 /* A phone on its side (Pencils, Paper): the try-on and its words on the left, the shelf on the right, so pencils show and scroll. */
 @media (min-aspect-ratio: 6/5) and (max-height: 500px) {
@@ -582,6 +603,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   .shopcol.tryon > .tabsrow { grid-column: 1 / -1; grid-row: 1; }
   .shopcol.tryon > .stagebox { grid-column: 1; grid-row: 2; }
   .shopcol.tryon > .subtabs { grid-column: 1; grid-row: 3; }
+  .shopcol.tryon > .shadebox { grid-column: 1; grid-row: 3; }
   .shopcol.tryon > .shopfoot { grid-column: 1; grid-row: 4; min-height: 0; overflow-y: auto; }
   .shopcol.tryon > .shelfbox { grid-column: 2; grid-row: 2 / -1; }
 }
@@ -885,3 +907,71 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 /* Four words in the Me card's row (Me, Wardrobe, History, Friends): a little closer, so they fit 320 px with large text. */
 .metabs.four .chip { padding: 6px 7px; --skx: 4px; margin-left: -4px; margin-right: -4px; }
 .metabs.four .chip > .sk-bg { left: 4px; right: 4px; }
+/* Mastery marks (marks-ui.js; Michael, 2026-12-05): stars, bars and numbers, no sentences. A shaded star is earned, an
+   outlined one is not (never colour alone). */
+.mstars { display: inline-flex; gap: 2px; vertical-align: middle; }
+.mstar path { fill: none; stroke: var(--inkSoft); opacity: .75; }
+.mstar.on path { fill: #E9B33A; stroke: #A9781C; opacity: 1; }
+.mstar.landed { animation: starland .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes starland { from { transform: scale(2.6) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.marktotal { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.marktotal .n { font-size: 22px; font-variant-numeric: tabular-nums; }
+.markrow { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 2px 0; }
+.markrow .shapechip, .winmark .shapechip { width: 30px; height: 30px; min-height: 0; padding: 0; pointer-events: none; }
+.markname { display: block; font-size: 17px; line-height: 1.15; }
+.markend { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.marknum { font-size: 14px; color: var(--inkSoft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.markscard { gap: 12px; min-width: min(320px, 82vw); }
+.marktop { transform: none; }
+.markgifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.markgift { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.markgift .goalbar { width: 100%; margin-top: 0; }
+.giftbox { display: flex; align-items: center; justify-content: center; width: 62px; height: 44px; border: 1.5px dashed color-mix(in srgb, var(--inkSoft) 55%, transparent); border-radius: 8px; overflow: hidden; }
+.markgift.got .giftbox { border-style: solid; border-color: var(--done); }
+.giftbox .paperprev { width: 46px; height: 32px; }
+.markshapes { justify-content: center; gap: 10px; }
+.markgrid { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 8px 12px; align-items: center; }
+.markhead { font-size: 15px; color: var(--inkSoft); text-align: center; }
+.marksize { font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.markcell { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.markcell .markbar { width: 100%; }
+.markbar, .markbar > span { height: 8px; }
+.winmark { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; }
+.winmark .shapechip { width: 22px; height: 22px; }
+.winmark .goalbar { margin-top: 0; height: 7px; display: flex; }
+.winmark .goalbar i { border-radius: 0; flex: none; }
+.winmark .goalbar i.gain { opacity: .5; transition: width .6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .winmark .goalbar i { transition: none; } .mstar.landed { animation: none; } }
+
+/* An event's page (event-ui.js): its scene on top, its points and days, Things / Tasks, on the event's own paper and pencil. */
+.evscenebox { width: 100%; flex: none; line-height: 0; margin-top: 2px; }
+.evscenebox svg { width: 100%; height: auto; display: block; aspect-ratio: 320 / 116; }
+.evscenebox.small svg { aspect-ratio: 150 / 116; }
+.evhead { display: flex; justify-content: space-between; align-items: center; flex: none; padding: 6px 4px 2px; font-size: 20px; }
+.evhead .evdays { color: var(--inkSoft); font-size: 18px; display: inline-flex; align-items: center; gap: 4px; }
+.evtabs { justify-content: space-around; margin-top: 2px; }
+.evtabs .chip { position: relative; }
+.evtabs .chip .mecount { position: absolute; top: 2px; right: -6px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--card); color: var(--ink); border: 1.2px solid var(--inkSoft); }
+.eventpage .good .gprice .evpts { justify-content: center; }
+.eventpage .evbuy .lbl { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
+.evcollect .lbl { display: inline-flex; align-items: center; gap: 6px; }
+.evcollect .evpts .ic path, .evbuy .evpts .ic path { stroke: currentColor; }
+.evtasks { gap: 2px; padding: 4px 2px 10px; width: 100%; }
+.evgifts { display: flex; align-items: center; gap: 12px; padding: 12px 20px 26px 0; font-size: 15.5px; color: var(--inkSoft); }
+.evgiftn { white-space: nowrap; }
+.evgiftbar { position: relative; flex: 1; min-width: 0; }
+.evgiftbar .goalbar { margin-top: 0; }
+.evgift { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--ink); font: inherit; }
+.evgift .sticker { display: flex; }
+.evgift.off { cursor: default; }
+.evgift.off .sticker, .evgift.off .evgiftpts, .evgift.off > .ic { filter: grayscale(.6); opacity: .55; }
+.evgift.ready > :first-child { animation: goalwob 1.6s ease-in-out 3; }
+.evgift.ready::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 2px dashed var(--done); }
+.evgiftpts { font-size: 13px; min-width: 30px; height: 30px; border-radius: 50%; background: var(--card); border: 1.4px solid var(--inkSoft); display: flex; align-items: center; justify-content: center; padding: 0 3px; }
+.evgiftat, .evgifttick { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--inkSoft); line-height: 1; display: flex; }
+@media (prefers-reduced-motion: reduce) { .evgift.ready > :first-child { animation: none; } }
+/* On the Goals card: an event's scrap; its name opens the page. */
+.evscrapname { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; position: relative; }
+.evscrapname::after { content: ""; position: absolute; inset: -8px -6px; }
+.evscrapname:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }

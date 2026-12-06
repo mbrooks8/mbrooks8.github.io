@@ -4,6 +4,7 @@
 // { n: name, pencil, paper, trace, fill, show, sticker, pings }. Additive: an older app never reads the key, and a
 // newer app may add a kind to a look (this one keeps the kinds it knows and wears only those).
 import { LOOK_KINDS } from './any-look.js';
+import { pencilBase } from './pencils.js';
 
 /** At most this many looks. */
 export const LOOKS_MAX = 6;
@@ -47,7 +48,7 @@ export function freeLookName(looks) {
 export function rollSavedLook(looks, worn, random = Math.random, takenPencils = []) {
   if (looks.length < 2) return -1;
   const now = lookWorn(looks, worn);
-  const other = looks.map((_, i) => i).filter(i => i !== now), free = other.filter(i => !takenPencils.includes(looks[i].pencil));
+  const other = looks.map((_, i) => i).filter(i => i !== now), free = other.filter(i => !takenPencils.map(pencilBase).includes(pencilBase(looks[i].pencil))); // (a pattern is taken in every shade)
   const picks = free.length ? free : other;
   return picks[Math.min(picks.length - 1, Math.floor(random() * picks.length))];
 }

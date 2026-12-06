@@ -10,6 +10,7 @@
 // - Nothing pays until you tap Collect; a finished task left uncollected is paid for you when its day or week ends.
 // - The smallest board of each plain shape (3x3 square, 4x5 others), lessons and puzzles solved before don't count.
 // - Every reward and target is in Remote Config (config.js task_*, goal_points, goals_tune).
+// - Mastery marks (marks.js) are counted here too: a star per kind of board at 10, 50 and 200 solves.
 // - Saved as one JSON entry `fenceline.goals`; cloud.js merges two copies with mergeGoals (counts keep the higher,
 //   lists are joined, nothing collected is ever lost).
 import { Shape, Boards } from './core.js';
@@ -19,6 +20,7 @@ import { PENCIL_GOODS, BACKGROUNDS, PING_SLOTS } from './cosmetics.js';
 import { OUTLINES } from './outlines.js';
 import { metCount } from './friends.js';
 import { track } from './stats.js';
+import { markWin, seedMarks } from './marks.js';
 
 const TILINGS = ['SQUARE', 'HEX', 'TRIANGLE', 'CAIRO'];
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
@@ -308,8 +310,12 @@ export function state() {
   const d = today();
   if (!st.since && st.seeded) st.since = LONG_AGO; // a save from before the first week was kept: not a new player
   if (st.day.k !== d || st.week.k !== weekOf(d)) { roll(st); seed(st); save(st); } else if (!st.seeded) { seed(st); save(st); }
+  if (!st.c.m_seeded) { payMarks(seedMarks(st, store.history)); save(st); } // mastery marks: what History holds counts, once
   return st;
 }
+
+/** Mastery marks (marks.js): a star that landed pays at once, and a whole row of stars gives its gift. */
+function payMarks(r) { if (r && r.pts) store.addPoints(r.pts); for (const g of (r && r.gifts) || []) store.grant(g); }
 
 /** First run: what the player already did counts (solve counts, shapes and sizes from History). */
 function seed(st) {
@@ -394,6 +400,7 @@ export function won(info) {
   if (!info.repeat) add(st, 'anySolve'); // every new board, even the smallest: First loop
   if (info.repeat || !shape || !counts({ shape, w, h })) { save(st); return; }
   addCounts(st, info);
+  payMarks(markWin(st, info));
   const tiling = shape.tiling || shape;
   const b = bigness(shape, w, h);
   const hour = new Date().getHours();

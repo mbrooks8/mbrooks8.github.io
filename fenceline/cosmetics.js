@@ -1,6 +1,6 @@
 // The store's goods: paper (backgrounds), ping feelings, pencils and the win's three parts (wins.js), and what they cost in points.
 // Pure data and small functions, no screens. Points are earned by playing (or bought in the Play Store app, purchases.js).
-import { EXTRA_PENCILS } from './pencils.js';
+import { EXTRA_PENCILS, EXTRA_PENCIL_BASE, SHADES, canShade, isPlain, shadesFor, withShade, pencilBase, pencilShade } from './pencils.js';
 import { tune, RARITIES } from './config.js';
 import { WIN_SLOTS } from './wins.js';
 import { STICKERS } from './stickers.js';
@@ -138,6 +138,10 @@ export const BACKGROUNDS = priced([
     day: { paper: '#F7F3EE', paperShade: '#ECE6DE', card: '#FCFAF6', ruling: 'rgba(120,120,160,0.10)' },
     night: { paper: '#24222B', paperShade: '#2D2A36', card: '#33303D', ruling: 'rgba(170,170,220,0.09)' } },
   { id: 'space', name: 'Deep space', rarity: 'legendary', motif: 'space', dark: true, day: SPACE, night: SPACE },
+  // Mastery marks' gift (marks.js): one star on every kind of board. Never sold.
+  { id: 'goldstars', name: 'Gold stars', rarity: 'rare', motif: 'goldstars', earned: 'marks_1',
+    day: { paper: '#F7EFD9', paperShade: '#EEE2C2', card: '#FCF7E8', ruling: 'rgba(190,140,40,0.16)' },
+    night: { paper: '#2A2416', paperShade: '#352D1B', card: '#3B321F', ruling: 'rgba(240,200,100,0.12)' } },
 ]);
 
 /** The seven feelings every ping set says, in the picker's order. Only the key goes over the wire (with the sender's set),
@@ -171,6 +175,20 @@ export const retiredRefund = s => [...new Set(String(s || '').split(','))].reduc
 /** Pencils: the number is what Play together sends (see room.js EXTRA_PENCIL_BASE). */
 export const PENCIL_GOODS = priced(EXTRA_PENCILS.map((p, i) => ({ id: 'pencil-' + p.name.toLowerCase().replace(/ /g, '-'), pencil: 100 + i, name: p.name, rarity: p.rarity, ...(p.earned ? { earned: p.earned } : {}) })));
 
+/**
+ * A pattern's other shades (pencils.js; Michael, 2026-12-05): each is a good of its own, `pencil-vine~forest`, bought
+ * after the pattern itself and for a share of its price (price_shade, a percent, in Remote Config; to the nearest 5).
+ * SHADE_GOODS are the ones on sale (shadesFor); any pattern in any shade is a real good once owned, so retuning which
+ * shades a pattern is sold in never takes one away.
+ */
+const shadePrice = rarity => Math.max(5, Math.round(priceOf(rarity) * tune('price_shade') / 500) * 5);
+const shadeGoodOf = (p, s) => Object.defineProperty({ id: p.id + '~' + SHADES[s - 1].id, kind: 'pencil', name: SHADES[s - 1].name, rarity: p.rarity, of: p.id, pencil: withShade(p.pencil, s) },
+  'price', { get() { return shadePrice(this.rarity); }, enumerable: true });
+const ALL_SHADES = new Map(PENCIL_GOODS.filter(p => canShade(p.pencil)).flatMap(p => SHADES.map((_, k) => shadeGoodOf(p, k + 1))).map(g => [g.id, g]));
+export const SHADE_GOODS = PENCIL_GOODS.flatMap(p => shadesFor(p.pencil).map(s => ALL_SHADES.get(p.id + '~' + SHADES[s - 1].id)));
+/** The good for a pencil number: the pattern's (or plain pencil's) own, or its shade's; null for a free pencil. */
+export const pencilGood = n => { const p = PENCIL_GOODS.find(g => g.pencil === pencilBase(n)), s = pencilShade(n); return !p ? null : !s ? p : ALL_SHADES.get(p.id + '~' + (SHADES[s - 1] || {}).id) || null; };
+
 /** The win's parts for sale (wins.js): kind is the slot ('trace' | 'fill' | 'show'), the id `slot-id`. */
 export const WIN_GOODS = WIN_SLOTS.flatMap(([slot, , list]) => list.filter(w => w.rarity).map(w => ({ ...w, slot, good: slot + '-' + w.id })));
 
@@ -184,7 +202,7 @@ export const GOODS = [
   ...STICKERS.filter(s => s.rarity).map(s => good('sticker-' + s.id, 'sticker', s)),
 ];
 
-export const goodById = id => GOODS.find(g => g.id === id) || null;
+export const goodById = id => GOODS.find(g => g.id === id) || ALL_SHADES.get(id) || null;
 
 /** Ids from a saved list ("a,b,c"): only real goods, once each. */
 export function parseOwned(s) {
@@ -199,6 +217,7 @@ export function canBuy(id, balance, owned) {
   if (!g) return { ok: false, why: 'unknown' };
   if (owned.includes(id)) return { ok: false, why: 'owned' };
   if (g.earned) return { ok: false, why: 'earned' }; // only an achievement gives it (goals.js)
+  if (g.of && !owned.includes(g.of)) return { ok: false, why: 'pattern' }; // a shade comes after its pattern
   if (balance < g.price) return { ok: false, why: 'short', need: g.price - balance };
   return { ok: true };
 }
@@ -206,7 +225,21 @@ export function canBuy(id, balance, owned) {
 export const backgroundById = id => BACKGROUNDS.find(b => b.id === id) || BACKGROUNDS[0];
 /** Can this background be used? (The plain one always can.) */
 export const hasBackground = (id, owned) => id === 'cream' || owned.includes('bg-' + id);
-/** Pencil numbers a player can use: the five everyone has, then the bought ones. */
-export const ownedPencils = owned => [0, 1, 2, 3, 4, ...PENCIL_GOODS.filter(p => owned.includes(p.id)).map(p => p.pencil)];
+/** Pencil numbers a player can use: the five everyone has, then the bought ones, each pattern followed by its bought shades. */
+export const ownedPencils = owned => [0, 1, 2, 3, 4, ...PENCIL_GOODS.filter(p => owned.includes(p.id)).flatMap(p => [p.pencil,
+  ...(canShade(p.pencil) ? SHADES.map((sh, k) => (owned.includes(p.id + '~' + sh.id) ? withShade(p.pencil, k + 1) : -1)).filter(n => n >= 0) : [])])];
+/** The plain pencils' numbers: the five everyone has, then ([all]) the store's plain colours. */
+export const plainPencils = all => [0, 1, 2, 3, 4, ...(all ? EXTRA_PENCILS.map((p, i) => (p.fx ? -1 : EXTRA_PENCIL_BASE + i)).filter(n => n >= 0) : [])];
+/**
+ * The pencil numbers that share a Shop tile with pencil [n]: every plain pencil, or a pattern with the shades it is sold
+ * in (and any other shade the player owns). A pencil that keeps its own colours is alone on its tile.
+ */
+export function family(n, owned, all = true) {
+  const base = pencilBase(n);
+  if (isPlain(base)) return plainPencils(all);
+  if (!canShade(base)) return [base];
+  const mine = ownedPencils(owned).filter(m => pencilBase(m) === base).map(pencilShade);
+  return [base, ...SHADES.map((_, k) => k + 1).filter(s => shadesFor(base).includes(s) || mine.includes(s)).map(s => withShade(base, s))];
+}
 /** The set of pings a player brings to a game: the pack they picked in the store if they own it, else the free one. */
 export const pingPackInUse = (owned, id) => PING_PACKS.find(p => p.id === id && (p.price === 0 || owned.includes('pings-' + p.id))) || PING_PACKS[0];

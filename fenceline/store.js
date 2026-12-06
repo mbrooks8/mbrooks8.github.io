@@ -4,7 +4,8 @@ import { Shape, Boards } from './core.js';
 import { progressChanged, isApp } from './native.js';
 import { winLook } from './wins.js';
 import { stickerInUse } from './stickers.js';
-import { parseOwned, canBuy, goodById, PENCIL_GOODS, pingPackInUse, retiredRefund } from './cosmetics.js';
+import { parseOwned, canBuy, goodById, ownedPencils, pingPackInUse, retiredRefund } from './cosmetics.js';
+import { pencilBase, pencilShade, canShade, isPlain } from './pencils.js';
 import { pingFrom } from './pings.js';
 import { LOOK_KINDS, rollLook } from './any-look.js';
 import { readLooks, writeLooks, lookWorn, rollSavedLook, freeLookName, LOOKS_MAX, LOOK_NAME_MAX } from './looks.js';
@@ -24,6 +25,8 @@ function set(k, v) {
   progressChanged(k);
 }
 const bool = (k, def) => { const v = get(k, null); return v === null || v === undefined ? def : v === 'true'; };
+/** 'pencilShade' as { pattern number: shade number }. */
+const shadeMap = () => Object.fromEntries(String(get('pencilShade', '') || '').split(',').map(x => x.split(':').map(n => parseInt(n, 10))).filter(x => x.length === 2 && x.every(Number.isFinite)));
 const int = (k, def) => { const v = parseInt(get(k, ''), 10); return Number.isFinite(v) ? v : def; };
 
 export function dayString(d) {
@@ -102,7 +105,17 @@ export const store = {
   get keepAwake() { return bool('keepAwake', true); }, set keepAwake(v) { set('keepAwake', v); },
   get noHints() { return bool('noHints', false); }, set noHints(v) { set('noHints', v); },
   get plainNumbers() { return bool('plainNumbers', false); }, set plainNumbers(v) { set('plainNumbers', v); },
-  get pencil() { const p = int('pencil', 0); return p < 100 || this.owned.includes(PENCIL_GOODS.find(g => g.pencil === p)?.id) ? p : 0; }, set pencil(v) { set('pencil', v); },
+  /** The pencil in use: a number, a pattern's shade in it (pencils.js). A shade that isn't yours reads as the pattern's own colour. */
+  get pencil() { const p = int('pencil', 0), mine = p < 100 ? [] : ownedPencils(this.owned); return p < 100 || mine.includes(p) ? p : mine.includes(pencilBase(p)) ? pencilBase(p) : 0; },
+  set pencil(v) {
+    set('pencil', v);
+    const base = pencilBase(v);
+    if (canShade(base)) { const m = shadeMap(); m[base] = pencilShade(v); set('pencilShade', Object.entries(m).map(([b, s]) => b + ':' + s).join(',')); } else if (isPlain(base)) set('pencilPlain', base);
+  },
+  /** Pattern [base] in the shade it last wore (saved as 'pencilShade', "130:6,117:2"), if that shade is still yours. */
+  shadeOn(base) { const n = base + 1000 * (shadeMap()[base] || 0); return ownedPencils(this.owned).includes(n) ? n : base; },
+  /** The plain pencil last worn (saved as 'pencilPlain'), for the Shop's Plain tile. */
+  get plainPencil() { const p = int('pencilPlain', 0); return ownedPencils(this.owned).includes(p) && isPlain(p) ? p : 0; },
   /** The ping feeling your next ping carries ('' = plain rings); only one you own counts. */
   /** The set of pings brought to a game (picked in the store), and the one last sent from it. */
   get pingPack() { return pingPackInUse(this.owned, get('pingPack', 'basic')).id; }, set pingPack(v) { set('pingPack', v); },
@@ -126,6 +139,8 @@ export const store = {
     for (const f of get('favLook', '').split(',')) { const i = f.indexOf(':'), k = f.slice(0, i), v = f.slice(i + 1); if (i > 0 && v && LOOK_KINDS.includes(k)) (out[k] ||= []).push(v); }
     return out;
   },
+  /** Hearts all of [values] (on) or none of them. */
+  setFavs(kind, values, on) { for (const v of values) if (this.isFav(kind, v) !== on) this.toggleFav(kind, v); },
   isFav(kind, value) { return (this.favLook[kind] || []).includes(String(value)); },
   /** Hearts or un-hearts one look. Returns true when it is a favourite now. */
   toggleFav(kind, value) {

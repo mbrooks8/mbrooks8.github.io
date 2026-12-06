@@ -32,6 +32,11 @@ export const MOTIFS = {
     tile: [['star', 24, 24, 1.1, -10], ['twinkle', 140, 30, 0.9, 0], ['moon', 96, 110, 1.2, -15], ['star', 196, 130, 0.85, 18], ['twinkle', 34, 170, 0.8, 0], ['star', 164, 200, 0.95, 6]],
     day: ['#6A64B0', '#D6D2F0'], night: ['#D9C67E', '#4A4560'],
   },
+  // Gold stars (the mastery marks' paper, marks.js): the stars a teacher sticks on good work.
+  goldstars: {
+    tile: [['star', 22, 22, 1.25, -12], ['star', 150, 30, 0.8, 14], ['twinkle', 96, 96, 0.8, 0], ['star', 196, 130, 1.05, 8], ['star', 40, 168, 0.9, 20], ['twinkle', 150, 200, 0.7, 0]],
+    day: ['#B8862B', '#F2D48A'], night: ['#E3C36E', '#5E4D24'],
+  },
   clouds: {
     tile: [['cloud', 20, 28, 1.35, 0], ['drop', 156, 24, 0.8, 0], ['cloud', 120, 112, 1.05, 0], ['heart', 34, 150, 0.8, -12], ['drop', 206, 160, 0.75, 0], ['cloud', 150, 200, 1, 0]],
     day: ['#5F8CB6', '#D7E7F4'], night: ['#A7C6E6', '#36485C'],

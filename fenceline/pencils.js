@@ -5,6 +5,7 @@
 // also draw in; Opal, whose colours only drift slowly, is priced as epic, Michael 2026-12-02). `fx` is a special line look drawn by
 // linefx.js; `accent` is the sparkle colour (`accentDay` on day paper, where a pale sparkle would look like a gap). Every pencil also has a line style so it can be
 // told apart without colour (pattern and animated ones are told apart by their pattern or sparkle).
+// Patterns also come in shades (see Shades, below the list).
 
 export const EXTRA_PENCIL_BASE = 100;
 /** How many store pencils a phone may send (numbers 100 to 199). Room code only checks this range. */
@@ -82,7 +83,79 @@ export const EXTRA_PENCILS = [
   { name: 'Ivy', day: '#1E6F5C', night: '#7FD8BE', style: 'solid', fx: 'ivy', rarity: 'epic' },
   { name: 'Icicles', day: '#4F9CC4', night: '#C4E8FA', style: 'solid', fx: 'icicles', accent: '#E6F6FF', accentDay: '#CFEAF8', rarity: 'epic' },
   { name: 'Kitten yarn', day: '#1FA59A', night: '#7FE6DA', style: 'solid', fx: 'yarn', accent: '#F0C8A0', accentDay: '#C88F5E', rarity: 'legendary' },
+  // Mastery marks' gift (marks.js): two stars on every kind of board. Never sold.
+  { name: 'Star pupil', day: '#B07A12', night: '#F2CC6B', style: 'solid', fx: 'starpupil', accent: '#F5CF55', accentDay: '#E0A526', rarity: 'rare', earned: 'marks_2' },
 ];
 
 /** The store pencil for a wire number, or null (a number from a newer app, or a plain pencil). */
-export const extraPencil = i => (i >= EXTRA_PENCIL_BASE && i < EXTRA_PENCIL_BASE + EXTRA_PENCILS.length ? EXTRA_PENCILS[i - EXTRA_PENCIL_BASE] : null);
+export const extraPencil = i => { i = pencilBase(i); return i >= EXTRA_PENCIL_BASE && i < EXTRA_PENCIL_BASE + EXTRA_PENCILS.length ? EXTRA_PENCILS[i - EXTRA_PENCIL_BASE] : null; };
+
+// ---- Shades (Michael, 2026-12-05: "simplify the pencil types and let them come in different shades and colors") ----
+// A pencil is a pattern plus a shade. Inside the app a shaded pencil is one number: the pattern's number plus 1000 times
+// the shade's number (Vine 130 in shade 6 is 6130), so everything that passes a pencil number along carries the shade
+// too. On the wire the pattern's number stays where it was and the shade goes in a new field (room.js), so a phone from
+// before shades draws the pattern in its first colour. Shade 0 is the pattern's own colour.
+
+const SHADE_STEP = 1000;
+/** The most shades a phone may send (numbers 1 to 99). */
+export const SHADE_LIMIT = 100;
+/** The pattern (or plain pencil) of a pencil number, without its shade. */
+export const pencilBase = n => ((n | 0) >= SHADE_STEP ? (n | 0) % SHADE_STEP : n | 0);
+/** The shade's number of a pencil number (0: the pattern's own colour). */
+export const pencilShade = n => ((n | 0) >= SHADE_STEP ? Math.floor((n | 0) / SHADE_STEP) : 0);
+/** Pencil [base] in shade [s]. */
+export const withShade = (base, s) => pencilBase(base) + SHADE_STEP * Math.max(0, s | 0);
+
+/** The shades, numbered from 1 in this order. Only ever ADD to the end: the number travels to friends' phones and
+ *  the id is in what a player bought (`pencil-vine~forest`). They are the plain pencils' colours, so every one is
+ *  already checked against every paper. */
+export const SHADES = [
+  { id: 'terracotta', name: 'Terracotta', day: '#B5533C', night: '#F08A5D' },
+  { id: 'indigo', name: 'Indigo', day: '#2F4FA0', night: '#6F93F2' },
+  { id: 'ochre', name: 'Ochre', day: '#B07D12', night: '#F0CF5E' },
+  { id: 'rose', name: 'Rose', day: '#C467A6', night: '#F2A2C8' },
+  { id: 'graphite', name: 'Graphite', day: '#4A4641', night: '#E2DCD2' },
+  ...EXTRA_PENCILS.slice(0, 15).map(p => ({ id: p.name.toLowerCase(), name: p.name, day: p.day, night: p.night })),
+];
+
+/** How many shades a pattern is sold in, its own colour among them. */
+export const SHADES_EACH = 8;
+/** Looks whose colours are the point: they keep their own (and the gifts, and the plain pencils, have no shades either). */
+const OWN_COLOURS = ['rainbow', 'aurora', 'opal', 'confetti', 'gold', 'candycane', 'pastel'];
+/** Does pencil [base] come in shades? Patterns that draw in the pencil's colour do. */
+export const canShade = base => { const p = pencilBase(base) === (base | 0) ? extraPencil(base) : null; return !!(p && p.fx && !p.earned && !OWN_COLOURS.includes(p.fx)); };
+/** Is [base] a plain pencil (one of the five everyone has, or a plain colour from the store)? The Shop keeps them on one tile. */
+export const isPlain = base => ((base | 0) < EXTRA_PENCIL_BASE ? base >= 0 && base < 5 : (base | 0) < SHADE_STEP && !!extraPencil(base) && !extraPencil(base).fx);
+/** The shade a pencil number wears ({ id, name, day, night }), or null (its own colour, or a shade from a newer app). */
+export const shadeOf = n => { const s = pencilShade(n); return (s && canShade(pencilBase(n)) && SHADES[s - 1]) || null; };
+
+const rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+const far = (a, b) => { const x = rgb(a), y = rgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+const picked = new Map();
+/**
+ * The shade numbers pattern [base] is sold in besides its own colour (SHADES_EACH - 1 of them, in the shades' order).
+ * A pencil may list its own (`shades: ['rose', 'navy', ...]`); otherwise they are picked to be as unlike the pattern's
+ * colour and each other as can be, so every pattern gets a spread of its own. What a player owns never depends on this
+ * list (cosmetics.js shadeGood), so it is safe to retune.
+ */
+export function shadesFor(base) {
+  if (!canShade(base)) return [];
+  if (picked.has(base)) return picked.get(base);
+  const p = extraPencil(base);
+  let out;
+  if (p.shades) out = p.shades.map(id => SHADES.findIndex(s => s.id === id) + 1).filter(Boolean);
+  else {
+    const got = [p.day]; out = [];
+    while (out.length < SHADES_EACH - 1) {
+      let best = 0, bestD = -1;
+      SHADES.forEach((s, k) => { if (out.includes(k + 1)) return; const d = Math.min(...got.map(c => far(c, s.day))); if (d > bestD) { bestD = d; best = k + 1; } });
+      out.push(best); got.push(SHADES[best - 1].day);
+    }
+    out.sort((a, b) => a - b);
+  }
+  picked.set(base, out);
+  return out;
+}
+
+/** A pencil's name on the Shop's dots: the plain pencil's, the shade's, or the pattern's for its own colour. */
+export const shadeName = n => { const s = pencilShade(n), p = extraPencil(n); return s ? (SHADES[s - 1] || {}).name || '' : p ? p.name : (SHADES[n] || {}).name || ''; };

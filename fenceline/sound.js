@@ -276,6 +276,7 @@ const FILL_SOUND = {
   yarn(c, t) { for (let i = 0; i < 4; i++) scratch(c, t + i * 0.13, { dur: 0.1, freq: 1200, q: 0.8, gain: 0.08, grain: 1, sweep: 1.3 }); },
 };
 const SHOW_SOUND = {
+  starshower(c, t) { for (let i = 0; i < 10; i++) note(c, t + 0.2 + i * 0.22 + Math.random() * 0.08, SCALE[4 + (i * 3) % 5] * 2, { gain: 0.035, dur: 0.6, bright: 0.6 }); },
   confetti(c, t) { SOUNDS.rustle(c, t); },
   hearts(c, t) { for (let i = 0; i < 5; i++) scratch(c, t + i * 0.07 + Math.random() * 0.03, { dur: 0.08, freq: 1500 + Math.random() * 1400, q: 0.7, gain: 0.1, grain: 2, hp: 700 }); },
   stars(c, t) { for (let i = 0; i < 6; i++) note(c, t + 0.5 + i * 0.3 + Math.random() * 0.12, SCALE[5 + (i * 2) % 4] * 2, { gain: 0.035, dur: 0.5, bright: 0.5 }); },

@@ -22,6 +22,7 @@ const SHOWS = {
   fishjump: { ms: 6000, still: 2000 },
   lanterns: { ms: 7000, still: 3600 },
   fireflies: { ms: 7000, still: 3400 },
+  starshower: { ms: 7000, still: 2600 },
 };
 export const showMs = id => (SCENES[id] || SHOWS[id] || SHOWS.confetti).ms;
 /** With reduced motion: the show's one still picture fades in, stays, and fades out over this long. */
@@ -109,6 +110,15 @@ const DRAW = {
     if (tw > 0) { ctx.globalAlpha = 0.5 * tw * alpha; ctx.fillStyle = '#FFE9A8'; ctx.beginPath(); ctx.arc(0, 0, p.w * 1.5, 0, 6.2832); ctx.fill(); }
     ctx.beginPath(); star(ctx, p.w * (0.55 + tw * 0.3));
     cut(ctx, GOLDS[p.seed % GOLDS.length], alpha);
+  },
+  /** Star shower (the mastery marks' gift): a thick fall of big gold stars, each with a paler one inside, twinkling twice. */
+  starshower(ctx, p, age, alpha) {
+    const tw = Math.max(0, 1 - Math.abs(((age + p.seed * 37) % 1500) - 750) / 240), r = p.w * (0.8 + tw * 0.3);
+    ctx.rotate(p.rot + p.vr * age);
+    if (tw > 0) { ctx.globalAlpha = 0.45 * tw * alpha; ctx.fillStyle = '#FFE9A8'; ctx.beginPath(); ctx.arc(0, 0, r * 1.7, 0, 6.2832); ctx.fill(); }
+    ctx.beginPath(); star(ctx, r);
+    cut(ctx, GOLDS[p.seed % GOLDS.length], alpha);
+    ctx.beginPath(); star(ctx, r * 0.45); ctx.globalAlpha = 0.8 * alpha; ctx.fillStyle = '#FFF3C4'; ctx.fill();
   },
   snow(ctx, p, age, alpha, env) {
     const r = p.w * 0.6;
@@ -275,7 +285,7 @@ const DRAW = {
   },
 };
 const TOSS = {
-  stars: { topOnly: true, count: 0.45 }, snow: { topOnly: true, count: 0.4, slow: 0.7 }, hearts: { count: 0.75 },
+  stars: { topOnly: true, count: 0.45 }, starshower: { count: 0.9, spread: 3600 }, snow: { topOnly: true, count: 0.4, slow: 0.7 }, hearts: { count: 0.75 },
   bubbles: { topOnly: true, count: 0.28, spread: 3400 }, leaves: { topOnly: true, count: 0.3 }, balloons: { topOnly: true, count: 0.1, spread: 2400 },
   planes: { topOnly: true, count: 0.06, spread: 3000 }, dandelion: { topOnly: true, count: 0.28, spread: 3400 }, stickers: { topOnly: true, count: 0.13, spread: 2800 },
   shooting: { topOnly: true, count: 0.5, spread: 4600 }, butterfly: { topOnly: true, count: 0.11, spread: 2800 },

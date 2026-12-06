@@ -12,7 +12,8 @@ import { el, text, button, sk, dialog, theme, myLook } from './ui.js';
 import { icon } from './icons.js';
 import { store } from './store.js';
 import * as stats from './stats.js';
-import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, goodById, hasBackground, ownedPencils } from './cosmetics.js';
+import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, goodById, hasBackground, ownedPencils, pencilGood } from './cosmetics.js';
+import { pencilBase, pencilShade, shadeName } from './pencils.js';
 import { WIN_SLOTS } from './wins.js';
 import { STICKERS, stickerNode } from './stickers.js';
 import { canRoll, LOOK_KINDS, LOOK_WORDS } from './any-look.js';
@@ -34,7 +35,8 @@ const from = g => (!g ? '' : g.earned ? 'Gift' : 'Shop');
  */
 function things(kind, owned, kit) {
   if (kind === 'pencil') {
-    return ownedPencils(owned).map(p => { const g = PENCIL_GOODS.find(x => x.pencil === p); return { value: p, name: g ? g.name : PLAIN_PENCILS[p], good: g ? goodById(g.id) : null, picture: () => kit.pencilSample(p) }; });
+    // (A pattern in one of its shades is a thing of its own here, named shade first: "Coral Vine".)
+    return ownedPencils(owned).map(p => { const g = PENCIL_GOODS.find(x => x.pencil === pencilBase(p)), sh = pencilShade(p) ? shadeName(p) + ' ' : ''; return { value: p, name: g ? sh + g.name : PLAIN_PENCILS[p], good: g ? pencilGood(p) : null, picture: () => kit.pencilSample(p) }; });
   }
   if (kind === 'paper') return BACKGROUNDS.filter(b => hasBackground(b.id, owned)).map(b => ({ value: b.id, name: b.name, good: goodById('bg-' + b.id), picture: () => kit.paperSample(b) }));
   if (kind === 'sticker') {

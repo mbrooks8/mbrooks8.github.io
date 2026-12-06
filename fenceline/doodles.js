@@ -154,6 +154,8 @@ export const CORNER = {
   autumn: (s, f) => place([['maple', 10, 20, 1.6, -20], ['acorn', 44, 30, 1.4, 10], ['maple', 60, 10, 1.9, 25]], s, f),
   snowday: (s, f) => `<path d="M30 20 Q50 6 72 20" stroke="${s}" fill="none"/>` + place([['mitten', 14, 16, 2, -12], ['mitten', 54, 16, 2, 12]], s, f),
   letter: (s, f) => place([['envelope', 16, 16, 2.2, -6], ['postmark', 50, 34, 1.3, 0], ['stamp', 66, 6, 1.4, 8]], s, f),
+  // Three gold stars in a row, the middle one biggest.
+  goldstars: (s, f) => place([['star', 8, 26, 1.3, -10], ['star', 30, 6, 2, 0], ['star', 66, 26, 1.3, 10]], s, f),
   // A Christmas tree with a star.
   xmas: (s, f) => `<path d="M48 12 L60 28 L54 28 L66 44 L58 44 L72 60 L24 60 L38 44 L30 44 L42 28 L36 28 Z" fill="${f}" stroke="${s}"/>` +
     `<path d="M44 60 L44 64 M52 60 L52 64 M36 40 Q48 44 58 38 M32 54 Q48 58 64 52" stroke="${s}"/>` +

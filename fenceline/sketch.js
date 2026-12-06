@@ -1,6 +1,6 @@
 // Coloured-pencil drawing on canvas: palette, paper, pencil strokes and hand-drawn boxes.
 // (Ported from the 1.x Android app.)
-import { EXTRA_PENCILS, extraPencil } from './pencils.js';
+import { EXTRA_PENCILS, extraPencil, shadeOf, pencilBase } from './pencils.js';
 export { EXTRA_PENCILS };
 
 // Pencils chosen to stay tellable apart with colour blindness too (red-green and blue-yellow).
@@ -43,6 +43,9 @@ export const paperColors = (bg, night) => ({ ...(night || (bg && bg.dark) ? NIGH
 /** Pencil colour for a pencil number. Past 6 the colours repeat (with a new line style, see pencilStyle);
  *  past 18 they also get a shade darker (day) or lighter (night). */
 export function pencilColor(index, night) {
+  const shade = shadeOf(index); // a pattern in one of its shades (pencils.js)
+  if (shade) return night ? shade.night : shade.day;
+  index = pencilBase(index);
   const ex = extra(index | 0);
   if (ex) return night ? ex.night : ex.day;
   const i = (index | 0) >= 100 ? 0 : Math.max(0, index | 0); // 100+ that is not known (a newer app) shows as a plain colour
@@ -55,6 +58,7 @@ export function pencilColor(index, night) {
 export function pencilStyle(index) {
   const ex = extra(index | 0);
   if (ex) return ex.style;
+  index = pencilBase(index);
   return STYLES[Math.floor(Math.max(0, index | 0) / 6) % 3];
 }
 
@@ -78,7 +82,7 @@ export function pencilAccent(index, night = true) {
 export function seatStyles(pencils, seats) {
   const used = new Map(), out = [];
   for (const s of [...seats].sort((a, b) => a - b)) {
-    const p = pencils[s] || 0, taken = used.get(p) || [];
+    const p = pencilBase(pencils[s] || 0), taken = used.get(p) || []; // one pattern in two shades is still one pencil here: colour alone must not be what tells friends apart
     const own = pencilStyle(p);
     const st = !taken.includes(own) ? own : LINE_STYLES.find(x => !taken.includes(x)) || LINE_STYLES[taken.length % LINE_STYLES.length];
     used.set(p, [...taken, st]); out[s] = st;

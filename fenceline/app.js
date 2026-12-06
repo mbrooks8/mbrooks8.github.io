@@ -2,6 +2,7 @@
 // The game screen is game.js, play together is play.js, dialogs are dialogs.js, shared helpers are common.js.
 // native.js comes first: inside the Android app it restores the player's progress copy before anything reads it.
 import * as goals from './goals.js';
+import * as events from './events.js';
 import './compat.js';
 import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
@@ -54,7 +55,7 @@ export function setScreen(name, node, dispose) {
  * you there (finished tasks and achievements to collect, goals.js). Me and Shop sit beside it.
  */
 function goalsButton(rebuild) {
-  const n = goals.readyCount();
+  const n = goals.readyCount() + events.open().reduce((k, ev) => k + events.readyCount(ev), 0); // event tasks and gifts wait on the Goals card too
   const b = iconButton('star', 'Goals', timedCard('goals', () => goalsDialog(rebuild)), { aria: n ? `Goals, ${n} to collect` : 'Goals' });
   if (n) b.prepend(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) }));
   return b;
