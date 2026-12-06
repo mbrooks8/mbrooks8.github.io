@@ -2,6 +2,7 @@
 // Scratches are filtered noise with a grainy envelope; chimes are little wooden/marimba tones.
 // Nothing plays until the first tap (browsers need one), and nothing at all with Sound off.
 import { store } from './store.js';
+import { EV_WINFX } from './event-packs.js';
 import { startMusic, syncMusic, musicQuiet } from './music.js';
 import { signal } from './testing.js';
 
@@ -301,6 +302,10 @@ const SHOW_SOUND = {
   sunrise(c, t) { [0, 2, 4, 5, 7].forEach((s, i) => note(c, t + i * 0.42, SCALE[s], { gain: 0.07, dur: 2.6, bright: 0.12 })); [SCALE[0] / 2, SCALE[4] / 2].forEach(f => note(c, t + 2.2, f, { gain: 0.07, dur: 3, bright: 0.02 })); }, // rising, then full
   butterfly(c, t) { for (let i = 0; i < 10; i++) scratch(c, t + i * 0.06 + Math.random() * 0.02, { dur: 0.03, freq: 3000, q: 1, gain: 0.05, grain: 1, hp: 1500 }); }, // wings
 };
+// An event's win parts each borrow the sound of the Shop part they name ([sound] in event-packs.js EV_WINFX).
+for (const [slot, table, plain] of [['trace', TRACE_VOICE, 'glow'], ['fill', FILL_SOUND, 'hatch'], ['show', SHOW_SOUND, 'confetti']]) {
+  for (const [id, S] of Object.entries(EV_WINFX[slot])) table[id] = table[S.sound] || table[plain];
+}
 /** The parts that have a sound of their own (tests check every part in wins.js is here). */
 export const WIN_SOUNDS = { trace: Object.keys(TRACE_VOICE), fill: Object.keys(FILL_SOUND), show: Object.keys(SHOW_SOUND) };
 

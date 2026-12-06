@@ -8,21 +8,45 @@ import { boardWords, shareWords } from './made.js';
 import { made } from './made-book.js';
 import { openGame } from './app.js';
 import * as stats from './stats.js';
+import { friends, onFriendsChange, lookForFriends, startFriends } from './friends-net.js';
+import { who } from './friends-ui.js';
+import { sendTo } from './made-send.js';
+import { onMadeNews } from './made-net.js';
+
+/** Most friends on the send card; the link reaches everyone else. */
+const MOST = 8;
 
 /**
- * The card that sends made puzzle [m]: its name and board, then Share link. [place]: 'bottom' on the maker's board
+ * The card that sends made puzzle [m]: its name and board, your friends each with Send (a friend who is off gets it
+ * the next time both phones are on: "Waiting"), then Share link. [place]: 'bottom' on the maker's board
  * (the puzzle stays in view above it), else a card of its own. Returns the dialog.
  */
 export function sendCard(m, { place = 'center', onClose = null } = {}) {
-  let status = '';
+  let status = '', open = true;
+  startFriends();
+  const sent = new Map(); // friend key -> 'Sending' | 'Sent' | 'Waiting'
   const col = el('div', { class: 'col madesend' });
+  const send = async f => {
+    sent.set(f.k, 'Sending'); fill();
+    stats.track('share', { content_type: 'made_puzzle', method: 'friend' });
+    sent.set(f.k, await sendTo(f.k, m) ? 'Sent' : 'Waiting');
+    if (open) fill();
+  };
+  const rows = () => friends.lists().friends.slice(0, MOST).map(f => {
+    const how = sent.get(f.k) || (made.waiting(f.k, m.id) ? 'Waiting' : '');
+    return el('div', { class: 'frrow' + (f.here ? ' here' : '') },
+      el('div', { class: 'frwho' }, who(f), f.here ? el('span', { class: 'frhere' }, '● here') : null),
+      el('div', { class: 'frbtns' }, how ? text(how, { size: 14, color: 'inkSoft', cls: 'madesent' }) : chip('Send', false, () => send(f), { size: 15 })));
+  });
   const fill = () => col.replaceChildren(
     text(m.name, { size: 24, cls: 'center madename' }),
     text(boardWords(m), { size: 15, color: 'inkSoft', cls: 'center' }),
+    ...rows(),
     el('div', { class: 'gap12' }, button('Share link', () => { stats.track('share', { content_type: 'made_puzzle' }); shareText(shareWords(m), t => { status = t; fill(); }); }, { size: 19, kind: 'outline', icon: 'share' })),
     ...(status ? [text(status, { size: 15, color: 'inkSoft', cls: 'center madestatus' })] : []));
   fill();
-  return dialog(col, { place, onClose });
+  const offs = [onFriendsChange(() => open && fill()), onMadeNews(() => open && fill()), lookForFriends()];
+  return dialog(col, { place, onClose: () => { open = false; for (const off of offs) off(); if (onClose) onClose(); } });
 }
 
 /** One row of the list: a name, a quiet line under it, and one small button. */
@@ -45,10 +69,11 @@ export function puzzlesView() {
     }
     if (mine.length) {
       kids.push(text('Mine', { size: 14, color: 'inkSoft', cls: 'madehead' }));
-      for (const m of mine) kids.push(row(m, boardWords(m), 'Send', () => sendCard(m)));
+      for (const m of mine) kids.push(row(m, [boardWords(m), m.solvedBy ? `solved by ${m.solvedBy}` : ''].filter(Boolean).join(' · '), 'Send', () => sendCard(m)));
     }
     col.replaceChildren(...kids);
   };
   fill();
-  return { el: col, stop() {} };
+  const off = onMadeNews(fill); // a friend's puzzle came in, or one of yours was solved
+  return { el: col, stop() { off(); } };
 }

@@ -3,6 +3,7 @@
 // only). Pure data and SVG: each sticker is a doodle from doodles.js on a round white-edged label, drawn in your
 // pencil's colour. The first is no sticker and free. Only ever add at the end. A good's id is `sticker-id`.
 import { D } from './doodles.js';
+import { EV_STICKERS } from './event-packs.js';
 
 export const STICKERS = [
   { id: 'none', name: 'No sticker', rarity: '' },
@@ -23,6 +24,7 @@ export const STICKERS = [
   { id: 'holly', name: 'Holly', rarity: 'common', art: 'holly', earned: 'event' },
   { id: 'snowflake', name: 'Snowflake', rarity: 'common', art: 'snowflake', earned: 'event' },
   { id: 'mitten', name: 'Mitten', rarity: 'common', art: 'mitten', earned: 'event' },
+  ...EV_STICKERS, // each event's own (event-packs.js)
 ];
 export const stickerById = id => STICKERS.find(s => s.id === id) || null;
 /** The sticker [id] if a player with these [owned] goods may use it, else none. */

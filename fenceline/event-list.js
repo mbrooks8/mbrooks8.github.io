@@ -11,6 +11,8 @@
 // - pass (a month only, optional; pass.js): { free: rows, paid: rows }, a row being [level, good id], [level, n] for n of
 //   the event's own points, or [level, 'points', n] for regular points. December 2026 has none.
 // Ids hold the year: the same event next year is a new one with fresh points.
+import { EV_EVENTS } from './event-packs.js';
+
 export const EVENTS = [
   { id: 'giftwrap-2026', kind: 'month', name: 'Gift wrap', from: '2026-12-15', to: '2026-12-31', look: 'giftwrap', mark: 'star',
     things: ['pencil-candy-cane', 'pencil-holly', 'bg-holly', 'sticker-ornament', 'sticker-candycane'],
@@ -21,4 +23,7 @@ export const EVENTS = [
     tasks: [['solve', 60], ['EASY', 20], ['MEDIUM', 15], ['HARD', 10], ['clean', 20], ['noHints', 30], ['dailies', 20], ['t_HEX', 10], ['t_TRIANGLE', 10], ['t_CAIRO', 10],
       ['#shapes', 4], ['outline', 10], ['o_STAR', 5], ['o_ROUND', 5], ['o_DIAMOND', 5], ['o_RING', 5], ['o_PLUS', 5], ['o_HEART', 5], ['big', 3], ['friends', 3]],
     gifts: [[5, 'sticker-snowflake'], [12, 'sticker-mitten'], [20, 300]] },
+  // Every event after these, with its own art and things, through February 2029 (event-packs.js gathers them from
+  // the event-pack-*.js files). Each starts and ends by its dates; nothing has to be switched on.
+  ...EV_EVENTS,
 ];

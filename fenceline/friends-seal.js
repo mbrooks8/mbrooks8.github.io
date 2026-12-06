@@ -13,10 +13,11 @@
 // as a friend. The first time two phones meet there is nothing to check a key against yet: whoever answers then is
 // taken for that friend, and their key is kept from the first box that opens. Pure apart from
 // crypto.subtle (browsers, the app's WebView and Node all have it).
+import { cleanSent, cleanSolved, cleanAck } from './made.js';
 import { cleanName, validKey, validHandle, validPaper, validSticker, validPub, cleanStats, cleanPlaying } from './friends.js';
 
 /** What only a friend may see: these fields leave the plain hi and go into the box. */
-export const PRIVATE = ['ph', 'bg', 'sk', 'st', 'pl', 'wq', 'wt'];
+export const PRIVATE = ['ph', 'bg', 'sk', 'st', 'pl', 'wq', 'wt', 'mz', 'ms', 'mk'];
 /** Watching (room-watch.js): wq = "may I watch your game?" with my watcher id; wt = the answer, { r: room code, t: ticket }. */
 const validAsk = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v);
 const validTicketFor = v => !!v && typeof v === 'object' && /^[a-z0-9]{4}$/.test(v.r) && /^[0-9a-f]{32}$/.test(v.t);
@@ -107,6 +108,8 @@ function takePrivate(m, out) {
   const pl = cleanPlaying(m.pl); if (pl) out.pl = pl; // what they are playing now
   if (validAsk(m.wq)) out.wq = m.wq;
   if (validTicketFor(m.wt)) out.wt = { r: m.wt.r, t: m.wt.t };
+  // Made puzzles between friends (made.js): puzzles sent, "solved it", and what was taken.
+  for (const [f, clean] of [['mz', cleanSent], ['ms', cleanSolved], ['mk', cleanAck]]) { const v = m[f] === undefined ? [] : clean(m[f]); if (v.length) out[f] = v; }
 }
 
 /** Only plain fields from another phone. */

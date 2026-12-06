@@ -6,6 +6,7 @@
 // All drawn as small SVG pictures (doodles.js, no image files), made once per paper and theme, then used as CSS backgrounds.
 // The doodles stay very light so clues and fence lines are always easy to read (tests/cosmetics.test.mjs checks it).
 import { D, CORNER, place } from './doodles.js';
+import { EV_MOTIFS, EV_EDGES } from './event-packs.js';
 
 /**
  * Every themed paper's look: [tile] = small doodles on a 240 x 240 tile ([doodle, x, y, size, turn in degrees]),
@@ -140,6 +141,7 @@ export const MOTIFS = {
     day: ['#6F8FB8', '#FFFFFF'], night: ['#BCC8DA', '#3B4A66'],
   },
 };
+Object.assign(MOTIFS, EV_MOTIFS); // each event's papers (event-packs.js)
 
 /** How strong the doodles are: the tile all over, the corner a bit stronger. Night needs less to show as much.
  *  (Stronger since 2026-12-02, Michael: papers looked alike. Clues must still read 4.5 to 1 on top of a doodle, see the tests.) */
@@ -223,6 +225,8 @@ const EDGES = {
   stitch: (s, f) => `<path d="M0 3 L96 3" stroke="${s}" stroke-dasharray="5 4"/>` + [0, 24, 48, 72].map((x, k) =>
     `<path d="M${x + 2} 7 L${x + 22} 7 L${x + 22} 18 L${x + 2} 18 Z" fill="${k % 2 ? f : 'none'}" stroke="${s}" stroke-dasharray="${k % 2 ? 'none' : '3 2.4'}"/>`).join(''),
 };
+// An event's epic paper has a strip of its own little drawings (event-packs.js).
+for (const [edge, list] of Object.entries(EV_EDGES)) EDGES[edge] = (s, f) => place(list, s, f);
 /** Edge strips that bring their own [stroke, fill] colours, day and night (the rest use the paper's doodle colours). */
 const EDGE_INK = { gingham: { day: ['#C4463C', '#F2C4BC'], night: ['#F08A7A', '#5E3A34'] } };
 /** [stroke, fill] of [edge] on a paper with [motif]. */

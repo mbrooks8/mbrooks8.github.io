@@ -4,6 +4,7 @@ import { EXTRA_PENCILS, EXTRA_PENCIL_BASE, SHADES, canShade, isPlain, shadesFor,
 import { tune, RARITIES } from './config.js';
 import { WIN_SLOTS } from './wins.js';
 import { STICKERS } from './stickers.js';
+import { EV_PAPERS, EV_PINGS, EV_PENCILS } from './event-packs.js';
 
 /**
  * Price by rarity. Rarity is only used here, to set prices: it is never shown to players.
@@ -142,6 +143,8 @@ export const BACKGROUNDS = priced([
   { id: 'goldstars', name: 'Gold stars', rarity: 'rare', motif: 'goldstars', earned: 'marks_1',
     day: { paper: '#F7EFD9', paperShade: '#EEE2C2', card: '#FCF7E8', ruling: 'rgba(190,140,40,0.16)' },
     night: { paper: '#2A2416', paperShade: '#352D1B', card: '#3B321F', ruling: 'rgba(240,200,100,0.12)' } },
+  // Each event's own papers (event-packs.js): bought with its points or given by its tasks, never sold here.
+  ...EV_PAPERS,
 ]);
 
 /** The seven feelings every ping set says, in the picker's order. Only the key goes over the wire (with the sender's set),
@@ -164,6 +167,7 @@ export const PING_PACKS = priced([
   // (Not 'space': a retired emoji set had that id, and its buyers got their points back.)
   { id: 'cosmos', name: 'Space', rarity: 'rare' }, // a ringed planet
   { id: 'woods', name: 'Forest', rarity: 'uncommon' }, // a fox
+  ...EV_PINGS, // each season event's own set (event-packs.js)
 ].map(p => ({ ...p, kinds: PING_SLOTS })));
 
 /** Ping packs that were sold once and are gone (plain emoji): what each cost, given back to players who bought one. */
@@ -173,7 +177,9 @@ export const RETIRED = { 'pings-treats': 75, 'pings-sky': 30, 'pings-space': 180
 export const retiredRefund = s => [...new Set(String(s || '').split(','))].reduce((n, id) => n + (RETIRED[id] || 0), 0);
 
 /** Pencils: the number is what Play together sends (see room.js EXTRA_PENCIL_BASE). */
-export const PENCIL_GOODS = priced(EXTRA_PENCILS.map((p, i) => ({ id: 'pencil-' + p.name.toLowerCase().replace(/ /g, '-'), pencil: 100 + i, name: p.name, rarity: p.rarity, ...(p.earned ? { earned: p.earned } : {}) })));
+const pencilGoodOf = (p, n) => ({ id: 'pencil-' + p.name.toLowerCase().replace(/ /g, '-'), pencil: n, name: p.name, rarity: p.rarity, ...(p.earned ? { earned: p.earned } : {}) });
+/** (The events' pencils come after the Shop's, with numbers of their own: event-packs.js.) */
+export const PENCIL_GOODS = priced([...EXTRA_PENCILS.map((p, i) => pencilGoodOf(p, EXTRA_PENCIL_BASE + i)), ...EV_PENCILS.map(p => pencilGoodOf(p, p.n))]);
 
 /**
  * A pattern's other shades (pencils.js; Michael, 2026-12-05): each is a good of its own, `pencil-vine~forest`, bought

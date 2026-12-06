@@ -1039,3 +1039,35 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .winrow .goalbar .gain { background: color-mix(in srgb, var(--done) 45%, var(--paperShade)); transition: width .6s ease-out; }
 .winrow .goalpts { flex: 0 0 auto; min-width: 34px; justify-content: flex-end; font-size: 15.5px; }
 @media (prefers-reduced-motion: reduce) { .winrow .goalbar .gain { transition: none; } }
+/* A star landing in the big show (win-show.js): the board's name, its three stars large, what the star pays. */
+.markshow { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 14px 2px; min-width: 150px; }
+.markshowname { display: flex; align-items: center; gap: 6px; font-size: 21px; white-space: nowrap; }
+.markshowname .shapechip { width: 26px; height: 26px; min-height: 0; padding: 0; pointer-events: none; }
+.markshow .mstars { gap: 5px; }
+.markshowpts { font-size: 22px; color: var(--accent); }
+
+/* Home's event tickets, the letter beside the gear and the Noticeboard (noticeboard.js). */
+.titleicons { display: inline-flex; align-items: center; gap: 2px; }
+.titleletter { position: relative; }
+.titleletter .mecount { position: absolute; top: 0; right: -4px; }
+.evtickets { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+.evtickets.one { grid-template-columns: minmax(0, 60%); justify-content: center; }
+.evticket { display: flex; flex-direction: column; gap: 5px; padding: 8px 8px 6px; border: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.evticket .tape { width: 46px; height: 15px; margin-left: -23px; top: -8px; }
+.evticket .evscenebox { display: block; margin: 0; }
+.evticketrow { display: flex; align-items: center; gap: 8px; }
+.evticketrow .goalbar { flex: 1; margin: 0; height: 6px; }
+.evticketdays { font-size: 14px; color: var(--inkSoft); white-space: nowrap; }
+.evticket:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
+.noticeboard { gap: 2px; width: 100%; padding: 2px 2px 10px; }
+.noticehead { font-size: 19px; color: var(--inkSoft); margin: 12px 0 2px; }
+.noticerow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 52px; padding: 2px 0; }
+.noticepic { display: inline-flex; justify-content: center; color: var(--ink); }
+.noticewords { display: flex; flex-direction: column; font-size: 19px; min-width: 0; }
+.noticesub { font-size: 15px; color: var(--inkSoft); display: flex; flex-direction: column; gap: 3px; }
+.noticesub .goalbar { margin: 0; height: 6px; }
+.noticerow.fresh .noticepic { color: var(--accent); }
+.noticerow .btn { min-height: 40px; padding: 4px 14px; width: auto; }
+.home.hastickets .homefoot { padding-top: 12px; }
+.home.hastickets .evtickets { margin-top: 18px; }
+@media (max-height: 760px) { .home.hastickets .evtickets { margin-top: 12px; } .home.hastickets .homefoot { padding-top: 8px; } }

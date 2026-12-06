@@ -5,18 +5,23 @@
 // over DRAW_IN_MS after the piece is put down ([age]), then it is a still picture again. Some moving looks draw in too.
 import { pencilLine, rng, blend } from './sketch.js';
 import { MORE_FX, MORE_ANIMATED, MORE_ON_TOP, MORE_DRAWS_IN } from './linefx-more.js';
+import { EV_LINES } from './event-packs.js';
+import { eventFx } from './linefx-events.js';
 
-const ANIMATED = new Set(['sparkle', 'ember', 'confetti', 'aurora', 'rainbow', 'lights', 'heartbeat', 'petals', 'comet', 'opal', 'lanterns', 'ripple', ...MORE_ANIMATED]);
+// The event pencils (linefx-events.js draws them from EV_LINES): the ones that move, and the ones that draw in.
+const EV_MOVES = Object.keys(EV_LINES).filter(k => EV_LINES[k].move), EV_GROWS = Object.keys(EV_LINES).filter(k => EV_LINES[k].grow);
+
+const ANIMATED = new Set(['sparkle', 'ember', 'confetti', 'aurora', 'rainbow', 'lights', 'heartbeat', 'petals', 'comet', 'opal', 'lanterns', 'ripple', ...MORE_ANIMATED, ...EV_MOVES]);
 /** Does this look move? (The board only keeps redrawing while a moving line is on it.) */
 export const isAnimated = fx => ANIMATED.has(fx);
 /**
  * Moving looks whose line itself stays still (only the sparkles, comet, bulbs... move): the board keeps the line in
  * its saved picture and each frame draws only the moving bits over it (drawFx [part] 'line' / 'over').
  */
-const ON_TOP = new Set(['sparkle', 'confetti', 'heartbeat', 'petals', 'comet', 'lights', 'lanterns', 'ripple', ...MORE_ON_TOP]);
+const ON_TOP = new Set(['sparkle', 'confetti', 'heartbeat', 'petals', 'comet', 'lights', 'lanterns', 'ripple', ...MORE_ON_TOP, ...EV_MOVES]);
 export const movesOnTop = fx => ON_TOP.has(fx);
 
-const DRAWS_IN = new Set(['vine', 'loop', 'hearts', 'holly', 'scales', 'bloom', 'frost', 'bunting', 'sparkle', 'ember', 'lights', 'comet', 'rainbow', ...MORE_DRAWS_IN]);
+const DRAWS_IN = new Set(['vine', 'loop', 'hearts', 'holly', 'scales', 'bloom', 'frost', 'bunting', 'sparkle', 'ember', 'lights', 'comet', 'rainbow', ...MORE_DRAWS_IN, ...EV_GROWS]);
 /** Does a new piece in this look draw in (for DRAW_IN_MS after it is put down)? */
 export const drawsIn = fx => DRAWS_IN.has(fx);
 /** How long a piece's draw-in lasts (ms). The line itself shows at once; this is for its extras. */
@@ -517,6 +522,7 @@ export function drawFx(ctx, fx, ax, ay, bx, by, col, w, seed, t, accent = '#FFFF
     }
     default: // the newer looks live in linefx-more.js
       if (MORE_FX[fx]) return MORE_FX[fx](ctx, { ax, ay, bx, by, col, w, seed, t, clock, accent, night, age, part, fresh, L, ux, uy, nx, ny, at, grow, wave });
+      if (EV_LINES[fx]) return eventFx(ctx, fx, { ax, ay, bx, by, col, w, seed, t, clock, accent, night, age, part, fresh, L, ux, uy, nx, ny, at, grow, wave });
       return pencilLine(ctx, ax, ay, bx, by, col, w, seed);
   }
 }

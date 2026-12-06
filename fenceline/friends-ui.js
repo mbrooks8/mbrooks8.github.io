@@ -6,7 +6,7 @@
 import { el, text, button, chip, pick, sk, theme, closeAllDialogs } from './ui.js';
 import { icon } from './icons.js';
 import { pencilSwatch } from './sketch.js';
-import { store, today } from './store.js';
+import { store, today, formatTime } from './store.js';
 import { Mode } from './room.js';
 import { openGame } from './app.js';
 import { friends, onAsked, onInvited, onFriendsChange, lookForFriends, askFriend, answerFriend, inviteFriend, startFriends } from './friends-net.js';
@@ -19,6 +19,8 @@ import { tune } from './config.js';
 import * as stats from './stats.js';
 import { playingText } from './playing-now.js';
 import { puzzlesView } from './made-ui.js';
+import { onMadeNews } from './made-net.js';
+import { shownName } from './friends.js';
 
 /** "today", "yesterday", "3 days ago". */
 export function whenText(at, now = Date.now()) {
@@ -153,9 +155,10 @@ function note(id, title, no, yes, yesLabel, ms = 0) {
   const done = () => { const c = notes.get(id); if (c) { c.remove(); notes.delete(id); } if (!notes.size && box) { box.remove(); box = null; } };
   const card = sk(el('div', { class: 'knockcard', role: 'status' },
     el('div', { class: 'knocktitle', text: title }),
-    el('div', { class: 'row gap6 voterow' },
+    yesLabel ? el('div', { class: 'row gap6 voterow' },
       chip('Not now', false, () => { done(); no(); }, { size: 15 }),
-      chip(yesLabel, false, () => { done(); yes(); }, { size: 15 }))), { stroke: 'inkSoft', width: 1.6 });
+      chip(yesLabel, false, () => { done(); yes(); }, { size: 15 })) : null), { stroke: 'inkSoft', width: 1.6 });
+  if (!yesLabel) card.addEventListener('click', done); // only news: a tap puts it away
   notes.set(id, card);
   box.append(card);
   if (ms) setTimeout(done, ms);
@@ -170,6 +173,13 @@ export function startFriendNotes() {
     stats.track('friend_joined', {});
     openGame({ mode: 'mp', role: 'join', code });
   }, 'Join', 120000));
+  // A friend sent a puzzle they made, or solved one of yours (made-net.js).
+  onMadeNews(ev => {
+    if (!ev) return;
+    const f = friends.lists().friends.find(x => x.k === ev.k), n = shownName(f && f.n);
+    for (const m of ev.got) note('made:' + m.id, `${n} made you a puzzle.`, () => {}, () => { closeAllDialogs(); openGame({ mode: 'made', made: m }); }, 'Play', 120000);
+    for (const s of ev.solved) note('msolved:' + ev.k + s.name, `${n} solved ${s.name} in ${formatTime(s.secs * 1000)}.${ev.points ? ` +${Math.round(ev.points / ev.solved.length)}` : ''}`, () => {}, () => {}, '', 12000);
+  });
   // An ask answered on the Friends card (or on another phone's merge) loses its note.
   onFriendsChange(() => {
     const open = new Set(friends.lists().asks.map(a => 'ask:' + a.k));

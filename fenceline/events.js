@@ -19,11 +19,12 @@ import { goodById } from './cosmetics.js';
 import { counts } from './goals.js';
 import { Boards } from './core.js';
 import { EVENTS } from './event-list.js';
+import { EV_LOOKS } from './event-packs.js';
 import { levelAt } from './pass.js';
 
 export const KINDS = ['month', 'season'];
 export const MARKS = ['star', 'snowflake'];
-export const LOOKS = ['giftwrap', 'winter'];
+export const LOOKS = ['giftwrap', 'winter', ...Object.keys(EV_LOOKS)];
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
 // ---- tasks: every counter an event task can use, and its words for a target of n ----

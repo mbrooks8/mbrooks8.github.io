@@ -3,6 +3,8 @@
 // code like everything else; a soft wobble filter gives the lines their pencil look. One function per look, so a
 // scene is easy to redraw or swap: SCENES[look](c) returns what is inside the 320 x 116 picture, c the colours.
 // An event names its look in event-list.js (or Remote Config); a new look needs a release.
+import { EV_LOOKS } from './event-packs.js';
+import { put, flake, star } from './event-glyph.js';
 
 const DAY = { ink: '#4A4641', red: '#B5372C', green: '#4F8A5B', gold: '#D9A12B', blue: '#3F6FA5', snow: '#FDFCF8', pale: '#FBF6EA', moon: '#FBF3D9' };
 const NIGHT = { ink: '#E8DFD0', red: '#F08A7A', green: '#8FBF82', gold: '#F2C45A', blue: '#A9CCF0', snow: '#DCE3EC', pale: '#3A352E', moon: '#F2E6B8' };
@@ -12,10 +14,11 @@ const LOOKS = {
   winter: { day: { bg: '#DCE8F2', name: '#3F6FA5' }, night: { bg: '#1E2A3C', name: '#A9CCF0' } },
 };
 
-const hatch = (id, col, bg) => `<pattern id="${id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="${bg}"/><line x1="1" y1="0" x2="1" y2="5" stroke="${col}" stroke-width="2.1"/></pattern>`;
-const flake = (x, y, r, col) => `<path d="M${x} ${y - r} V${y + r} M${x - r * 0.87} ${y - r / 2} L${x + r * 0.87} ${y + r / 2} M${x + r * 0.87} ${y - r / 2} L${x - r * 0.87} ${y + r / 2}" stroke="${col}" stroke-width="1.6" fill="none"/>`;
-const star = (x, y, r, col) => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; d += `${i ? 'L' : 'M'}${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)} `; } return `<path d="${d}Z" fill="${col}" stroke="none"/>`; };
+// The later events bring their own (event-packs.js): three colours of their own (a, b, d) beside the shared ones,
+// where the name goes, and a scene drawn mostly from the event's own little drawings.
+for (const [key, l] of Object.entries(EV_LOOKS)) LOOKS[key] = { day: l.day, night: l.night };
 
+const hatch = (id, col, bg) => `<pattern id="${id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="${bg}"/><line x1="1" y1="0" x2="1" y2="5" stroke="${col}" stroke-width="2.1"/></pattern>`;
 /** A wrapped present: a hatched box with a ribbon down it and a bow on top. */
 function present(x, y, w, h, fill, ribbon, ink) {
   const mx = x + w / 2;
@@ -56,8 +59,12 @@ export const SCENES = {
       + [[58, 40], [140, 26], [184, 58], [222, 50], [100, 46]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="none" stroke="${c.blue}" stroke-width="1.2"/>`).join('');
   },
 };
+for (const [key, l] of Object.entries(EV_LOOKS)) {
+  // [k.g]: one of the event's own drawings at (x, y), [size] times as big, turned, filled with [fill].
+  SCENES[key] = c => l.scene(c, { g: (name, x, y, size = 1, turn = 0, fill = c.pale) => `<g stroke-width="${(1.5 / size).toFixed(2)}">${put(l.glyphs[name], x, y, size, turn, c.ink, fill)}</g>` });
+}
 /** Where each look letters the event's name: [x, y, size]. */
-const NAME_AT = { giftwrap: [20, 76, 34], winter: [84, 40, 34] };
+const NAME_AT = { giftwrap: [20, 76, 34], winter: [84, 40, 34], ...Object.fromEntries(Object.entries(EV_LOOKS).map(([key, l]) => [key, l.at])) };
 
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
@@ -67,12 +74,14 @@ export function sceneSvg(look, name, night = false, { small = false } = {}) {
   const c = { ...(night ? NIGHT : DAY), ...(night ? LOOKS[key].night : LOOKS[key].day) };
   const [nx, ny, size] = NAME_AT[key];
   const view = small ? '170 0 150 116' : '0 0 320 116';
+  // Two scenes can be on one screen (home's tickets): each look's patterns, filter and clip get ids of their own.
+  const uniq = t => t.replace(/evh-[a-z]+|evwobble|evclip/g, m => `${m}-${key}`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" class="evscene" role="img" aria-label="${esc(name)}" preserveAspectRatio="xMidYMid slice">`
-    + `<defs>${hatch('evh-red', c.red, c.pale)}${hatch('evh-green', c.green, c.pale)}${hatch('evh-gold', c.gold, c.pale)}`
+    + uniq(`<defs>${hatch('evh-red', c.red, c.pale)}${hatch('evh-green', c.green, c.pale)}${hatch('evh-gold', c.gold, c.pale)}${c.a ? hatch('evh-a', c.a, c.pale) + hatch('evh-b', c.b, c.pale) + hatch('evh-d', c.d, c.pale) : ''}`
     + `<filter id="evwobble" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>`
     + `<clipPath id="evclip"><rect width="320" height="116" rx="9"/></clipPath></defs>`
     + `<g clip-path="url(#evclip)"><rect width="320" height="116" fill="${c.bg}"/>`
-    + `<g filter="url(#evwobble)" stroke="${c.ink}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${SCENES[key](c)}</g>`
+    + `<g filter="url(#evwobble)" stroke="${c.ink}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${SCENES[key](c)}</g>`)
     + (small ? '' : `<text x="${nx}" y="${ny}" font-size="${size}" fill="${c.name}" style="font-family:var(--hand)">${esc(name)}</text>`)
     + `</g></svg>`;
 }

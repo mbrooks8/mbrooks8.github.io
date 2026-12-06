@@ -14,6 +14,7 @@ import * as events from './events.js';
 import * as stats from './stats.js';
 import { sceneSvg } from './event-art.js';
 import { markIcon, markPoints } from './event-bits.js';
+import { goodById } from './cosmetics.js';
 import { WIN_SLOTS } from './wins.js';
 import { stickerNode } from './stickers.js';
 import { picture, pencilOf } from './event-pics.js';
@@ -61,6 +62,7 @@ function wear(good) {
   if (k === 'pencil') store.pencil = pencilOf(id);
   if (k === 'background') store.background = id.slice(3);
   if (k === 'sticker') store.sticker = id.slice(8);
+  if (k === 'pings') store.pingPack = id.slice(6);
   if (WIN_SLOTS.some(w => w[0] === k)) store.setWin(k, id.slice(k.length + 1));
 }
 
@@ -88,7 +90,7 @@ function giftBar(ev, redraw) {
   const n = ev.tasks.filter(t => p.got.includes(t.id)).length;
   const bar = el('div', { class: 'evgiftbar' }, el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * n / Math.max(1, total)) + '%' } })));
   for (const g of gifts) {
-    const pic = g.good ? stickerNode(g.good.startsWith('sticker-') ? g.good.slice(8) : '', theme.accent, 30, theme.night) || icon('bag', 22) : el('span', { class: 'evgiftpts', text: num(g.points) });
+    const pic = g.good ? (g.good.startsWith('sticker-') ? stickerNode(g.good.slice(8), theme.accent, 30, theme.night) : el('span', { class: 'evgiftpic' }, picture(goodById(g.good)))) || icon('bag', 22) : el('span', { class: 'evgiftpts', text: num(g.points) });
     const state = g.got ? 'got' : g.ready ? 'ready' : 'off';
     const b = el('button', { type: 'button', class: 'evgift ' + state, 'aria-label': `Gift for ${g.at} tasks${g.got ? ', yours' : g.ready ? ', ready to take' : ''}` },
       pic, g.got ? el('span', { class: 'evgifttick' }, icon('check', 14, 'var(--done)', 2.6)) : el('span', { class: 'evgiftat', text: String(g.at) }));

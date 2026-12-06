@@ -1,0 +1,115 @@
+// Home's event tickets, the letter beside the gear, and the Noticeboard it opens (Michael's pick of home design,
+// 2026-12-05/06: picture tickets and a letter).
+// - eventTickets(): one small taped picture per open event above home's icon row: the event's scene with its name, a
+//   bar of how many of its things are the player's, and the days left. A tap opens the event's page.
+// - letterButton(): a letter with a count, only while the Noticeboard has something on it.
+// - noticeboardDialog(): one card with three groups, each left out when empty: Happening now (the open events), For
+//   you (things that wait for a tap: event tasks and gifts, friend requests; Goals keeps its own count on the icon row) and News (lines Michael
+//   writes in Remote Config's `news`, and "X has started" for a fortnight after an event's first day).
+// Nothing here rings, pops up or sends a notification: it waits for the player to look (CLAUDE.md, Notifications).
+// The count is the For you rows plus the news lines not seen yet; opening the board marks the news as seen.
+import { el, button, dialog, iconButton, theme } from './ui.js';
+import { icon } from './icons.js';
+import { today } from './store.js';
+import { newsOn } from './news.js';
+import * as events from './events.js';
+import * as stats from './stats.js';
+import { friends } from './friends-net.js';
+import { shownName } from './friends.js';
+import { sceneSvg } from './event-art.js';
+import { markIcon } from './event-bits.js';
+import { eventDialog } from './event-ui.js';
+import { meDialog } from './shop.js';
+import { signal } from './testing.js';
+
+const SEEN = 'fenceline.noticeSeen';
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const daysWords = n => `${n} day${n === 1 ? '' : 's'}`;
+const dateWords = d => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
+
+function seen() { try { const l = JSON.parse(localStorage.getItem(SEEN) || '[]'); return Array.isArray(l) ? l.filter(x => typeof x === 'string') : []; } catch (e) { return []; } }
+function markSeen(list) { try { localStorage.setItem(SEEN, JSON.stringify(list.map(n => n.id).slice(0, 40))); } catch (e) { /* storage blocked */ } }
+
+/** The For you rows: [{ key, pic, words, sub, open(redraw) }]. */
+function forYou(day = today()) {
+  const rows = [];
+  for (const ev of events.open(day)) {
+    const n = events.readyCount(ev, day);
+    if (n) rows.push({ key: 'event:' + ev.id, pic: () => markIcon(ev.mark, 24), words: ev.name, sub: String(n), act: 'Collect', open: redraw => eventDialog(ev.id, redraw, 'tasks') });
+  }
+  let asks = [];
+  try { asks = friends.lists().asks; } catch (e) { asks = []; }
+  if (asks.length) rows.push({ key: 'asks', pic: () => icon('people', 24), words: asks.length === 1 ? shownName(asks[0].name) : `${asks.length} friend requests`, sub: asks.length === 1 ? 'Friend request' : '', act: 'Open', open: redraw => meDialog(redraw, 'friends') });
+  return rows;
+}
+
+/** Is there anything for the board to show (so the letter is worth drawing)? */
+export const hasNotices = (day = today()) => events.eventsOn() && (events.open(day).length > 0 || forYou(day).length > 0 || newsOn(day).length > 0);
+/** The letter's count: things that wait for a tap, and news not seen yet. */
+export function noticeCount(day = today()) {
+  if (!events.eventsOn()) return 0;
+  const s = seen();
+  return forYou(day).length + newsOn(day).filter(n => !s.includes(n.id)).length;
+}
+
+/** The letter beside home's gear (null when the board would be empty). [rebuild] redraws home after the board closes. */
+export function letterButton(rebuild) {
+  if (!hasNotices()) return null;
+  const n = noticeCount();
+  const b = iconButton('letter', '', () => noticeboardDialog(rebuild), { aria: n ? `Noticeboard, ${n} new` : 'Noticeboard', size: 24, cls: 'titlegear titleletter' });
+  if (n) b.append(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) }));
+  return b;
+}
+
+const thingsBar = ev => { const [own, all] = events.thingsCount(ev); return { own, all, bar: el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * own / Math.max(1, all)) + '%' } })) }; };
+
+/** Home's tickets, one per open event (null when there is none). */
+export function eventTickets(rebuild) {
+  const list = events.open();
+  if (!list.length) return null;
+  return el('div', { class: 'evtickets' + (list.length === 1 ? ' one' : '') }, ...list.slice(0, 2).map(ev => {
+    const { own, all, bar } = thingsBar(ev), left = events.daysLeft(ev);
+    const pic = el('span', { class: 'evscenebox' });
+    pic.innerHTML = sceneSvg(ev.look, ev.name, theme.night);
+    const b = el('button', { type: 'button', class: 'evticket scrap', 'aria-label': `${ev.name}, ${daysWords(left)} left, ${own} of ${all} things` },
+      el('span', { class: 'tape', 'aria-hidden': 'true' }), pic, el('span', { class: 'evticketrow' }, bar, el('span', { class: 'evticketdays', text: `${left} d` })));
+    b.dataset.event = ev.id;
+    b.addEventListener('click', () => { stats.track('event_ticket', { event: ev.id }); eventDialog(ev.id, rebuild); });
+    return b;
+  }));
+}
+
+/** The Noticeboard card. [onDone] runs when it closes. */
+export function noticeboardDialog(onDone) {
+  const col = el('div', { class: 'col noticeboard' });
+  const news = newsOn();
+  const fresh = new Set(news.filter(n => !seen().includes(n.id)).map(n => n.id));
+  markSeen(news);
+  stats.track('noticeboard_opened', { count: fresh.size });
+  const row = (pic, words, sub, right, cls = '') => el('div', { class: 'noticerow ' + cls }, el('span', { class: 'noticepic' }, pic),
+    el('div', { class: 'noticewords' }, el('span', { text: words }), ...(sub ? [sub] : [])), right || '');
+  const small = t => el('span', { class: 'noticesub', text: t });
+  const head = t => el('div', { class: 'noticehead', text: t });
+  function fill() {
+    const kids = [];
+    const evs = events.open();
+    if (evs.length) kids.push(head('Happening now'), ...evs.map(ev => {
+      const { own, all, bar } = thingsBar(ev), left = events.daysLeft(ev);
+      const r = row(markIcon(ev.mark, 26), ev.name, el('span', { class: 'noticesub' }, `${daysWords(left)} · ${own} of ${all}`, bar),
+        button('Open', () => eventDialog(ev.id, fill), { size: 17, aria: `Open ${ev.name}` }));
+      r.dataset.event = ev.id;
+      return r;
+    }));
+    const mine = forYou();
+    if (mine.length) kids.push(head('For you'), ...mine.map(m => {
+      const r = row(m.pic(), m.words, m.sub ? small(m.sub) : null, button(m.act, () => m.open(fill), { size: 17, kind: m.act === 'Collect' ? 'primary' : 'box', aria: `${m.act}: ${m.words}` }));
+      r.dataset.row = m.key;
+      return r;
+    }));
+    if (news.length) kids.push(head('News'), ...news.map(n => row(icon('letter', 22), n.words, small(dateWords(n.day)), null, fresh.has(n.id) ? 'fresh' : '')));
+    col.replaceChildren(...kids);
+    signal('noticeboard');
+  }
+  fill();
+  return dialog(col, { onClose: () => { if (onDone) onDone(); } });
+}

@@ -5,7 +5,7 @@
 // - marksDialog(): the card with all of them: the three gifts with a bar each, the shape picks, then that shape's
 //   sizes down the side with easy, medium and hard across, three stars and a bar in every square.
 // - winMark(): the win card's small row for the board just played: its bar moves up, and when the win earned a star
-//   the star lands (onStar says so, for the show and the sound).
+//   the big show plays over the board (win-show.js) and the star slams in.
 import { Shape } from './core.js';
 import { store } from './store.js';
 import { el, dialog } from './ui.js';
@@ -15,7 +15,7 @@ import { winSample } from './shop-win.js';
 import { BACKGROUNDS, PENCIL_GOODS, goodById } from './cosmetics.js';
 import { paperSample } from './shop.js';
 import * as goals from './goals.js';
-import { pop } from './goals-ui.js';
+import * as winShow from './win-show.js';
 import { pause } from './testing.js';
 import { STARS, DIFFS, kinds, sizesOf, markOf, barOf, summary, nearest } from './marks.js';
 
@@ -96,11 +96,12 @@ export function marksDialog(shape = store.lastShape && !store.lastShape.outline 
 
 /**
  * The win card's row for the board just played ([m] from marks.landed): its shape, a bar whose darker part is where
- * it was and whose lighter end is what this win added, and its stars. When the win earned a star the bar fills, [onStar](row, flip) is called (flip()
- * shades the new star and sets the bar for the next one; with no onStar it happens by itself, with the little
- * Collect star and its sound).
+ * it was and whose lighter end is what this win added, and its stars. When the win earned a star the bar fills and the
+ * big show plays over the board (win-show.js, shared with achievements): a scrap with the board's name, its three
+ * stars and what the star pays; the new star slams in with the burst, then the scrap drops back into the row and the
+ * row's own star lands. [buzz](ms): the phone's buzz at the slam.
  */
-export function winMark(m, onStar = null) {
+export function winMark(m, { buzz = null } = {}) {
   const k = kinds().find(x => x.key === m.key);
   // The darker part of the bar is where you were, the lighter end is this win's gain (Michael's pick, 2026-12-05).
   const pct = x => Math.round(100 * x) + '%', was = barOf(m.was);
@@ -119,7 +120,17 @@ export function winMark(m, onStar = null) {
     if (!m.star) { inner.style.width = pct(barOf(m.now) - was); return; }
     inner.style.width = pct(1 - was);
     let done = false;
-    const go = () => { if (done || !row.isConnected) return; done = true; if (onStar) onStar(row, flip); else { flip(); pop(starBox, m.pts); } };
+    const go = () => {
+      if (done || !row.isConnected) return;
+      done = true;
+      const big = stars(m.was.stars, 34);
+      const body = el('div', { class: 'markshow', role: 'img', 'aria-label': spoken(k, m.now) },
+        el('div', { class: 'markshowname' }, still(k.shape), el('span', { text: kindWords(k) })), big,
+        ...(m.pts ? [el('div', { class: 'markshowpts', text: '+' + num(m.pts) })] : []));
+      winShow.push({ body, stamp: null, into: starBox, buzz, onEnd: flip, onSlam: () => {
+        for (let i = m.was.stars; i < m.now.stars; i++) { const s = star(true, 34); s.classList.add('landed'); big.children[i].replaceWith(s); }
+      } });
+    };
     inner.addEventListener('transitionend', go, { once: true });
     setTimeout(go, pause(900)); // no transition (reduced motion, a hidden page): the star still lands
   }));

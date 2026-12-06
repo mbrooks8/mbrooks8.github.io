@@ -6,10 +6,12 @@
 // linefx.js; `accent` is the sparkle colour (`accentDay` on day paper, where a pale sparkle would look like a gap). Every pencil also has a line style so it can be
 // told apart without colour (pattern and animated ones are told apart by their pattern or sparkle).
 // Patterns also come in shades (see Shades, below the list).
+import { EV_PENCILS, EVENT_PENCIL_BASE } from './event-packs.js';
 
 export const EXTRA_PENCIL_BASE = 100;
-/** How many store pencils a phone may send (numbers 100 to 199). Room code only checks this range. */
-export const EXTRA_PENCIL_LIMIT = 100;
+/** The Shop's own pencils keep to numbers 100 to 299; the events' pencils have 300 and up (event-packs.js), each with
+ *  a number its pack gives it, so a new Shop pencil never moves one. A phone that doesn't know a number draws a plain colour. */
+export const EXTRA_PENCIL_LIMIT = 200;
 
 export const EXTRA_PENCILS = [
   // The first six shipped with the store.
@@ -88,7 +90,8 @@ export const EXTRA_PENCILS = [
 ];
 
 /** The store pencil for a wire number, or null (a number from a newer app, or a plain pencil). */
-export const extraPencil = i => { i = pencilBase(i); return i >= EXTRA_PENCIL_BASE && i < EXTRA_PENCIL_BASE + EXTRA_PENCILS.length ? EXTRA_PENCILS[i - EXTRA_PENCIL_BASE] : null; };
+const EVENT_BY_NUMBER = new Map(EV_PENCILS.map(p => [p.n, p]));
+export const extraPencil = i => { i = pencilBase(i); return i >= EVENT_PENCIL_BASE ? EVENT_BY_NUMBER.get(i) || null : i >= EXTRA_PENCIL_BASE && i < EXTRA_PENCIL_BASE + EXTRA_PENCILS.length ? EXTRA_PENCILS[i - EXTRA_PENCIL_BASE] : null; };
 
 // ---- Shades (Michael, 2026-12-05: "simplify the pencil types and let them come in different shades and colors") ----
 // A pencil is a pattern plus a shade. Inside the app a shaded pencil is one number: the pattern's number plus 1000 times

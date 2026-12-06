@@ -29,6 +29,7 @@ import { startAds } from './ads.js';
 import { pause, signal } from './testing.js';
 import { startReminders, reminderTapped } from './daily-remind.js';
 import { noteVisit } from './visits.js';
+import { letterButton, eventTickets } from './noticeboard.js';
 import { welcomeBack } from './welcome.js';
 import { remindOnHome } from './remind-ui.js';
 import { hello } from './hello.js';
@@ -69,8 +70,11 @@ export function showMenu() {
   const build = () => {
     const kids = [];
     // Settings is a small gear beside the name (the home row keeps room for more).
+    // Beside it, while there is an event, something to collect or news: a letter that opens the Noticeboard (noticeboard.js).
+    const letter = letterButton(build);
     kids.push(el('div', { class: 'titlerow' }, el('h1', { class: 'title', text: 'Fenceline' }),
-      iconButton('gear', '', timedCard('settings', () => settingsDialog(build)), { aria: 'Settings', size: 24, cls: 'titlegear' })));
+      el('span', { class: 'titleicons' }, ...(letter ? [letter] : []),
+        iconButton('gear', '', timedCard('settings', () => settingsDialog(build)), { aria: 'Settings', size: 24, cls: 'titlegear' }))));
 
     // Daily, with the streak as a little flame and its days ("4 days"). Done today: just the tick and the flame, on one
     // line (no arrow), and a tap says what the streak is (streak-note.js).
@@ -126,6 +130,10 @@ export function showMenu() {
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
     }
+    // The open events as small taped pictures above the icon row (Michael's pick, 2026-12-06): a tap opens the event's page.
+    const tickets = eventTickets(build);
+    if (tickets) kids.push(tickets);
+    col.classList.toggle('hastickets', !!tickets);
     kids.push(el('div', { class: 'homefoot' },
       iconButton('book', 'Learn', timedCard('learn', () => learnDialog())),
       iconButton('me', 'Me', timedCard('me', () => meDialog(build))),

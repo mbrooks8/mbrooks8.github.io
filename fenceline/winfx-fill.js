@@ -2,6 +2,8 @@
 // so every fill is light enough to read the numbers through. Drawn cell by cell (the caller clips to the cell), a
 // pure function of the cell, so it can be kept in the board's saved picture (board-layers.js).
 import { rng, blend, pencilHatch } from './sketch.js';
+import { EV_WINFX } from './event-packs.js';
+import { eventFill } from './winfx-events.js';
 
 const BLOOMS = ['#F08FB0', '#6E94D6', '#F2B134'];
 /** A spot in the cell that keeps clear of its middle (where the number is): [x, y]. */
@@ -16,6 +18,7 @@ const offMiddle = (rnd, l, t, w, h) => {
  */
 export function fillCell(ctx, id, box, color, gap, seed, night = false) {
   const { l, t, r, b } = box;
+  if (EV_WINFX.fill[id]) return eventFill(ctx, id, box, color, gap, seed, night); // an event's own (winfx-events.js)
   if (id === 'cross') { // shading one way, then the other, a little lighter each
     ctx.save(); ctx.globalAlpha = 0.6;
     pencilHatch(ctx, l, t, r, b, color, gap * 1.6, seed);

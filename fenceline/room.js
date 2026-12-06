@@ -1,7 +1,7 @@
 // Play together: a port of the Android app's core/Room.kt (same text protocol), so the
 // transport underneath (here WebRTC through PeerJS) is the only thing that differs.
 import { Puzzle } from './core.js';
-import { EXTRA_PENCILS as STORE_PENCILS, pencilBase, pencilShade, withShade, SHADE_LIMIT } from './pencils.js';
+import { EXTRA_PENCILS as STORE_PENCILS, extraPencil, pencilBase, pencilShade, withShade, SHADE_LIMIT } from './pencils.js';
 import { kind } from './words.js';
 import { goodTicket, validTicket, watchId, WATCH_MAX } from './room-watch.js';
 import { inviteTag } from './room-pass.js';
@@ -625,7 +625,7 @@ export class Room {
    */
   freePencil(wanted, seat, keep = -1) {
     const base = pencilBase(wanted); // (in any shade: a shade this phone doesn't know draws as the pattern's own colour)
-    const real = (wanted >= 0 && wanted < PENCILS) || (base >= EXTRA_PENCIL_BASE && base < EXTRA_PENCIL_BASE + EXTRA_PENCILS && pencilShade(wanted) < SHADE_LIMIT);
+    const real = (wanted >= 0 && wanted < PENCILS) || (((base >= EXTRA_PENCIL_BASE && base < EXTRA_PENCIL_BASE + EXTRA_PENCILS) || !!extraPencil(base)) && pencilShade(wanted) < SHADE_LIMIT);
     if (real) return wanted;
     return keep >= 0 ? keep : 0;
   }

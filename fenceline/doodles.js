@@ -1,6 +1,7 @@
 // The little pencil doodles the themed papers are made of (see stationery.js). Plain SVG markup, original drawings.
 // D: small doodles in a 24 x 24 box; [s] = stroke colour, [f] = soft fill colour.
 // CORNER: bigger pictures in a 96 x 64 box that sit on the bottom edge of the screen.
+import { EV_DOODLES, EV_CORNERS } from './event-packs.js';
 
 export const D = {
   catFace: (s, f) => `<path d="M5 11 L6 4 L10 8 Q12 7.4 14 8 L18 4 L19 11 Q20 18 12 18.5 Q4 18 5 11 Z" fill="${f}" stroke="${s}"/>` +
@@ -198,3 +199,7 @@ export const CORNER = {
   lanterns: (s, f) => `<path d="M0 6 Q48 30 96 6" stroke="${s}" fill="none"/>` +
     place([['lantern', 10, 10, 1.1, 0], ['lantern', 36, 16, 1.4, 0], ['lantern', 66, 12, 1.2, 0]], s, f),
 };
+
+// The events' own drawings (event-packs.js): each event's doodles, and the three that stand on the bottom edge of its paper.
+Object.assign(D, EV_DOODLES);
+for (const [motif, list] of Object.entries(EV_CORNERS)) CORNER[motif] = (s, f) => `<path d="M3 62.5 L93 62.5" stroke="${s}" fill="none"/>` + place(list, s, f);

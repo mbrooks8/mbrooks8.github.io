@@ -3,6 +3,8 @@
 // picture of it (reduced motion) is just one chosen moment.
 import { rng, rgba, blend } from './sketch.js';
 import { SCENES } from './winfx-scenes.js';
+import { EV_WINFX } from './event-packs.js';
+import { eventShowBit } from './winfx-events.js';
 
 /** How long each show runs, and the moment that makes its still picture (reduced motion). */
 const SHOWS = {
@@ -336,6 +338,14 @@ const MOVE = {
   },
   butterfly: (p, age, env) => [p.x + Math.sin(age / 1100 + p.flip) * env.w * 0.12, env.h + p.w * 2 - age * (env.h + p.w * 4) / (4800 + part(p, 1) * 2400) + Math.sin(age / 400 + p.flip) * p.w * 0.7],
 };
+
+// The events' own shows (winfx-events.js): each is one of the ways of moving above with the event's own drawings as its bits.
+for (const [id, S] of Object.entries(EV_WINFX.show)) {
+  SHOWS[id] = { ms: S.ms || 6500, still: S.still || 3000 };
+  TOSS[id] = S.move ? { topOnly: true, count: S.count || 0.2, spread: S.spread || 3000 } : { count: S.count || 0.6 };
+  if (S.move) MOVE[id] = MOVE[S.move];
+  DRAW[id] = eventShowBit(id);
+}
 
 /**
  * One frame of show [id], [e] ms after it began.

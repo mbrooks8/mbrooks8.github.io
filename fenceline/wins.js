@@ -1,6 +1,8 @@
 // The win's three parts you can pick (Michael, 2026-11-30): the Trace that runs round your loop, the Fill inside it,
 // and the Show after. Pure data. The first of each list is today's look and free for everyone. Only ever add at the
 // end of a list. [earned] = never sold: the achievement of that id gives it (goals.js). Each item carries its own sound (sound.js WIN_SOUNDS) and its drawing (winfx-*.js), by the same id.
+import { EV_WINS } from './event-packs.js';
+
 export const WIN_TRACES = [
   { id: 'glow', name: 'Warm glow', rarity: '' },
   { id: 'moon', name: 'Moonlight', rarity: 'common' },
@@ -18,6 +20,7 @@ export const WIN_TRACES = [
   { id: 'train', name: 'Little train', rarity: 'legendary' },
   { id: 'catwalk', name: 'Cat walk', rarity: 'legendary' },
   { id: 'chase', name: 'Rainbow chase', rarity: 'legendary' },
+  ...EV_WINS.trace, // each event's own, bought with its points or given by its tasks (event-packs.js)
 ];
 export const WIN_FILLS = [
   { id: 'hatch', name: 'Pencil shading', rarity: '' },
@@ -34,6 +37,7 @@ export const WIN_FILLS = [
   { id: 'nightsky', name: 'Night sky', rarity: 'legendary' },
   { id: 'goldfish', name: 'Goldfish', rarity: 'legendary' },
   { id: 'sunbeam', name: 'Sunbeam', rarity: 'legendary' },
+  ...EV_WINS.fill,
 ];
 export const WIN_SHOWS = [
   { id: 'confetti', name: 'Paper confetti', rarity: '' },
@@ -60,6 +64,7 @@ export const WIN_SHOWS = [
   { id: 'birds', name: 'Bird flock', rarity: 'legendary' },
   { id: 'sunrise', name: 'Sunrise', rarity: 'legendary', earned: 'streak_365' },
   { id: 'starshower', name: 'Star shower', rarity: 'legendary', earned: 'marks_3' }, // the mastery marks' gift (marks.js)
+  ...EV_WINS.show,
 ];
 /** The three shelves, in the order they play: [slot, the word on the shelf, its list]. A good's id is `slot-id`. */
 export const WIN_SLOTS = [['trace', 'Trace', WIN_TRACES], ['fill', 'Fill', WIN_FILLS], ['show', 'Show', WIN_SHOWS]];

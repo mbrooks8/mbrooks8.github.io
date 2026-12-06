@@ -1,6 +1,8 @@
 // The win's Trace (wins.js WIN_TRACES): what runs round the loop when it closes. Drawn from the clock alone, so a
 // replay video shows the same thing. No board knowledge here: the caller hands over the loop's dots on screen.
 import { rgba, rng, pencilCircle } from './sketch.js';
+import { EV_WINFX } from './event-packs.js';
+import { eventTrace } from './winfx-events.js';
 
 /** How long the trace's light takes to fade once it is all the way round. */
 export const GLOW_FADE_MS = 1400;
@@ -337,7 +339,8 @@ const TRACES = {
 export function drawTrace(ctx, id, env) {
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  (TRACES[id] || TRACES.glow)(ctx, env, env.f * env.n, id);
+  if (EV_WINFX.trace[id]) eventTrace(ctx, env, env.f * env.n, id, { line, posAt, along }); // an event's own (winfx-events.js)
+  else (TRACES[id] || TRACES.glow)(ctx, env, env.f * env.n, id);
   ctx.restore();
 }
 

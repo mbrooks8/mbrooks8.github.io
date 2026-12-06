@@ -7,6 +7,8 @@
 // same on a low battery (Michael 2026-12-01: 30, and 15 on a low battery, looked choppy). Only a phone too slow to draw
 // it that often (a picture costing over SLOW_MS) gets one every other frame, about 30 a second, evenly spaced, so the
 // board never waits on the paper. Nothing while the app is hidden, and a still picture for players who ask for less motion.
+import { EV_LIVE } from './event-packs.js';
+import { drawGlyph } from './event-canvas.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -363,7 +365,37 @@ const space = {
 };
 
 /** The legendary papers that come alive, by motif (stationery.js MOTIFS). */
-export const FX = { fireflies, koi, petals, snowfall, lanterns, candles, space };
+/**
+ * An event's living paper (event-packs.js EV_LIVE): layers of the event's own little drawings drifting over the page.
+ * A layer: { g (the drawing), n (one per this many square px), size, vx, vy (px a second), sway, spin, flip, a (how
+ * strong), cols: { day: [fill, edge], night } }.
+ */
+function drift(motif, layers) {
+  return {
+    make(w, h) {
+      return Object.fromEntries(layers.map((l, k) => [k, Array.from({ length: count(w, h, l.n, 2, 70) }, (_, i) => ({ x: hash(i, k * 16 + 1), y: hash(i, k * 16 + 2), v: 0.7 + 0.6 * hash(i, k * 16 + 3),
+        ph: TAU * hash(i, k * 16 + 4), s: 0.75 + 0.5 * hash(i, k * 16 + 5), spin: hash(i, k * 16 + 6) - 0.5 }))]));
+    },
+    draw(ctx, lists, w, h, t, night, quiet) {
+      layers.forEach((l, k) => {
+        const [fill, edge] = l.cols[night ? 'night' : 'day'], M = l.size * 2 + 24;
+        const img = sprite(`ev${motif}${k}${night ? 'n' : 'd'}`, 48, c => drawGlyph(c, l.g, 42, fill, edge, 1.5));
+        for (const p of lists[k]) {
+          const x = mod(p.x * (w + M) + (l.vx || 0) * p.v * t + (l.sway || 0) * Math.sin(0.6 * p.v * t + p.ph), w + M) - M / 2;
+          const y = mod(p.y * (h + M) + (l.vy || 0) * p.v * t, h + M) - M / 2, s = l.size * p.s;
+          ctx.globalAlpha = (l.a || 0.9) * quiet(x, y, s);
+          ctx.setTransform(ctx._k, 0, 0, ctx._k, x * ctx._k, y * ctx._k);
+          if (l.spin) ctx.rotate(l.spin * p.spin * t + p.ph); else if (l.sway) ctx.rotate(0.25 * Math.sin(0.6 * p.v * t + p.ph));
+          if (l.flip) ctx.scale(1, 0.3 + 0.7 * Math.abs(Math.cos(l.flip * t + p.ph)));
+          ctx.drawImage(img, -s, -s, 2 * s, 2 * s);
+        }
+      });
+      ctx.setTransform(ctx._k, 0, 0, ctx._k, 0, 0);
+    },
+  };
+}
+
+export const FX = { fireflies, koi, petals, snowfall, lanterns, candles, space, ...Object.fromEntries(Object.entries(EV_LIVE).map(([motif, layers]) => [motif, drift(motif, layers)])) };
 export const FX_MOTIFS = Object.keys(FX);
 
 const LOW = 0.14;
@@ -391,7 +423,7 @@ export function drawFx(ctx, scene, t, { night = false, k = 1, rect = null } = {}
   ctx.save();
   ctx._k = k; ctx.setTransform(k, 0, 0, k, 0, 0);
   if (night) ctx.globalCompositeOperation = 'lighter';
-  if (scene.motif === 'koi' || scene.motif === 'petals' || scene.motif === 'space') ctx.globalCompositeOperation = 'source-over';
+  if (scene.motif === 'koi' || scene.motif === 'petals' || scene.motif === 'space' || EV_LIVE[scene.motif]) ctx.globalCompositeOperation = 'source-over';
   FX[scene.motif].draw(ctx, scene.list, scene.w, scene.h, t, night, quietness(rect));
   ctx.restore();
 }

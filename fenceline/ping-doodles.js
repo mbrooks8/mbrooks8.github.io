@@ -9,6 +9,9 @@
 
 // Every drawing is in one pencil (the player's): C = the pencil line, T = a light shading of it, D = heavy shading,
 // P = the paper colour (to clear a spot, like an eye).
+import { EV_PING_WHO, EV_GLYPHS } from './event-packs.js';
+import { glyphSvg } from './event-glyph.js';
+
 const LIGHT = ['C', 'T'], DARK = ['C', 'D'], WHITE = ['C', 'P'];
 const INK = 'C';
 
@@ -211,6 +214,15 @@ const draw = (who, key, own) => {
 };
 
 const SETS = { garden: flower, critters: puppy, sea: octopus, kitties: kitty, pond: frog, cosmos: planet, woods: fox };
+
+// The season events' own sets (event-packs.js): a character drawn as a list of parts (F: lightly shaded, K: heavily,
+// W: paper, L: a line), and for Yay and Hmm one of the event's own little drawings ([own]) in place of the plain marks.
+const evPart = p => (p[0] === 'L' ? l(p.slice(1)) : f(p.slice(1), p[0] === 'K' ? DARK : p[0] === 'W' ? WHITE : LIGHT));
+for (const [id, w] of Object.entries(EV_PING_WHO)) {
+  SETS[id] = { body: w.body.map(evPart).join(''), face: w.face, arms: w.arms };
+  const own = w.own && EV_GLYPHS[`${w.key}_${w.own}`];
+  if (own) { const thing = (x, y, s, rot = 0) => at(x, y, rot, `<g transform="scale(${n(s / 9)}) translate(-12 -12)">${glyphSvg(own, INK, 'T')}</g>`); THEMES[id] = { cheer: toss((x, y, s, side) => thing(x, y, s, side * 20)), think: thought((x, y) => thing(x, y, 2.3)), oops: thing(19.2, 5, 2.9, 35) + l('M16.4 1.4 L15.6 2.8 M21.6 0.8 L21.4 2.2', 0.9) + drop(4.2, 6.2, 0.7) + GROUND }; }
+}
 
 /** ART[set][feeling] = SVG markup for ping-art.js. */
 export const ART = Object.fromEntries(Object.entries(SETS).map(([id, who]) => [id, Object.fromEntries(Object.keys(POSES).map(k => [k, draw(who, k, THEMES[id])]))]));

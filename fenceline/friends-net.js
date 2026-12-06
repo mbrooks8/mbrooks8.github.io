@@ -18,6 +18,7 @@ import { tune } from './config.js';
 import { noteInvited } from './room-pass.js';
 import { playingNow, watchTicketFor } from './playing-now.js';
 import { watchId } from './room-watch.js';
+import { madeKeys, madeOut, madeHeard } from './made-net.js';
 
 const PREFIX = 'fenceline-v1-f-';
 /** How long one dial may take (a phone that isn't on is reported missing in about 5 s). */
@@ -89,7 +90,10 @@ function open() {
         heard(m, proven);
         // A friend (proven, never anyone else) asks to watch my game: a ticket for my room, if I show friends what I play.
         const wt = proven && m.wq && friends.isFriend(m.k) && store.sharePlaying ? await watchTicketFor(m.wq).catch(() => null) : null;
-        try { conn.send(await writeHi(m.k, { re: m.nd, ...(wt ? { more: { wt } } : {}) })); } catch (_) { /* gone */ }
+        // Made puzzles a friend sent, or their "solved it" (made-net.js): the answer says what was taken.
+        const mk = proven && friends.isFriend(m.k) ? madeHeard(m.k, m) : null;
+        const more = { ...(wt ? { wt } : {}), ...(mk ? { mk } : {}) };
+        try { conn.send(await writeHi(m.k, { re: m.nd, ...(Object.keys(more).length ? { more } : {}) })); } catch (_) { /* gone */ }
         setTimeout(() => { try { conn.close(); } catch (_) { /* gone */ } }, 3000); // the caller hangs up first
       });
       conn.on('error', () => {});
@@ -137,9 +141,11 @@ export async function dial(k, room = '', more = null, pick = null) {
     p.on('error', onErr);
     try { conn = p.connect(id, { reliable: true, serialization: 'raw' }); } catch (_) { finish(null); return; }
     conn.on('open', async () => {
-      try { conn.send(await writeHi(k, { room, nd, ...(more ? { more } : {}) })); } catch (_) { finish(null); }
+      const mine = friends.isFriend(k) ? madeOut(k) : null; // a puzzle for them, or "I solved yours" (made-net.js)
+      const all = more || mine ? { ...(mine || {}), ...(more || {}) } : null;
+      try { conn.send(await writeHi(k, { room, nd, ...(all ? { more: all } : {}) })); } catch (_) { finish(null); }
     });
-    conn.on('data', async d => { const got = await readHi(d, nd).catch(() => null); if (got && got.m.k === k && !done) { const what = heard(got.m, got.proven); finish(pick ? pick(got) : what); } });
+    conn.on('data', async d => { const got = await readHi(d, nd).catch(() => null); if (got && got.m.k === k && !done) { const what = heard(got.m, got.proven); if (got.proven && friends.isFriend(k)) madeHeard(k, { mk: got.m.mk }); finish(pick ? pick(got) : what); } });
     conn.on('error', () => finish(null));
   });
 }
@@ -158,7 +164,7 @@ async function poll() {
   if (!started || !visible()) return;
   if (friends.active) {
     await open();
-    const news = friends.newsKeys();
+    const news = [...friends.newsKeys(), ...madeKeys().filter(k => friends.isFriend(k))];
     if (news.length) await dialAll(news);
   }
   if (started && visible()) pollTimer = setTimeout(poll, tune('friends_poll_s') * 1000);

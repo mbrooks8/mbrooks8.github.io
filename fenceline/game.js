@@ -53,6 +53,7 @@ import { showWatch } from './watch-game.js';
 import { showMake } from './make.js';
 import { readToken, puzzleOf, shareWords } from './made.js';
 import { made as madeBook } from './made-book.js';
+import { tellSolved } from './made-send.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -843,7 +844,7 @@ export function showGame(opts) {
     eventGot = pts + clean > 0 ? goalsSafe(() => events.earn(pts + clean), []) : []; // the same points go into a running event
     if (!alreadyDone && m) {
       ads.noteWin();
-      if (!own) { store.markPaid(key); madeBook.solved(m.id, g.elapsedMs); }
+      if (!own) { store.markPaid(key); madeBook.solved(m.id, g.elapsedMs); if (!repeat) tellSolved(m, g.elapsedMs); } // its maker hears it, once
       statEnd(g, { points: pts + clean, repeat, clean: clean > 0 });
       board.buzz(40);
     }
@@ -936,7 +937,7 @@ export function showGame(opts) {
       }
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     if (passRow) kids.push(passRow);
-    if (markDone) kids.push(winMark(markDone));
+    if (markDone) kids.push(winMark(markDone, { buzz: ms => board.buzz(ms) }));
     // The last lesson finishes Good student: paid here like any achievement a win finishes, with its show.
     if (mode === 'tutorial') {
       const was = [0, 1, 2].filter(i => store.lessonDone(i)).length;

@@ -92,6 +92,7 @@ export const PARAMS = {
   event_legend_season: { def: 8000, min: 1, max: 100000 },
   event_task_month: { def: 40, min: 0, max: 10000 },       // event points for a month's event task
   event_task_season: { def: 60, min: 0, max: 10000 },      // ...and a season's
+  news: { def: '', text: 2000 },                           // the Noticeboard's news: JSON [["2026-12-04", "Hexagon boards got new tricks"], ...] (noticeboard.js)
   pass_levels: { def: 40, min: 1, max: 200 },              // the monthly pass (pass.js): how many levels,
   pass_first: { def: 50, min: 1, max: 100000 },            // points for level 1,
   pass_early: { def: 100, min: 1, max: 100000 },           // for each of levels 2 to 8,
