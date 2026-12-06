@@ -200,8 +200,11 @@ function settle(ev, p) {
   if (!ev.pass) return [];
   const at = levelAt(p.p), out = [];
   for (const [row, given] of [[ev.pass.free, p.pg], ...(p.pa ? [[ev.pass.paid, p.pd]] : [])]) for (const r of row) {
-    if (r.at > at.reached || given.includes(String(r.at))) continue;
-    given.push(String(r.at));
+    if (r.at > at.reached) continue;
+    // A level given before its thing was put on the row (December 2026's pass things came on the 6th): the thing comes now.
+    const late = given.includes(String(r.at));
+    if (late && !(r.good && !store.owned.includes(r.good))) continue;
+    if (!late) given.push(String(r.at));
     if (r.good) store.grant(r.good); else if (r.ev) p.e += r.ev; else store.addPoints(r.points);
     out.push(r);
   }

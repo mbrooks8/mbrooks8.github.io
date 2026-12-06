@@ -10,16 +10,27 @@
 // - gifts: [tasks collected, gift]: a good id, or a number of regular points. Free, never sold.
 // - pass (a month only, optional; pass.js): { free: rows, paid: rows }, a row being [level, good id], [level, n] for n of
 //   the event's own points, or [level, 'points', n] for regular points. December 2026 has the free row's points
-//   (Michael, 2026-12-06: "just start it now"), so Gift wrap runs the whole month, from the 1st.
+//   (Michael, 2026-12-06: "just start it now"), so Gift wrap runs the whole month, from the 1st, and a dozen pass
+//   things of its own between them (event-pack-2026.js; "put some pass cosmetics in for December").
 // Ids hold the year: the same event next year is a new one with fresh points.
-import { EV_EVENTS } from './event-packs.js';
+import { EV_EVENTS, EV_ROWS } from './event-packs.js';
 import { passRow } from './event-pass.js';
+
+/**
+ * Autumn 2026 (Michael, 2026-12-06: "get the fall season one going now"): the season before Winter, for the two weeks
+ * until Winter starts. It is Autumn 2027's event (its scene, shelf and gifts, event-pack-2027c.js) under this year's
+ * id, with tasks sized for two weeks; what a player gets here is theirs, and is theirs already when Autumn comes back.
+ */
+const AUTUMN_2026 = { ...EV_EVENTS.find(e => e.id === 'autumn-2027'), id: 'autumn-2026', from: '2026-12-01', to: '2026-12-14',
+  tasks: [['solve', 15], ['EASY', 5], ['MEDIUM', 5], ['HARD', 3], ['clean', 5], ['noHints', 8], ['dailies', 5], ['t_HEX', 3], ['t_TRIANGLE', 3], ['t_CAIRO', 3],
+    ['#shapes', 4], ['outline', 4], ['o_DIAMOND', 2], ['o_PLUS', 2], ['o_HEART', 2], ['o_STAR', 2], ['o_RING', 2], ['big', 1], ['friends', 1], ['t_SQUARE', 5]] };
 
 export const EVENTS = [
   { id: 'giftwrap-2026', kind: 'month', name: 'Gift wrap', from: '2026-12-01', to: '2026-12-31', look: 'giftwrap', mark: 'star',
     things: ['pencil-candy-cane', 'pencil-holly', 'bg-holly', 'sticker-ornament', 'sticker-candycane'],
     tasks: [['solve', 15], ['clean', 5], ['MEDIUM', 5], ['HARD', 2], ['t_HEX', 3], ['t_TRIANGLE', 3], ['o_STAR', 3], ['outline', 5], ['dailies', 5], ['noHints', 10]],
-    gifts: [[10, 'sticker-gift']], pass: passRow({}) },
+    gifts: [[10, 'sticker-gift']], pass: passRow(EV_ROWS['giftwrap-2026']) },
+  AUTUMN_2026,
   { id: 'winter-2026', kind: 'season', name: 'Winter', from: '2026-12-15', to: '2027-02-28', look: 'winter', mark: 'snowflake',
     things: ['bg-snowfall', 'pencil-frost', 'pencil-icicles', 'bg-snowday', 'show-snow', 'sticker-holly'],
     tasks: [['solve', 60], ['EASY', 20], ['MEDIUM', 15], ['HARD', 10], ['clean', 20], ['noHints', 30], ['dailies', 20], ['t_HEX', 10], ['t_TRIANGLE', 10], ['t_CAIRO', 10],

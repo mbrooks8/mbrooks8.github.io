@@ -18,8 +18,14 @@ import { PACKS_2028A } from './event-pack-2028a.js';
 import { PACKS_2028B } from './event-pack-2028b.js';
 import { PACKS_2028C } from './event-pack-2028c.js';
 import { PACKS_2028D } from './event-pack-2028d.js';
+import { PASS_2026 } from './event-pack-2026.js';
 
 export const PACKS = [...PACKS_2027A, ...PACKS_2027B, ...PACKS_2027C, ...PACKS_2027D, ...PACKS_2028A, ...PACKS_2028B, ...PACKS_2028C, ...PACKS_2028D];
+
+/** Packs of pass things only, for a month's event that has no pack (December 2026): no event, no scene, no shelf. */
+const EXTRAS = [...PASS_2026];
+/** Their rows, by the event's id: { sticker, paper, pencil, win }, lists of good ids for passRow (event-list.js). */
+export const EV_ROWS = {};
 
 /** Event pencils have numbers of their own, from here (the Shop's are 100 to 299): a pack gives each one its number. */
 export const EVENT_PENCIL_BASE = 300;
@@ -46,11 +52,11 @@ const PAID_AT = { pencil: 1, show: 20, bg: 40 }, PAID_POINTS = 2000;
 const paidRow = ids => { const things = ids.map(id => [PAID_AT[id.split('-')[0]], id]); return ids.length ? [...things, ...spread(PAID_POINTS, new Set(things.map(r => r[0])))].sort((a, b) => a[0] - b[0]) : []; };
 
 /** Every sticker name a pack gives, so a pass sticker made from a drawing never takes one (event-pass.js). */
-const NAMES = new Set(PACKS.flatMap(p => (p.stickers || []).map(s => s[1])));
+const NAMES = new Set([...PACKS, ...EXTRAS].flatMap(p => (p.stickers || []).map(s => s[1])));
 /** And every drawing a pack gives as a sticker, so no two stickers look alike. (A new pack's sticker must not look like an older month's pass sticker: that one would go.) */
-const DRAWN = new Set(PACKS.flatMap(p => (p.stickers || []).map(s => JSON.stringify(p.glyphs[s[0]]))));
+const DRAWN = new Set([...PACKS, ...EXTRAS].flatMap(p => (p.stickers || []).map(s => JSON.stringify(p.glyphs[s[0]]))));
 
-for (const p0 of PACKS) {
+for (const p0 of [...PACKS, ...EXTRAS]) {
   // A month's pass things are made from the pack itself (event-pass.js) and built like its own.
   // The paid row's own things (event-pass-things.js) are built the same way; nothing sells or gives them yet.
   const paidThings = (p0.kind === 'month' && !p0.pass && passThings(p0.key)) || {}, add = k => [...(p0[k] || []), ...more[k], ...(paidThings[k] || [])];
@@ -83,6 +89,7 @@ for (const p0 of PACKS) {
   }
   if (p.pings) { EV_PINGS.push({ id: p.pings.id, name: p.pings.name, rarity: p.pings.rarity, ...from }); EV_PING_WHO[p.pings.id] = { ...p.pings, key: p.key }; shelve('pings-' + p.pings.id, p.pings.gift); }
   for (const [g, name, rarity, at] of p.stickers || []) { EV_STICKERS.push({ id: `${p.key}-${g}`, name, rarity, art: G(g), ...from }); shelve(`sticker-${p.key}-${g}`, at); }
+  if (p.kind === 'pass') { EV_ROWS[p.for] = row; continue; }
   EV_LOOKS[p.key] = { ...p.look, scene: p.scene, glyphs: p.glyphs || {} };
   EV_EVENTS.push({ id: p.id, kind: p.kind, name: p.name, from: p.from, to: p.to, look: p.key, mark: p.kind === 'season' ? 'snowflake' : 'star',
     things, tasks: p.tasks || [], gifts: [...gifts, ...(p.gifts || [])], ...(p.kind === 'month' ? { pass: p.pass || { ...passRow(row), paid: paidRow(paid) } } : {}) });
