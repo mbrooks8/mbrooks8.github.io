@@ -28,7 +28,8 @@ import { canRoll, favChoices, LOOK_WORDS } from './any-look.js';
 import { winSample, winStage } from './shop-win.js';
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark } from './ping-art.js';
-import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
+import { REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
+import { buyPage } from './buy-page.js';
 import { tune } from './config.js';
 import { paperFxOnCard } from './paperfx.js';
 import { play } from './sound.js';
@@ -194,28 +195,20 @@ export function meDialog(onDone, tab = 'me') {
       { ...worn('pings', p.id, () => store.pingPack === p.id, () => { store.pingPack = p.id; }), trial: { pings: p }, seed: 500 + k, showName: false })])]));
   };
 
-  /** Buy tab: the five points packs (prices from Play), Remove ads, and a way to ask Play again. No pictures, so it simply redraws. */
-  const packShelf = () => {
-    const price = prices();
-    return el('div', { class: 'shelf' }, ...POINT_PACKS.filter(p => price[p.id]).map(p => {
-      const b = el('button', { type: 'button', class: 'good', 'aria-pressed': p.id === selected ? 'true' : 'false', 'aria-label': `${num(p.points)} points, ${price[p.id]}` },
-        el('span', { class: 'gname', text: num(p.points) }), el('span', { class: 'gprice', text: 'points' }), el('span', { class: 'gname', text: price[p.id] }));
-      b.addEventListener('click', () => { selected = p.id === selected ? '' : p.id; fill(); });
-      return p.id === selected ? sk(b, { kind: 'ring', stroke: 'accent', seed: 700 }) : b;
-    }));
-  };
+  /** Buy tab (buy-page.js): Remove ads and the five points packs as cards; a tap on one opens Play's sheet. */
+  const packShelf = () => buyPage({ price: prices(), removeAds: canRemoveAds(), busy, onBuy: fromPlay });
 
   /** Play's sheet for a pack or Remove ads. The points arrive by themselves (purchases.js), then the card updates. */
   const fromPlay = async id => {
     if (busy) return;
-    busy = true; update();
+    busy = true; if (tab === 'buy') fill(); else update();
     const kind = id === REMOVE_ADS ? 'remove_ads' : 'points';
     stats.track('begin_checkout', { item_id: id, kind });
     const r = await buyFromPlay(id);
     stats.track('checkout_result', { item_id: id, kind, result: r });
     busy = false;
     if (r === 'ok') selected = '';
-    note = r === 'pending' ? 'Waiting for the payment to go through.' : r === 'error' ? 'That didn\'t work. Try again in a moment.' : '';
+    note = r === 'preview' ? 'Buying is not switched on in this test version yet.' : r === 'pending' ? 'Waiting for the payment to go through.' : r === 'error' ? 'That didn\'t work. Try again in a moment.' : '';
     if (tab === 'buy') fill(); else update();
   };
 
@@ -297,15 +290,7 @@ export function meDialog(onDone, tab = 'me') {
     // On the shelves of the Play Store app, a quiet line with what you can spend.
     if (shopOn() && (cardKind === 'shop' || tab === 'buy')) kids.push(text(`You have ${num(spendable())} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
     if (cardKind === 'me' && tab !== 'buy') { /* nothing */ } else if (tab === 'buy') {
-      const pack = POINT_PACKS.find(p => p.id === selected);
-      if (pack) {
-        const b = button(`Buy ${num(pack.points)} points · ${prices()[pack.id] || ''}`, () => fromPlay(pack.id), { size: 19, kind: 'primary' });
-        b.classList.toggle('dim', busy);
-        kids.push(el('div', { class: 'gap8' }, b));
-        if (pack.extra) kids.push(text(`Includes ${num(pack.extra)} extra.`, { size: 15, color: 'inkSoft', cls: 'center' }));
-      }
-      if (canRemoveAds()) kids.push(el('div', { class: 'gap8 center' }, button(`Remove ads · ${prices()[REMOVE_ADS]}`, () => fromPlay(REMOVE_ADS), { size: 17, kind: 'outline' })));
-      else if (adsRemoved()) kids.push(text('No ads. Thank you!', { size: 15, color: 'inkSoft', cls: 'center' }));
+      if (adsRemoved()) kids.push(text('No ads. Thank you!', { size: 15, color: 'inkSoft', cls: 'center' }));
       if (note) kids.push(text(note, { size: 15, color: 'inkSoft', cls: 'center' }));
       else if (tune('buy_note')) kids.push(text(tune('buy_note'), { size: 15, color: 'inkSoft', cls: 'center' }));
       kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => { restore(); note = 'Asked Google Play again.'; update(); }, { size: 15, kind: 'link' })));

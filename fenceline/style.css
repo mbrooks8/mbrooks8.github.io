@@ -1092,3 +1092,33 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .passshow { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 18px 6px; min-width: 150px; font-size: 26px; }
 .passshow .passgood .gname { font-size: 17px; }
 .passshow .evpts { font-size: 26px; }
+
+/* The Buy page (buy-page.js): Remove ads as a wide ticket, then the points packs as big cards with coin piles. */
+.buypage { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 4px; }
+.buypage.dim { opacity: .55; pointer-events: none; }
+.packs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; align-content: start; }
+.pack { cursor: pointer; color: var(--ink); font: inherit; padding: 6px 8px 8px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.pack:active > .sk-bg { opacity: .63; }
+.pack:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
+.packwords { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+.packnum { font-size: 27px; font-weight: bold; }
+.packword { font-size: 14px; color: var(--inkSoft); line-height: 1.25; }
+.packextra { font-size: 16px; font-weight: bold; color: var(--accent); min-height: 1.1em; }
+.packprice { font-size: 19px; font-weight: bold; color: var(--onAccent); padding: 3px 16px 4px; margin-top: 2px; }
+.packpic { height: 56px; display: flex; align-items: flex-end; justify-content: center; }
+.pack.best .packpic { height: 84px; }
+.coinpile { max-width: 100%; max-height: 100%; overflow: visible; }
+.coinface { fill: var(--hint); stroke: var(--ink); stroke-width: 1.3; }
+.coinedge { fill: var(--hint); fill-opacity: .55; stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round; }
+.coinglint { fill: none; stroke: var(--hint); stroke-width: 2; stroke-linecap: round; }
+/* The largest pack: the full width, picture on the left, with its flag on the top edge. */
+.pack.best { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; gap: 10px; padding: 14px 14px 8px; margin-top: 4px; }
+.pack.best .packnum { font-size: 31px; }
+.packflag { position: absolute; top: -11px; left: 50%; transform: translateX(-50%) rotate(-2deg); background: var(--accent); color: var(--onAccent); font-size: 15px; font-weight: bold; padding: 1px 12px 2px; border-radius: 3px; white-space: nowrap; }
+.pack.adspack { flex-direction: row; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+.adspack .packwords { align-items: flex-start; flex: 1; }
+.adspack .packnum { font-size: 21px; }
+.noads { flex: none; }
+.noadsbox { fill: none; stroke: var(--inkSoft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.noadsline { fill: none; stroke: var(--error); stroke-width: 3; stroke-linecap: round; }
+@media (max-width: 340px) { .packnum { font-size: 22px; } .pack.best .packnum { font-size: 24px; } .packprice { font-size: 16px; padding: 4px 10px 5px; } .pack.best .coinpile { width: 40%; } }

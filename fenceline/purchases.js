@@ -1,5 +1,6 @@
 // Points packs and Remove ads: real-money purchases through Google Play, in the Play Store production app only.
-// The website, iPhone, testers and the website APK never show any of this (buyOn() is false there).
+// The website, iPhone and the website APK never show any of this (buyOn() is false there). The testers' build from
+// Play shows the Buy page as a preview: the packs with their planned prices, and nothing can be bought (ADS-10).
 // The Android side (android/app/src/ads/.../Billing.kt) talks to Play; this file turns purchases into points.
 // See docs/purchases.md.
 //
@@ -21,6 +22,10 @@ export const POINT_PACKS = [
 ];
 export const REMOVE_ADS = 'remove_ads';
 export const packById = id => POINT_PACKS.find(p => p.id === id) || null;
+/** How much a pack gives on top of the smallest pack's rate, in whole percent (0, 10, 20, 30, 40). */
+export const extraPercent = p => (p.extra ? Math.round((p.extra / (p.points - p.extra)) * 100) : 0);
+/** The pack that gives the most points for each dollar: the one the Buy page marks "Best value". */
+export const bestValue = () => POINT_PACKS.reduce((a, b) => (extraPercent(b) > extraPercent(a) ? b : a));
 
 function call(name, ...args) {
   if (!isApp || !native || typeof native[name] !== 'function') return undefined;
@@ -28,17 +33,23 @@ function call(name, ...args) {
 }
 const json = (s, def) => { try { return JSON.parse(s || '') ?? def; } catch (e) { return def; } };
 
+/** The planned prices (docs/purchases.md), shown only in the testers' preview: real prices always come from Play. */
+export const PREVIEW_PRICES = Object.freeze({ points_5: '$4.99', points_10: '$9.99', points_25: '$24.99', points_50: '$49.99', points_100: '$99.99', remove_ads: '$4.99' });
+/** The testers' build: the Buy page is there to look at, and buying does nothing yet (Michael, 2026-12-06). */
+export const preview = () => call('billingPreview') === true;
+
 /** Prices from Play, by product id ("$4.99", in the player's own currency). Empty until Play answers. */
 export function prices() {
+  if (preview()) return { ...PREVIEW_PRICES };
   const out = {};
   for (const p of json(call('billingProducts'), [])) if (p && p.id && p.price) out[p.id] = String(p.price);
   return out;
 }
 
 /** Can this app sell points? Only the production app, and only once Play knows the products (set up in Play Console). */
-export const buyOn = () => isApp && call('billingOn') === true && POINT_PACKS.some(p => prices()[p.id]);
+export const buyOn = () => preview() || (isApp && call('billingOn') === true && POINT_PACKS.some(p => prices()[p.id]));
 /** Can this app sell Remove ads? (It has ads, Play knows the product, and it isn't bought yet.) */
-export const canRemoveAds = () => isApp && call('billingOn') === true && !!prices()[REMOVE_ADS] && !adsRemoved();
+export const canRemoveAds = () => preview() || (isApp && call('billingOn') === true && !!prices()[REMOVE_ADS] && !adsRemoved());
 /** Has this player bought Remove ads? (Play's answer, remembered on the phone.) */
 export const adsRemoved = () => call('billingAdsRemoved') === true;
 
@@ -63,10 +74,11 @@ let waiting = null;
 /**
  * Opens Play's purchase sheet for [id] (a pack or Remove ads).
  * Resolves 'ok' (bought), 'pending' (paid by a slower method: points arrive when Play says it went through),
- * 'cancelled' or 'error'.
+ * 'cancelled' or 'error'; in the testers' preview always 'preview', and Play is never asked.
  */
 export function buy(id) {
   if (!isApp) return Promise.resolve('error');
+  if (preview()) return Promise.resolve('preview');
   if (waiting) waiting('cancelled');
   return new Promise(resolve => {
     const timer = setTimeout(() => finish('error'), 10 * 60000);
