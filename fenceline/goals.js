@@ -29,10 +29,11 @@ const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
 // [id, name, tier (1-3 stars), goal words, target, reward, counter or (state) => number, gift good id?]
 // A counter name reads c[name] (a count) or, starting with '#', the size of the list s[name].
 const A = (id, name, tier, goal, target, reward, count, extra = {}) => ({ id, name, tier, goal, target, reward, count, ...extra });
-const ownedPencils = () => store.owned.filter(id => PENCIL_GOODS.some(p => p.id === id)).length;
-const ownedPapers = () => store.owned.filter(id => id.startsWith('bg-')).length;
-const tiersOwned = () => new Set(PENCIL_GOODS.filter(p => !p.earned && store.owned.includes(p.id)).map(p => p.rarity)).size;
-const legendaryOwned = () => (PENCIL_GOODS.concat(BACKGROUNDS.map(b => ({ ...b, id: 'bg-' + b.id }))).some(g => g.rarity === 'legendary' && !g.earned && store.owned.includes(g.id)) ? 1 : 0);
+// Counted from what was bought or given (store.bought), never from Michael's unlock code (unlock.js).
+const ownedPencils = () => store.bought.filter(id => PENCIL_GOODS.some(p => p.id === id)).length;
+const ownedPapers = () => store.bought.filter(id => id.startsWith('bg-')).length;
+const tiersOwned = () => new Set(PENCIL_GOODS.filter(p => !p.earned && store.bought.includes(p.id)).map(p => p.rarity)).size;
+const legendaryOwned = () => (PENCIL_GOODS.concat(BACKGROUNDS.map(b => ({ ...b, id: 'bg-' + b.id }))).some(g => g.rarity === 'legendary' && !g.earned && store.bought.includes(g.id)) ? 1 : 0);
 const minOf = (st, keys) => Math.min(...keys.map(k => st.c[k] || 0));
 
 export const ACHIEVEMENTS = [
@@ -567,6 +568,19 @@ export function newlyDone(before) {
   const rows = kind => (kind === 'day' ? today4(now) : week3(now)).list.filter(r => r.done && !r.got && !was.has(r.task.id))
     .map(r => ({ kind, id: r.task.id, words: r.task.words, reward: r.reward }));
   return [...rows('day'), ...rows('week')];
+}
+
+/**
+ * What a win did for the achievements, compared with [before] (a state copy): { done: the ones it finished (not yet
+ * collected; hidden ones too), near: the closest one it moved along and did not finish (never a hidden one), or null }.
+ * Each is { a, n, target, reward, was (the count before) }. The win card shows them (win-ach.js).
+ */
+export function achMoved(before) {
+  const st = state();
+  const rows = ACHIEVEMENTS.map(a => { const [n, target] = progress(a, st); return { a, n, target, reward: rewardOf(a), was: Math.min(progress(a, before)[0], n) }; });
+  const done = rows.filter(r => r.n >= r.target && r.was < r.target && !st.got.includes(r.a.id));
+  const near = rows.filter(r => !r.a.hidden && r.n < r.target && r.n > r.was).sort(nearest)[0] || null;
+  return { done, near };
 }
 
 /** Nearest first (the shelf, see all): fewest steps left, then furthest along, then list order. */

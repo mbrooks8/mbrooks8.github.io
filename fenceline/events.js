@@ -12,13 +12,14 @@
 //   left out, so a newer list never breaks an older app.
 // - Events are part of the store, so the Android app only (store.js shopOn), like everything else that is bought.
 // - Saved as one JSON entry `fenceline.events` ({ ev: { id: { e earned, x spent, c counts, s lists, got tasks collected,
-//   gifts taken } } }); cloud.js joins two phones' copies with mergeEvents (nothing earned or collected is lost).
+//   gifts taken, p pg pb the month's pass } } }); cloud.js joins two phones' copies with mergeEvents (nothing earned or collected is lost).
 import { store, today, daysBetween, shopOn } from './store.js';
 import { tune, RARITIES } from './config.js';
 import { goodById } from './cosmetics.js';
 import { counts } from './goals.js';
 import { Boards } from './core.js';
 import { EVENTS } from './event-list.js';
+import { levelAt } from './pass.js';
 
 export const KINDS = ['month', 'season'];
 export const MARKS = ['star', 'snowflake'];
@@ -70,7 +71,21 @@ export function cleanEvent(o) {
     else if (typeof g[1] === 'string' && goodById(g[1])) gifts.push({ at: g[0], good: g[1] });
   }
   gifts.sort((a, b) => a.at - b.at);
-  return { id: o.id, kind: o.kind, name, from: o.from, to: o.to, look: LOOKS.includes(o.look) ? o.look : (o.kind === 'season' ? 'winter' : 'giftwrap'),
+  // A month's pass (pass.js): rows of [level, reward]; a reward is a good id, a number of the event's own points, or
+  // ['points', n] written as [level, 'points', n] for regular points.
+  const row = list => {
+    const out = [];
+    for (const r of Array.isArray(list) ? list : []) {
+      if (!Array.isArray(r) || !whole(r[0], 1, 200) || out.some(x => x.at === r[0])) continue;
+      if (whole(r[1], 1, 100000)) out.push({ at: r[0], ev: r[1] });
+      else if (r[1] === 'points' && whole(r[2], 1, 100000)) out.push({ at: r[0], points: r[2] });
+      else if (typeof r[1] === 'string' && goodById(r[1])) out.push({ at: r[0], good: r[1] });
+    }
+    return out.sort((a, b) => a.at - b.at);
+  };
+  let pass = o.kind === 'month' && isObj(o.pass) ? { free: row(o.pass.free), paid: row(o.pass.paid) } : null;
+  if (pass && !pass.free.length && !pass.paid.length) pass = null;
+  return { pass, id: o.id, kind: o.kind, name, from: o.from, to: o.to, look: LOOKS.includes(o.look) ? o.look : (o.kind === 'season' ? 'winter' : 'giftwrap'),
     mark: MARKS.includes(o.mark) ? o.mark : (o.kind === 'season' ? 'snowflake' : 'star'), things, tasks, gifts };
 }
 
@@ -120,7 +135,9 @@ const nums = v => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, n]
 const lists = v => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, a]) => Array.isArray(a)).map(([k, a]) => [k, a.filter(x => typeof x === 'string')])) : {});
 const strs = v => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string'))] : []);
 const amount = n => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
-const cleanOne = o => ({ e: amount(o && o.e), x: amount(o && o.x), c: nums(o && o.c), s: lists(o && o.s), got: strs(o && o.got), gifts: strs(o && o.gifts) });
+// p, pg, pb: the month's pass (regular points earned in the month, levels whose free reward was given, payouts after the last level).
+const cleanOne = o => ({ e: amount(o && o.e), x: amount(o && o.x), c: nums(o && o.c), s: lists(o && o.s), got: strs(o && o.got), gifts: strs(o && o.gifts),
+  p: amount(o && o.p), pg: strs(o && o.pg), pb: amount(o && o.pb) });
 /** A save in the right shape, whatever [o] was (a damaged save must never break a win). */
 export function repair(o) {
   const ev = {};
@@ -161,10 +178,40 @@ export function earn(n, day = today()) {
   n = amount(n);
   const now = running(day);
   if (!n || !now.length) return [];
-  const st = load();
-  for (const ev of now) of(st, ev.id).e += n;
+  const st = load(), out = [];
+  for (const ev of now) {
+    const p = of(st, ev.id), row = { id: ev.id, name: ev.name, mark: ev.mark, n };
+    p.e += n;
+    if (ev.pass) { const was = p.p; p.p += n; row.pass = { was, now: p.p, got: settle(ev, p) }; }
+    out.push(row);
+  }
   save(st);
-  return now.map(ev => ({ id: ev.id, name: ev.name, mark: ev.mark, n }));
+  return out;
+}
+
+// ---- the month's pass (pass.js has the levels) ----
+/** Gives every free reward whose level is reached and not given yet, and the payouts after the last level. Returns the rewards given. */
+function settle(ev, p) {
+  if (!ev.pass) return [];
+  const at = levelAt(p.p), out = [];
+  for (const r of ev.pass.free) {
+    if (r.at > at.reached || p.pg.includes(String(r.at))) continue;
+    p.pg.push(String(r.at));
+    if (r.good) store.grant(r.good); else if (r.ev) p.e += r.ev; else store.addPoints(r.points);
+    out.push(r);
+  }
+  if (at.extra > p.pb) { store.addPoints((at.extra - p.pb) * tune('pass_after_points')); p.pb = at.extra; }
+  return out;
+}
+/** The pass points of event [id] (regular points earned while it ran). */
+export const passPoints = id => progressOf(id).p;
+/** Catches up a pass whose rewards changed (a newer list) or came from another phone's points: called when its page opens. */
+export function settlePass(id, day = today()) {
+  const ev = eventById(id);
+  if (!ev || !ev.pass || !eventsOn() || !isOpen(ev, day)) return [];
+  const st = load(), p = of(st, id), before = JSON.stringify(p), got = settle(ev, p);
+  if (JSON.stringify(p) !== before) save(st);
+  return got;
 }
 
 // ---- things ----
@@ -290,7 +337,8 @@ export function mergeEvents(textA, textB) {
   const ra = repair(a).ev, rb = repair(b).ev, ev = {};
   for (const id of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
     const x = ra[id] || cleanOne(null), y = rb[id] || cleanOne(null);
-    ev[id] = { e: Math.max(x.e, y.e), x: Math.max(x.x, y.x), c: maxNums(x.c, y.c), s: joinLists(x.s, y.s), got: strs([...x.got, ...y.got]), gifts: strs([...x.gifts, ...y.gifts]) };
+    ev[id] = { e: Math.max(x.e, y.e), x: Math.max(x.x, y.x), c: maxNums(x.c, y.c), s: joinLists(x.s, y.s), got: strs([...x.got, ...y.got]), gifts: strs([...x.gifts, ...y.gifts]),
+      p: Math.max(x.p, y.p), pg: strs([...x.pg, ...y.pg]), pb: Math.max(x.pb, y.pb) };
   }
   return JSON.stringify({ ev });
 }

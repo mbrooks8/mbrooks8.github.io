@@ -1,0 +1,145 @@
+// The big show for a big moment on a finished board (Michael, 2026-12-05: "a bigger animation" that shows you really
+// did it): a taped scrap pops up over the board, a stamp slams down on its corner like the Clean stamp, pencil rays
+// and stars fly out, and after about three seconds the scrap drops back into the card. One show for every such
+// moment, so they feel like one family: an achievement finished (win-ach.js) is the first; anything else pushes its
+// own scrap the same way. Several play one after another; a tap anywhere skips them all (the tap still does what it
+// was for, so no button ever waits for the show). Nothing to tap, no words of its own: the caller's [body] is the scrap.
+// Sounds are ones the game already has (sound.js LOUD keeps their levels). Reduce motion: the scrap just appears.
+import { el } from './ui.js';
+import { icon } from './icons.js';
+import { play } from './sound.js';
+import { pause, signal } from './testing.js';
+
+/** From a scrap's start, in ms: the stamp begins, it lands (the cleanslam keyframes' 76% of .68 s), the scrap leaves. */
+const STAMP_AT = 380, IMPACT = STAMP_AT + 517, LEAVE_AT = 2650, LEAVE_MS = 320;
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const queue = [];
+let now = null; // the one playing: { item, layer, timers, slammed, resolve }
+let where = null;
+
+/**
+ * Where the scrap goes: [fn] returns the part of the screen to centre it on ({ left, top, right, bottom }: the board
+ * above the win card), asked again for each scrap. Without one it is the upper half of the screen.
+ */
+export function over(fn) { where = fn; }
+
+/**
+ * Queues one scrap. [body]: the scrap's own content (a node). [stamp]: the word that slams onto its corner ('Done'),
+ * or null for none. [onSlam] runs at the slam (flip your own star there, play your own sound: then pass sound null).
+ * [into]: an element on the card the scrap drops back into as it leaves. [onEnd] runs when it is gone. [buzz](ms):
+ * the phone's buzz at the slam. Skipped ones still get onSlam and onEnd, in order. Resolves when this scrap has ended.
+ */
+export function push({ body, stamp = 'Done', onSlam = null, onEnd = null, into = null, sound = 'stamp', buzz = null }) {
+  return new Promise(resolve => {
+    queue.push({ body, stamp, onSlam, onEnd, into, sound, buzz, resolve });
+    if (!now) next();
+  });
+}
+
+/** Is a scrap up, or waiting? */
+export const busy = () => !!now || queue.length > 0;
+
+/** Ends every scrap at once (a tap, a new board, leaving the screen): each one's onSlam and onEnd still run. */
+export function clear() {
+  const waiting = queue.splice(0);
+  if (now) finish(now);
+  for (const item of waiting) { safe(item.onSlam); safe(item.onEnd); item.resolve(); }
+}
+
+const safe = f => { try { if (f) f(); } catch (e) { /* a caller's hook never stops the show */ } };
+const onTap = () => clear();
+
+function next() {
+  const item = queue.shift();
+  if (!item) return;
+  const quiet = calm();
+  const scrap = el('div', { class: 'winshowscrap' }, el('div', { class: 'tape', 'aria-hidden': 'true' }), item.body);
+  const rays = el('div', { class: 'winshowrays', 'aria-hidden': 'true' });
+  const spot = el('div', { class: 'winshowspot' }, rays, scrap);
+  const layer = el('div', { class: 'winshow' }, spot);
+  const me = now = { item, layer, timers: [], slammed: false };
+  document.body.append(layer);
+  place(spot, scrap);
+  play('done');
+  document.addEventListener('pointerdown', onTap, true);
+  const at = (ms, f) => me.timers.push(setTimeout(() => { if (now === me) f(); }, pause(ms)));
+  at(quiet ? 0 : STAMP_AT, () => {
+    if (item.stamp) scrap.append(el('div', { class: 'winshowstamp', 'aria-hidden': 'true' }, el('span', { text: item.stamp })));
+  });
+  at(quiet ? 0 : IMPACT, () => slam(me, scrap, rays, quiet));
+  at(LEAVE_AT, () => leave(me, scrap, quiet));
+  at(LEAVE_AT + (quiet ? 0 : LEAVE_MS), () => finish(me));
+}
+
+/** Centres the scrap on the caller's part of the screen, kept whole on the screen. */
+function place(spot, scrap) {
+  let r = null;
+  try { r = where ? where() : null; } catch (e) { r = null; }
+  if (!r) r = { left: 0, right: innerWidth, top: 0, bottom: innerHeight * 0.55 };
+  const w = scrap.offsetWidth, h = scrap.offsetHeight;
+  const x = Math.min(Math.max((r.left + r.right) / 2, w / 2 + 12), innerWidth - w / 2 - 12);
+  const y = Math.min(Math.max((r.top + r.bottom) / 2, h / 2 + 30), innerHeight - h / 2 - 12);
+  spot.style.left = Math.round(x) + 'px';
+  spot.style.top = Math.round(y) + 'px';
+}
+
+/** The slam: the sound, the buzz, the caller's hook; the scrap jolts, rays spread and stars fly out. */
+function slam(me, scrap, rays, quiet) {
+  if (me.slammed) return;
+  me.slammed = true;
+  const { item } = me;
+  if (item.sound) play(item.sound);
+  if (item.buzz) safe(() => item.buzz(35));
+  safe(item.onSlam);
+  signal('winshow-slam');
+  if (quiet || typeof scrap.animate !== 'function') return;
+  scrap.animate([{ transform: 'rotate(-2deg)' }, { transform: 'rotate(-2deg) translate(-3px,5px)' }, { transform: 'rotate(-2deg) translate(3px,-3px)' }, { transform: 'rotate(-2deg)' }], { duration: pause(220), easing: 'ease-out' });
+  const R = Math.max(scrap.offsetWidth, scrap.offsetHeight) * 0.62;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * 360 + 8;
+    const ray = el('i');
+    rays.append(ray);
+    ray.animate([
+      { opacity: 0, transform: `rotate(${a}deg) translateY(${-R * 0.7}px) scaleY(.2)` },
+      { opacity: 0.55, transform: `rotate(${a}deg) translateY(${-R}px) scaleY(1)`, offset: 0.18 },
+      { opacity: 0.45, transform: `rotate(${a + 5}deg) translateY(${-R * 1.06}px) scaleY(1)`, offset: 0.8 },
+      { opacity: 0, transform: `rotate(${a + 6}deg) translateY(${-R * 1.1}px) scaleY(.8)` },
+    ], { duration: pause(LEAVE_AT - IMPACT), easing: 'ease-out', fill: 'forwards' });
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + Math.random() * 0.5, d = R * (1.15 + Math.random() * 0.5), s = 16 + Math.round(Math.random() * 12);
+    const star = el('span', { class: 'winshowstar' }, icon('star', s, 'var(--hint)', 2));
+    rays.append(star);
+    star.animate([
+      { opacity: 1, transform: 'translate(-50%,-50%) scale(.3)' },
+      { opacity: 1, transform: `translate(calc(-50% + ${Math.cos(a) * d * 0.8}px), calc(-50% + ${Math.sin(a) * d * 0.8}px)) scale(1.1) rotate(${Math.round(Math.random() * 80 - 40)}deg)`, offset: 0.45 },
+      { opacity: 0, transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d + 14}px)) scale(.9) rotate(${Math.round(Math.random() * 120 - 60)}deg)` },
+    ], { duration: pause(900 + Math.random() * 300), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
+  }
+}
+
+/** The scrap shrinks back into the card (towards [into] when there is one). */
+function leave(me, scrap, quiet) {
+  if (quiet || typeof scrap.animate !== 'function') return;
+  let dx = 0, dy = 60;
+  const to = me.item.into;
+  if (to && to.isConnected) {
+    const a = scrap.getBoundingClientRect(), b = to.getBoundingClientRect();
+    dx = b.left + b.width / 2 - (a.left + a.width / 2); dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  }
+  scrap.animate([{ opacity: 1, transform: 'rotate(-2deg)' }, { opacity: 0, transform: `translate(${dx}px,${dy}px) scale(.25)` }], { duration: pause(LEAVE_MS), easing: 'ease-in', fill: 'forwards' });
+}
+
+function finish(me) {
+  if (now !== me) return;
+  now = null;
+  for (const t of me.timers) clearTimeout(t);
+  document.removeEventListener('pointerdown', onTap, true);
+  me.layer.remove();
+  if (!me.slammed) { me.slammed = true; safe(me.item.onSlam); signal('winshow-slam'); }
+  safe(me.item.onEnd);
+  signal('winshow-end');
+  me.item.resolve();
+  next();
+}

@@ -6,7 +6,8 @@ import { isApp, canKeepAwake, canVibrate, canReadClipboard, readClipboard } from
 import { crashOn, crashEnabled, setCrashEnabled } from './crash.js';
 import { webStatsOn, webStatsEnabled, setWebStatsEnabled } from './firebase-web.js';
 import { PuzzleCode } from './core.js';
-import { store } from './store.js';
+import { store, shopOn } from './store.js';
+import { unlockDialog } from './unlock-ui.js';
 import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider, nameField, needsName } from './ui.js';
 import { pencilLine, drawBox } from './sketch.js';
 import { icon } from './icons.js';
@@ -103,7 +104,8 @@ export function settingsDialog(onDone) {
       ...(isApp ? [] : [el('p', { class: 'about gap16' },
         'Playing on Android? ', el('a', { href: './Fenceline.apk', download: '' }, 'Download the app'), '.')]),
       // The privacy policy, always one tap away (Google Play asks for it inside the app too). The app opens it in the browser.
-      el('p', { class: 'about gap12' }, el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy')),
+      // Held for half a second where there is a Shop (the Android app): Michael's unlock code (unlock-ui.js). Nothing says so.
+      el('p', { class: 'about gap12' }, (a => (shopOn() ? onHold(a, () => { d.close(); unlockDialog(); }) : a))(el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy'))),
     );
   };
   build();

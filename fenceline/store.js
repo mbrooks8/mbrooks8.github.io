@@ -4,7 +4,7 @@ import { Shape, Boards } from './core.js';
 import { progressChanged, isApp } from './native.js';
 import { winLook } from './wins.js';
 import { stickerInUse } from './stickers.js';
-import { parseOwned, canBuy, goodById, ownedPencils, pingPackInUse, retiredRefund } from './cosmetics.js';
+import { parseOwned, canBuy, goodById, ownedPencils, pingPackInUse, retiredRefund, GOODS, SHADE_GOODS } from './cosmetics.js';
 import { pencilBase, pencilShade, canShade, isPlain } from './pencils.js';
 import { pingFrom } from './pings.js';
 import { LOOK_KINDS, rollLook } from './any-look.js';
@@ -43,6 +43,11 @@ export const BUY_TOKENS_MAX = 200;
 /** Tester builds (no -Pads) are topped up to this many points to spend, so every cosmetic can be tried. */
 export const TEST_POINTS = 10000;
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
+/** How many used unlock codes are remembered (unlock.js). */
+export const UNLOCK_USED_MAX = 50;
+/** Every good's id, sold shades too, worked out once (the lists never change while the game runs). */
+let everyGood = null;
+const EVERY_GOOD = () => everyGood || (everyGood = [...GOODS, ...SHADE_GOODS].map(g => g.id));
 
 /** Save slots (store.slot) and their keys. 'free' keeps the old single-save keys (saved, savedMode, savedTl, savedTaps). */
 export const SLOTS = ['daily', 'free', 'lesson'];
@@ -387,8 +392,8 @@ export const store = {
     set('buyTokens', [...this.buyTokens, token].slice(-BUY_TOKENS_MAX).join(' '));
     return true;
   },
-  /** Ids of the goods bought, in the order bought. */
-  get owned() {
+  /** Ids of the goods bought or given, in the order they came. */
+  get bought() {
     if (!shopOn()) return []; // the web: kept in storage, never used
     const raw = get('owned', '');
     // A pack the store no longer sells (the old emoji pings): its points go back to the player, once.
@@ -396,6 +401,31 @@ export const store = {
     if (back) { set('spent', Math.max(0, this.spent - back)); set('owned', parseOwned(raw).join(',')); }
     return parseOwned(raw);
   },
+  /**
+   * Ids of the goods this player can wear: the bought ones, or with Michael's unlock code (unlock.js) everything the
+   * Shop knows, gifts and event things too, whatever a later version adds. The code only changes what this getter
+   * says: nothing is written to the saved list, so nothing is paid, counted (goals.js counts `bought`) or copied to
+   * the cloud save.
+   */
+  get owned() {
+    const mine = this.bought;
+    if (!this.unlockAll || !shopOn()) return mine;
+    return [...mine, ...EVERY_GOOD().filter(id => !mine.includes(id))];
+  },
+  /** Michael's unlock code is on (this phone only: the key is not in the cloud save, cloud.js NOT_IN_CLOUD). */
+  get unlockAll() { return bool('unlockAll', false); },
+  /** Ids of the unlock codes used on this phone, so each works once (the last UNLOCK_USED_MAX). */
+  get unlockUsed() { return (get('unlockUsed', '') || '').split(' ').filter(Boolean); },
+  /** Turns the unlock on with code [id] (checked by unlock.js readCode first). False when that code was used before. */
+  unlockWith(id) {
+    id = String(id || '');
+    if (!/^[A-Z2-9]{10}$/.test(id) || this.unlockUsed.includes(id)) return false;
+    set('unlockUsed', [...this.unlockUsed, id].slice(-UNLOCK_USED_MAX).join(' '));
+    set('unlockAll', true);
+    return true;
+  },
+  /** Turns the unlock off again: back to what was bought. Used codes stay used. */
+  lockAgain() { set('unlockAll', null); },
   /** Gives a good for free (an achievement's gift, goals.js). */
   grant(id) {
     if (!id || !goodById(id)) return false;
@@ -406,10 +436,9 @@ export const store = {
   /** Buys a good at [price] regular points, whatever the Shop asks (an event's legendary, events.js). Returns true when bought. */
   buyFor(id, price) {
     if (!shopOn() || !goodById(id) || !(price > 0)) return false;
-    const owned = this.owned;
-    if (owned.includes(id) || this.balance < price) return false;
+    if (this.owned.includes(id) || this.balance < price) return false;
     set('spent', this.spent + Math.round(price));
-    set('owned', [...owned, id].join(','));
+    set('owned', [...this.bought, id].join(','));
     return true;
   },
   /** Something saved outside these keys changed (goals.js): back it up and send it to the cloud. */
@@ -417,10 +446,9 @@ export const store = {
   /** Buys a good with points. Returns true when bought. */
   buy(id) {
     if (!shopOn()) return false;
-    const owned = this.owned;
-    if (!canBuy(id, this.balance, owned).ok) return false;
+    if (!canBuy(id, this.balance, this.owned).ok) return false;
     set('spent', this.spent + goodById(id).price);
-    set('owned', [...owned, id].join(','));
+    set('owned', [...this.bought, id].join(','));
     return true;
   },
 

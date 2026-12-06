@@ -30,6 +30,8 @@ import { packLines, lastCallDue, ordinal } from './race.js';
 import { createWatch, versusCard } from './race-ui.js';
 import { createScores } from './coop-score.js';
 import { stampClean } from './clean.js';
+import { payDone, showDone } from './win-ach.js';
+import * as winShow from './win-show.js';
 import { pause } from './testing.js';
 import { createFriendTie } from './friends-room.js';
 import { friendsView } from './friends-ui.js';
@@ -734,6 +736,7 @@ export function createPlay(ctx) {
   };
 
   let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0;
+  let mpGoalsBefore = null; // the goals before this win counted: the results card plays the show for achievements it finished
   /** Versus: finishing first pays half again on top (once a round; nothing on a board paid before). */
   const payWinner = () => {
     if (mpMode !== Mode.VERSUS || mpBonus || mpRepeat) return;
@@ -754,6 +757,7 @@ export function createPlay(ctx) {
   const mpSolved = (g, showMs = 1300, earned = 0, tl = null, repeat = false, extra = {}) => {
     mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat; mpClean = extra.clean || 0;
     mpTl = tl;
+    mpGoalsBefore = extra.goalsBefore || null;
     const r = room;
     scores.send(g); // our taps, credit and % right, for everyone's results card
     tie.solved(r);
@@ -784,6 +788,17 @@ export function createPlay(ctx) {
     const me = room ? room.me : -1;
     // The Clean stamp (clean.js), on the results card's corner, clear of the names.
     if (ctx.game && ctx.game.isSolved() && (mpClean || (mpMode === Mode.COOP && scores.cleanOf(me) && !mpRepeat))) stampClean(null, resultsCol.closest('.card'));
+    // Achievements this win finished (First co-op, a race win...): paid now, and their show plays above the card (win-ach.js).
+    if (mpGoalsBefore) {
+      const before = mpGoalsBefore;
+      mpGoalsBefore = null;
+      try {
+        const paid = payDone(goals.achMoved(before));
+        const card = resultsCol.closest('.card');
+        winShow.over(() => (card && card.isConnected ? { left: 0, right: innerWidth, top: 0, bottom: card.getBoundingClientRect().top + 60 } : null));
+        if (paid.length) setTimeout(() => { if (!ctx.disposed) showDone(paid, { buzz: ms => board.buzz(ms) }); }, pause(700));
+      } catch (e) { /* goals never stop the results */ }
+    }
   };
 
   const fillResults = () => {

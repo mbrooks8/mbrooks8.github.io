@@ -1,0 +1,91 @@
+// The monthly pass on screen (Michael, 2026-12-05; pass.js has the levels, events.js the points and rewards):
+// - passTab(): the Pass word of the month's event page: the level being filled with its bar and numbers, then every
+//   level that has a reward, ticked once reached. With pass_paid on, the paid row shows beside it in dashed boxes.
+// - winPass(): the win card's row: the level, a bar whose darker part is where you were and whose lighter end is this
+//   win's gain, and the next reward in a dashed box; when the win reaches a level the bar fills, the reward lands and
+//   the row starts the next level (Michael's pick of win card, 2026-12-05).
+// No explaining sentences: numbers, bars and pictures.
+import { el } from './ui.js';
+import { icon } from './icons.js';
+import { play } from './sound.js';
+import { goodById } from './cosmetics.js';
+import * as events from './events.js';
+import { levelAt, rowsOf, nextReward } from './pass.js';
+import { tune } from './config.js';
+import { markPoints } from './event-bits.js';
+import { picture } from './event-pics.js';
+import { pause } from './testing.js';
+
+const num = n => n.toLocaleString('en-US');
+const pct = x => Math.round(100 * Math.max(0, Math.min(1, x))) + '%';
+
+/** A reward said aloud: "Holly pencil", "150 Gift wrap points", "50 points". */
+export function rewardWords(ev, r) {
+  if (!r) return '';
+  if (r.good) return goodById(r.good).name;
+  return r.ev ? `${num(r.ev)} ${ev.name} points` : `${num(r.points)} points`;
+}
+/** A reward drawn: the thing's picture ([named]: with its name), the event's mark and a number, or a bare number. */
+function rewardNode(ev, r, named = true) {
+  if (r.good) { const g = goodById(r.good); return el('span', { class: 'passgood' }, picture(g), named ? el('span', { class: 'gname', text: g.name }) : ''); }
+  if (r.ev) return markPoints(ev.mark, r.ev, { size: 15, sign: true });
+  return el('span', { class: 'passpts', text: `+${num(r.points)}` });
+}
+/** What waits after the last level: the same regular points every time. */
+const after = () => ({ points: tune('pass_after_points') });
+
+/** The Pass word's page for month event [ev]. */
+export function passTab(ev) {
+  events.settlePass(ev.id);
+  const pts = events.passPoints(ev.id), at = levelAt(pts);
+  const head = el('div', { class: 'passhead', role: 'img', 'aria-label': `Level ${at.level}, ${num(at.into)} of ${num(at.need)}` },
+    el('span', { class: 'passlevel', text: `Level ${at.level}` }), el('span', { class: 'passnums', text: `${num(at.into)} / ${num(at.need)}` }));
+  const bar = el('div', { class: 'goalbar passbar' }, el('i', { style: { width: pct(at.into / at.need) } }));
+  const rows = rowsOf(ev, pts), paid = rows.some(r => r.paid);
+  const list = rows.map(r => {
+    const cell = (x, cls) => el('div', { class: 'passcell ' + cls }, x ? rewardNode(ev, x) : '');
+    const row = el('div', { class: 'passrow' + (r.got ? ' got' : '') + (r.at === at.level && !at.full ? ' now' : ''), role: 'img',
+      'aria-label': `Level ${r.at}: ${rewardWords(ev, r.free) || rewardWords(ev, r.paid)}${r.got && r.free ? ', yours' : ''}` },
+      el('span', { class: 'passat', text: String(r.at) }), cell(r.free, 'free'),
+      r.got && r.free ? el('span', { class: 'passtick' }, icon('check', 16, 'var(--done)', 2.4)) : el('span', { class: 'passtick' }));
+    if (paid) row.append(cell(r.paid, 'paid'));
+    row.dataset.level = String(r.at);
+    return row;
+  });
+  const box = el('div', { class: 'col passpage' + (paid ? ' two' : '') }, head, bar, ...list);
+  box.dataset.level = String(at.level);
+  return box;
+}
+
+/**
+ * The win card's pass row for month event [ev], whose pass points went from [was] to [now] with this win. [onLevel]
+ * (row, reward) runs when a level was reached, once its bar has filled (the show hangs on it).
+ */
+export function winPass(ev, was, now, onLevel = null) {
+  const a = levelAt(was), b = levelAt(now), up = b.reached > a.reached;
+  const nextOf = (pts, at) => (at.full ? after() : nextReward(ev, pts));
+  const words = at => `Pass level ${at.level}, ${num(at.into)} of ${num(at.need)}`;
+  const n = el('span', { class: 'passat', text: String(a.level) });
+  const dark = el('i', { style: `width:${pct(a.into / a.need)}` }), gain = el('i', { class: 'gain', style: 'width:0%' });
+  const box = el('span', { class: 'passnext' });
+  const show = r => box.replaceChildren(r ? rewardNode(ev, r, false) : '');
+  show(nextOf(was, a));
+  const row = el('div', { class: 'winmark winpass', role: 'img', 'aria-label': words(b), 'data-level': String(a.level), 'data-event': ev.id }, n, el('div', { class: 'goalbar' }, dark, gain), box);
+  const flip = () => {
+    n.textContent = String(b.level);
+    gain.style.transition = 'none';
+    gain.style.width = '0%'; dark.style.width = pct(b.into / b.need);
+    show(nextOf(now, b));
+    row.dataset.level = String(b.level);
+    row.classList.add('leveled');
+  };
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!up && !(b.extra > a.extra)) { gain.style.width = pct((b.into - a.into) / b.need); return; }
+    gain.style.width = pct(1 - a.into / a.need);
+    let done = false;
+    const go = () => { if (done || !row.isConnected) return; done = true; play('buy'); flip(); if (onLevel) onLevel(row, b); };
+    gain.addEventListener('transitionend', go, { once: true });
+    setTimeout(go, pause(900)); // no transition (reduced motion, a hidden page): the level still lands
+  }));
+  return row;
+}

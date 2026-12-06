@@ -8,6 +8,8 @@
 //   (event_price_*); a legendary is paid with regular points.
 // - tasks: [counter, target], counted only while the event runs (events.js TASK_WORDS has every counter).
 // - gifts: [tasks collected, gift]: a good id, or a number of regular points. Free, never sold.
+// - pass (a month only, optional; pass.js): { free: rows, paid: rows }, a row being [level, good id], [level, n] for n of
+//   the event's own points, or [level, 'points', n] for regular points. December 2026 has none.
 // Ids hold the year: the same event next year is a new one with fresh points.
 export const EVENTS = [
   { id: 'giftwrap-2026', kind: 'month', name: 'Gift wrap', from: '2026-12-15', to: '2026-12-31', look: 'giftwrap', mark: 'star',

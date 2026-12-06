@@ -37,9 +37,12 @@ import { landed } from './marks.js';
 import { winMark } from './marks-ui.js';
 import * as events from './events.js';
 import { eventPoints } from './event-bits.js';
+import { winPass } from './pass-ui.js';
 import { winCollect } from './win-collect.js';
 import { GROUP_SIZES } from './common.js';
 import { stampClean, clearClean } from './clean.js';
+import * as winShow from './win-show.js';
+import { payDone, winAch } from './win-ach.js';
 import { streakPoints, streakWords, giftWords, daysWords } from './streak.js';
 import { pencilFx, pencilAccent } from './sketch.js';
 import { tintText, readTint } from './tint.js';
@@ -356,6 +359,7 @@ export function showGame(opts) {
     watchTaps(g); // taps, credit and % right for the clean bonus and the finish screens (taps.js)
     tapHooks.placed = n => { if (mode !== 'tutorial') goals.note('fence', n); }; // "Draw 500 fence pieces" (goals.js)
     clearClean();
+    winShow.clear();
     const p = g.puzzle;
     if (p) { crashKeys({ mode, shape: p.shape.name, size: `${p.width}x${p.height}`, difficulty: p.difficulty || '' }); breadcrumb(`board ${mode} ${p.shape.name} ${p.width}x${p.height}`); }
     statStart(g);
@@ -722,6 +726,7 @@ export function showGame(opts) {
   let markDone = null; // what this win did to its board's mastery mark: a small bar on the win card (marks-ui.js)
   let eventGot = []; // what this win put into each running event (events.js earn)
   let goalsDone = []; // daily / weekly tasks this win finished: a Collect row each on the win card
+  let achPaid = [], achNear = null; // achievements this win finished (paid at once: win-ach.js) and the closest one it moved
 
   const onSolved = alreadyDone => {
     const g = game;
@@ -747,6 +752,7 @@ export function showGame(opts) {
     if (!alreadyDone && mode !== 'tutorial' && code) store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, kind, tl, cleanWin);
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
     if (mode === 'made') { madeSolved(g, alreadyDone, showMs); return; }
+    const mpGoalsBefore = mode === 'mp' && !alreadyDone ? goalsSafe(() => goals.snapshot(), null) : null;
     if (mode === 'mp' && !alreadyDone) {
       const r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
       goalsSafe(() => {
@@ -764,12 +770,12 @@ export function showGame(opts) {
       if (mp.mpMode === Mode.COOP) {
         // Co-op points wait for everyone's credit; play.js calls pay once they are in.
         const pay = n => { if (alreadyDone) return; store.addPoints(n); goalsSafe(() => events.earn(n)); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: playedClean(g) }); };
-        mp.mpSolved(g, showMs, board0, tlEntry, repeat, { pay });
+        mp.mpSolved(g, showMs, board0, tlEntry, repeat, { pay, goalsBefore: mpGoalsBefore });
         return;
       }
       const clean = cleanFor(g, board0);
       if (!alreadyDone) { store.addPoints(board0 + clean); goalsSafe(() => events.earn(board0 + clean)); if (board0 > 0) store.markPaid(code); statEnd(g, { points: board0 + clean, repeat, clean: clean > 0 }); }
-      mp.mpSolved(g, showMs, board0, tlEntry, repeat, { clean });
+      mp.mpSolved(g, showMs, board0, tlEntry, repeat, { clean, goalsBefore: mpGoalsBefore });
       return;
     }
     if (!alreadyDone && mode !== 'tutorial') ads.noteWin();
@@ -790,8 +796,11 @@ export function showGame(opts) {
         markDone = landed(goalsBefore, goals.state(), info); // this board's mastery mark (marks.js)
         return goals.newlyDone(goalsBefore);
       }, []);
+      // Achievements the win finished are paid here and now; the win card plays their show (win-ach.js).
+      const moved = goalsSafe(() => goals.achMoved(goalsBefore), null);
+      achPaid = goalsSafe(() => payDone(moved), []); achNear = moved ? moved.near : null;
       goalsSafe(() => events.won(info)); // the running events' tasks (events.js)
-    } else { goalsDone = []; markDone = null; }
+    } else { goalsDone = []; markDone = null; achPaid = []; achNear = null; }
     const boardPts = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
     const clean = mode !== 'tutorial' ? cleanFor(g, boardPts) : 0; // played clean: a bonus on top (docs/scoring.md)
     if (clean) store.addPoints(clean);
@@ -889,6 +898,9 @@ export function showGame(opts) {
     if (sd.restartedFrom) soft(`It is day 1 again, and your best is ${store.bestStreak} days.`);
     const pts = n => `+${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
     if (giftWords(streak)) kids.push(el('div', { class: 'streakgift' }, icon('flame', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })));
+    // What moved, one row each (Michael's pick, 2026-12-05): the month's pass, then this board's mark.
+    const passGot = eventGot.find(x => x.pass && events.eventById(x.id));
+    let passRow = passGot ? winPass(events.eventById(passGot.id), passGot.pass.was, passGot.pass.now) : null;
     if (earned > 0) {
       // One short line: "+19 points · clean +4 · streak +1" (audit 3).
       const parts = [clean ? `clean +${clean}` : '', streakWords(streak)].filter(Boolean);
@@ -912,6 +924,8 @@ export function showGame(opts) {
               ptsText.textContent = `${pts(earned + own)} · doubled`;
               const more = goalsSafe(() => events.earn(own), []);
               if (evLine && more.length) evLine.replaceWith(eventPoints(more.map(m => ({ ...m, n: m.n + ((eventGot.find(x => x.id === m.id) || {}).n || 0) }))));
+              const mp = more.find(m => m.pass); // the pass row again, with the doubled points in its gain
+              if (mp && passRow && passRow.isConnected) { const next = winPass(events.eventById(mp.id), passGot ? passGot.pass.was : mp.pass.was, mp.pass.now); passRow.replaceWith(next); passRow = next; }
               dbl.remove();
             } else if (offer.again) dbl.disabled = false;
             else dbl.remove(); // a web video can be shown once
@@ -921,14 +935,23 @@ export function showGame(opts) {
         });
       }
     } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
+    if (passRow) kids.push(passRow);
     if (markDone) kids.push(winMark(markDone));
+    // The last lesson finishes Good student: paid here like any achievement a win finishes, with its show.
+    if (mode === 'tutorial') {
+      const was = [0, 1, 2].filter(i => store.lessonDone(i)).length;
+      store.markLessonDone(step);
+      achNear = null;
+      achPaid = goalsSafe(() => payDone({ done: goals.achievements().filter(r => r.a.id === 'lessons' && r.done && !r.got).map(r => ({ ...r, was })) }), []);
+    }
+    const ach = goalsSafe(() => winAch(achPaid, achNear, { buzz: ms => board.buzz(ms) }), null); // the achievement this win moved or finished
+    if (ach) kids.push(ach.node);
     if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
     else if (quicker && store.showTimer) kids.push(text(QUICKER_WORDS, { size: 15, color: 'inkSoft', cls: 'center quicker' }));
     if (goalsDone.length) kids.push(winCollect(goalsDone)); // one Collect row for the finished tasks (win-collect.js)
     // (The daily reminder is asked on home, after the card: remind-ui.js remindOnHome.)
     const links = [];
     if (mode === 'tutorial') {
-      store.markLessonDone(step);
       if (step + 1 < Tutorial.steps.length) {
         kids.push(el('div', { class: 'gap12' }, button('Next lesson', () => { d.close(); startTutorial(step + 1); }, { size: 21, kind: 'primary' })));
       } else {
@@ -961,6 +984,13 @@ export function showGame(opts) {
     if (st && stCard) stCard.append(st);
     // The Clean stamp lands on the card's top right corner, as in Play together (Michael, 2026-12-04); the sticker moves left for it.
     if (clean) stampClean(ms => board.buzz(ms), stCard);
+    // The big show goes over the board: the part of the screen the win card leaves free (win-show.js).
+    winShow.over(() => {
+      const c = stCard && stCard.isConnected ? stCard.getBoundingClientRect() : null, t = top.getBoundingClientRect().bottom;
+      if (!c) return null;
+      return wide() ? { left: 0, right: c.left, top: t, bottom: innerHeight } : { left: 0, right: innerWidth, top: t, bottom: c.top };
+    });
+    if (ach) ach.start();
     makeRoom();
   };
 
@@ -996,6 +1026,7 @@ export function showGame(opts) {
     onThemeChange.delete(onTheme);
     mp.dispose();
     clearClean();
+    winShow.clear();
     board.destroy();
     keepAwake(false);
   });

@@ -3,8 +3,8 @@
 // - On top the event's scene with its name lettered in (event-art.js), then its points with their mark and the days left.
 // - The page is drawn on the event's own paper with its own pencil (the first of each on its shelf), like the Shop's
 //   try-on, and the player's look comes back when it closes (Michael, 2026-12-05).
-// - Two ringed words: Things (the shelf: tap one to try it on, then Buy) and Tasks (the gifts along a bar, then every
-//   task with its bar, its pay and a Collect when done).
+// - Ringed words: Things (the shelf: tap one to try it on, then Buy), Tasks (the gifts along a bar, then every
+//   task with its bar, its pay and a Collect when done) and, for a month with a pass, Pass (pass-ui.js).
 // - No explaining sentences: marks, numbers and bars say it (Michael, 2026-12-05).
 import { el, text, button, chip, dialog, sk, theme, setPreviewPaper, setPreviewPencil } from './ui.js';
 import { icon } from './icons.js';
@@ -14,18 +14,16 @@ import * as events from './events.js';
 import * as stats from './stats.js';
 import { sceneSvg } from './event-art.js';
 import { markIcon, markPoints } from './event-bits.js';
-import { PENCIL_GOODS, backgroundById } from './cosmetics.js';
 import { WIN_SLOTS } from './wins.js';
 import { stickerNode } from './stickers.js';
-import { pencilSample, paperSample } from './shop.js';
-import { winSample } from './shop-win.js';
+import { picture, pencilOf } from './event-pics.js';
+import { passTab } from './pass-ui.js';
 import { collectButton, group } from './goals-ui.js';
 import { signal } from './testing.js';
 
 const num = n => n.toLocaleString('en-US');
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const daysWords = n => `${n} day${n === 1 ? '' : 's'}`;
-const pencilOf = id => (PENCIL_GOODS.find(p => p.id === id) || {}).pencil;
 
 /** The event's own paper and pencil: the first of each on its shelf ('' / null when it sells none). */
 export function lookOf(ev) {
@@ -52,15 +50,6 @@ function pop(from, mark, pts) {
   s.addEventListener('animationend', () => s.remove());
 }
 
-/** A thing's picture for its shelf, by what it is. */
-function picture(good) {
-  const id = good.id;
-  if (good.kind === 'pencil') return pencilSample(pencilOf(id));
-  if (good.kind === 'background') return paperSample(backgroundById(id.slice(3)));
-  if (good.kind === 'sticker') return el('span', { class: 'stickersample' }, stickerNode(id.slice(8), theme.accent, 30, theme.night));
-  if (WIN_SLOTS.some(w => w[0] === good.kind)) return winSample(good.kind, id.slice(good.kind.length + 1));
-  return el('span', { class: 'stickersample' }, icon('ping', 26));
-}
 /** What a thing costs, drawn: the event's mark and a number, or a bare number for regular points. */
 const priceNode = (ev, t) => (t.pay === 'points' ? el('span', { text: num(t.cost) }) : markPoints(ev.mark, t.cost, { size: 14 }));
 const priceWords = (ev, t) => (t.pay === 'points' ? `${num(t.cost)} points` : `${num(t.cost)} ${ev.name} points`);
@@ -112,13 +101,14 @@ function giftBar(ev, redraw) {
 }
 
 /**
- * The event's page. [tab]: 'things' | 'tasks'. [onDone] runs when it closes. Returns the dialog (null when the event
+ * The event's page. [tab]: 'things' | 'tasks' | 'pass'. [onDone] runs when it closes. Returns the dialog (null when the event
  * is not open any more).
  */
 export function eventDialog(id, onDone, tab = 'things') {
   const ev = events.eventById(id);
   if (!ev || !events.eventsOn() || !events.isOpen(ev)) return null;
-  if (!ev.things.length) tab = 'tasks'; else if (!ev.tasks.length) tab = 'things';
+  if (tab === 'pass' && !ev.pass) tab = 'things';
+  if (tab === 'things' && !ev.things.length) tab = 'tasks'; else if (tab === 'tasks' && !ev.tasks.length) tab = 'things';
   let selected = '';
   const own = lookOf(ev);
   const sceneBox = el('div', {});
@@ -143,7 +133,7 @@ export function eventDialog(id, onDone, tab = 'things') {
       el('span', { class: 'evdays', 'aria-label': running ? `${daysWords(left)} left` : `Over: ${daysWords(left)} left to spend` }, running ? '' : icon('bag', 16), daysWords(left)));
   };
   const fillTabs = () => {
-    const list = [...(ev.things.length ? [['things', 'Things']] : []), ...(ev.tasks.length ? [['tasks', 'Tasks']] : [])];
+    const list = [...(ev.things.length ? [['things', 'Things']] : []), ...(ev.tasks.length ? [['tasks', 'Tasks']] : []), ...(ev.pass ? [['pass', 'Pass']] : [])];
     const ready = events.readyCount(ev);
     tabs.hidden = list.length < 2;
     tabs.replaceChildren(...list.map(([k, word]) => {
@@ -195,7 +185,7 @@ export function eventDialog(id, onDone, tab = 'things') {
     dress();
     sceneBox.replaceChildren(sceneNode(ev));
     fillHead(); fillTabs();
-    if (tab === 'tasks') fillTasks(); else fillThings();
+    if (tab === 'pass') { shelfBox.replaceChildren(passTab(ev)); foot.replaceChildren(); fillHead(); } else if (tab === 'tasks') fillTasks(); else fillThings();
     signal('event-page');
   }
   const d = dialog(col, { onClose: () => { setPreviewPaper(''); setPreviewPencil(null); if (onDone) onDone(); } });

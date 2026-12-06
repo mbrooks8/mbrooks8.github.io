@@ -675,7 +675,7 @@ body.hasadbar .game { padding-bottom: 6px; }
   transform: rotate(-12deg); transform-origin: 30% 60%;
   animation: cleanslam .68s linear both;
 }
-.cleanstamp span {
+.cleanstamp span, .winshowstamp span {
   display: block; font-family: var(--hand); font-size: 40px; line-height: 1; letter-spacing: .06em;
   color: var(--done); padding: 8px 16px 6px; border: 4px solid currentColor; border-radius: 10px;
   box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 5px currentColor;
@@ -987,3 +987,55 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .evscrapname { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; position: relative; }
 .evscrapname::after { content: ""; position: absolute; inset: -8px -6px; }
 .evscrapname:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
+
+/* The monthly pass (pass-ui.js): the Pass word of a month's event page, and the win card's row. */
+.passpage { gap: 0; padding: 4px 2px 10px; width: 100%; }
+.passhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 21px; padding: 4px 2px 0; }
+.passhead .passnums { font-size: 16px; color: var(--inkSoft); }
+.passbar { margin: 6px 0 10px; }
+.passrow { display: grid; grid-template-columns: 34px minmax(0, 1fr) 22px; align-items: center; gap: 6px; min-height: 58px; padding: 4px 2px; border-bottom: 1.5px dashed rgba(128,118,104,.4); font-size: 18px; }
+.passpage.two .passrow { grid-template-columns: 34px minmax(0, 1fr) 22px minmax(0, 1fr); }
+.passrow .passat { font-size: 20px; color: var(--inkSoft); }
+.passrow.now .passat { color: var(--accent); font-size: 23px; }
+.passcell { display: flex; align-items: center; justify-content: center; min-height: 46px; }
+.passcell.paid { border: 1.5px dashed rgba(128,118,104,.4); border-radius: 8px; opacity: .7; }
+.passgood { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.passgood .gname { font-size: 15px; color: var(--inkSoft); }
+.passrow.got .passcell.free { opacity: .6; }
+.passtick { display: inline-flex; }
+.winpass .passat { font-size: 16px; color: var(--inkSoft); text-align: center; }
+.winpass .passnext { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 26px; padding: 0 4px; border: 1.5px dashed rgba(128,118,104,.4); border-radius: 6px; font-size: 14px; overflow: hidden; }
+.winpass .passnext .passgood > * { transform: scale(.55); transform-origin: center; }
+.winpass.leveled .passat { animation: goalwob .5s ease-in-out 2; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .winpass.leveled .passat { animation: none; } }
+/* ---- the big show over a finished board (win-show.js): a taped scrap pops up, a stamp slams on its corner, rays and stars ---- */
+.winshow { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; pointer-events: none; }
+.winshowspot { position: absolute; width: 0; height: 0; }
+.winshowscrap {
+  position: absolute; left: 0; top: 0; translate: -50% -50%; transform: rotate(-2deg);
+  width: max-content; min-width: 204px; max-width: min(290px, 84vw); padding: 22px 22px 14px; text-align: center;
+  background: var(--card); color: var(--ink); box-shadow: 0 4px 14px var(--shadow);
+  animation: winshowin .42s cubic-bezier(.2,1.4,.4,1) both;
+}
+.winshowscrap > .tape { top: -10px; width: 64px; height: 20px; margin-left: -32px; }
+@keyframes winshowin { from { opacity: 0; transform: rotate(6deg) translateY(70px) scale(.25); } 60% { opacity: 1; } to { opacity: 1; transform: rotate(-2deg) scale(1); } }
+.winshowrays { position: absolute; left: 0; top: 0; }
+.winshowrays > i { position: absolute; left: -3px; top: -24px; width: 6px; height: 48px; border-radius: 3px; background: var(--hint); opacity: 0; }
+.winshowstar { position: absolute; left: 0; top: 0; opacity: 0; line-height: 0; }
+/* The stamp: the Clean stamp's slam (cleanslam), on the scrap's top right corner, in the pencil red. */
+.winshowstamp { position: absolute; top: -16px; right: -18px; z-index: 3; pointer-events: none; transform: rotate(-12deg); transform-origin: 30% 60%; animation: cleanslam .68s linear both; }
+.winshowstamp span { font-size: 26px; padding: 5px 11px 3px; border-width: 3px; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .winshowscrap, .winshowstamp { animation: none; } }
+/* An achievement's scrap and its row on the win card (win-ach.js). */
+.winachscrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.winachscrap b { font-family: var(--hand); font-weight: 400; font-size: 27px; line-height: 1.1; }
+.winachpic { color: var(--ink); line-height: 0; margin-bottom: 4px; }
+.winachpts { font-size: 26px; line-height: 1.1; color: var(--accent); }
+/* A "this moved" row of the win card (win-ach.js winRow): a small drawing, a bar (darker: before; lighter end: this win), what it gives. */
+.winrow { width: 100%; display: flex; align-items: center; gap: 8px; }
+.winrowpic { flex: 0 0 22px; display: grid; place-items: center; color: var(--ink); line-height: 0; }
+.winrow .goalbar { position: relative; flex: 1 1 60px; min-width: 40px; height: 7px; margin-top: 0; }
+.winrow .goalbar i { position: absolute; left: 0; top: 0; }
+.winrow .goalbar .gain { background: color-mix(in srgb, var(--done) 45%, var(--paperShade)); transition: width .6s ease-out; }
+.winrow .goalpts { flex: 0 0 auto; min-width: 34px; justify-content: flex-end; font-size: 15.5px; }
+@media (prefers-reduced-motion: reduce) { .winrow .goalbar .gain { transition: none; } }
