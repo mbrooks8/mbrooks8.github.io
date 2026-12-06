@@ -1071,3 +1071,7 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .home.hastickets .homefoot { padding-top: 12px; }
 .home.hastickets .evtickets { margin-top: 18px; }
 @media (max-height: 760px) { .home.hastickets .evtickets { margin-top: 12px; } .home.hastickets .homefoot { padding-top: 8px; } }
+/* The pass's level in the big show (win-show.js): what the level gave, large. */
+.passshow { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 18px 6px; min-width: 150px; font-size: 26px; }
+.passshow .passgood .gname { font-size: 17px; }
+.passshow .evpts { font-size: 26px; }

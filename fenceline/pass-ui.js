@@ -2,8 +2,8 @@
 // - passTab(): the Pass word of the month's event page: the level being filled with its bar and numbers, then every
 //   level that has a reward, ticked once reached. With pass_paid on, the paid row shows beside it in dashed boxes.
 // - winPass(): the win card's row: the level, a bar whose darker part is where you were and whose lighter end is this
-//   win's gain, and the next reward in a dashed box; when the win reaches a level the bar fills, the reward lands and
-//   the row starts the next level (Michael's pick of win card, 2026-12-05).
+//   win's gain, and the next reward in a dashed box; when the win reaches a level the bar fills, the big show plays
+//   over the board (the reward large, a "Level N" stamp) and the row starts the next level (Michael's pick of win card, 2026-12-05).
 // No explaining sentences: numbers, bars and pictures.
 import { el } from './ui.js';
 import { icon } from './icons.js';
@@ -12,7 +12,8 @@ import { goodById } from './cosmetics.js';
 import * as events from './events.js';
 import { levelAt, rowsOf, nextReward } from './pass.js';
 import { tune } from './config.js';
-import { markPoints } from './event-bits.js';
+import { markPoints, markIcon } from './event-bits.js';
+import * as winShow from './win-show.js';
 import { picture } from './event-pics.js';
 import { pause } from './testing.js';
 
@@ -58,10 +59,10 @@ export function passTab(ev) {
 }
 
 /**
- * The win card's pass row for month event [ev], whose pass points went from [was] to [now] with this win. [onLevel]
- * (row, reward) runs when a level was reached, once its bar has filled (the show hangs on it).
+ * The win card's pass row for month event [ev], whose pass points went from [was] to [now] with this win. When a
+ * level was reached the bar fills and the big show plays over the board. [buzz](ms): the phone's buzz at the slam.
  */
-export function winPass(ev, was, now, onLevel = null) {
+export function winPass(ev, was, now, { buzz = null } = {}) {
   const a = levelAt(was), b = levelAt(now), up = b.reached > a.reached;
   const nextOf = (pts, at) => (at.full ? after() : nextReward(ev, pts));
   const words = at => `Pass level ${at.level}, ${num(at.into)} of ${num(at.need)}`;
@@ -83,9 +84,21 @@ export function winPass(ev, was, now, onLevel = null) {
     if (!up && !(b.extra > a.extra)) { gain.style.width = pct((b.into - a.into) / b.need); return; }
     gain.style.width = pct(1 - a.into / a.need);
     let done = false;
-    const go = () => { if (done || !row.isConnected) return; done = true; play('buy'); flip(); if (onLevel) onLevel(row, b); };
+    const go = () => {
+      if (done || !row.isConnected) return;
+      done = true;
+      if (!up) { play('buy'); flip(); return; } // a payout after the last level: the bar just starts again
+      // The big show over the board (win-show.js, shared with achievements and marks; Michael, 2026-12-05: "i like this,
+      // lets do this"): what the levels gave, large, and a "Level N" stamp slams on; then it drops back into the row.
+      const got = ev.pass.free.filter(r => r.at > a.reached && r.at <= b.reached);
+      const body = el('div', { class: 'passshow', role: 'img', 'aria-label': [`Pass level ${b.reached}`, ...got.map(r => rewardWords(ev, r))].join(', ') },
+        ...(got.length ? got.slice(-3).map(r => rewardNode(ev, r)) : [markIcon(ev.mark, 40)]));
+      winShow.push({ body, stamp: `Level ${b.reached}`, into: box, buzz, onEnd: flip });
+    };
     gain.addEventListener('transitionend', go, { once: true });
-    setTimeout(go, pause(900)); // no transition (reduced motion, a hidden page): the level still lands
+    // No transition (reduced motion, a hidden page): the level still lands. A card not on the page yet is waited for.
+    const later = (n = 0) => { if (done) return; if (row.isConnected) go(); else if (n < 200) requestAnimationFrame(() => later(n + 1)); };
+    setTimeout(later, pause(900));
   }));
   return row;
 }

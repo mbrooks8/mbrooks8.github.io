@@ -901,7 +901,7 @@ export function showGame(opts) {
     if (giftWords(streak)) kids.push(el('div', { class: 'streakgift' }, icon('flame', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })));
     // What moved, one row each (Michael's pick, 2026-12-05): the month's pass, then this board's mark.
     const passGot = eventGot.find(x => x.pass && events.eventById(x.id));
-    let passRow = passGot ? winPass(events.eventById(passGot.id), passGot.pass.was, passGot.pass.now) : null;
+    let passRow = passGot ? winPass(events.eventById(passGot.id), passGot.pass.was, passGot.pass.now, { buzz: ms => board.buzz(ms) }) : null;
     if (earned > 0) {
       // One short line: "+19 points · clean +4 · streak +1" (audit 3).
       const parts = [clean ? `clean +${clean}` : '', streakWords(streak)].filter(Boolean);
