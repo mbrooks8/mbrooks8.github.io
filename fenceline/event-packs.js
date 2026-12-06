@@ -8,7 +8,7 @@
 // - EV_STICKERS, EV_PAPERS (+ EV_MOTIFS, EV_CORNERS, EV_EDGES, EV_LIVE), EV_PENCILS (+ EV_LINES), EV_WINS (+ EV_WINFX),
 //   EV_PINGS (+ EV_PING_WHO): the goods, each `earned: 'event'` (never sold in the Shop), and how each is drawn.
 import { glyphSvg, paperOf, inkOf } from './event-glyph.js';
-import { passExtras, passRow } from './event-pass.js';
+import { passExtras, passRow, spread } from './event-pass.js';
 import { passThings } from './event-pass-things.js';
 import { PACKS_2027A } from './event-pack-2027a.js';
 import { PACKS_2027B } from './event-pack-2027b.js';
@@ -39,10 +39,11 @@ export const EV_PINGS = [], EV_PING_WHO = {};
 
 /**
  * A month's paid pass row (docs/events.md, The monthly pass): its pass-only pencil at level 1, Show at 20 and paper at
- * 40, and 200 of the month's points at ten levels. It is shown locked, and nothing sells or gives it yet.
+ * 40, and 2,000 of the month's points spread over every other level (Michael, 2026-12-06: "the monthly pass should
+ * reward on all levels"). It is shown locked, and nothing sells or gives it yet.
  */
-const PAID_AT = { pencil: 1, show: 20, bg: 40 }, PAID_POINTS = [4, 8, 10, 12, 16, 24, 28, 32, 36, 38];
-const paidRow = ids => (ids.length ? [...ids.map(id => [PAID_AT[id.split('-')[0]], id]), ...PAID_POINTS.map(l => [l, 200])] : []);
+const PAID_AT = { pencil: 1, show: 20, bg: 40 }, PAID_POINTS = 2000;
+const paidRow = ids => { const things = ids.map(id => [PAID_AT[id.split('-')[0]], id]); return ids.length ? [...things, ...spread(PAID_POINTS, new Set(things.map(r => r[0])))].sort((a, b) => a[0] - b[0]) : []; };
 
 /** Every sticker name a pack gives, so a pass sticker made from a drawing never takes one (event-pass.js). */
 const NAMES = new Set(PACKS.flatMap(p => (p.stickers || []).map(s => s[1])));

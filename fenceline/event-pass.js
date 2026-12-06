@@ -5,7 +5,7 @@
 // - Papers: the month's paper in three more colours ("Library in green").
 // - Wins: two of the month's win animations with another of its drawings ("Teacup fill").
 // passExtras(pack, taken) returns them in the pack's own shapes, each marked 'pass' where a gift's tasks would be, so
-// event-packs.js makes them like any other thing; passRow(ids) lays them along the levels between the points.
+// event-packs.js makes them like any other thing; passRow(ids) lays them along the levels and fills every other level with points.
 // NEVER change a turn, a word or a number here once it has shipped: players own these by the ids they make.
 
 /** A pass pencil's number: three for each event pencil (300 to 399), from here (500 to 799). */
@@ -106,21 +106,40 @@ export function passExtras(p, taken, drawn) {
   return out;
 }
 
-/** The levels that hold the month's own points, and the two that pay regular points (the row from before the cosmetics). */
-const POINTS = [...[3, 7, 11, 15, 19, 23, 27, 31, 35, 39].map(l => [l, 100]), [20, 'points', 50], [40, 'points', 100]];
+/** The month's own points a whole free row gives, and the two levels that pay regular points. */
+const MONTH_POINTS = 1000, REGULAR = [[20, 'points', 50], [40, 'points', 100]];
+/** The levels the cosmetics are laid between (where the row's points sat before every level had some): never change, the things stay on their levels. */
+const HELD = [3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 20, 40];
+/** Every level of a pass (pass.js `pass_levels`; a shorter pass leaves the last ones out). */
+const LEVELS = 40;
 /** The order a row gives its things in: small ones first, the pencil last. */
 const ORDER = ['sticker', 'sticker', 'win', 'paper', 'sticker', 'pencil', 'win', 'paper', 'sticker', 'pencil', 'paper', 'pencil'];
 
 /**
- * A month's free pass row: the points where they were, and the pass things ([ids]: { sticker, paper, pencil, win },
- * lists of good ids) spread over the levels between, the first at level 1 and the last at 38. No paid row.
+ * [total] of the month's points over every level, 1 to 40, that is not [taken] (a set of levels): rows of [level, n],
+ * in fives, the later levels a little more, and exactly [total] in all.
+ */
+export function spread(total, taken) {
+  const open = [];
+  for (let l = 1; l <= LEVELS; l++) if (!taken.has(l)) open.push(l);
+  const each = Math.floor(total / open.length / 5) * 5, more = (total - each * open.length) / 5;
+  return open.map((l, i) => [l, each + (i >= open.length - more ? 5 : 0)]);
+}
+
+/**
+ * A month's free pass row: something at every level, 1 to 40 (Michael, 2026-12-06: "the monthly pass should reward on
+ * all levels"). The pass things ([ids]: { sticker, paper, pencil, win }, lists of good ids) sit where they did, the
+ * first at level 1 and the last at 38; levels 20 and 40 pay regular points; every other level pays the month's own
+ * points, 1,000 in all as before, in fives, the later levels a little more. No paid row.
  */
 export function passRow(ids) {
   const left = Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, [...v]])), goods = [];
   for (const k of ORDER) if (left[k] && left[k].length) goods.push(left[k].shift());
   for (const k of Object.keys(left)) goods.push(...left[k]);
   const free = [];
-  for (let l = 1; l <= 38; l++) if (!POINTS.some(r => r[0] === l)) free.push(l);
+  for (let l = 1; l <= 38; l++) if (!HELD.includes(l)) free.push(l);
   const at = i => free[goods.length < 2 ? 0 : Math.round(i * (free.length - 1) / (goods.length - 1))];
-  return { free: [...POINTS, ...goods.slice(0, free.length).map((id, i) => [at(i), id])].sort((a, b) => a[0] - b[0]) };
+  const things = goods.slice(0, free.length).map((id, i) => [at(i), id]), taken = new Set([...things, ...REGULAR].map(r => r[0]));
+  const points = spread(MONTH_POINTS, taken);
+  return { free: [...REGULAR, ...things, ...points].sort((a, b) => a[0] - b[0]) };
 }
