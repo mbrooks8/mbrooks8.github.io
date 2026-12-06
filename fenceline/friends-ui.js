@@ -3,7 +3,7 @@
 // notes when someone asks to be friends or a friend asks you to play (docs/friends.md). The page: asks to you, your
 // friends (here now first, each with Invite, inviteToPlay; tap a name for their card, friend-card.js, which also has Remove friend), your own asks still waiting, and the people you played with, each with Add
 // (not for someone who turned Friend requests off in Settings: their phone said so in the room, FKEY).
-import { el, text, button, chip, sk, theme, closeAllDialogs } from './ui.js';
+import { el, text, button, chip, pick, sk, theme, closeAllDialogs } from './ui.js';
 import { icon } from './icons.js';
 import { pencilSwatch } from './sketch.js';
 import { store, today } from './store.js';
@@ -18,6 +18,7 @@ import { playTogetherDialog } from './dialogs.js';
 import { tune } from './config.js';
 import * as stats from './stats.js';
 import { playingText } from './playing-now.js';
+import { puzzlesView } from './made-ui.js';
 
 /** "today", "yesterday", "3 days ago". */
 export function whenText(at, now = Date.now()) {
@@ -74,12 +75,18 @@ export const sendLink = (room, note) => shareRoom(room, note);
 export function friendsView(onBack) {
   startFriends();
   const col = el('div', { class: 'col frcol' });
+  // On the Me card the page has two words, Friends and Puzzles (made-ui.js: puzzles players make).
+  let page = 'friends', pz = null;
+  const words = () => el('div', { class: 'picks around frwords' }, ...[['friends', 'Friends'], ['puzzles', 'Puzzles']].map(([id, label]) =>
+    pick(label, page === id, () => { if (page !== id) { page = id; fill(); } }, { size: 17 })));
   const back = el('button', { type: 'button', class: 'cardback', 'aria-label': 'Back' }, icon('back', 22));
   back.addEventListener('click', () => onBack && onBack());
   const sent = new Map(); // friend key -> { t: 'Asked!' / 'Not on now', room: set when Send link is offered } after Invite
   const fill = () => {
+    if (pz) { pz.stop(); pz = null; }
+    if (!onBack && page === 'puzzles') { pz = puzzlesView(); col.replaceChildren(words(), pz.el); return; }
     const { friends: fs, asks, asked, met } = friends.lists();
-    const kids = [];
+    const kids = onBack ? [] : [words()];
     // Once, on Android with a friend: may friends' invites ring this phone? (Yes asks Android's own permission.)
     if (shouldAskPush()) kids.push(el('div', { class: 'frrow' }, text('Get friends’ invites with the game closed?', { size: 15 }),
       el('div', { class: 'frbtns' }, chip('Not now', false, () => { answerPushAsk(false); fill(); }, { size: 15 }), chip('Yes', false, () => { answerPushAsk(true); fill(); }, { size: 15 }))));
@@ -122,7 +129,7 @@ export function friendsView(onBack) {
   const stopLooking = lookForFriends();
   fill();
   let stopped = false;
-  return { el: col, stop() { if (stopped) return; stopped = true; off(); stopLooking(); } };
+  return { el: col, stop() { if (stopped) return; stopped = true; off(); stopLooking(); if (pz) pz.stop(); } };
 }
 
 /** The Friends button on the Play together card: says how many are here, or that someone asked. onOpen() shows the page. */

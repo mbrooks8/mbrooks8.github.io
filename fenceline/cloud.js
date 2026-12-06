@@ -20,6 +20,7 @@ import { merge as mergeFriends } from './friends.js';
 import { mergeGoals } from './goals.js';
 import { mergeEvents } from './events.js';
 import { mergeDays, mergeTimes } from './daily-days.js';
+import { mergeMade } from './made.js';
 import { readCloud, fitCloud, REAL_PROGRESS } from './cloud-check.js';
 import { report } from './crash.js';
 
@@ -28,9 +29,9 @@ const P = 'fenceline.';
 // The push address belongs to one phone's Firebase token (invite-push.js): another phone must make its own.
 // The daily reminder (daily-remind.js) is asked for and set up on each phone: none of it travels. Nor do a phone's visits (visits.js).
 export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints', P + 'pushHandle', P + 'pushFor',
-  ...['dailyRemind', 'dailyRemindHour', 'dailyRemindAsked', 'dailyHours', 'dailyRemindIgnored', 'dailyRemindSeen', 'dailyRemindPlan', 'dailyRemindTapped', 'dailyRemindQuiet', 'lastOpen', 'daysPlayed', 'streakLostFor', 'welcomeLast', 'roomSketch'].map(k => P + k)]);
+  ...['dailyRemind', 'dailyRemindHour', 'dailyRemindAsked', 'dailyHours', 'dailyRemindIgnored', 'dailyRemindSeen', 'dailyRemindPlan', 'dailyRemindTapped', 'dailyRemindQuiet', 'lastOpen', 'daysPlayed', 'streakLostFor', 'welcomeLast', 'roomSketch', 'makeDraft'].map(k => P + k)]);
 /** Taken from the copy with more progress, even when it doesn't have them (a finished game stays finished). */
-const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedTint', 'savedAt']
+const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedTint', 'savedMade', 'savedAt']
   .flatMap(k => [k, k.replace('saved', 'savedDaily'), k.replace('saved', 'savedLesson')]));
 const MAX = new Set(['points', 'boughtPoints', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep', 'stepUp']);
 const HISTORY_MAX = 200, PAID_MAX = 500, BUY_TOKENS_MAX = 200;
@@ -78,6 +79,7 @@ export function mergeProgress(local, cloud) {
     else if (k === 'friends') v = safely(() => mergeFriends(a, b), a);
     else if (k === 'goals') v = safely(() => mergeGoals(a, b), a);
     else if (k === 'events') v = safely(() => mergeEvents(a, b), a);
+    else if (k === 'made') v = safely(() => mergeMade(a, b), a); // puzzles players make: both phones' lists
     else if (k === 'dailyDays') v = safely(() => mergeDays(a, b), a); // the calendar: every day either phone solved
     else if (k === 'dailyTimes') v = safely(() => mergeTimes(a, b), a); // and each day's time
     else if (k === 'dailyStreak' || k === 'dailyLast' || k === 'rainDay' || k === 'rainSpare') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];

@@ -34,6 +34,7 @@ import { remindOnHome } from './remind-ui.js';
 import { hello } from './hello.js';
 import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
+import { readToken } from './made.js';
 
 const app = document.getElementById('app');
 
@@ -248,7 +249,7 @@ function boot() {
   // iOS: stop page-level pinch zoom; the board has its own.
   document.addEventListener('gesturestart', e => e.preventDefault());
   const params = new URLSearchParams(location.search);
-  const hasLink = params.has('p') || params.has('code') || params.has('join') || params.has('daily');
+  const hasLink = params.has('p') || params.has('code') || params.has('join') || params.has('daily') || params.has('m');
   const startUrl = location.href;
   if (hasLink) {
     // Keep the address clean, so a reload or a home-screen launch opens the menu.
@@ -300,6 +301,14 @@ function openLinkUrl(url) {
     setTimeout(() => { document.title = 'Fenceline'; }, 4000);
     return true;
   }
+  const mine = l.made ? readToken(l.made) : null;
+  if (mine) {
+    // A puzzle a friend made (made.js): the whole puzzle is in the link.
+    store.seenIntro = true;
+    const show = () => { closeAllDialogs(); openGame({ mode: 'made', made: mine }); };
+    if (screen && screen.name === 'game') { leaveGame(); setTimeout(show, 250); } else show();
+    return true;
+  }
   if (l.daily) {
     // A fenceline://daily link: today's daily, unless it's solved already or a game is open (that game stays).
     store.seenIntro = true;
@@ -325,6 +334,7 @@ function openLinkUrl(url) {
   d = dialog(el('div', { class: 'col' },
     text("That link didn't work", { size: 22, bold: true }),
     text(l.join != null ? 'Room codes have 4 letters. Ask your friend for the code, then tap Code.'
+      : l.made != null ? 'The puzzle in it looks cut off. Ask your friend to send it again.'
       : 'The puzzle code in it looks cut off. Ask your friend for the code, then tap Code.', { size: 16, color: 'inkSoft' }),
     el('div', { class: 'gap14' }, button('OK', () => d.close(), { size: 17 }))));
   return true;

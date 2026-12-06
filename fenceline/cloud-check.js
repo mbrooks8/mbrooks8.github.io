@@ -18,7 +18,7 @@ const NUMBERS = new Set(['points', 'boughtPoints', 'spent', 'noHintWins', 'bestS
   'lessonsDone', 'dailyStreak', 'adDoubles', 'rainSpare']);
 const isNumberKey = (k) => NUMBERS.has(k) || /^(solved|time|best)_/.test(k);
 /** Saved as JSON objects. */
-const JSON_KEYS = new Set(['goals', 'friends', 'events']);
+const JSON_KEYS = new Set(['goals', 'friends', 'events', 'made']);
 const DAY_KEYS = new Set(['dailyLast', 'rainDay']);
 
 /** Is [v] (a string) a fine value for the entry [k] (without `fenceline.`)? */

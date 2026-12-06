@@ -47,6 +47,9 @@ import { trickWatcher, hintTricks } from './tricks.js';
 import { setPlayingSource, describePlaying, setWatchRoom } from './playing-now.js';
 import { watchingText } from './room-watch.js';
 import { showWatch } from './watch-game.js';
+import { showMake } from './make.js';
+import { readToken, puzzleOf, shareWords } from './made.js';
+import { made as madeBook } from './made-book.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -55,6 +58,7 @@ const wide = () => !!(window.matchMedia && window.matchMedia('(min-aspect-ratio:
 
 export function showGame(opts) {
   if (opts.mode === 'watch') return showWatch(opts); // looking on at a friend's room: its own small screen (watch-game.js)
+  if (opts.mode === 'make') return showMake(opts); // drawing a loop to make a puzzle of: its own screen (make.js)
   let mode = opts.mode, step = opts.step || 0;
   // From opening this screen to the first board drawn (Firebase Performance, app only): the wait players feel.
   const paintTrace = stats.startTrace('board_first_paint');
@@ -76,6 +80,8 @@ export function showGame(opts) {
   const hintsOff = () => store.noHints && mode !== 'tutorial';
   // A solo board turned into a co-op room (⋯ Invite friends): it stays in Continue, as the solo game it came from.
   let soloFrom = '', soloGame = null;
+  // A puzzle a player made (mode 'made', made.js readToken): its name and maker show under the timer.
+  let madeNow = opts.mode === 'made' ? opts.made || null : null;
 
   // Layout.
   const back = el('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Back' }, icon('back', 26));
@@ -295,7 +301,7 @@ export function showGame(opts) {
     // Each kind of game has its own slot (store.slot): a daily never wipes a free puzzle or a lesson.
     const m = mode === 'mp' ? soloFrom : mode;
     store.writeSlot(slotFor(m), { game: game.saveString(), mode: m, tl: rec ? key + '\n' + rec.encode() : null,
-      taps: key + '\n' + packTaps(game), guess: guessText(), tint: tintText(board.tint) });
+      taps: key + '\n' + packTaps(game), guess: guessText(), tint: tintText(board.tint), made: m === 'made' && madeNow ? madeNow.token : '' });
   };
   const onVis = () => {
     if (document.visibilityState === 'hidden') { save(); }
@@ -372,8 +378,9 @@ export function showGame(opts) {
     board.guess = resumeGuess || new Set(); resumeGuess = null;
     board.tint = resumeTint || new Map(); resumeTint = null;
     // No headline (the board says what it is; the code lives in Share), except which lesson this is.
-    const head = mode === 'tutorial' ? `Lesson ${step + 1} of ${Tutorial.steps.length}` : '';
+    const head = mode === 'tutorial' ? `Lesson ${step + 1} of ${Tutorial.steps.length}` : mode === 'made' && madeNow ? [madeNow.name, madeNow.by].filter(Boolean).join(' · ') : '';
     title.replaceChildren(head ? el('div', { class: 'head', text: head }) : '');
+    title.classList.toggle('under', mode === 'made'); // a made puzzle's name and maker sit under the timer
     setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : skipped ? 'Tap a gap to draw a fence piece, and hold one to make an X.' : stepNote);
     skipped = false; stepNote = '';
     startGuide(g);
@@ -629,6 +636,7 @@ export function showGame(opts) {
     // Share sends the puzzle to play alone: not in co-op, where Invite friends is what's meant (audit 3).
     if (mode !== 'tutorial' && game && PuzzleCode.of(game.puzzle) && !(multi && mp.mpMode === Mode.COOP)) item('share', 'Share', () => sharePuzzle(null));
     // A solo board (not the daily, not a lesson) can become a co-op room with everything on it. Online only.
+    if (mode === 'made' && madeNow) item('share', 'Share', () => { stats.track('share', { content_type: 'made_puzzle' }); shareText(shareWords(madeNow), setNote); });
     if ((mode === 'free' || mode === 'code') && game && !game.isSolved()) item('invite', 'Invite friends', inviteFriends);
     if (mode === 'free') item('newp', 'New puzzle', () => {
       const p = game && game.puzzle;
@@ -738,6 +746,7 @@ export function showGame(opts) {
     quicker = !alreadyDone && mode !== 'tutorial' && mode !== 'mp' && !!code && !store.isPaid(code) && isQuicker(g.elapsedMs, usualMs(store.history, code.toString()));
     if (!alreadyDone && mode !== 'tutorial' && code) store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, kind, tl, cleanWin);
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
+    if (mode === 'made') { madeSolved(g, alreadyDone, showMs); return; }
     if (mode === 'mp' && !alreadyDone) {
       const r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
       goalsSafe(() => {
@@ -803,6 +812,34 @@ export function showGame(opts) {
     store.clearSlotsFor(g.puzzle.encode(true));
     if (!alreadyDone) board.buzz(40);
     setTimeout(() => { if (!disposed) showWin(g, best, earned, tlEntry, repeat, clean, streak); }, pause(showMs)); // (quicker in fast tests)
+  };
+
+  /**
+   * A puzzle a player made was finished (docs/made-puzzles.md): the board's points once, the first time, for a few
+   * made puzzles a day (made_pay_day); your own puzzle pays nothing. Anyone can draw an easy loop and call it Hard, so
+   * a made puzzle never counts for the numbers on Me, best times, tasks, achievements or leaderboards, and is not in History.
+   */
+  const madeSolved = (g, alreadyDone, showMs) => {
+    const p = g.puzzle, m = madeNow, key = m ? 'M1:' + m.id : '';
+    const own = !!m && madeBook.isMine(m.id);
+    const repeat = !alreadyDone && !own && store.isPaid(key);
+    let pts = 0, clean = 0;
+    goalsDone = [];
+    if (!alreadyDone && m && !own && !repeat && madeBook.mayPay()) {
+      pts = winPoints({ ...boardOf(p), difficulty: p.difficulty || 'EASY', hints: g.hintsUsed, daily: false });
+      clean = cleanFor(g, pts);
+      store.addPoints(pts + clean);
+      madeBook.notePaid();
+    }
+    eventGot = pts + clean > 0 ? goalsSafe(() => events.earn(pts + clean), []) : []; // the same points go into a running event
+    if (!alreadyDone && m) {
+      ads.noteWin();
+      if (!own) { store.markPaid(key); madeBook.solved(m.id, g.elapsedMs); }
+      statEnd(g, { points: pts + clean, repeat, clean: clean > 0 });
+      board.buzz(40);
+    }
+    store.clearSlotsFor(p.encode(true));
+    setTimeout(() => { if (!disposed) showWin(g, false, pts + clean, null, repeat, clean, null); }, pause(showMs));
   };
 
   /** Keeps this game's timelapse (co-op: with everyone's pencil and name); returns its id for the history. */
@@ -972,6 +1009,11 @@ export function showGame(opts) {
     const sd = store.slot('daily');
     try { const s = sd && Game.load(sd.game); if (s && !s.isSolved() && isTodaysDaily(s.puzzle)) { mode = 'continue'; slot = 'daily'; } } catch (e) { /* start a fresh one */ }
   }
+  // A made puzzle already under way here: pick it up where it was left.
+  if (mode === 'made') {
+    const sm = store.slot('free'), was = sm && sm.mode === 'made' ? readToken(sm.made) : null;
+    if (was && madeNow && was.id === madeNow.id) { mode = 'continue'; slot = 'free'; }
+  }
   if (mode === 'continue') {
     const saved = store.slot(slot);
     let g = null;
@@ -985,6 +1027,7 @@ export function showGame(opts) {
     if (g) resumeGuess = readGuess(saved.guess, g);
     if (g && saved.tint) resumeTint = readTint(saved.tint, g.grid.cellCount);
     mode = saved ? saved.mode : 'free';
+    if (mode === 'made') { madeNow = readToken(saved.made); if (!madeNow) g = null; } // a made puzzle keeps its name and maker
     if (mode === 'daily' && g && !isTodaysDaily(g.puzzle)) mode = 'free'; // yesterday's daily doesn't count for today
     step = store.tutorialStep;
     const oldLesson = mode === 'tutorial' && (step < 0 || step >= Tutorial.steps.length || !g || g.puzzle.encode(false) !== Tutorial.puzzle(step).encode(false));
@@ -1005,6 +1048,13 @@ export function showGame(opts) {
     startTutorial(step, !opts.noGoal);
   } else if (mode === 'mp') {
     mp.startMultiplayer();
+  } else if (mode === 'made') {
+    // Only the numbers came: the answer is worked out here, and a puzzle without exactly one is never opened (made.js).
+    const p = madeNow ? puzzleOf(madeNow) : null;
+    if (!p) { loading.textContent = "This puzzle wouldn't open. Ask your friend to send it again."; return; }
+    madeBook.addGot(madeNow.token);
+    freshLook();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (disposed) return; try { start(new Game(p)); } catch (e) { console.error(e); showTrouble(e); } }));
   } else if (mode === 'code') {
     const code = PuzzleCode.find(opts.code || '');
     if (!code) { showMenu(); return; }

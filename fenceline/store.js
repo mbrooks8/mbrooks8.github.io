@@ -245,6 +245,9 @@ export const store = {
   // A name with a rude word in it is never kept (words.js); the name field says "Try another name."
   get playerName() { const n = (get('playerName', '') || '').slice(0, 20); return rude(n) ? '' : n; }, set playerName(v) { const n = String(v || '').slice(0, 20); if (!rude(n)) set('playerName', n); },
   /** Friends, asks and people you played with (friends.js keeps it; JSON). */
+  /** Puzzles players make (made.js): this phone's book of them, and the loop being drawn on the maker's board. */
+  get madeRaw() { return get('made', '') || ''; }, set madeRaw(v) { set('made', v); },
+  get makeDraft() { return get('makeDraft', '') || ''; }, set makeDraft(v) { set('makeDraft', v || null); },
   get friendsRaw() { return get('friends', '') || ''; }, set friendsRaw(v) { set('friends', v); },
   /** Settings' Friend requests: off = asks to be friends aren't shown and players here get no Add for you (friends.js). */
   get friendAsks() { return bool('friendAsks', true); }, set friendAsks(v) { set('friendAsks', v); },
@@ -288,7 +291,8 @@ export const store = {
   /**
    * Unfinished games, one per slot (SLOTS: today's daily, the last free puzzle, the last lesson), so starting one
    * never wipes another. Each slot: game (Game.saveString), mode, tl (timelapse so far), taps (taps.js packTaps),
-   * guess (the Guess pen's sketch), tint (the Tint pen's shaded squares, tint.js), at (ms, when last saved).
+   * guess (the Guess pen's sketch), tint (the Tint pen's shaded squares, tint.js), made (a player-made puzzle's token, made.js),
+   * at (ms, when last saved).
    */
   slot(name) {
     const k = SLOT_KEYS[name];
@@ -296,17 +300,17 @@ export const store = {
     const game = get(k, null) || null;
     if (!game) return null;
     return { game, mode: get(k + 'Mode', name === 'free' ? 'free' : name === 'lesson' ? 'tutorial' : 'daily') || 'free',
-      tl: get(k + 'Tl', null) || null, taps: get(k + 'Taps', null) || null, guess: get(k + 'Guess', null) || '', tint: get(k + 'Tint', null) || '', at: int(k + 'At', 0) };
+      tl: get(k + 'Tl', null) || null, taps: get(k + 'Taps', null) || null, guess: get(k + 'Guess', null) || '', tint: get(k + 'Tint', null) || '', made: get(k + 'Made', null) || '', at: int(k + 'At', 0) };
   },
-  writeSlot(name, { game, mode, tl = null, taps = null, guess = '', tint = '' }) {
+  writeSlot(name, { game, mode, tl = null, taps = null, guess = '', tint = '', made = '' }) {
     const k = SLOT_KEYS[name];
     if (!k) return;
-    set(k, game); set(k + 'Mode', mode); set(k + 'Tl', tl); set(k + 'Taps', taps); set(k + 'Guess', guess || null); set(k + 'Tint', tint || null); set(k + 'At', Date.now());
+    set(k, game); set(k + 'Mode', mode); set(k + 'Tl', tl); set(k + 'Taps', taps); set(k + 'Guess', guess || null); set(k + 'Tint', tint || null); set(k + 'Made', made || null); set(k + 'At', Date.now());
   },
   clearSlot(name) {
     const k = SLOT_KEYS[name];
     if (!k) return;
-    for (const f of ['', 'Mode', 'Tl', 'Taps', 'Guess', 'Tint', 'At']) set(k + f, null);
+    for (const f of ['', 'Mode', 'Tl', 'Taps', 'Guess', 'Tint', 'Made', 'At']) set(k + f, null);
   },
   /** Clears every slot holding this puzzle (its code with the shape, encode(true)): a solved game is done everywhere. */
   clearSlotsFor(code) {

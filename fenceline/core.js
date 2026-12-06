@@ -1160,6 +1160,40 @@ export const PuzzleGenerator = {
     return board();
   },
 
+  /**
+   * A puzzle from a loop a player drew (made.js; never a code or a seed, so nothing here touches `generate`): the loop's
+   * own numbers, then taken away as for [difficulty] while one answer stays. A loop that is harder than the level asked
+   * for keeps its own level (the puzzle's `difficulty` says which). Null: not one closed loop, or even with every
+   * number there is a second answer. [seed] only picks the order the numbers are tried in.
+   */
+  fromLoop(width, height, difficulty, loop, shape = Shape.SQUARE, seed = 1n) {
+    const grid = Grid.create(shape, width, height);
+    if (!loop || loop.length !== grid.edgeCount) return null;
+    const lines = Uint8Array.from(loop, (b) => (b ? 1 : 0));
+    if (!lines.some((b) => b) || !Solver.isSingleLoop(grid, lines)) return null;
+    const clues = new Int32Array(grid.cellCount);
+    for (let c = 0; c < grid.cellCount; c++) { let n = 0; for (const e of grid.cellEdges[c]) if (lines[e]) n++; clues[c] = n; }
+    const full = new Puzzle(width, height, clues, null, null, null, shape);
+    let rec = [], floor;
+    if (Solver.logicSolves(full, 1)) floor = 'EASY';
+    else if (Solver.logicFixpoint(full, 2, null, null, rec, SHORT_TRY).isSolved) floor = 'MEDIUM';
+    else if ((rec = [], Solver.logicFixpoint(full, 2, null, null, rec).isSolved)) floor = 'HARD';
+    else if (Solver.countSolutions(full, 2, 50000) === 1) floor = 'HARD';
+    else return null;
+    let derivation = Int32Array.from(rec);
+    const level = dOrd(difficulty) >= dOrd(floor) ? difficulty : floor;
+    const keepFloor = level === 'EASY' ? Math.trunc(grid.cellCount * 0.45) : 0;
+    let clueCount = grid.cellCount;
+    for (const c of shuffled(range(grid.cellCount), new KRandom(BigInt(seed)))) {
+      if (clueCount <= keepFloor) break;
+      const saved = clues[c];
+      clues[c] = Puzzle.NO_CLUE;
+      const removal = new Removal(new Puzzle(width, height, clues, null, null, null, shape), level, c, lines, derivation, true);
+      if (removal.acceptable()) { clueCount--; if (removal.derivation) derivation = Int32Array.from(removal.derivation); } else clues[c] = saved;
+    }
+    return new Puzzle(width, height, clues, lines, level, null, shape);
+  },
+
   grade(p) {
     if (Solver.solveLogic(p, 1).solved) return 'EASY';
     if (Solver.solveLogic(p, 2).solved) return 'MEDIUM';

@@ -54,6 +54,10 @@ export const PARAMS = {
   // reminders in a row may pass unopened before it turns itself off for good.
   remind_hour: { def: 18, min: 8, max: 21 },
   remind_give_up: { def: 7, min: 1, max: 30 },
+  // Puzzles players make (made.js, docs/made-puzzles.md).
+  made_pay_day: { def: 10, min: 0, max: 1000 },      // made puzzles that pay their board's points, a day
+  made_thanks: { def: 5, min: 0, max: 1000 },        // points for the maker when a friend solves their puzzle the first time...
+  made_thanks_day: { def: 50, min: 0, max: 100000 }, // ...this many points a day at most
   // Co-op votes on a Hint or Clear mistakes (votes.js, vote-ui.js).
   vote_s: { def: 25, min: 5, max: 120 },             // seconds everyone has to vote (it ends early once all have)
   // Watching a friend's room (room-watch.js): how many friends may watch one room (its host sends every move to each).

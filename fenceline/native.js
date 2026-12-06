@@ -59,7 +59,7 @@ let backupTimer = 0, backupDue = 0;
 /** A change is copied to the app this long after it is saved; a game in progress (saved with every tap) waits longer. */
 export const BACKUP_MS = 1500, BACKUP_TAPS_MS = 20000;
 /** The save slots' entries (store.js SLOT_KEYS: saved, savedDaily, savedLesson and their Mode, Tl, Taps, Guess, Tint, At). */
-const TAP_KEY = /^(saved(Daily|Lesson)?(Mode|Tl|Taps|Guess|Tint|At)?|tricks|tricksSeen|roomSketch)$/;
+const TAP_KEY = /^(saved(Daily|Lesson)?(Mode|Tl|Taps|Guess|Tint|Made|At)?|tricks|tricksSeen|roomSketch|makeDraft)$/;
 /**
  * True for an entry that only holds a game in progress: it changes with every tap, so its copies can wait.
  * (The tricks notebook too: a page turns up in the middle of play, and can wait with the board it came from.)
@@ -238,6 +238,8 @@ export function parseLink(url) {
   // and the room's pass (&k=...), which lets the link straight into a private room (room-pass.js).
   if (params.get('join')) return { join: params.get('join'), by: kind(plainName(params.get('by')), ''), k: /^[a-z0-9]{8}$/.test(params.get('k') || '') ? params.get('k') : '' };
   if (params.has('daily') || /^fenceline:\/\/daily/i.test(s)) return { daily: params.get('daily') || params.get('from') || 'daily' }; // fenceline://daily
+  // A puzzle a player made rides whole in the link (?m=M1-..., made.js).
+  if (params.get('m')) return { made: params.get('m') };
   if (params.get('p') || params.get('code')) return { code: params.get('p') || params.get('code') };
   const m = s.match(/(?:\/p\/|fenceline:\/\/p\/)([^?#\s]+)/i);
   if (m) { try { return { code: decodeURIComponent(m[1]) }; } catch (e) { return { code: m[1] }; } }

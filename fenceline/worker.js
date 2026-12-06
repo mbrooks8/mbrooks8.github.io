@@ -5,6 +5,11 @@ self.onmessage = (ev) => {
   const m = ev.data || {};
   try {
     const shape = Shape.fromCode(m.shape || '');
+    if (m.loop != null) { // a loop a player drew, made into a puzzle (made.js): text is '' when it can't be one
+      const p = PuzzleGenerator.fromLoop(m.width, m.height, m.difficulty, Uint8Array.from(m.loop, (c) => (c === '1' ? 1 : 0)), shape, BigInt(m.seed || 1));
+      self.postMessage({ id: m.id, text: p ? p.encode(true) : '', difficulty: p ? p.difficulty : '' });
+      return;
+    }
     const seed = m.seed != null && m.seed !== '' ? BigInt(m.seed) : PuzzleCode.randomSeed();
     const t0 = performance.now();
     const p = PuzzleGenerator.generate(m.width, m.height, m.difficulty, seed, shape);

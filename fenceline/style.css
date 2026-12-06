@@ -515,6 +515,18 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 /* How points work (score-info.js): ringed Co-op / Versus, two short lines, the ways to earn extra. */
 .scoretabs { justify-content: center; gap: 18px; }
 .scorelist { margin: -4px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+/* Puzzles players make (made-ui.js, make.js). */
+.gtitle.under { order: 2; }
+.frwords { margin: -14px 0 2px; }
+.madecol { padding-top: 4px; }
+.madehead { margin-top: 10px; }
+.madename { font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.maderow .frbtns { min-height: 44px; display: flex; align-items: center; }
+.makecard, .madesend { min-width: min(300px, calc(100vw - 72px)); gap: 8px; }
+.makecard .picks { margin: 4px 0 2px; }
+.madesend .madename { white-space: normal; }
+.game.making .tool[hidden] { display: none; }
+.tool.makedone { color: var(--done); }
 .frrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .frbtns { flex: none; display: flex; align-items: center; gap: 6px; }
 .frbtns > * { flex: none; width: auto; }
