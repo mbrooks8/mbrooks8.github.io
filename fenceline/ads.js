@@ -1,9 +1,10 @@
 // Ads: this file decides when (all numbers in AD_RULES); a provider shows them.
 // - Play Store production app: AdMob through the bridge (android/app/src/ads/.../Ads.kt). See ADMOB.md.
+//   The testers' build from Play is the same, with Google's test ads in place of real ones (Michael, 2026-12-06).
 // - Website (browsers, iPhone, desktop): Google H5 Games Ads + one AdSense banner (ads-web.js), only once
 //   ads-config.js has the publisher id. Never inside the Android app, so ads never double up. See docs/web-ads.md.
 // - Tests and local play: pretend ads (ads-mock.js, localStorage 'fenceline.adsMock').
-// Testers, the website APK and the web without an id get none: every function below does nothing there.
+// The website APK and the web without an id get none: every function below does nothing there.
 //
 // - a banner under the game screen (never on the main menu, in lessons or in Play together)
 // - now and then a video between puzzles, when you tap Next puzzle
