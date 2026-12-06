@@ -9,15 +9,17 @@
 // - tasks: [counter, target], counted only while the event runs (events.js TASK_WORDS has every counter).
 // - gifts: [tasks collected, gift]: a good id, or a number of regular points. Free, never sold.
 // - pass (a month only, optional; pass.js): { free: rows, paid: rows }, a row being [level, good id], [level, n] for n of
-//   the event's own points, or [level, 'points', n] for regular points. December 2026 has none.
+//   the event's own points, or [level, 'points', n] for regular points. December 2026 has the free row's points
+//   (Michael, 2026-12-06: "just start it now"), so Gift wrap runs the whole month, from the 1st.
 // Ids hold the year: the same event next year is a new one with fresh points.
 import { EV_EVENTS } from './event-packs.js';
+import { passRow } from './event-pass.js';
 
 export const EVENTS = [
-  { id: 'giftwrap-2026', kind: 'month', name: 'Gift wrap', from: '2026-12-15', to: '2026-12-31', look: 'giftwrap', mark: 'star',
+  { id: 'giftwrap-2026', kind: 'month', name: 'Gift wrap', from: '2026-12-01', to: '2026-12-31', look: 'giftwrap', mark: 'star',
     things: ['pencil-candy-cane', 'pencil-holly', 'bg-holly', 'sticker-ornament', 'sticker-candycane'],
     tasks: [['solve', 15], ['clean', 5], ['MEDIUM', 5], ['HARD', 2], ['t_HEX', 3], ['t_TRIANGLE', 3], ['o_STAR', 3], ['outline', 5], ['dailies', 5], ['noHints', 10]],
-    gifts: [[10, 'sticker-gift']] },
+    gifts: [[10, 'sticker-gift']], pass: passRow({}) },
   { id: 'winter-2026', kind: 'season', name: 'Winter', from: '2026-12-15', to: '2027-02-28', look: 'winter', mark: 'snowflake',
     things: ['bg-snowfall', 'pencil-frost', 'pencil-icicles', 'bg-snowday', 'show-snow', 'sticker-holly'],
     tasks: [['solve', 60], ['EASY', 20], ['MEDIUM', 15], ['HARD', 10], ['clean', 20], ['noHints', 30], ['dailies', 20], ['t_HEX', 10], ['t_TRIANGLE', 10], ['t_CAIRO', 10],
