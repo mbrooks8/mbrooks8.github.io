@@ -1,12 +1,14 @@
 // Every event's own art and things, gathered from the event-pack-*.js files into the lists the rest of the game
 // reads (docs/event-packs.md). Pure data, worked out once when the game starts; the drawings themselves are only made
 // when something shows them. Each list is added after the game's own, so nothing a player owns ever moves.
+// - A month's free pass row is made here too: event-pass.js makes its things from the pack's own drawings.
 // - EV_EVENTS: the calendar (event-list.js adds it to the events that came first).
 // - EV_LOOKS: each event's scene and its colours (event-art.js).
 // - EV_GLYPHS / EV_DOODLES: every small drawing, by `pack_name` (doodles.js adds them; the canvas engines cut them out).
 // - EV_STICKERS, EV_PAPERS (+ EV_MOTIFS, EV_CORNERS, EV_EDGES, EV_LIVE), EV_PENCILS (+ EV_LINES), EV_WINS (+ EV_WINFX),
 //   EV_PINGS (+ EV_PING_WHO): the goods, each `earned: 'event'` (never sold in the Shop), and how each is drawn.
 import { glyphSvg, paperOf, inkOf } from './event-glyph.js';
+import { passExtras, passRow } from './event-pass.js';
 import { PACKS_2027A } from './event-pack-2027a.js';
 import { PACKS_2027B } from './event-pack-2027b.js';
 import { PACKS_2027C } from './event-pack-2027c.js';
@@ -28,23 +30,24 @@ const SPOTS = [[20, 24, 1.3, -8], [150, 18, 1, 18], [96, 112, 1.15, 0], [196, 15
 /** And the three bigger ones standing on the bottom edge of the page (96 x 64). */
 const STAND = [[4, 22, 1.6, -8], [32, 8, 2.2, 0], [68, 24, 1.5, 10]];
 
-/**
- * A month's free pass row when its pack names none (docs/events.md, The monthly pass): 1,000 of the month's own points in
- * ten steps, and regular points half way and at the last level. No paid row: nothing here is for real money.
- */
-const PASS = { free: [...[3, 7, 11, 15, 19, 23, 27, 31, 35, 39].map(l => [l, 100]), [20, 'points', 50], [40, 'points', 100]] };
-
 export const EV_EVENTS = [], EV_LOOKS = {}, EV_GLYPHS = {}, EV_DOODLES = {};
 export const EV_STICKERS = [], EV_PAPERS = [], EV_MOTIFS = {}, EV_CORNERS = {}, EV_EDGES = {}, EV_LIVE = {};
 export const EV_PENCILS = [], EV_LINES = {};
 export const EV_WINS = { trace: [], fill: [], show: [] }, EV_WINFX = { trace: {}, fill: {}, show: {} };
 export const EV_PINGS = [], EV_PING_WHO = {};
 
-for (const p of PACKS) {
+/** Every sticker name a pack gives, so a pass sticker made from a drawing never takes one (event-pass.js). */
+const NAMES = new Set(PACKS.flatMap(p => (p.stickers || []).map(s => s[1])));
+/** And every drawing a pack gives as a sticker, so no two stickers look alike. (A new pack's sticker must not look like an older month's pass sticker: that one would go.) */
+const DRAWN = new Set(PACKS.flatMap(p => (p.stickers || []).map(s => JSON.stringify(p.glyphs[s[0]]))));
+
+for (const p0 of PACKS) {
+  // A month's pass things are made from the pack itself (event-pass.js) and built like its own.
+  const more = passExtras(p0, NAMES, DRAWN), p = { ...p0, stickers: [...(p0.stickers || []), ...more.stickers], papers: [...(p0.papers || []), ...more.papers], pencils: [...(p0.pencils || []), ...more.pencils], wins: [...(p0.wins || []), ...more.wins] };
   const G = name => `${p.key}_${name}`;
-  const things = [], gifts = [];
-  /** Puts a good on the event's shelf, or among its gifts when it is one ([at]: the tasks it takes). */
-  const shelve = (id, at) => { if (at) gifts.push([at, id]); else things.push(id); };
+  const things = [], gifts = [], row = { sticker: [], paper: [], pencil: [], win: [] };
+  /** Puts a good on the event's shelf, among its gifts when it is one ([at]: the tasks it takes), or on its pass row ('pass'). */
+  const shelve = (id, at) => { if (at === 'pass') row[id.startsWith('bg-') ? 'paper' : id.startsWith('pencil-') ? 'pencil' : id.startsWith('sticker-') ? 'sticker' : 'win'].push(id); else if (at) gifts.push([at, id]); else things.push(id); };
   for (const [name, parts] of Object.entries(p.glyphs || {})) { EV_GLYPHS[G(name)] = parts; EV_DOODLES[G(name)] = (s, f) => glyphSvg(parts, s, f); }
   for (const b of p.papers || []) {
     const motif = 'ev-' + b.id, tint = b.dark ? { day: b.dark, night: b.dark } : paperOf(b.hue, b.sat), ink = inkOf(b.ink == null ? b.hue : b.ink, tint);
@@ -71,6 +74,6 @@ for (const p of PACKS) {
   for (const [g, name, rarity, at] of p.stickers || []) { EV_STICKERS.push({ id: `${p.key}-${g}`, name, rarity, art: G(g), ...from }); shelve(`sticker-${p.key}-${g}`, at); }
   EV_LOOKS[p.key] = { ...p.look, scene: p.scene, glyphs: p.glyphs || {} };
   EV_EVENTS.push({ id: p.id, kind: p.kind, name: p.name, from: p.from, to: p.to, look: p.key, mark: p.kind === 'season' ? 'snowflake' : 'star',
-    things, tasks: p.tasks || [], gifts: [...gifts, ...(p.gifts || [])], ...(p.kind === 'month' ? { pass: p.pass || PASS } : {}) });
+    things, tasks: p.tasks || [], gifts: [...gifts, ...(p.gifts || [])], ...(p.kind === 'month' ? { pass: p.pass || passRow(row) } : {}) });
 }
 EV_PENCILS.sort((a, b) => a.n - b.n);
