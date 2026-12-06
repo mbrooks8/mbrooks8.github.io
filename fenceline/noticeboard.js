@@ -72,7 +72,7 @@ export function eventTickets(rebuild) {
     const pic = el('span', { class: 'evscenebox' });
     pic.innerHTML = sceneSvg(ev.look, ev.name, theme.night);
     const b = el('button', { type: 'button', class: 'evticket scrap', 'aria-label': `${ev.name}, ${daysWords(left)} left, ${own} of ${all} things` },
-      el('span', { class: 'tape', 'aria-hidden': 'true' }), pic, el('span', { class: 'evticketrow' }, bar, el('span', { class: 'evticketdays', text: `${left} d` })));
+      el('span', { class: 'tape', 'aria-hidden': 'true' }), pic, bar, el('span', { class: 'evticketrow' }, el('span', { class: 'evticketthings', text: `${own} of ${all} things` }), el('span', { class: 'evticketdays', text: daysWords(left) })));
     b.dataset.event = ev.id;
     b.addEventListener('click', () => { stats.track('event_ticket', { event: ev.id }); eventDialog(ev.id, rebuild); });
     return b;
@@ -95,7 +95,7 @@ export function noticeboardDialog(onDone) {
     const evs = events.open();
     if (evs.length) kids.push(head('Happening now'), ...evs.map(ev => {
       const { own, all, bar } = thingsBar(ev), left = events.daysLeft(ev);
-      const r = row(markIcon(ev.mark, 26), ev.name, el('span', { class: 'noticesub' }, `${daysWords(left)} · ${own} of ${all}`, bar),
+      const r = row(markIcon(ev.mark, 26), ev.name, el('span', { class: 'noticesub' }, `${daysWords(left)} · ${own} of ${all} things`, bar),
         button('Open', () => eventDialog(ev.id, fill), { size: 17, aria: `Open ${ev.name}` }));
       r.dataset.event = ev.id;
       return r;

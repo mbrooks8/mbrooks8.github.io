@@ -38,16 +38,28 @@ export function showDone(paid, { into = null, buzz = null, onEnd = null } = {}) 
 }
 
 /**
+ * A win card bar with its words on top (Michael, 2026-12-06: a symbol and a bar alone did not say what was moving):
+ * [word] names what the bar counts ("Pass level 9", "7×7 Easy", "Solve 10 puzzles") and [nums] is how far it is
+ * ("62 / 115"). Returns { box, set(word, nums) }; set() changes the words when the bar starts again.
+ */
+export function winBar(bar, word = '', nums = '') {
+  const w = el('span', { class: 'winbarname' }), n = el('span', { class: 'winbarnums' });
+  const set = (word, nums) => { w.replaceChildren(...[].concat(word)); n.textContent = nums; };
+  set(word, nums);
+  return { box: el('div', { class: 'winbar' }, el('div', { class: 'winbarword', 'aria-hidden': 'true' }, w, n), bar), set };
+}
+
+/**
  * One "this moved" row of the win card (Michael's pick, 2026-12-05: a row per thing that moved): [pic] (a small
  * drawing that says what it is), a bar whose darker part is where you were ([was], 0-1) and whose lighter end is
  * this win's gain (up to [now]), then [end] (a node: points, stars...). [label] is the row's words for screen
  * readers. Returns { node, fill() }: fill() grows the lighter end, once the card is on screen.
  */
-export function winRow({ pic, was, now, end, label, cls = '' }) {
+export function winRow({ pic, was, now, end, label, cls = '', word = '', nums = '' }) {
   const pct = n => Math.round(100 * Math.max(0, Math.min(1, n))) + '%';
   const gain = el('i', { class: 'gain', style: { width: pct(was) } });
   const node = el('div', { class: ('winrow ' + cls).trim(), role: 'img', 'aria-label': label },
-    el('span', { class: 'winrowpic', 'aria-hidden': 'true' }, pic), el('div', { class: 'goalbar' }, gain, el('i', { style: { width: pct(was) } })), end);
+    el('span', { class: 'winrowpic', 'aria-hidden': 'true' }, pic), winBar(el('div', { class: 'goalbar' }, gain, el('i', { style: { width: pct(was) } })), word, nums).box, end);
   return { node, fill: () => requestAnimationFrame(() => { gain.style.width = pct(now); }) };
 }
 
@@ -62,6 +74,7 @@ export function winAch(paid, near, { buzz = null } = {}) {
   const done = paid.length > 0;
   const pts = el('span', { class: 'goalpts', text: `+${num(r.reward)}` });
   const row = winRow({ pic: badgeIcon(r.a.id, 22), was: r.was / r.target, now: r.n / r.target, end: pts, cls: 'winach',
+    word: r.a.goal, nums: r.target > 1 ? `${num(Math.min(r.n, r.target))} / ${num(r.target)}` : '',
     label: `${r.a.name}: ${done ? 'done' : `${num(r.n)} of ${num(r.target)}`}, +${num(r.reward)} points` });
   const { node } = row;
   const start = () => {

@@ -6,7 +6,7 @@ import { C, E, H, hill, cloud, sun, star } from './event-glyph.js';
 export const PACKS_2027A = [
   {
     key: 'tea', id: 'tea-2027', kind: 'month', name: 'Tea and books', from: '2027-01-01', to: '2027-01-31',
-    look: { at: [16, 52, 30], day: { bg: '#F3E6CF', name: '#8A4B2A', a: '#B5533C', b: '#5E8A6E', d: '#D9A441' }, night: { bg: '#33291F', name: '#F0B48A', a: '#E08A6E', b: '#8FC2A0', d: '#F0C870' } },
+    look: { at: [14, 44, 24], day: { bg: '#F3E6CF', name: '#8A4B2A', a: '#B5533C', b: '#5E8A6E', d: '#D9A441' }, night: { bg: '#33291F', name: '#F0B48A', a: '#E08A6E', b: '#8FC2A0', d: '#F0C870' } },
     scene: (c, k) => `<path d="M150 104 H322" fill="none" stroke-width="2"/>`
       + `<rect x="196" y="86" width="92" height="18" rx="2" fill="url(#evh-a)"/><rect x="204" y="70" width="76" height="16" rx="2" fill="url(#evh-b)"/><rect x="190" y="56" width="84" height="14" rx="2" fill="url(#evh-d)"/>`
       + `<path d="M206 86 V104 M214 70 V86 M200 56 V70 M266 60 H270 M262 63 H270" fill="none"/>`
@@ -40,7 +40,7 @@ export const PACKS_2027A = [
     look: { at: [18, 66, 46], day: { bg: '#F8DFE2', name: '#B8325C', a: '#D63050', b: '#C467A6', d: '#E8A23A' }, night: { bg: '#3A2228', name: '#FF9CB5', a: '#F27A93', b: '#E3A0CC', d: '#F2C45A' } },
     scene: (c, k) => k.g('envelope', 186, 22, 3.6, -6, c.snow) + `<path d="${H(229, 78, 9)}" fill="${c.a}"/>`
       + k.g('rose', 268, 46, 2.3, 10, c.a) + k.g('key', 150, 76, 1.4, -30, c.d)
-      + [[168, 22, 6, c.a], [286, 26, 7, c.b], [306, 60, 4, c.a], [148, 48, 4, c.b], [252, 16, 4, c.d]].map(([x, y, r, f]) => `<path d="${H(x, y, r)}" fill="${f}"/>`).join(''),
+      + [[168, 22, 6, c.a], [286, 26, 7, c.b], [306, 60, 4, c.a], [176, 98, 4, c.b], [252, 16, 4, c.d]].map(([x, y, r, f]) => `<path d="${H(x, y, r)}" fill="${f}"/>`).join(''),
     glyphs: {
       envelope: ['FM3.5 7 L20.5 7 L20.5 18.5 L3.5 18.5 Z', 'LM3.5 7 L12 13.5 L20.5 7', 'LM3.5 18.5 L9.5 12 M20.5 18.5 L14.5 12'],
       heart: ['F' + H(12, 12.5, 6)],

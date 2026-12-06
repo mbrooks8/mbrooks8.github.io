@@ -99,7 +99,7 @@ function giftBar(ev, redraw) {
     b.addEventListener('click', () => { if (events.takeGift(ev.id, g.at)) { play('buy'); redraw(); } });
     bar.append(b);
   }
-  return el('div', { class: 'evgifts' }, el('span', { class: 'evgiftn', text: `${n} of ${total}` }), bar);
+  return el('div', { class: 'evgifts' }, el('span', { class: 'evgiftn', text: `${n} of ${total} tasks` }), bar);
 }
 
 /**
@@ -207,7 +207,7 @@ export function eventScraps(redraw) {
     const rows = byNeed(all).filter(r => !r.got).slice(0, 3);
     const open = el('button', { type: 'button', class: 'evscrapname', 'aria-label': `${ev.name}, open` }, markIcon(ev.mark, 18), el('span', { text: ev.name }), icon('arrow', 16, 'var(--inkSoft)'));
     open.addEventListener('click', () => eventDialog(ev.id, redraw, 'tasks'));
-    const g = group('', rows.map(r => taskRow(ev, r, redraw)), { cls: 'evscrap', side: el('i', { text: `${all.filter(r => r.got).length} of ${all.length}` }) });
+    const g = group('', rows.map(r => taskRow(ev, r, redraw)), { cls: 'evscrap', side: el('i', { text: `${all.filter(r => r.got).length} of ${all.length} tasks` }) });
     g.dataset.event = ev.id;
     g.querySelector('.goalhead > span').replaceWith(open);
     return g;

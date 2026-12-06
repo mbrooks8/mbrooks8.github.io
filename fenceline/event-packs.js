@@ -8,8 +8,15 @@
 //   EV_PINGS (+ EV_PING_WHO): the goods, each `earned: 'event'` (never sold in the Shop), and how each is drawn.
 import { glyphSvg, paperOf, inkOf } from './event-glyph.js';
 import { PACKS_2027A } from './event-pack-2027a.js';
+import { PACKS_2027B } from './event-pack-2027b.js';
+import { PACKS_2027C } from './event-pack-2027c.js';
+import { PACKS_2027D } from './event-pack-2027d.js';
+import { PACKS_2028A } from './event-pack-2028a.js';
+import { PACKS_2028B } from './event-pack-2028b.js';
+import { PACKS_2028C } from './event-pack-2028c.js';
+import { PACKS_2028D } from './event-pack-2028d.js';
 
-export const PACKS = [...PACKS_2027A];
+export const PACKS = [...PACKS_2027A, ...PACKS_2027B, ...PACKS_2027C, ...PACKS_2027D, ...PACKS_2028A, ...PACKS_2028B, ...PACKS_2028C, ...PACKS_2028D];
 
 /** Event pencils have numbers of their own, from here (the Shop's are 100 to 299): a pack gives each one its number. */
 export const EVENT_PENCIL_BASE = 300;
@@ -41,10 +48,10 @@ for (const p of PACKS) {
   for (const [name, parts] of Object.entries(p.glyphs || {})) { EV_GLYPHS[G(name)] = parts; EV_DOODLES[G(name)] = (s, f) => glyphSvg(parts, s, f); }
   for (const b of p.papers || []) {
     const motif = 'ev-' + b.id, tint = b.dark ? { day: b.dark, night: b.dark } : paperOf(b.hue, b.sat), ink = inkOf(b.ink == null ? b.hue : b.ink, tint);
-    EV_PAPERS.push({ id: b.id, name: b.name, rarity: b.rarity, motif, ...(b.rarity === 'epic' ? { edge: motif } : {}), ...(b.dark ? { dark: true } : {}), ...tint, ...from });
+    EV_PAPERS.push({ id: b.id, name: b.name, rarity: b.rarity, motif, ...(b.rarity === 'epic' && !b.dark ? { edge: motif } : {}), ...(b.dark ? { dark: true } : {}), ...tint, ...from });
     EV_MOTIFS[motif] = { tile: b.tile.map((g, i) => [G(g), ...SPOTS[i % SPOTS.length]]), ...(b.anim ? { anim: b.anim } : {}), ...(b.live ? { fx: true } : {}), day: b.dark ? ink.night : ink.day, night: ink.night };
     EV_CORNERS[motif] = [...new Set(b.tile)].slice(0, 3).map((g, i) => [G(g), ...STAND[i]]);
-    if (b.rarity === 'epic') EV_EDGES[motif] = [...new Set(b.tile)].slice(0, 2).flatMap((g, i) => (i ? [[G(g), 36, -1, 0.74, 20]] : [[G(g), 4, -2, 0.78, -6], [G(g), 68, -2, 0.78, 12]]));
+    if (b.rarity === 'epic' && !b.dark) EV_EDGES[motif] = [...new Set(b.tile)].slice(0, 2).flatMap((g, i) => (i ? [[G(g), 36, -1, 0.74, 20]] : [[G(g), 4, -2, 0.78, -6], [G(g), 68, -2, 0.78, 12]]));
     if (b.live) EV_LIVE[motif] = b.live.map(l => ({ ...l, g: G(l.g) }));
     shelve('bg-' + b.id, b.gift);
   }

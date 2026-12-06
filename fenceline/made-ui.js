@@ -1,7 +1,7 @@
 // Puzzles players make, the cards (docs/made-puzzles.md): the Puzzles list under Me > Friends (Make a puzzle, the
 // puzzles that came from friends, your own) and the card that sends one (its link, for anyone).
 // The maker's board is make.js; the rules and the token are made.js.
-import { el, text, button, chip, dialog, closeAllDialogs } from './ui.js';
+import { el, text, button, chip, iconButton, dialog, closeAllDialogs } from './ui.js';
 import { formatTime } from './store.js';
 import { shareText } from './common.js';
 import { boardWords, shareWords } from './made.js';
@@ -49,14 +49,24 @@ export function sendCard(m, { place = 'center', onClose = null } = {}) {
   return dialog(col, { place, onClose: () => { open = false; for (const off of offs) off(); if (onClose) onClose(); } });
 }
 
-/** One row of the list: a name, a quiet line under it, and one small button. */
-const row = (m, sub, label, run) => el('div', { class: 'frrow maderow' },
-  el('div', { class: 'frwho' }, el('span', { class: 'madename', text: m.name }), text(sub, { size: 14, color: 'inkSoft' })),
-  el('div', { class: 'frbtns' }, label ? chip(label, false, run, { size: 15 }) : null));
+/**
+ * One row of the list: a name, a quiet line under it, one small button and an eraser. The eraser asks first, on the
+ * row itself (Keep / Delete); [del]() deletes the puzzle.
+ */
+function row(m, sub, label, run, del) {
+  const btns = el('div', { class: 'frbtns' });
+  const quiet = () => btns.replaceChildren(...(label ? [chip(label, false, run, { size: 15 })] : []),
+    iconButton('eraser', '', ask, { size: 20, aria: `Delete ${m.name}`, cls: 'madedel' }));
+  const ask = () => btns.replaceChildren(chip('Keep', false, quiet, { size: 15 }), chip('Delete', false, del, { size: 15 }));
+  quiet();
+  return el('div', { class: 'frrow maderow' },
+    el('div', { class: 'frwho' }, el('span', { class: 'madename', text: m.name }), text(sub, { size: 14, color: 'inkSoft' })), btns);
+}
 
 /** The Puzzles list. Returns { el, stop }. */
 export function puzzlesView() {
   const col = el('div', { class: 'col frcol madecol' });
+  const del = m => { made.remove(m.id); fill(); };
   const fill = () => {
     const { mine, got } = made.lists();
     const kids = [el('div', { class: 'gap8' }, button('Make a puzzle', () => { closeAllDialogs(); openGame({ mode: 'make' }); }, { size: 21, kind: 'primary', icon: 'draw', cls: 'makebtn' }))];
@@ -64,12 +74,12 @@ export function puzzlesView() {
       kids.push(text('From friends', { size: 14, color: 'inkSoft', cls: 'madehead' }));
       for (const m of got) {
         const sub = [m.by, boardWords(m), m.secs ? `solved ${formatTime(m.secs * 1000)}` : ''].filter(Boolean).join(' · ');
-        kids.push(row(m, sub, m.secs ? '' : 'Play', () => { closeAllDialogs(); openGame({ mode: 'made', made: m }); }));
+        kids.push(row(m, sub, m.secs ? '' : 'Play', () => { closeAllDialogs(); openGame({ mode: 'made', made: m }); }, () => del(m)));
       }
     }
     if (mine.length) {
       kids.push(text('Mine', { size: 14, color: 'inkSoft', cls: 'madehead' }));
-      for (const m of mine) kids.push(row(m, [boardWords(m), m.solvedBy ? `solved by ${m.solvedBy}` : ''].filter(Boolean).join(' · '), 'Send', () => sendCard(m)));
+      for (const m of mine) kids.push(row(m, [boardWords(m), m.solvedBy ? `solved by ${m.solvedBy}` : ''].filter(Boolean).join(' · '), 'Send', () => sendCard(m), () => del(m)));
     }
     col.replaceChildren(...kids);
   };

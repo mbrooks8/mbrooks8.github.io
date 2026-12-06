@@ -16,6 +16,7 @@ import { BACKGROUNDS, PENCIL_GOODS, goodById } from './cosmetics.js';
 import { paperSample } from './shop.js';
 import * as goals from './goals.js';
 import * as winShow from './win-show.js';
+import { winBar } from './win-ach.js';
 import { pause } from './testing.js';
 import { STARS, DIFFS, kinds, sizesOf, markOf, barOf, summary, nearest } from './marks.js';
 
@@ -47,7 +48,7 @@ export function marksScrap(st = goals.state()) {
   const sum = summary(st);
   const rows = nearest(st).map(r => el('div', { class: 'markrow', 'aria-label': spoken(r, r.mark) }, still(r.shape),
     el('div', { class: 'markmid' }, el('span', { class: 'markname', text: kindWords(r) }), bar(barOf(r.mark))),
-    el('div', { class: 'markend' }, stars(r.mark.stars, 16), el('span', { class: 'marknum', text: `${num(r.mark.n)} / ${num(r.mark.to)}` }))));
+    el('div', { class: 'markend' }, stars(r.mark.stars, 16), el('span', { class: 'marknum', text: `${num(r.mark.n)} / ${num(r.mark.to)} solved` }))));
   const b = el('button', { type: 'button', class: 'scrap wide marksscrap', 'aria-label': `Marks: ${sum.stars} of ${sum.of} stars` },
     el('div', { class: 'tape', 'aria-hidden': 'true' }), el('div', { class: 'scrapword', text: 'Marks' }),
     el('div', { class: 'marktotal' }, stars(STARS, 20), el('span', { class: 'n', text: `${num(sum.stars)} of ${num(sum.of)}` })), ...rows);
@@ -72,7 +73,7 @@ export function marksDialog(shape = store.lastShape && !store.lastShape.outline 
     return el('div', { class: 'markgift' + (got ? ' got' : ''), 'aria-label': `${good.name}: ${g.n} of ${g.of} boards with ${g.star} star${g.star === 1 ? '' : 's'}${got ? ', yours' : ''}` },
       el('span', { class: 'giftbox', 'aria-hidden': 'true' }, giftPicture(g.good)), stars(g.star, 13),
       el('div', { class: 'goalbar', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.round(100 * g.n / g.of)}%` })),
-      el('span', { class: 'marknum', 'aria-hidden': 'true', text: `${g.n} / ${g.of}` }));
+      el('span', { class: 'marknum', 'aria-hidden': 'true', text: `${g.n} / ${g.of} boards` }));
   });
   const top = el('div', { class: 'scrap wide marktop' }, el('div', { class: 'tape', 'aria-hidden': 'true' }),
     el('div', { class: 'marktotal', 'aria-label': `${sum.stars} of ${sum.of} stars` }, stars(STARS, 22), el('span', { class: 'n', text: `${num(sum.stars)} of ${num(sum.of)}` })),
@@ -107,8 +108,12 @@ export function winMark(m, { buzz = null } = {}) {
   const pct = x => Math.round(100 * x) + '%', was = barOf(m.was);
   const dark = el('i', { style: `width:${pct(was)}` }), inner = el('i', { class: 'gain', style: 'width:0%' });
   const starBox = el('span', { class: 'winstars' }, stars(m.was.stars, 15));
-  const row = el('div', { class: 'winmark', role: 'img', 'aria-label': spoken(k, m.now), 'data-mark': m.key }, still(k.shape), el('div', { class: 'goalbar' }, dark, inner), starBox);
+  // The bar's words: the board's name and how many solves toward its next star ("7×7 Easy", "9 / 10").
+  const numsOf = x => (x.to ? `${num(x.n)} / ${num(x.to)}` : num(x.n));
+  const words = winBar(el('div', { class: 'goalbar' }, dark, inner), kindWords(k), numsOf(m.star ? { n: m.was.to, to: m.was.to } : m.now));
+  const row = el('div', { class: 'winmark', role: 'img', 'aria-label': spoken(k, m.now), 'data-mark': m.key }, still(k.shape), words.box, starBox);
   const flip = () => {
+    words.set(kindWords(k), numsOf(m.now));
     starBox.replaceChildren(stars(m.now.stars, 15));
     if (starBox.firstChild.children[m.now.stars - 1]) starBox.firstChild.children[m.now.stars - 1].classList.add('landed');
     inner.style.transition = 'none'; // the bar starts again for the next star

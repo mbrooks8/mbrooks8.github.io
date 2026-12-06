@@ -28,6 +28,8 @@ export const TOKEN_MAX = 700;
 export const NAME_MAX = 20;
 /** Puzzles kept on this phone: your own, and the ones you got. The oldest go first. */
 export const MINE_MAX = 30, GOT_MAX = 50;
+/** Deleted puzzles remembered, so one doesn't come back from the cloud save or a friend's phone. */
+export const GONE_MAX = 200;
 /** Sent in one hi, and how much waits to be sent at all; a thing that could not be handed over in OUT_DAYS is dropped. */
 export const SEND_AT_ONCE = 3, SOLVED_AT_ONCE = 10, OUT_MAX = 40, OUT_DAYS = 14;
 /** Friends remembered as having solved one of your puzzles. */
@@ -152,9 +154,10 @@ const cleanBy = v => Object.fromEntries(Object.entries(v && typeof v === 'object
 const count = v => (v && typeof v.d === 'string' ? { d: v.d, n: Math.max(0, Math.floor(+v.n) || 0) } : { d: '', n: 0 });
 /**
  * The saved text as lists, anything odd dropped:
- * { mine: [{ t, at, by }], got: [{ t, at, s, k }], pay: { d, n }, thx: { d, n }, out: [{ k, at, t } or { k, at, id, s }] }.
+ * { mine: [{ t, at, by }], got: [{ t, at, s, k }], pay: { d, n }, thx: { d, n }, out: [{ k, at, t } or { k, at, id, s }], gone: [{ id, at, s, m }] }.
  * by = friends who solved it, k = the friend it came from, pay / thx = today's paid puzzles / thanks points,
- * out = what still waits to be handed to friend k (a puzzle, or a "solved it").
+ * out = what still waits to be handed to friend k (a puzzle, or a "solved it"),
+ * gone = puzzles deleted from the list (s = your time on it, m = 1 for one of your own).
  */
 function parse(raw) {
   let o = null;
@@ -167,6 +170,8 @@ function parse(raw) {
     pay: count(o && o.pay), thx: count(o && o.thx),
     out: (Array.isArray(o && o.out) ? o.out : []).filter(x => x && KEY_RE.test(x.k) && (readToken(x.t) || (ID_RE.test(x.id) && secsOf(x.s) > 0))).slice(0, OUT_MAX)
       .map(x => (readToken(x.t) ? { k: x.k, at: at(x.at), t: x.t } : { k: x.k, at: at(x.at), id: x.id, s: secsOf(x.s) })),
+    gone: (Array.isArray(o && o.gone) ? o.gone : []).filter(x => x && ID_RE.test(x.id)).slice(0, GONE_MAX)
+      .map(x => ({ id: x.id, at: at(x.at), ...(secsOf(x.s) ? { s: secsOf(x.s) } : {}), ...(x.m ? { m: 1 } : {}) })),
   };
 }
 const outId = x => (x.t ? readToken(x.t).id : x.id);
@@ -177,10 +182,17 @@ const newestFirst = (rows, max) => {
   return out.slice(0, max);
 };
 
-/** Two phones' books as one (cloud save): every puzzle from both, a solve kept, the newer day's count. */
+/** Two phones' books as one (cloud save): every puzzle from both, a solve kept, the newer day's count. A puzzle deleted on one phone stays deleted, unless the other got it again later. */
 export function mergeMade(a, b) {
   const x = parse(a), y = parse(b);
-  const solved = new Map();
+  const solved = new Map(), del = new Map();
+  for (const g of [...x.gone, ...y.gone]) {
+    const had = del.get(g.id);
+    del.set(g.id, { id: g.id, at: Math.max(g.at, had ? had.at : 0), ...(g.m || (had && had.m) ? { m: 1 } : {}) });
+    if (g.s) solved.set(g.id, Math.min(g.s, solved.get(g.id) || g.s));
+  }
+  const kept = r => !(del.has(idOf(r)) && del.get(idOf(r)).at >= r.at);
+  x.mine = x.mine.filter(kept); y.mine = y.mine.filter(kept); x.got = x.got.filter(kept); y.got = y.got.filter(kept);
   for (const r of [...x.got, ...y.got]) if (r.s) solved.set(idOf(r), Math.min(r.s, solved.get(idOf(r)) || r.s));
   const by = new Map(), from = new Map();
   for (const r of [...y.mine, ...x.mine]) by.set(idOf(r), { ...(by.get(idOf(r)) || {}), ...(r.by || {}) });
@@ -190,9 +202,12 @@ export function mergeMade(a, b) {
   const got = newestFirst([...x.got, ...y.got], GOT_MAX).filter(r => !own.has(idOf(r)))
     .map(r => ({ t: r.t, at: r.at, ...(solved.has(idOf(r)) ? { s: solved.get(idOf(r)) } : {}), ...(from.has(idOf(r)) ? { k: from.get(idOf(r)) } : {}) }));
   const newer = (p, q) => (p.d > q.d ? p : q.d > p.d ? q : { d: p.d, n: Math.max(p.n, q.n) });
+  const here = new Set([...mine, ...got].map(idOf));
+  const gone = [...del.values()].filter(g => !here.has(g.id)).sort((p, q) => q.at - p.at).slice(0, GONE_MAX).map(g => ({ ...g, ...(solved.has(g.id) ? { s: solved.get(g.id) } : {}) }));
+  const sent = new Set(gone.filter(g => g.m).map(g => g.id)); // a deleted puzzle of yours is not sent any more
   const seen = new Set(), out = [];
-  for (const o of [...x.out, ...y.out]) { const key = o.k + (o.t ? ' t ' : ' s ') + outId(o); if (!seen.has(key)) { seen.add(key); out.push(o); } }
-  return JSON.stringify({ mine, got, pay: newer(x.pay, y.pay), thx: newer(x.thx, y.thx), out: out.slice(0, OUT_MAX) });
+  for (const o of [...x.out, ...y.out]) { if (o.t && sent.has(outId(o))) continue; const key = o.k + (o.t ? ' t ' : ' s ') + outId(o); if (!seen.has(key)) { seen.add(key); out.push(o); } }
+  return JSON.stringify({ mine, got, pay: newer(x.pay, y.pay), thx: newer(x.thx, y.thx), out: out.slice(0, OUT_MAX), ...(gone.length ? { gone } : {}) });
 }
 
 /**
@@ -209,28 +224,48 @@ export function createMade(io) {
     reload() { st = parse(io.read()); },
     /** { mine, got }, newest first, each a readToken with at, secs (your time, 0 until solved), from (the friend it came from) and solvedBy (how many friends solved yours). */
     lists() { return { mine: st.mine.map(view), got: st.got.map(view) }; },
-    isMine(id) { return st.mine.some(r => idOf(r) === id); },
+    /** Did this player make puzzle [id]? Also true for one of theirs they deleted, so it never pays them. */
+    isMine(id) { return st.mine.some(r => idOf(r) === id) || st.gone.some(g => g.id === id && g.m); },
+    /** Was puzzle [id] deleted from the list here? */
+    isGone(id) { return st.gone.some(g => g.id === id); },
+    /**
+     * Deletes puzzle [id] from the list, yours or a friend's. It is remembered, so the cloud save or a friend sending
+     * it again doesn't bring it back. One of yours also stops waiting to be sent; a "solved it" still goes to its maker.
+     */
+    remove(id) {
+      const mine = st.mine.some(r => idOf(r) === id), row = st.got.find(r => idOf(r) === id);
+      if (!mine && !row) return false;
+      st.mine = st.mine.filter(r => idOf(r) !== id);
+      st.got = st.got.filter(r => idOf(r) !== id);
+      if (mine) st.out = st.out.filter(o => !(o.t && outId(o) === id));
+      st.gone = [{ id, at: io.now(), ...(row && row.s ? { s: row.s } : {}), ...(mine ? { m: 1 } : {}) }, ...st.gone.filter(g => g.id !== id)].slice(0, GONE_MAX);
+      save();
+      return true;
+    },
     /** Keeps a puzzle this player made. */
     addMine(token) {
       const m = readToken(token);
       if (!m) return false;
       st.mine = newestFirst([{ t: m.token, at: io.now() }, ...st.mine], MINE_MAX);
       st.got = st.got.filter(r => idOf(r) !== m.id);
+      st.gone = st.gone.filter(g => g.id !== m.id);
       save();
       return true;
     },
-    /** Keeps a puzzle that came by link or from friend [k] (not one of your own, and only once). True when it is new here. */
+    /** Keeps a puzzle that came by link or from friend [k] (not one of your own, and only once). True when it is new here. A deleted one opened again is back, with the time it was solved in. */
     addGot(token, k = '') {
       const m = readToken(token);
       if (!m || this.isMine(m.id)) return false;
       const had = st.got.find(r => idOf(r) === m.id);
       if (had) { if (k && !had.k && KEY_RE.test(k)) { had.k = k; save(); } return false; }
-      st.got = [{ t: m.token, at: io.now(), ...(KEY_RE.test(k) ? { k } : {}) }, ...st.got].slice(0, GOT_MAX);
+      const was = st.gone.find(g => g.id === m.id);
+      st.gone = st.gone.filter(g => g.id !== m.id);
+      st.got = [{ t: m.token, at: io.now(), ...(was && was.s ? { s: was.s } : {}), ...(KEY_RE.test(k) ? { k } : {}) }, ...st.got].slice(0, GOT_MAX);
       save();
       return true;
     },
     /** Your time on puzzle [id] in seconds, 0 when not solved here. */
-    solvedSecs(id) { const r = st.got.find(x => idOf(x) === id); return (r && r.s) || 0; },
+    solvedSecs(id) { const r = st.got.find(x => idOf(x) === id) || st.gone.find(g => g.id === id); return (r && r.s) || 0; },
     /** Puzzle [id] was solved in [ms]. True the first time. */
     solved(id, ms) {
       const r = st.got.find(x => idOf(x) === id);
@@ -287,7 +322,7 @@ export function createMade(io) {
     took(k, { mz, ms } = {}) {
       const out = { ack: [], points: 0, got: [], solved: [] };
       if (!KEY_RE.test(k)) return out;
-      for (const t of cleanSent(mz)) { const m = readToken(t); out.ack.push(m.id); if (this.addGot(t, k)) out.got.push(m); }
+      for (const t of cleanSent(mz)) { const m = readToken(t); out.ack.push(m.id); if (!this.isGone(m.id) && this.addGot(t, k)) out.got.push(m); } // a deleted one is taken, and stays deleted
       for (const [id, secs] of cleanSolved(ms)) {
         out.ack.push(id);
         const r = st.mine.find(x => idOf(x) === id);

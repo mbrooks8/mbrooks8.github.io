@@ -33,6 +33,7 @@ const lum = hex => { const l = [1, 3, 5].map(i => { const v = parseInt(hex.slice
 const apart = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const over = (c, paper, al) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * al + parseInt(paper.slice(i, i + 2), 16) * (1 - al)).toString(16).padStart(2, '0')).join('');
 /** The game's own ink by day and by night (sketch.js DAY and NIGHT), and how strong a paper's doodles can get (stationery.js ALPHA, two strokes deep). */
+const SOFT_NIGHT = '#AEA598'; // sketch.js NIGHT.inkSoft
 const INK = { day: '#4A4641', night: '#E8DFD0' }, DEEP = { day: 0.27 * 1.45, night: 0.23 * 1.45 };
 
 /**
@@ -43,9 +44,12 @@ const INK = { day: '#4A4641', night: '#E8DFD0' }, DEEP = { day: 0.27 * 1.45, nig
 export function paperOf(hue, sat = 0.5) {
   let l = 0.915;
   while (l < 0.95 && apart(INK.day, hsl(hue, sat, l)) < 7.1) l += 0.005;
+  // A night card in a bright hue (yellow) is a touch darker, so the soft grey words on it still read.
+  let c = 0.21;
+  while (c > 0.17 && apart(SOFT_NIGHT, hsl(hue, sat * 0.42, c)) < 4.6) c -= 0.005;
   return {
     day: { paper: hsl(hue, sat, l), paperShade: hsl(hue, sat, l - 0.05), card: hsl(hue, sat, Math.min(0.97, l + 0.04)), ruling: rgba(hsl(hue, 0.42, 0.45), 0.17) },
-    night: { paper: hsl(hue, sat * 0.42, 0.155), paperShade: hsl(hue, sat * 0.42, 0.19), card: hsl(hue, sat * 0.42, 0.21), ruling: rgba(hsl(hue, 0.4, 0.7), 0.13) },
+    night: { paper: hsl(hue, sat * 0.42, 0.155), paperShade: hsl(hue, sat * 0.42, Math.min(0.19, c - 0.015)), card: hsl(hue, sat * 0.42, c), ruling: rgba(hsl(hue, 0.4, 0.7), 0.13) },
   };
 }
 /**

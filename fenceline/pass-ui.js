@@ -16,6 +16,7 @@ import { markPoints, markIcon } from './event-bits.js';
 import * as winShow from './win-show.js';
 import { picture } from './event-pics.js';
 import { pause } from './testing.js';
+import { winBar } from './win-ach.js';
 
 const num = n => n.toLocaleString('en-US');
 const pct = x => Math.round(100 * Math.max(0, Math.min(1, x))) + '%';
@@ -40,7 +41,7 @@ export function passTab(ev) {
   events.settlePass(ev.id);
   const pts = events.passPoints(ev.id), at = levelAt(pts);
   const head = el('div', { class: 'passhead', role: 'img', 'aria-label': `Level ${at.level}, ${num(at.into)} of ${num(at.need)}` },
-    el('span', { class: 'passlevel', text: `Level ${at.level}` }), el('span', { class: 'passnums', text: `${num(at.into)} / ${num(at.need)}` }));
+    el('span', { class: 'passlevel', text: `Level ${at.level}` }), el('span', { class: 'passnums', text: `${num(at.into)} / ${num(at.need)} points` }));
   const bar = el('div', { class: 'goalbar passbar' }, el('i', { style: { width: pct(at.into / at.need) } }));
   const rows = rowsOf(ev, pts), paid = rows.some(r => r.paid);
   const list = rows.map(r => {
@@ -71,9 +72,14 @@ export function winPass(ev, was, now, { buzz = null } = {}) {
   const box = el('span', { class: 'passnext' });
   const show = r => box.replaceChildren(r ? rewardNode(ev, r, false) : '');
   show(nextOf(was, a));
-  const row = el('div', { class: 'winmark winpass', role: 'img', 'aria-label': words(b), 'data-level': String(a.level), 'data-event': ev.id }, n, el('div', { class: 'goalbar' }, dark, gain), box);
+  // The bar's words: "Pass level 9" and how far into the level ("62 / 115"); the month's mark says whose pass it is.
+  const numsOf = at => `${num(at.into)} / ${num(at.need)}`;
+  const bar = winBar(el('div', { class: 'goalbar' }, dark, gain), ['Pass level ', n], numsOf(up ? { into: a.need, need: a.need } : b));
+  const row = el('div', { class: 'winmark winpass', role: 'img', 'aria-label': words(b), 'data-level': String(a.level), 'data-event': ev.id },
+    el('span', { class: 'winpassmark', 'aria-hidden': 'true' }, markIcon(ev.mark, 20)), bar.box, box);
   const flip = () => {
     n.textContent = String(b.level);
+    bar.set(['Pass level ', n], numsOf(b));
     gain.style.transition = 'none';
     gain.style.width = '0%'; dark.style.width = pct(b.into / b.need);
     show(nextOf(now, b));
