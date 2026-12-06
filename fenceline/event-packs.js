@@ -9,6 +9,7 @@
 //   EV_PINGS (+ EV_PING_WHO): the goods, each `earned: 'event'` (never sold in the Shop), and how each is drawn.
 import { glyphSvg, paperOf, inkOf } from './event-glyph.js';
 import { passExtras, passRow } from './event-pass.js';
+import { passThings } from './event-pass-things.js';
 import { PACKS_2027A } from './event-pack-2027a.js';
 import { PACKS_2027B } from './event-pack-2027b.js';
 import { PACKS_2027C } from './event-pack-2027c.js';
@@ -36,6 +37,13 @@ export const EV_PENCILS = [], EV_LINES = {};
 export const EV_WINS = { trace: [], fill: [], show: [] }, EV_WINFX = { trace: {}, fill: {}, show: {} };
 export const EV_PINGS = [], EV_PING_WHO = {};
 
+/**
+ * A month's paid pass row (docs/events.md, The monthly pass): its pass-only pencil at level 1, Show at 20 and paper at
+ * 40, and 200 of the month's points at ten levels. It is shown locked, and nothing sells or gives it yet.
+ */
+const PAID_AT = { pencil: 1, show: 20, bg: 40 }, PAID_POINTS = [4, 8, 10, 12, 16, 24, 28, 32, 36, 38];
+const paidRow = ids => (ids.length ? [...ids.map(id => [PAID_AT[id.split('-')[0]], id]), ...PAID_POINTS.map(l => [l, 200])] : []);
+
 /** Every sticker name a pack gives, so a pass sticker made from a drawing never takes one (event-pass.js). */
 const NAMES = new Set(PACKS.flatMap(p => (p.stickers || []).map(s => s[1])));
 /** And every drawing a pack gives as a sticker, so no two stickers look alike. (A new pack's sticker must not look like an older month's pass sticker: that one would go.) */
@@ -43,11 +51,13 @@ const DRAWN = new Set(PACKS.flatMap(p => (p.stickers || []).map(s => JSON.string
 
 for (const p0 of PACKS) {
   // A month's pass things are made from the pack itself (event-pass.js) and built like its own.
-  const more = passExtras(p0, NAMES, DRAWN), p = { ...p0, stickers: [...(p0.stickers || []), ...more.stickers], papers: [...(p0.papers || []), ...more.papers], pencils: [...(p0.pencils || []), ...more.pencils], wins: [...(p0.wins || []), ...more.wins] };
+  // The paid row's own things (event-pass-things.js) are built the same way; nothing sells or gives them yet.
+  const paidThings = (p0.kind === 'month' && !p0.pass && passThings(p0.key)) || {}, add = k => [...(p0[k] || []), ...more[k], ...(paidThings[k] || [])];
+  const more = passExtras(p0, NAMES, DRAWN), p = { ...p0, stickers: add('stickers'), papers: add('papers'), pencils: add('pencils'), wins: add('wins') };
   const G = name => `${p.key}_${name}`;
-  const things = [], gifts = [], row = { sticker: [], paper: [], pencil: [], win: [] };
+  const things = [], gifts = [], paid = [], row = { sticker: [], paper: [], pencil: [], win: [] };
   /** Puts a good on the event's shelf, among its gifts when it is one ([at]: the tasks it takes), or on its pass row ('pass'). */
-  const shelve = (id, at) => { if (at === 'pass') row[id.startsWith('bg-') ? 'paper' : id.startsWith('pencil-') ? 'pencil' : id.startsWith('sticker-') ? 'sticker' : 'win'].push(id); else if (at) gifts.push([at, id]); else things.push(id); };
+  const shelve = (id, at) => { if (at === 'paid') paid.push(id); else if (at === 'pass') row[id.startsWith('bg-') ? 'paper' : id.startsWith('pencil-') ? 'pencil' : id.startsWith('sticker-') ? 'sticker' : 'win'].push(id); else if (at) gifts.push([at, id]); else things.push(id); };
   for (const [name, parts] of Object.entries(p.glyphs || {})) { EV_GLYPHS[G(name)] = parts; EV_DOODLES[G(name)] = (s, f) => glyphSvg(parts, s, f); }
   for (const b of p.papers || []) {
     const motif = 'ev-' + b.id, tint = b.dark ? { day: b.dark, night: b.dark } : paperOf(b.hue, b.sat), ink = inkOf(b.ink == null ? b.hue : b.ink, tint);
@@ -74,6 +84,6 @@ for (const p0 of PACKS) {
   for (const [g, name, rarity, at] of p.stickers || []) { EV_STICKERS.push({ id: `${p.key}-${g}`, name, rarity, art: G(g), ...from }); shelve(`sticker-${p.key}-${g}`, at); }
   EV_LOOKS[p.key] = { ...p.look, scene: p.scene, glyphs: p.glyphs || {} };
   EV_EVENTS.push({ id: p.id, kind: p.kind, name: p.name, from: p.from, to: p.to, look: p.key, mark: p.kind === 'season' ? 'snowflake' : 'star',
-    things, tasks: p.tasks || [], gifts: [...gifts, ...(p.gifts || [])], ...(p.kind === 'month' ? { pass: p.pass || passRow(row) } : {}) });
+    things, tasks: p.tasks || [], gifts: [...gifts, ...(p.gifts || [])], ...(p.kind === 'month' ? { pass: p.pass || { ...passRow(row), paid: paidRow(paid) } } : {}) });
 }
 EV_PENCILS.sort((a, b) => a.n - b.n);

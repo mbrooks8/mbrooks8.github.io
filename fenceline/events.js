@@ -12,7 +12,7 @@
 //   left out, so a newer list never breaks an older app.
 // - Events are part of the store, so the Android app only (store.js shopOn), like everything else that is bought.
 // - Saved as one JSON entry `fenceline.events` ({ ev: { id: { e earned, x spent, c counts, s lists, got tasks collected,
-//   gifts taken, p pg pb the month's pass } } }); cloud.js joins two phones' copies with mergeEvents (nothing earned or collected is lost).
+//   gifts taken, p pg pb the month's pass, pa pd its paid row } } }); cloud.js joins two phones' copies with mergeEvents (nothing earned or collected is lost).
 import { store, today, daysBetween, shopOn } from './store.js';
 import { tune, RARITIES } from './config.js';
 import { goodById } from './cosmetics.js';
@@ -137,8 +137,9 @@ const lists = v => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, a
 const strs = v => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string'))] : []);
 const amount = n => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
 // p, pg, pb: the month's pass (regular points earned in the month, levels whose free reward was given, payouts after the last level).
+// pa, pd: the pass's paid row (1 once the pass is owned, which nothing does yet; levels whose paid reward was given).
 const cleanOne = o => ({ e: amount(o && o.e), x: amount(o && o.x), c: nums(o && o.c), s: lists(o && o.s), got: strs(o && o.got), gifts: strs(o && o.gifts),
-  p: amount(o && o.p), pg: strs(o && o.pg), pb: amount(o && o.pb) });
+  p: amount(o && o.p), pg: strs(o && o.pg), pb: amount(o && o.pb), pa: o && o.pa ? 1 : 0, pd: strs(o && o.pd) });
 /** A save in the right shape, whatever [o] was (a damaged save must never break a win). */
 export function repair(o) {
   const ev = {};
@@ -191,18 +192,37 @@ export function earn(n, day = today()) {
 }
 
 // ---- the month's pass (pass.js has the levels) ----
-/** Gives every free reward whose level is reached and not given yet, and the payouts after the last level. Returns the rewards given. */
+/**
+ * Gives every free reward whose level is reached and not given yet, the paid row's too once the pass is owned, and the
+ * payouts after the last level. Returns the rewards given.
+ */
 function settle(ev, p) {
   if (!ev.pass) return [];
   const at = levelAt(p.p), out = [];
-  for (const r of ev.pass.free) {
-    if (r.at > at.reached || p.pg.includes(String(r.at))) continue;
-    p.pg.push(String(r.at));
+  for (const [row, given] of [[ev.pass.free, p.pg], ...(p.pa ? [[ev.pass.paid, p.pd]] : [])]) for (const r of row) {
+    if (r.at > at.reached || given.includes(String(r.at))) continue;
+    given.push(String(r.at));
     if (r.good) store.grant(r.good); else if (r.ev) p.e += r.ev; else store.addPoints(r.points);
     out.push(r);
   }
   if (at.extra > p.pb) { store.addPoints((at.extra - p.pb) * tune('pass_after_points')); p.pb = at.extra; }
   return out;
+}
+/** Is the paid row of event [id]'s pass this player's? (Nobody's yet: nothing calls givePass.) */
+export const hasPass = id => !!progressOf(id).pa;
+/**
+ * THE HOOK FOR A PURCHASE (Michael, 2026-12-06: the paid things are in, and do nothing until he hooks them up): makes
+ * the paid row of event [id]'s pass this player's and gives every paid reward of the levels already reached. Nothing
+ * in the game calls this yet; a purchase that has gone through is the only thing that ever should. Returns the rewards given.
+ */
+export function givePass(id, day = today()) {
+  const ev = eventById(id);
+  if (!ev || !ev.pass || !ev.pass.paid.length || !eventsOn() || !isOpen(ev, day)) return [];
+  const st = load(), p = of(st, id);
+  p.pa = 1;
+  const got = settle(ev, p);
+  save(st);
+  return got;
 }
 /** The pass points of event [id] (regular points earned while it ran). */
 export const passPoints = id => progressOf(id).p;
@@ -339,7 +359,7 @@ export function mergeEvents(textA, textB) {
   for (const id of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
     const x = ra[id] || cleanOne(null), y = rb[id] || cleanOne(null);
     ev[id] = { e: Math.max(x.e, y.e), x: Math.max(x.x, y.x), c: maxNums(x.c, y.c), s: joinLists(x.s, y.s), got: strs([...x.got, ...y.got]), gifts: strs([...x.gifts, ...y.gifts]),
-      p: Math.max(x.p, y.p), pg: strs([...x.pg, ...y.pg]), pb: Math.max(x.pb, y.pb) };
+      p: Math.max(x.p, y.p), pg: strs([...x.pg, ...y.pg]), pb: Math.max(x.pb, y.pb), pa: Math.max(x.pa, y.pa), pd: strs([...x.pd, ...y.pd]) };
   }
   return JSON.stringify({ ev });
 }

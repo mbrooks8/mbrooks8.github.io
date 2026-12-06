@@ -1,6 +1,9 @@
 // The monthly pass on screen (Michael, 2026-12-05; pass.js has the levels, events.js the points and rewards):
 // - passTab(): the Pass word of the month's event page: the level being filled with its bar and numbers, then every
-//   level that has a reward, ticked once reached. With pass_paid on, the paid row shows beside it in dashed boxes.
+//   level that has a reward, ticked once reached. The paid row shows beside it in dashed boxes, each with a small lock,
+//   under a Pass button with a lock and no price: nothing sells it yet, so a tap only wobbles the lock (Michael,
+//   2026-12-06: the paid things are in and do nothing until he hooks them up; events.js givePass is the hook).
+//   `pass_paid` 0 hides the row and the button.
 // - winPass(): the win card's row: the level, a bar whose darker part is where you were and whose lighter end is this
 //   win's gain, and the next reward in a dashed box; when the win reaches a level the bar fills, the big show plays
 //   over the board (the reward large, a "Level N" stamp) and the row starts the next level (Michael's pick of win card, 2026-12-05).
@@ -43,18 +46,25 @@ export function passTab(ev) {
   const head = el('div', { class: 'passhead', role: 'img', 'aria-label': `Level ${at.level}, ${num(at.into)} of ${num(at.need)}` },
     el('span', { class: 'passlevel', text: `Level ${at.level}` }), el('span', { class: 'passnums', text: `${num(at.into)} / ${num(at.need)} points` }));
   const bar = el('div', { class: 'goalbar passbar' }, el('i', { style: { width: pct(at.into / at.need) } }));
-  const rows = rowsOf(ev, pts), paid = rows.some(r => r.paid);
+  const rows = rowsOf(ev, pts), paid = rows.some(r => r.paid), mine = paid && events.hasPass(ev.id);
   const list = rows.map(r => {
-    const cell = (x, cls) => el('div', { class: 'passcell ' + cls }, x ? rewardNode(ev, x) : '');
+    const lock = (x, cls) => (x && cls === 'paid' && !mine ? el('span', { class: 'passlock' }, icon('lock', 14, 'var(--inkSoft)', 1.8)) : '');
+    const cell = (x, cls) => el('div', { class: 'passcell ' + cls + (cls === 'paid' && mine ? ' mine' : '') + (x ? '' : ' none') }, x ? rewardNode(ev, x) : '', lock(x, cls));
     const row = el('div', { class: 'passrow' + (r.got ? ' got' : '') + (r.at === at.level && !at.full ? ' now' : ''), role: 'img',
-      'aria-label': `Level ${r.at}: ${rewardWords(ev, r.free) || rewardWords(ev, r.paid)}${r.got && r.free ? ', yours' : ''}` },
+      'aria-label': `Level ${r.at}: ${r.free ? rewardWords(ev, r.free) + (r.got ? ', yours' : '') : ''}${r.free && r.paid ? '; ' : ''}${r.paid ? rewardWords(ev, r.paid) + (mine ? (r.got ? ', yours' : '') : ', locked') : ''}` },
       el('span', { class: 'passat', text: String(r.at) }), cell(r.free, 'free'),
       r.got && r.free ? el('span', { class: 'passtick' }, icon('check', 16, 'var(--done)', 2.4)) : el('span', { class: 'passtick' }));
     if (paid) row.append(cell(r.paid, 'paid'));
     row.dataset.level = String(r.at);
     return row;
   });
-  const box = el('div', { class: 'col passpage' + (paid ? ' two' : '') }, head, bar, ...list);
+  // The paid row's own button: a lock and the word, no price. Nothing sells the pass yet, so it only wobbles.
+  let buy = '';
+  if (paid && !mine) {
+    buy = el('button', { class: 'passbuy', type: 'button', 'aria-label': 'Pass, locked' }, icon('lock', 18, 'currentColor', 2), el('span', { text: 'Pass' }));
+    buy.addEventListener('click', () => { buy.classList.remove('nudge'); void buy.offsetWidth; buy.classList.add('nudge'); });
+  }
+  const box = el('div', { class: 'col passpage' + (paid ? ' two' : '') }, head, bar, paid ? el('div', { class: 'passtop' }, el('span'), el('span'), el('span'), buy) : '', ...list);
   box.dataset.level = String(at.level);
   return box;
 }

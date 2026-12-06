@@ -99,7 +99,7 @@ export const PARAMS = {
   pass_step: { def: 115, min: 1, max: 100000 },            // and for every later one
   pass_after: { def: 300, min: 1, max: 100000 },           // after the last level, every this many points...
   pass_after_points: { def: 50, min: 0, max: 10000 },      // ...pay this many regular points
-  pass_paid: { def: 0, min: 0, max: 1 },                   // 1 shows the pass's paid row (locked; nothing sells it yet)
+  pass_paid: { def: 1, min: 0, max: 1 },                   // 1 shows the pass's paid row (locked; nothing sells it yet), 0 hides it
   // A short line on the Buy tab (Play Store app only), e.g. "Weekend: Remove ads is on sale". Empty = none.
   buy_note: { def: '', text: 90 },
 };
