@@ -1,0 +1,22 @@
+// The events that come with the game (Michael, 2026-12-05; docs/events.md): one for a month and one for a season run
+// side by side. Pure data. Remote Config's `events` can change any of these or add more with no release (events.js
+// reads both); only a new drawing (a scene, a pencil, a sticker) needs a release first.
+//
+// One event: { id, kind ('month' | 'season'), name, from, to ('YYYY-MM-DD', both days included), look (its scene and
+// colours, event-art.js), mark (the little icon its points wear: 'star' | 'snowflake'), things, tasks, gifts }.
+// - things: good ids (cosmetics.js), or [id, cost]. Paid with the event's own points, at a price by rarity
+//   (event_price_*); a legendary is paid with regular points.
+// - tasks: [counter, target], counted only while the event runs (events.js TASK_WORDS has every counter).
+// - gifts: [tasks collected, gift]: a good id, or a number of regular points. Free, never sold.
+// Ids hold the year: the same event next year is a new one with fresh points.
+export const EVENTS = [
+  { id: 'giftwrap-2026', kind: 'month', name: 'Gift wrap', from: '2026-12-15', to: '2026-12-31', look: 'giftwrap', mark: 'star',
+    things: ['pencil-candy-cane', 'pencil-holly', 'bg-holly', 'sticker-ornament', 'sticker-candycane'],
+    tasks: [['solve', 15], ['clean', 5], ['MEDIUM', 5], ['HARD', 2], ['t_HEX', 3], ['t_TRIANGLE', 3], ['o_STAR', 3], ['outline', 5], ['dailies', 5], ['noHints', 10]],
+    gifts: [[10, 'sticker-gift']] },
+  { id: 'winter-2026', kind: 'season', name: 'Winter', from: '2026-12-15', to: '2027-02-28', look: 'winter', mark: 'snowflake',
+    things: ['bg-snowfall', 'pencil-frost', 'pencil-icicles', 'bg-snowday', 'show-snow', 'sticker-holly'],
+    tasks: [['solve', 60], ['EASY', 20], ['MEDIUM', 15], ['HARD', 10], ['clean', 20], ['noHints', 30], ['dailies', 20], ['t_HEX', 10], ['t_TRIANGLE', 10], ['t_CAIRO', 10],
+      ['#shapes', 4], ['outline', 10], ['o_STAR', 5], ['o_ROUND', 5], ['o_DIAMOND', 5], ['o_RING', 5], ['o_PLUS', 5], ['o_HEART', 5], ['big', 3], ['friends', 3]],
+    gifts: [[5, 'sticker-snowflake'], [12, 'sticker-mitten'], [20, 300]] },
+];

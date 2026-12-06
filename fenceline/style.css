@@ -209,7 +209,7 @@ canvas.board {
 .links { display: flex; justify-content: center; gap: 30px; margin-top: 8px; }
 .tlrow { display: flex; justify-content: center; gap: 22px; margin-top: 4px; }
 .tlrow .tool { min-width: 44px; min-height: 44px; padding: 6px; color: var(--inkSoft); }
-.wincard > .tlrow:first-child { margin: -6px 0 2px; }
+.wincard .cheer .tool { min-width: 44px; min-height: 44px; padding: 6px; margin: -6px -10px -6px -4px; color: var(--inkSoft); -webkit-text-stroke: 0; flex: none; }
 .pick { background: none; border: 0; cursor: pointer; white-space: nowrap; padding: 6px 8px; min-height: 44px; color: var(--inkSoft); line-height: 1.2; position: relative; }
 .pick.sel { color: var(--accent); }
 @media (max-width: 340px) { .pick { padding: 6px 4px; } } /* "more" stays on screen on 320px phones */
@@ -666,7 +666,7 @@ body.hasadbar .game { padding-bottom: 6px; }
    the words. The win card's sticker has that corner, so it moves to the left one. */
 .cleanstamp.oncard { position: absolute; top: -18px; right: -6px; left: auto; z-index: 4; }
 .cleanstamp.oncard span { font-size: 28px; padding: 6px 12px 4px; border-width: 3px; }
-.overlay.place-bottom .cleanstamp.oncard { top: -24px; } /* the win card: a touch higher, clear of the timelapse buttons on a small phone */
+.overlay.place-bottom .cleanstamp.oncard { top: -24px; } /* the win card: a touch higher, clear of the cheer and its save icon on a small phone */
 .card.hasclean > .sticker { right: auto; left: 12px; transform: rotate(-11deg); }
 .plparts { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .cleanstamp { animation: none; } }
@@ -731,6 +731,7 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
   .overlay.place-bottom { align-items: center; justify-content: flex-end; padding-right: calc(16px + var(--sar)); }
   .overlay.place-bottom .card { width: min(46vw, 400px); max-height: calc(100% - 8px); }
   .overlay.place-bottom .cleanstamp.oncard { top: 4px; right: 2px; } /* the card reaches the top here: the stamp stays on the screen */
+  .overlay.place-bottom .card.hasclean .wincard .cheer { margin-top: 34px; } /* ...and the cheer with its save icon sits under the stamp */
 }
 /* A phone on its side: little height, so smaller rings. */
 @media (min-aspect-ratio: 6/5) and (max-height: 460px) {
@@ -855,3 +856,32 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 .favheart.on { color: var(--accent); opacity: 1; }
 .favheart.on .ic path { fill: currentColor; fill-opacity: .45; stroke-width: 2.2; }
 .favheart:focus-visible { outline: 2px dashed var(--hint); outline-offset: -6px; }
+
+/* Events (events.js): the little icon and number of an event's points. A star for the month's, a snowflake for the season's. */
+:root { --evblue: #3F7FB5; }
+:root[data-theme="dark"] { --evblue: #9CCBF0; }
+.evpts { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.evpts .ic { flex: none; }
+.eventpts { display: inline-flex; align-items: center; gap: 12px; font-size: 16px; color: var(--inkSoft); line-height: 1.2; }
+.ptsline { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 14px; }
+/* The Wardrobe (wardrobe.js): the strip of what is worn, the saved looks, then a shelf per kind. */
+.wardrobe { gap: 10px; padding-top: 14px; }
+.wornstrip { display: flex; justify-content: space-around; align-items: center; gap: 2px; margin: 0 8px; padding: 12px 6px 6px; transform: none !important; }
+.wornspot { background: none; border: 0; padding: 0; min-width: 0; flex: 1 1 0; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink); }
+.wornspot > * { transform: scale(.66); flex: none; }
+.wornspot .pingart, .wornspot .glyph { transform: none; }
+.wornspot:focus-visible { outline: 2px dashed var(--hint); outline-offset: -2px; }
+.looksrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px 2px; }
+.looktile .gname, .lookhead .gname { font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paperprev.lookpaper { width: 58px; height: 40px; display: flex; align-items: center; justify-content: center; }
+.lookpaper > canvas { flex: none; }
+.lookplus { justify-content: center; }
+.plusmark { font-size: 30px; line-height: 1; color: var(--inkSoft); }
+.wardshelf { border-top: 1.5px dashed var(--ruling); padding-top: 4px; scroll-margin-top: 4px; }
+.wardword { font-size: 15px; color: var(--accent); padding: 0 4px 2px; }
+.wardshelf .good .gprice:empty { display: none; }
+.lookcard { gap: 10px; }
+.lookhead { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* Four words in the Me card's row (Me, Wardrobe, History, Friends): a little closer, so they fit 320 px with large text. */
+.metabs.four .chip { padding: 6px 7px; --skx: 4px; margin-left: -4px; margin-right: -4px; }
+.metabs.four .chip > .sk-bg { left: 4px; right: 4px; }

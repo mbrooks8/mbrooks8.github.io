@@ -21,7 +21,7 @@ import { showGoal } from './learn.js';
 import { nextStep } from './step-up.js';
 import { usualMs, isQuicker, QUICKER_WORDS } from './usual.js';
 import { Recorder, Kind, keepTimelapse, newTimelapseId } from './timelapse.js';
-import { timelapseRow } from './timelapse-row.js';
+import { timelapseSave } from './timelapse-row.js';
 import { dailySolved } from './daily-remind.js';
 import { shareResult } from './share-daily.js';
 import { stickerNode } from './stickers.js';
@@ -33,6 +33,8 @@ import * as stats from './stats.js';
 import { winPoints, boardOf, cleanBonus } from './points.js';
 import { watchTaps, creditBoard, playedClean, noteRestart, knobs, packTaps, unpackTaps, tapHooks } from './taps.js';
 import * as goals from './goals.js';
+import * as events from './events.js';
+import { eventPoints } from './event-bits.js';
 import { winCollect } from './win-collect.js';
 import { GROUP_SIZES } from './common.js';
 import { stampClean, clearClean } from './clean.js';
@@ -707,6 +709,7 @@ export function showGame(opts) {
     return { shape: p.shape, w: p.width, h: p.height, difficulty: p.difficulty || 'EASY', hints: g.hintsUsed,
       clean: playedClean(g), crosses, drawPen: !!board.drawPen, ...extra };
   };
+  let eventGot = []; // what this win put into each running event (events.js earn)
   let goalsDone = []; // daily / weekly tasks this win finished: a Collect row each on the win card
 
   const onSolved = alreadyDone => {
@@ -734,9 +737,13 @@ export function showGame(opts) {
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
     if (mode === 'mp' && !alreadyDone) {
       const r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
-      goalsSafe(() => goals.won(goalInfo(g, { mode: coop ? 'coop' : 'versus', repeat: store.isPaid(code), players: r ? r.players.length : 0,
-        friends: r ? r.players.filter(x => x !== r.me).map(x => r.names[x]) : [],
-        bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) })));
+      goalsSafe(() => {
+        const info = goalInfo(g, { mode: coop ? 'coop' : 'versus', repeat: store.isPaid(code), players: r ? r.players.length : 0,
+          friends: r ? r.players.filter(x => x !== r.me).map(x => r.names[x]) : [],
+          bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) });
+        goals.won(info);
+        goalsSafe(() => events.won(info)); // the running events' tasks (events.js)
+      });
     }
     if (mode === 'mp') { // Play together: versus pays every finisher the board (the winner more, in play.js); co-op shares it out by credit (play.js)
       const repeat = !alreadyDone && store.isPaid(code); // same board paid for before: nothing again
@@ -744,12 +751,12 @@ export function showGame(opts) {
       if (!alreadyDone) board.buzz(40);
       if (mp.mpMode === Mode.COOP) {
         // Co-op points wait for everyone's credit; play.js calls pay once they are in.
-        const pay = n => { if (alreadyDone) return; store.addPoints(n); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: playedClean(g) }); };
+        const pay = n => { if (alreadyDone) return; store.addPoints(n); goalsSafe(() => events.earn(n)); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: playedClean(g) }); };
         mp.mpSolved(g, showMs, board0, tlEntry, repeat, { pay });
         return;
       }
       const clean = cleanFor(g, board0);
-      if (!alreadyDone) { store.addPoints(board0 + clean); if (board0 > 0) store.markPaid(code); statEnd(g, { points: board0 + clean, repeat, clean: clean > 0 }); }
+      if (!alreadyDone) { store.addPoints(board0 + clean); goalsSafe(() => events.earn(board0 + clean)); if (board0 > 0) store.markPaid(code); statEnd(g, { points: board0 + clean, repeat, clean: clean > 0 }); }
       mp.mpSolved(g, showMs, board0, tlEntry, repeat, { clean });
       return;
     }
@@ -763,11 +770,15 @@ export function showGame(opts) {
     const best = !alreadyDone && mode !== 'tutorial' ? store.recordWin(size, p.difficulty || 'EASY', g.elapsedMs, g.hintsUsed, daily, repeat) : false;
     dailyInfo = streakUp ? store.lastDaily || {} : {};
     if (goalsBefore) {
-      goalsDone = goalsSafe(() => { goals.won(goalInfo(g, { mode: daily ? 'daily' : mode, daily, repeat, rained, dice: mode === 'free' && !!soloBoard(p.shape) })); return goals.newlyDone(goalsBefore); }, []);
+      let info = null;
+      goalsDone = goalsSafe(() => { info = goalInfo(g, { mode: daily ? 'daily' : mode, daily, repeat, rained, dice: mode === 'free' && !!soloBoard(p.shape) }); goals.won(info); return goals.newlyDone(goalsBefore); }, []);
+      goalsSafe(() => events.won(info)); // the running events' tasks (events.js)
     } else goalsDone = [];
     const boardPts = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
     const clean = mode !== 'tutorial' ? cleanFor(g, boardPts) : 0; // played clean: a bonus on top (docs/scoring.md)
     if (clean) store.addPoints(clean);
+    // The same points go into the month's and the season's event (events.js); the streak's are the daily's own.
+    eventGot = !alreadyDone && mode !== 'tutorial' ? goalsSafe(() => events.earn(boardPts + clean), []) : [];
     const streak = streakUp ? streakPoints(store.dailyStreak) : null; // the streak bonus (streak.js), after recordWin
     if (streak) store.addPoints(streak.bonus + streak.gift);
     if (streakUp) dailySolved(); // the daily reminder: today's goes, and the hour they play is noted (daily-remind.js)
@@ -815,7 +826,9 @@ export function showGame(opts) {
     const cheers = ['Lovely loop!', 'Neatly fenced!', 'All closed up!', 'Beautifully done!', "That's the one!"];
     const seed = g.puzzle.seed == null ? 0n : BigInt(g.puzzle.seed);
     const idx = Number(((seed % 5n) + 5n) % 5n);
-    const kids = [el('div', { class: 'cheer' }, icon('sprig', 28, 'var(--done)', 1.5), el('span', { text: cheers[idx] }))];
+    // Save the timelapse video sits on the cheer's line (Michael, 2026-12-05); watching it is in History.
+    const tls = timelapseSave(tlEntry);
+    const kids = [el('div', { class: 'cheer' }, icon('sprig', 28, 'var(--done)', 1.5), el('span', { text: cheers[idx] }), ...(tls ? [tls] : []))];
     // A lesson's hints don't count: its card shows just the time (audit 3).
     const hintWords = mode === 'tutorial' ? '' : ` · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`;
     const line = el('div', { class: 'line' }, formatTime(g.elapsedMs) + hintWords);
@@ -834,7 +847,11 @@ export function showGame(opts) {
       // One short line: "+19 points · clean +4 · streak +1" (audit 3).
       const parts = [clean ? `clean +${clean}` : '', streakWords(streak)].filter(Boolean);
       const ptsText = text([pts(earned), ...parts].join(' · '), { size: 16, color: 'inkSoft', cls: 'center' });
-      kids.push(ptsText);
+      // One line of what the win paid (Michael, 2026-12-05): the points, then a star with the month's event points and a
+      // snowflake with the season's (events.js), with no words for those.
+      const evLine = eventPoints(eventGot);
+      const ptsLine = evLine ? el('div', { class: 'ptsline' }, ptsText, evLine) : ptsText;
+      kids.push(ptsLine);
       const own = earned - (streak ? streak.bonus + streak.gift : 0); // a 2x video doubles the puzzle's points, not the streak's
       // With ads (production app, website), solo: a short video doubles this win's points (a few a day).
       // The button appears only once a video is ready, under the points.
@@ -847,11 +864,13 @@ export function showGame(opts) {
               store.addPoints(own);
               stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: own, source: 'double_video' });
               ptsText.textContent = `${pts(earned + own)} · doubled`;
+              const more = goalsSafe(() => events.earn(own), []);
+              if (evLine && more.length) evLine.replaceWith(eventPoints(more.map(m => ({ ...m, n: m.n + ((eventGot.find(x => x.id === m.id) || {}).n || 0) }))));
               dbl.remove();
             } else if (offer.again) dbl.disabled = false;
             else dbl.remove(); // a web video can be shown once
           }, { size: 17 });
-          ptsText.after(el('div', { class: 'gap8' }, dbl));
+          ptsLine.after(el('div', { class: 'gap8' }, dbl));
           makeRoom();
         });
       }
@@ -886,8 +905,6 @@ export function showGame(opts) {
     if (mode === 'daily' && isTodaysDaily(g.puzzle) && !repeat) { links.push(button('Share', () => shareDaily(g), { size: 17, kind: 'link' })); }
     else if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle)) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
     links.push(button('Menu', () => { d.close(); leaveGame(); }, { size: 17, kind: 'link' }));
-    const tlr = timelapseRow(tlEntry);
-    if (tlr) kids.unshift(tlr); // watch / save the timelapse sit at the top of the card
     kids.push(el('div', { class: 'links' }, ...links));
     const unshrink = () => { root.classList.remove('won'); root.style.removeProperty('--wonPad'); root.style.removeProperty('--wonSide'); };
     d = dialog(el('div', { class: 'col wincard', style: 'gap:6px' }, ...kids), { place: 'bottom', closeX: false, onClose: unshrink });

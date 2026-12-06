@@ -16,6 +16,13 @@ export const STICKERS = [
   { id: 'bunny', name: 'Bunny', rarity: 'rare', art: 'bunny' },
   { id: 'rocket', name: 'Rocket', rarity: 'rare', art: 'rocket' },
   { id: 'planet', name: 'Planet', rarity: 'rare', art: 'planet' },
+  // From events only (events.js), never sold in the Shop: bought with an event's points, or one of its gifts.
+  { id: 'ornament', name: 'Ornament', rarity: 'common', art: 'ornament', earned: 'event' },
+  { id: 'candycane', name: 'Candy cane', rarity: 'common', art: 'candycane', earned: 'event' },
+  { id: 'gift', name: 'Gift', rarity: 'common', art: 'gift', earned: 'event' },
+  { id: 'holly', name: 'Holly', rarity: 'common', art: 'holly', earned: 'event' },
+  { id: 'snowflake', name: 'Snowflake', rarity: 'common', art: 'snowflake', earned: 'event' },
+  { id: 'mitten', name: 'Mitten', rarity: 'common', art: 'mitten', earned: 'event' },
 ];
 export const stickerById = id => STICKERS.find(s => s.id === id) || null;
 /** The sticker [id] if a player with these [owned] goods may use it, else none. */

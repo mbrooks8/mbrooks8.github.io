@@ -1,6 +1,7 @@
 // Two cards built the same way, each one row of ringed words on top (Michael, 2026-12-01: Goals and Shop take the two
 // free home slots, so less sits inside Me):
-// - Me (the Me icon): Me · History · Friends. Me: a name tag (your name, solved, streak, points to spend), the other
+// - Me (the Me icon): Me · Wardrobe · History · Friends. Wardrobe (wardrobe.js): everything you own, worn from one
+//   page, with saved looks. Me: a name tag (your name, solved, streak, points to spend), the other
 //   numbers on taped scraps (me-stats.js) and Leaderboards. History (history.js). Friends (friends-ui.js, the same page as Play together's).
 // - Shop (the Shop icon): Pencils · Paper · Wins · Pings, each its own shelf. Wins holds the win's Trace, Fill and Show
 //   behind small words under the try-on (shop-win.js); the web has no Wins (only free goods there, and the win has one).
@@ -33,6 +34,7 @@ import { friendsView } from './friends-ui.js';
 import { moreStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
 import { goalsDialog } from './goals-ui.js';
+import { wardrobe } from './wardrobe.js';
 import { daysWords } from './streak.js';
 import { streakNote } from './streak-note.js';
 import * as goals from './goals.js';
@@ -64,7 +66,7 @@ export const paperSample = bg => {
 };
 
 /** Which card a tab lives on, and each card's words. */
-const ME_TABS = [['me', 'Me'], ['history', 'History'], ['friends', 'Friends']];
+const ME_TABS = [['me', 'Me'], ['wardrobe', 'Wardrobe'], ['history', 'History'], ['friends', 'Friends']];
 const shopTabs = () => [['pencils', 'Pencils'], ['paper', 'Paper'], ...(shopOn() ? [['wins', 'Wins']] : []), ['pings', 'Pings']];
 /** The Wins tab's shelves: the win's three parts, then the sticker for your win card and friend card (stickers.js). */
 const WIN_SHELVES = [...WIN_SLOTS, ['sticker', 'Sticker', STICKERS]];
@@ -74,7 +76,7 @@ const SHOP_TABS = ['pencils', 'paper', 'wins', 'pings', ...WIN_SHELVES.map(w => 
 export const shopDialog = (onDone, tab = 'pencils') => meDialog(onDone, SHOP_TABS.includes(tab) ? tab : 'pencils');
 
 /**
- * [tab]: 'me' (default), 'history', 'friends' or 'buy' (Play Store app only) open the Me card; 'pencils', 'paper',
+ * [tab]: 'me' (default), 'wardrobe', 'history', 'friends' or 'buy' (Play Store app only) open the Me card; 'pencils', 'paper',
  * 'wins' or 'pings' the Shop card, and 'trace', 'fill' or 'show' Wins on that shelf (store only: the web has just the
  * free ones, so no Wins tab).
  * Shelves hold still pictures. Tapping something you don't own tries it on: paper covers the whole screen (this card
@@ -278,8 +280,8 @@ export function meDialog(onDone, tab = 'me') {
   const fillFoot = g => {
     const kids = [];
     // On the shelves of the Play Store app, a quiet line with what you can spend.
-    if (shopOn() && tab !== 'me' && tab !== 'history' && tab !== 'friends') kids.push(text(`You have ${num(spendable())} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
-    if (tab === 'me' || tab === 'history' || tab === 'friends') { /* nothing */ } else if (tab === 'buy') {
+    if (shopOn() && (cardKind === 'shop' || tab === 'buy')) kids.push(text(`You have ${num(spendable())} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
+    if (cardKind === 'me' && tab !== 'buy') { /* nothing */ } else if (tab === 'buy') {
       const pack = POINT_PACKS.find(p => p.id === selected);
       if (pack) {
         const b = button(`Buy ${num(pack.points)} points · ${prices()[pack.id] || ''}`, () => fromPlay(pack.id), { size: 19, kind: 'primary' });
@@ -336,7 +338,7 @@ export function meDialog(onDone, tab = 'me') {
         it.heart.setAttribute('aria-pressed', on ? 'true' : 'false');
         it.heart.setAttribute('aria-label', `Favorite: ${it.name}`); // (pressed says whether it is one)
       }
-      it.node.setAttribute('aria-label', `${it.name}, ${owned ? (use ? 'in use' : 'yours') : it.g.earned ? 'from an achievement' : it.g.price + ' points'}${trying ? ', trying on' : ''}`);
+      it.node.setAttribute('aria-label', `${it.name}, ${owned ? (use ? 'in use' : 'yours') : it.g.earned === 'event' ? 'from an event' : it.g.earned ? 'from an achievement' : it.g.price + ' points'}${trying ? ', trying on' : ''}`);
       it.price.textContent = owned ? (use ? 'in use' : 'yours') : it.g.earned ? '★' : String(it.g.price);
     }
     setPreviewPaper(trial && trial.paper ? trial.paper : '');
@@ -350,6 +352,7 @@ export function meDialog(onDone, tab = 'me') {
     items = [];
     if (fv) { fv.stop(); fv = null; }
     if (tab === 'me') shelfBox.replaceChildren(...meTab());
+    else if (tab === 'wardrobe') shelfBox.replaceChildren(wardrobe({ pencilSample, paperSample, refreshTheme }));
     else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
     else if (tab === 'friends') { fv = friendsView(null); shelfBox.replaceChildren(fv.el); }
     else if (tab === 'pings') shelfBox.replaceChildren(pingShelf());
@@ -384,7 +387,7 @@ export function meDialog(onDone, tab = 'me') {
     // Ringed words; the Buy page counts as Me (you get there from Me).
     const on = tab === 'buy' ? 'me' : tab;
     const tabs = cardKind === 'me' ? ME_TABS : shopTabs();
-    tabsRow.replaceChildren(el('div', { class: 'metabs' }, ...tabs.map(([key, label]) => {
+    tabsRow.replaceChildren(el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([key, label]) => {
       const c = chip(label, on === key, () => { if (tab !== key) openTab(key); }, { size: 15 });
       c.setAttribute('aria-pressed', on === key ? 'true' : 'false');
       return c;

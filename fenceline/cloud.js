@@ -18,6 +18,7 @@ import { native, isApp, gamesSignedIn, onNative, progressEntries, onProgressChan
 import { pause, signal } from './testing.js';
 import { merge as mergeFriends } from './friends.js';
 import { mergeGoals } from './goals.js';
+import { mergeEvents } from './events.js';
 import { mergeDays, mergeTimes } from './daily-days.js';
 import { readCloud, fitCloud, REAL_PROGRESS } from './cloud-check.js';
 import { report } from './crash.js';
@@ -76,6 +77,7 @@ export function mergeProgress(local, cloud) {
     else if (k === 'history') v = mergeHistory(a, b);
     else if (k === 'friends') v = safely(() => mergeFriends(a, b), a);
     else if (k === 'goals') v = safely(() => mergeGoals(a, b), a);
+    else if (k === 'events') v = safely(() => mergeEvents(a, b), a);
     else if (k === 'dailyDays') v = safely(() => mergeDays(a, b), a); // the calendar: every day either phone solved
     else if (k === 'dailyTimes') v = safely(() => mergeTimes(a, b), a); // and each day's time
     else if (k === 'dailyStreak' || k === 'dailyLast' || k === 'rainDay' || k === 'rainSpare') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];

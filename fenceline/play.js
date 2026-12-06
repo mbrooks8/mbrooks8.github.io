@@ -6,6 +6,7 @@ import { Shape, Game, PuzzleCode, Boards } from './core.js';
 import { RematchClock } from './rematch.js';
 import { PingLimiter, pingFrom, pingGlyph, pingWord } from './pings.js';
 import { store, formatTime } from './store.js';
+import { earn as earnEvents } from './events.js';
 import { winnerBonus, winPoints, boardOf } from './points.js';
 import * as goals from './goals.js';
 import { theme, el, text, button, dialog, setRoomPaper, freshLook } from './ui.js';
@@ -740,6 +741,7 @@ export function createPlay(ctx) {
     if (ctx.game) goals.note('raceWin', 1, ctx.game.puzzle.difficulty || 'EASY'); // goals.js: versus wins
     if (!mpBonus) return;
     store.addPoints(mpBonus);
+    try { earnEvents(mpBonus); } catch (e) { /* an event never stops a result */ }
     mpEarned += mpBonus;
     fillResults();
   };

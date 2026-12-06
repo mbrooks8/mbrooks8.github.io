@@ -1,0 +1,213 @@
+// The Wardrobe, the second word on the Me card (Michael, 2026-12-05): everything you own is worn from one page.
+// - On top, a taped strip of what you are wearing, one small picture per kind (pencil, paper, trace, fill, show,
+//   sticker, ping set); a tap on one goes to its shelf.
+// - Then the saved looks (looks.js): small pictures, a look's paper with its pencil across it. Tap one to wear all of
+//   it; tap + to keep what you are wearing; hold a look (or tap the one you are wearing) for Rename, Save over it and
+//   Remove. With two or more looks, "Any look" is a die for looks: another saved look on each new board, and it takes
+//   over from the single dice while it is on.
+// - Then every kind on the one page, one shelf under the other, only what is yours. Each shelf keeps its die and its
+//   hearts (any-look.js), working as they do in the Shop. The small word under a thing says where it came from.
+// No sentences here: the rings, hearts and pictures say it (Michael, 2026-12-05).
+import { el, text, button, sk, dialog, theme, myLook } from './ui.js';
+import { icon } from './icons.js';
+import { store } from './store.js';
+import * as stats from './stats.js';
+import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, goodById, hasBackground, ownedPencils } from './cosmetics.js';
+import { WIN_SLOTS } from './wins.js';
+import { STICKERS, stickerNode } from './stickers.js';
+import { canRoll, LOOK_KINDS, LOOK_WORDS } from './any-look.js';
+import { LOOKS_MAX, LOOK_NAME_MAX } from './looks.js';
+import { winSample } from './shop-win.js';
+import { pingMark } from './ping-art.js';
+import { pause } from './testing.js';
+import { rude } from './words.js';
+
+const PLAIN_PENCILS = ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'];
+/** The word over each shelf. */
+const SHELF_WORDS = { pencil: 'pencil', paper: 'paper', trace: 'trace', fill: 'fill', show: 'show', sticker: 'sticker', pings: 'pings' };
+/** Where a thing came from: the Shop, or an achievement's gift. Free things say nothing. */
+const from = g => (!g ? '' : g.earned ? 'Gift' : 'Shop');
+
+/**
+ * What the player may wear for [kind], in the Shop's order: [{ value, name, good, picture() }].
+ * [kit]: the Shop's own shelf pictures ({ pencilSample, paperSample }), so both pages draw a thing the same way.
+ */
+function things(kind, owned, kit) {
+  if (kind === 'pencil') {
+    return ownedPencils(owned).map(p => { const g = PENCIL_GOODS.find(x => x.pencil === p); return { value: p, name: g ? g.name : PLAIN_PENCILS[p], good: g ? goodById(g.id) : null, picture: () => kit.pencilSample(p) }; });
+  }
+  if (kind === 'paper') return BACKGROUNDS.filter(b => hasBackground(b.id, owned)).map(b => ({ value: b.id, name: b.name, good: goodById('bg-' + b.id), picture: () => kit.paperSample(b) }));
+  if (kind === 'sticker') {
+    return STICKERS.filter(s => !s.rarity || owned.includes('sticker-' + s.id)).map(s => ({ value: s.id, name: s.name, good: goodById('sticker-' + s.id),
+      picture: () => el('span', { class: 'stickersample' }, stickerNode(s.id, theme.accent, 30, theme.night) || el('span', { class: 'nosticker' })) }));
+  }
+  if (kind === 'pings') {
+    return PING_PACKS.filter(p => !p.rarity || owned.includes('pings-' + p.id)).map(p => ({ value: p.id, name: p.name, good: goodById('pings-' + p.id),
+      picture: () => el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 46, p.id))) }));
+  }
+  const slot = WIN_SLOTS.find(s => s[0] === kind);
+  return slot[2].filter(w => !w.rarity || owned.includes(kind + '-' + w.id)).map(w => ({ value: w.id, name: w.name, good: goodById(kind + '-' + w.id), picture: () => winSample(kind, w.id) }));
+}
+
+/**
+ * The Wardrobe page. [kit]: { pencilSample, paperSample, refreshTheme } from the Me card (shop.js).
+ * Returns its node; it keeps itself up to date.
+ */
+export function wardrobe(kit) {
+  const strip = el('div', { class: 'scrap wornstrip' });
+  const looksRow = el('div', { class: 'looksrow' });
+  const shelves = el('div', { class: 'col wardshelves' });
+  const root = el('div', { class: 'col wardrobe' }, strip, looksRow, shelves);
+  let tiles = []; // { kind, value, name, node, heart, die }
+  const heads = {}; // kind -> its shelf, for the strip's taps
+
+  const anyKind = kind => !store.anyLooks && store.anyLook.includes(kind);
+  const ring = (node, on, seed) => { if ((node._sk.kind === 'ring') !== on) sk(node, { kind: on ? 'ring' : 'none', stroke: on ? 'accent' : null, seed }); node.classList.toggle('sel', on); node.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+
+  /** Wears one thing: by hand, so that shelf's die and Any look go off. */
+  const wear = (kind, value) => {
+    store.setAnyLook(kind, false); store.anyLooks = false;
+    if (kind === 'pencil') store.pencil = value; else if (kind === 'paper') store.background = value; else if (kind === 'sticker') store.sticker = value;
+    else if (kind === 'pings') store.pingPack = value; else store.setWin(kind, value);
+    stats.track('setting_changed', { setting: 'wear_' + kind, on: true });
+    changed(kind === 'pencil' || kind === 'paper');
+  };
+
+  /** After a change: the paper and pencil colours when they moved (the pictures are drawn again in them), then the marks. */
+  const changed = (colours) => { if (colours) { kit.refreshTheme(); build(); } else update(); };
+
+  const tile = (kind, t, seed) => {
+    const b = sk(el('button', { type: 'button', class: 'good' }, t.picture(), ...(kind === 'pings' ? [] : [el('span', { class: 'gname', text: t.name })]),
+      el('span', { class: 'gprice', text: from(t.good) })), { kind: 'none', seed });
+    b.addEventListener('click', () => { if (store.wearing[kind] !== t.value || store.anyLook.includes(kind) || store.anyLooks) wear(kind, t.value); });
+    const heart = el('button', { type: 'button', class: 'favheart', 'aria-label': `Favorite: ${t.name}` }, icon('heart', 18));
+    heart.addEventListener('click', e => { e.stopPropagation(); stats.track('setting_changed', { setting: 'fav_' + kind, on: store.toggleFav(kind, t.value) }); update(); });
+    tiles.push({ kind, value: t.value, name: t.name, node: b, heart, seed });
+    return el('span', { class: 'goodbox' }, b, heart);
+  };
+  const dieTile = (kind, seed) => {
+    const name = 'Any ' + LOOK_WORDS[kind];
+    const b = sk(el('button', { type: 'button', class: 'good anygood' }, el('span', { class: 'anydie', 'aria-hidden': 'true' }, icon('dice', 26)), el('span', { class: 'gname', text: name })), { kind: 'none', seed });
+    b.addEventListener('click', () => { const on = !anyKind(kind); stats.track('setting_changed', { setting: 'any_' + kind, on }); store.setAnyLook(kind, on); if (on) store.anyLooks = false; update(); });
+    tiles.push({ kind, die: true, name, node: b, seed });
+    return b;
+  };
+
+  /** A look's picture: its paper with its pencil across it. */
+  const lookPicture = l => { const p = kit.paperSample(BACKGROUNDS.find(b => b.id === l.paper) || BACKGROUNDS[0]); p.classList.add('lookpaper'); p.append(kit.pencilSample(l.pencil)); return p; };
+
+  /** The card for keeping a look ([at] < 0) or renaming one: a name and one button. */
+  const nameCard = (at) => {
+    const looks = store.looks;
+    const input = el('input', { class: 'codein namein', type: 'text', 'aria-label': 'Name', maxlength: String(LOOK_NAME_MAX), autocomplete: 'off', spellcheck: 'false', placeholder: at < 0 ? store.lookName('') : '' });
+    if (at >= 0) input.value = looks[at].n;
+    const note = text('', { size: 14, color: 'error', cls: 'center namenote' });
+    let d = null;
+    const go = () => {
+      if (rude(input.value.trim())) { note.textContent = 'Try another name.'; return; }
+      if (at < 0 ? store.saveLook(input.value) : store.renameLook(at, input.value)) { if (at < 0) stats.track('setting_changed', { setting: 'look_saved', on: true }); d.close(); update(); }
+    };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    d = dialog(el('div', { class: 'col lookcard' }, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note,
+      button(at < 0 ? 'Save look' : 'Rename', go, { size: 19, kind: 'primary' })), { place: 'bottom' });
+    input.focus();
+  };
+
+  /** Hold a look: Rename, Save over it, Remove. */
+  const lookCard = (at) => {
+    const l = store.looks[at];
+    if (!l) return;
+    let d = null;
+    const then = f => () => { d.close(); f(); update(); };
+    d = dialog(el('div', { class: 'col lookcard' },
+      el('div', { class: 'lookhead' }, lookPicture(l), el('span', { class: 'gname', text: l.n })),
+      button('Rename', then(() => nameCard(at)), { size: 18 }),
+      button('Save over it', then(() => store.saveLook('', at)), { size: 18 }),
+      button('Remove', then(() => store.removeLook(at)), { size: 17, kind: 'link' })), { place: 'bottom' });
+  };
+
+  const lookTile = (l, at, worn) => {
+    const b = sk(el('button', { type: 'button', class: 'good looktile', 'aria-label': `${l.n}${worn ? ', in use' : ''}`, 'aria-pressed': worn ? 'true' : 'false' }, lookPicture(l), el('span', { class: 'gname', text: l.n })),
+      { kind: worn ? 'ring' : 'none', stroke: worn ? 'accent' : null, seed: 1200 + at });
+    b.classList.toggle('sel', worn);
+    // A hold opens the look's card; so does the phone's own long-press, and a tap on the look you are wearing.
+    let timer = 0, held = false;
+    const open = () => { held = true; clearTimeout(timer); lookCard(at); };
+    b.addEventListener('pointerdown', () => { held = false; clearTimeout(timer); timer = setTimeout(open, pause(500)); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => clearTimeout(timer));
+    b.addEventListener('contextmenu', e => { e.preventDefault(); if (!held) open(); });
+    b.addEventListener('click', () => {
+      if (held) { held = false; return; }
+      if (worn) { lookCard(at); return; }
+      // The whole look, picked by hand: every die goes off.
+      for (const k of LOOK_KINDS) store.setAnyLook(k, false);
+      store.anyLooks = false; store.wearLook(at);
+      stats.track('setting_changed', { setting: 'look_worn', on: true });
+      changed(true);
+    });
+    return b;
+  };
+
+  /** The strip and the looks: small, so simply drawn again. */
+  const top = () => {
+    const worn = store.wearing, owned = store.owned;
+    strip.replaceChildren(el('div', { class: 'tape', 'aria-hidden': 'true' }), ...LOOK_KINDS.filter(k => heads[k]).map(k => {
+      const t = things(k, owned, kit).find(x => x.value === worn[k]);
+      const pic = k === 'pings' ? pingMark((PING_PACKS[0].kinds[0] || {}).key, myLook(), 26, worn.pings) : t ? t.picture() : el('span');
+      const b = el('button', { type: 'button', class: 'wornspot', 'aria-label': `${SHELF_WORDS[k]}: ${t ? t.name : ''}` }, pic);
+      b.addEventListener('click', () => heads[k].scrollIntoView({ block: 'start', behavior: 'smooth' }));
+      return b;
+    }));
+    const looks = store.looks, on = store.anyLooks && looks.length > 1, wornAt = on ? -1 : store.lookWorn;
+    const kids = [];
+    if (looks.length > 1) {
+      const die = sk(el('button', { type: 'button', class: 'good anygood looktile', 'aria-label': `Any look${on ? ', in use' : ''}`, 'aria-pressed': on ? 'true' : 'false' },
+        el('span', { class: 'anydie', 'aria-hidden': 'true' }, icon('dice', 26)), el('span', { class: 'gname', text: 'Any look' })), { kind: on ? 'ring' : 'none', stroke: on ? 'accent' : null, seed: 1190 });
+      die.classList.toggle('sel', on);
+      die.addEventListener('click', () => { store.anyLooks = !on; stats.track('setting_changed', { setting: 'any_look', on: !on }); update(); });
+      kids.push(die);
+    }
+    kids.push(...looks.map((l, at) => lookTile(l, at, at === wornAt)));
+    if (looks.length < LOOKS_MAX) {
+      const plus = el('button', { type: 'button', class: 'good lookplus', 'aria-label': 'Save look' }, el('span', { class: 'plusmark', 'aria-hidden': 'true', text: '+' }));
+      plus.addEventListener('click', () => nameCard(-1));
+      kids.push(plus);
+    }
+    looksRow.replaceChildren(...kids);
+  };
+
+  /** Marks what is worn (ring), the dice that are on, and the hearts. */
+  const update = () => {
+    const worn = store.wearing, owned = store.owned;
+    for (const t of tiles) {
+      if (t.die) { const on = anyKind(t.kind); ring(t.node, on, t.seed); t.node.setAttribute('aria-label', `${t.name}, a different one of yours each board${on ? ', in use' : ''}`); continue; }
+      const use = !store.anyLooks && !store.anyLook.includes(t.kind) && worn[t.kind] === t.value;
+      ring(t.node, use, t.seed);
+      t.node.setAttribute('aria-label', `${t.name}, ${use ? 'in use' : 'yours'}`);
+      const fav = store.isFav(t.kind, t.value);
+      t.heart.hidden = !canRoll(t.kind, owned); // hearts are for the die, so only where there is one
+      t.heart.classList.toggle('on', fav);
+      t.heart.setAttribute('aria-pressed', fav ? 'true' : 'false');
+    }
+    top();
+  };
+
+  /** Every shelf, drawn once (and again when the pencil or paper changes, since the pictures wear them). */
+  const build = () => {
+    tiles = [];
+    const owned = store.owned, kids = [];
+    for (const kind of LOOK_KINDS) {
+      const list = things(kind, owned, kit);
+      delete heads[kind];
+      if (list.length < 2 && !(list.length && kind !== 'sticker')) continue; // (a sticker shelf with only "No sticker" has nothing to wear)
+      const n = LOOK_KINDS.indexOf(kind) * 100;
+      heads[kind] = el('div', { class: 'wardshelf', 'data-kind': kind }, el('div', { class: 'wardword', text: SHELF_WORDS[kind] }),
+        el('div', { class: 'shelf' + (kind === 'pings' ? ' pings' : '') }, ...(canRoll(kind, owned) ? [dieTile(kind, 2000 + n)] : []), ...list.map((t, k) => tile(kind, t, 2001 + n + k))));
+      kids.push(heads[kind]);
+    }
+    shelves.replaceChildren(...kids);
+    update();
+  };
+  build();
+  return root;
+}
