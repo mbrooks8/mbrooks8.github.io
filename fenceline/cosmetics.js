@@ -208,13 +208,16 @@ export const GOODS = [
   ...STICKERS.filter(s => s.rarity).map(s => good('sticker-' + s.id, 'sticker', s)),
 ];
 
-export const goodById = id => GOODS.find(g => g.id === id) || ALL_SHADES.get(id) || null;
+const GOOD_BY_ID = new Map(GOODS.map(g => [g.id, g]));
+export const goodById = id => GOOD_BY_ID.get(id) || ALL_SHADES.get(id) || null;
+/** Where a good sits in a shelf's rarity order (Michael, 2026-12-07): free things (no good) first, then common up to legendary. */
+export const shelfRank = g => (g ? RARITIES.indexOf(g.rarity) : -1);
 
 /** Ids from a saved list ("a,b,c"): only real goods, once each. */
 export function parseOwned(s) {
-  const out = [];
-  for (const id of String(s || '').split(',')) if (goodById(id) && !out.includes(id)) out.push(id);
-  return out;
+  const out = new Set();
+  for (const id of String(s || '').split(',')) if (goodById(id)) out.add(id);
+  return [...out];
 }
 
 /** What buying [id] does: { ok, why } given [balance] points and the [owned] ids. */
@@ -232,8 +235,18 @@ export const backgroundById = id => BACKGROUNDS.find(b => b.id === id) || BACKGR
 /** Can this background be used? (The plain one always can.) */
 export const hasBackground = (id, owned) => id === 'cream' || owned.includes('bg-' + id);
 /** Pencil numbers a player can use: the five everyone has, then the bought ones, each pattern followed by its bought shades. */
-export const ownedPencils = owned => [0, 1, 2, 3, 4, ...PENCIL_GOODS.filter(p => owned.includes(p.id)).flatMap(p => [p.pencil,
-  ...(canShade(p.pencil) ? SHADES.map((sh, k) => (owned.includes(p.id + '~' + sh.id) ? withShade(p.pencil, k + 1) : -1)).filter(n => n >= 0) : [])])];
+export const ownedPencils = (owned) => {
+  // Asked many times with the same list (every tile of the Shop's shelf asks): worked out once per list, in one pass.
+  let out = PENCILS_OF.get(owned);
+  if (!out) {
+    const has = new Set(owned);
+    out = [0, 1, 2, 3, 4, ...PENCIL_GOODS.filter(p => has.has(p.id)).flatMap(p => [p.pencil,
+      ...(canShade(p.pencil) ? SHADES.map((sh, k) => (has.has(p.id + '~' + sh.id) ? withShade(p.pencil, k + 1) : -1)).filter(n => n >= 0) : [])])];
+    PENCILS_OF.set(owned, out);
+  }
+  return out.slice(); // a list of the caller's own
+};
+const PENCILS_OF = new WeakMap();
 /** A month's pencil with its pass colours (event-pass.js), the pencil itself first: the numbers that share a Shop tile with [n]. */
 const COLOURS = new Map();
 for (const p of EV_PENCILS) { const r = colourRoot(p.n); COLOURS.set(r, [...(COLOURS.get(r) || [r]), ...(r === p.n ? [] : [p.n])]); }

@@ -6,12 +6,13 @@
 // - noticeboardDialog(): one card with three groups, each left out when empty: Happening now (the open events), For
 //   you (things that wait for a tap: event tasks and gifts, friend requests; Goals keeps its own count on the icon row) and News (lines Michael
 //   writes in Remote Config's `news`, and "X has started" for a fortnight after an event's first day).
-// Nothing here rings, pops up or sends a notification: it waits for the player to look (CLAUDE.md, Notifications).
+// Nothing here rings or sends a notification. Each news line is shown once on home's news card when it is new
+// (news-card.js, Michael 2026-12-07), and stays on the board after that.
 // The count is the For you rows plus the news lines not seen yet; opening the board marks the news as seen.
 import { el, button, dialog, iconButton, theme } from './ui.js';
 import { icon } from './icons.js';
 import { today } from './store.js';
-import { newsOn } from './news.js';
+import { newsOn, dateWords } from './news.js';
 import * as events from './events.js';
 import * as stats from './stats.js';
 import { friends } from './friends-net.js';
@@ -23,12 +24,12 @@ import { meDialog } from './shop.js';
 import { signal } from './testing.js';
 
 const SEEN = 'fenceline.noticeSeen';
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const daysWords = n => `${n} day${n === 1 ? '' : 's'}`;
-const dateWords = d => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
 
 function seen() { try { const l = JSON.parse(localStorage.getItem(SEEN) || '[]'); return Array.isArray(l) ? l.filter(x => typeof x === 'string') : []; } catch (e) { return []; } }
 function markSeen(list) { try { localStorage.setItem(SEEN, JSON.stringify(list.map(n => n.id).slice(0, 40))); } catch (e) { /* storage blocked */ } }
+/** News lines with these ids count as seen (home's news card showed them): the letter stops counting them. */
+export function markNewsSeen(ids) { try { localStorage.setItem(SEEN, JSON.stringify([...new Set([...ids, ...seen()])].slice(0, 40))); } catch (e) { /* storage blocked */ } }
 
 /** The For you rows: [{ key, pic, words, sub, open(redraw) }]. */
 function forYou(day = today()) {

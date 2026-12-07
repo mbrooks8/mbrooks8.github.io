@@ -71,7 +71,7 @@ export const onThemeChange = new Set();
 // ---- sketchy boxes ----
 
 let boxSeed = 11;
-const ro = new ResizeObserver(entries => { for (const e of entries) drawSk(e.target); });
+const ro = new ResizeObserver(entries => { const sizes = entries.map(e => skSize(e.target)); entries.forEach((e, k) => drawSk(e.target, sizes[k])); });
 
 function color(name) {
   if (!name) return theme.pal.ink;
@@ -81,17 +81,22 @@ function color(name) {
   return theme.pal[name] || name;
 }
 
-function drawSk(node) {
+/** What drawSk needs to know of [node]'s size, read from the page (null: nothing to draw). */
+function skSize(node) {
+  if (!node._skCanvas || node._sk.kind === 'none') return null;
+  const box = node.getBoundingClientRect();
+  // --skx: the box is drawn that far in from each side (a tap area wider than its drawing, style.css .metabs).
+  const ix = parseFloat(getComputedStyle(node).getPropertyValue('--skx')) || 0;
+  return { width: box.width - 2 * ix, height: box.height };
+}
+
+function drawSk(node, r = skSize(node)) {
   const c = node._skCanvas;
   if (!c) return;
   // Nothing to draw (a shelf item nobody picked): no picture is made for it. The Shop has about 60 of these, and an
   // empty canvas the size of each was most of the wait when it opened (speed audit, 2026-12-02).
   if (node._sk.kind === 'none') { if (c.width || c.height) c.width = c.height = 0; return; }
-  const box = node.getBoundingClientRect();
-  // --skx: the box is drawn that far in from each side (a tap area wider than its drawing, style.css .metabs).
-  const ix = parseFloat(getComputedStyle(node).getPropertyValue('--skx')) || 0;
-  const r = { width: box.width - 2 * ix, height: box.height };
-  if (r.width < 2 || r.height < 2) return;
+  if (!r || r.width < 2 || r.height < 2) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
   const ctx = c.getContext('2d');
@@ -126,7 +131,12 @@ export function sk(node, opts = {}) {
   return node;
 }
 
-export function redrawBoxes() { document.querySelectorAll('.sk').forEach(drawSk); }
+/** Draws every box again (a new colour). Every size is read first and only then is anything drawn: reading one after
+ *  drawing another made the browser lay the whole page out again for each box. */
+export function redrawBoxes() {
+  const nodes = [...document.querySelectorAll('.sk')], sizes = nodes.map(skSize);
+  nodes.forEach((n, k) => drawSk(n, sizes[k]));
+}
 
 // ---- elements ----
 

@@ -19,7 +19,7 @@ import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from 
 import { store, shopOn } from './store.js';
 import * as stats from './stats.js';
 import { pencilCanvas } from './pencil-canvas.js';
-import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, ownedPencils, pencilGood, family, pencilColours, paperColours, backgroundById, hasBackground } from './cosmetics.js';
+import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, shelfRank, ownedPencils, pencilGood, family, pencilColours, paperColours, backgroundById, hasBackground } from './cosmetics.js';
 import { pencilBase, isPlain, colourRoot, colourName } from './pencils.js';
 import { shadeRow } from './shop-shades.js';
 import { WIN_SLOTS } from './wins.js';
@@ -38,11 +38,14 @@ import { moreStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
 import { goalsDialog } from './goals-ui.js';
 import { wardrobe } from './wardrobe.js';
+import { lazyPics } from './lazy-pic.js';
 import { daysWords } from './streak.js';
 import { streakNote } from './streak-note.js';
 import * as goals from './goals.js';
 
 const num = n => n.toLocaleString('en-US');
+/** How many of a shelf's first pictures are drawn at once (the rest when they come near the screen, lazy-pic.js). */
+const FIRST = 24;
 
 /** A pencil's picture on its shelf: one straight fence piece between two dots, as it looks on a board (2026-12-02: the
  *  old squiggle hid the patterns). Still. */
@@ -110,6 +113,12 @@ export function meDialog(onDone, tab = 'me') {
   const col = el('div', { class: 'col shopcol' }, tabsRow, stageBox, shadeBox, subRow, shelfBox, foot);
   let items = []; // { id, g, name, inUse(), node, price, trial } for the shelves on show
   let stage = null, glyphs = null, winBoard = null;
+  // The shelf's pictures are drawn only near the screen (lazy-pic.js): with everything owned a shelf has over 200.
+  const pics = lazyPics(() => shelfBox);
+  let made = 0, drawnAs = '';
+  const pic = (make, w, h) => pics.pic(make, w, h, made++ < FIRST);
+  /** What the shelf's pictures were drawn in: day or night, and on Wins the pencil's colour too. */
+  const lookKey = () => (theme.night ? 'n' : 'd') + (tab === 'wins' ? theme.accent : '');
 
   /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). Marks are set by update(). */
   const good = (id, picture, name, { inUse = () => false, onUse = null, trial = null, seed = 1, showName = true, die = false, fav = null, members = null, total = 0, paper = false } = {}) => {
@@ -136,15 +145,16 @@ export function meDialog(onDone, tab = 'me') {
   };
 
   /**
-   * A shelf's order (Michael, 2026-12-02): yours first (as listed, an achievement's gift among them once you have it;
+   * A shelf's order (Michael, 2026-12-02): yours first (free ones, then cheapest kind first, cosmetics.js shelfRank, whatever is
+   * owned or worn: Michael, 2026-12-07; an achievement's gift among them once you have it;
    * a gift you haven't got yet is not on the shelf at all), then the rest cheapest first, with a
    * quiet gap where the price changes, after yours too (the things to buy start on a new row). [list]: [good id or '', () => its button]. Worked out when the shelf is opened,
    * so nothing jumps when you buy.
    */
   const arrange = list => {
-    const rank = id => { const g = goodById(id); return !g || store.owned.includes(id) ? [0, 0] : g.earned ? [2, 0] : [1, g.price]; };
+    const rank = id => { const g = goodById(id); return !g || store.owned.includes(id) ? [0, shelfRank(g)] : g.earned ? [2, 0] : [1, g.price]; };
     const sorted = list.map(([id, make], k) => ({ make, r: rank(id), k })).filter(x => x.r[0] !== 2).sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.k - b.k);
-    return sorted.flatMap((x, n) => (n && (x.r[0] !== sorted[n - 1].r[0] || x.r[1] !== sorted[n - 1].r[1]) ? [el('span', { class: 'shelfgap', 'aria-hidden': 'true' }), x.make()] : [x.make()]));
+    return sorted.flatMap((x, n) => (n && x.r[0] && (x.r[0] !== sorted[n - 1].r[0] || x.r[1] !== sorted[n - 1].r[1]) ? [el('span', { class: 'shelfgap', 'aria-hidden': 'true' }), x.make()] : [x.make()]));
   };
   const usePencil = i => () => { store.pencil = i; refreshTheme(); };
   /** The colours of paper [id] that are the player's (the paper itself and its pass colours). */
@@ -163,12 +173,12 @@ export function meDialog(onDone, tab = 'me') {
   // The web has no store (store.js shopOn): its shelves show only the free pencils, paper and pings.
   const shelf = () => {
     if (tab === 'wins' && sub === 'sticker') {
-      return el('div', { class: 'shelf' }, ...arrange([...die('sticker'), ...STICKERS.map((s, k) => { const id = goodById('sticker-' + s.id) ? 'sticker-' + s.id : ''; return [id, () => good(id, stickerSample(s.id), s.name,
+      return el('div', { class: 'shelf' }, ...arrange([...die('sticker'), ...STICKERS.map((s, k) => { const id = goodById('sticker-' + s.id) ? 'sticker-' + s.id : ''; return [id, () => good(id, pic(() => stickerSample(s.id), 44, 30), s.name,
         { ...worn('sticker', s.id, () => store.sticker === s.id, () => { store.sticker = s.id; }), trial: { sticker: s.id }, seed: 760 + k })]; })]));
     }
     if (tab === 'wins') {
       const list = WIN_SLOTS.find(w => w[0] === sub)[2];
-      return el('div', { class: 'shelf' }, ...arrange([...die(sub), ...list.map((w, k) => { const id = goodById(sub + '-' + w.id) ? sub + '-' + w.id : ''; return [id, () => good(id, winSample(sub, w.id), w.name,
+      return el('div', { class: 'shelf' }, ...arrange([...die(sub), ...list.map((w, k) => { const id = goodById(sub + '-' + w.id) ? sub + '-' + w.id : ''; return [id, () => good(id, pic(() => winSample(sub, w.id), 44, 30), w.name,
         { ...worn(sub, w.id, () => store.win[sub] === w.id, () => store.setWin(sub, w.id)), trial: { win: { [sub]: w.id } }, seed: 700 + k })]; })]));
     }
     if (tab === 'pencils' && shopOn()) {
@@ -177,7 +187,7 @@ export function meDialog(onDone, tab = 'me') {
       // [n]: the pencil on the tile's picture; a tap wears the tile's pencil as it was last worn (its shade, or the plain colour).
       // A month's pencil and its pass colours ("Teabag in teal") are one tile too (Michael, 2026-12-07), under the pencil's own name:
       // the tile is yours when any colour of it is, and its dots are the colours you have.
-      const tile = (id, n, name, same, total) => { const root = colourRoot(n), members = () => family(n, store.owned); return [id, () => good(id, pencilSample(n), name, { inUse: () => !any('pencil') && same(pencilBase(store.pencil)),
+      const tile = (id, n, name, same, total) => { const root = colourRoot(n), members = () => family(n, store.owned); return [id, () => good(id, pic(() => pencilSample(n), 56, 30), name, { inUse: () => !any('pencil') && same(pencilBase(store.pencil)),
         onUse: () => wear(id ? store.shadeOn(root) : store.plainPencil)(), trial: { pencil: pencilBase(n) }, seed: 7 + root, members, total, fav: { kind: 'pencil', values: () => members().filter(m => mine().includes(m)) } })]; };
       return el('div', { class: 'shelf' }, ...arrange([...die('pencil'), tile('', store.plainPencil, 'Plain', isPlain),
         ...PENCIL_GOODS.filter(p => !isPlain(p.pencil) && colourRoot(p.pencil) === p.pencil).map(p => { const kin = pencilColours(p.pencil), n = store.shadeOn(p.pencil);
@@ -186,15 +196,15 @@ export function meDialog(onDone, tab = 'me') {
     if (tab === 'pencils') { // the web has only the five plain pencils: a tile each
       const plain = [0, 1, 2, 3, 4];
       return el('div', { class: 'shelf' }, ...arrange([...die('pencil'),
-        ...plain.map(i => ['', () => good('', pencilSample(i), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { ...worn('pencil', i, () => store.pencil === i, usePencil(i)), trial: { pencil: i }, seed: 7 + i })]),
-        ...(shopOn() ? PENCIL_GOODS : []).map(p => [p.id, () => good(p.id, pencilSample(p.pencil), p.name, { ...worn('pencil', p.pencil, () => store.pencil === p.pencil, usePencil(p.pencil)), trial: { pencil: p.pencil }, seed: 7 + p.pencil })])]));
+        ...plain.map(i => ['', () => good('', pic(() => pencilSample(i), 56, 30), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { ...worn('pencil', i, () => store.pencil === i, usePencil(i)), trial: { pencil: i }, seed: 7 + i })]),
+        ...(shopOn() ? PENCIL_GOODS : []).map(p => [p.id, () => good(p.id, pic(() => pencilSample(p.pencil), 56, 30), p.name, { ...worn('pencil', p.pencil, () => store.pencil === p.pencil, usePencil(p.pencil)), trial: { pencil: p.pencil }, seed: 7 + p.pencil })])]));
     }
     if (tab === 'buy') return packShelf();
     // A month's paper and its pass colours ("Library in green") are one tile, under the paper's own name, with a dot for
     // each colour that is yours (Michael, 2026-12-07); its picture is the colour in use, or the first of yours.
     return el('div', { class: 'shelf' }, ...arrange([...die('paper'), ...BACKGROUNDS.filter(b => (shopOn() || !b.price) && !b.colourOf).map((b, k) => {
       const kin = paperColours(b.id), members = () => myPapers(b.id), on = kin.length < 2 ? b : backgroundById(members().includes(store.background) ? store.background : members()[0] || b.id), id = on.price ? 'bg-' + on.id : '';
-      return [id, () => good(id, paperSample(on), b.name, { ...worn('paper', on.id, () => store.background === b.id || (kin.length > 1 && kin.includes(store.background)), () => { store.background = on.id; refreshTheme(); }),
+      return [id, () => good(id, pic(() => paperSample(on), 44, 30), b.name, { ...worn('paper', on.id, () => store.background === b.id || (kin.length > 1 && kin.includes(store.background)), () => { store.background = on.id; refreshTheme(); }),
         trial: { paper: on.id }, seed: 300 + k, ...(kin.length > 1 ? { members, total: kin.length, paper: true, fav: { kind: 'paper', values: members } } : {}) })]; })]));
   };
   const pingShelf = () => {
@@ -388,6 +398,8 @@ export function meDialog(onDone, tab = 'me') {
       }
     }
     setPreviewPaper(trial && trial.paper ? trial.paper : '');
+    // Day turned to night (a dark paper), or on Wins the pencil's colour changed: the pictures near the screen are drawn again in it.
+    if (lookKey() !== drawnAs) { drawnAs = lookKey(); pics.redraw(); }
     showStage(trial);
     showShades();
     col.classList.toggle('shades', !shadeBox.hidden); // a short phone: the dots go beside the try-on (style.css)
@@ -398,9 +410,10 @@ export function meDialog(onDone, tab = 'me') {
   /** Fills the scrolling part for the tab on show (only on a tab change, or the Buy tab's own picks). */
   const fill = () => {
     items = [];
+    pics.stop(); made = 0; drawnAs = lookKey();
     if (fv) { fv.stop(); fv = null; }
     if (tab === 'me') shelfBox.replaceChildren(...meTab());
-    else if (tab === 'wardrobe') shelfBox.replaceChildren(wardrobe({ pencilSample, paperSample, refreshTheme }));
+    else if (tab === 'wardrobe') shelfBox.replaceChildren(wardrobe({ pencilSample, paperSample, refreshTheme, scrollBox: shelfBox }));
     else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
     else if (tab === 'friends') { fv = friendsView(null); shelfBox.replaceChildren(fv.el); }
     else if (tab === 'pings') shelfBox.replaceChildren(pingShelf());
@@ -446,7 +459,7 @@ export function meDialog(onDone, tab = 'me') {
   openTab(tab);
   const off = onPurchase(() => { if (col.isConnected) { if (tab === 'buy' || tab === 'me') fill(); else update(); } });
   // Closing puts your own paper back.
-  d = dialog(col, { onClose: () => { off(); if (fv) fv.stop(); if (stage) stage.live(false); if (winBoard) winBoard.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
+  d = dialog(col, { onClose: () => { off(); pics.stop(); if (fv) fv.stop(); if (stage) stage.live(false); if (winBoard) winBoard.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
   const card = col.closest('.card');
   if (card) { card.classList.add('shopcard'); card.prepend(paperFxOnCard()); } // the card wears the paper (yours, or the one being tried), living ones moving
   return d;

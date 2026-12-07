@@ -49,6 +49,8 @@ export const UNLOCK_USED_MAX = 50;
 /** Every good's id, sold shades too, worked out once (the lists never change while the game runs). */
 let everyGood = null;
 const EVERY_GOOD = () => everyGood || (everyGood = [...GOODS, ...SHADE_GOODS].map(g => g.id));
+/** The last answer of `store.owned` and what it was made from. */
+let ownedKey = null, ownedList = null;
 
 /** Save slots (store.slot) and their keys. 'free' keeps the old single-save keys (saved, savedMode, savedTl, savedTaps). */
 export const SLOTS = ['daily', 'free', 'lesson'];
@@ -425,8 +427,13 @@ export const store = {
     const mine = this.bought;
     if (!shopOn()) return mine;
     const given = this.gifts, all = this.unlockAll || given.includes('*');
-    const more = all ? EVERY_GOOD() : given.filter(id => goodById(id));
-    return [...mine, ...more.filter(id => !mine.includes(id))];
+    // The same list as long as nothing changed (the Shop asks for it for every tile): with everything unlocked it is
+    // over a thousand ids, and building it again each time made the Shop crawl. Nobody changes the list they are given.
+    const key = (all ? '*' : given.join(',')) + '|' + mine.join(',');
+    if (ownedKey === key) return ownedList;
+    const more = all ? EVERY_GOOD() : given.filter(id => goodById(id)), have = new Set(mine);
+    ownedKey = key; ownedList = Object.freeze([...mine, ...more.filter(id => !have.has(id))]);
+    return ownedList;
   },
   /** Michael's unlock code is on (this phone only: the key is not in the cloud save, cloud.js NOT_IN_CLOUD). */
   get unlockAll() { return bool('unlockAll', false); },

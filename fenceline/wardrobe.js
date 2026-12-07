@@ -12,7 +12,7 @@ import { el, text, button, sk, dialog, theme, myLook } from './ui.js';
 import { icon } from './icons.js';
 import { store } from './store.js';
 import * as stats from './stats.js';
-import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, goodById, hasBackground, ownedPencils, pencilGood } from './cosmetics.js';
+import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, goodById, shelfRank, hasBackground, ownedPencils, pencilGood } from './cosmetics.js';
 import { pencilBase, pencilShade, shadeName } from './pencils.js';
 import { WIN_SLOTS } from './wins.js';
 import { STICKERS, stickerNode } from './stickers.js';
@@ -22,6 +22,10 @@ import { winSample } from './shop-win.js';
 import { pingMark } from './ping-art.js';
 import { pause } from './testing.js';
 import { rude } from './words.js';
+import { lazyPics } from './lazy-pic.js';
+
+/** How many of a shelf's first pictures are drawn at once (the rest when they come near the screen, lazy-pic.js). */
+const FIRST = 24;
 
 const PLAIN_PENCILS = ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'];
 /** The word over each shelf. */
@@ -30,29 +34,34 @@ const SHELF_WORDS = { pencil: 'pencil', paper: 'paper', trace: 'trace', fill: 'f
 const from = g => (!g ? '' : g.earned ? 'Gift' : 'Shop');
 
 /**
- * What the player may wear for [kind], in the Shop's order: [{ value, name, good, picture() }].
+ * What the player may wear for [kind], in the Shop's order: [{ value, name, good, picture(), size }] ([size]: the
+ * picture's width and height on the page, where it is always the same; lazy-pic.js draws those only near the screen).
  * [kit]: the Shop's own shelf pictures ({ pencilSample, paperSample }), so both pages draw a thing the same way.
  */
 function things(kind, owned, kit) {
+  // (Free ones, then cheapest kind first, as on the Shop's shelves; things of one rarity stay as listed.)
+  return listed(kind, owned, kit).map((t, k) => ({ t, k })).sort((a, b) => shelfRank(a.t.good) - shelfRank(b.t.good) || a.k - b.k).map(x => x.t);
+}
+function listed(kind, owned, kit) {
   if (kind === 'pencil') {
     // (A pattern in one of its shades is a thing of its own here, named shade first: "Coral Vine".)
-    return ownedPencils(owned).map(p => { const g = PENCIL_GOODS.find(x => x.pencil === pencilBase(p)), sh = pencilShade(p) ? shadeName(p) + ' ' : ''; return { value: p, name: g ? sh + g.name : PLAIN_PENCILS[p], good: g ? pencilGood(p) : null, picture: () => kit.pencilSample(p) }; });
+    return ownedPencils(owned).map(p => { const g = PENCIL_GOODS.find(x => x.pencil === pencilBase(p)), sh = pencilShade(p) ? shadeName(p) + ' ' : ''; return { value: p, name: g ? sh + g.name : PLAIN_PENCILS[p], good: g ? pencilGood(p) : null, picture: () => kit.pencilSample(p), size: [56, 30] }; });
   }
-  if (kind === 'paper') return BACKGROUNDS.filter(b => hasBackground(b.id, owned)).map(b => ({ value: b.id, name: b.name, good: goodById('bg-' + b.id), picture: () => kit.paperSample(b) }));
+  if (kind === 'paper') return BACKGROUNDS.filter(b => hasBackground(b.id, owned)).map(b => ({ value: b.id, name: b.name, good: goodById('bg-' + b.id), picture: () => kit.paperSample(b), size: [44, 30] }));
   if (kind === 'sticker') {
     return STICKERS.filter(s => !s.rarity || owned.includes('sticker-' + s.id)).map(s => ({ value: s.id, name: s.name, good: goodById('sticker-' + s.id),
-      picture: () => el('span', { class: 'stickersample' }, stickerNode(s.id, theme.accent, 30, theme.night) || el('span', { class: 'nosticker' })) }));
+      picture: () => el('span', { class: 'stickersample' }, stickerNode(s.id, theme.accent, 30, theme.night) || el('span', { class: 'nosticker' })), size: [44, 30] }));
   }
   if (kind === 'pings') {
     return PING_PACKS.filter(p => !p.rarity || owned.includes('pings-' + p.id)).map(p => ({ value: p.id, name: p.name, good: goodById('pings-' + p.id),
       picture: () => el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 46, p.id))) }));
   }
   const slot = WIN_SLOTS.find(s => s[0] === kind);
-  return slot[2].filter(w => !w.rarity || owned.includes(kind + '-' + w.id)).map(w => ({ value: w.id, name: w.name, good: goodById(kind + '-' + w.id), picture: () => winSample(kind, w.id) }));
+  return slot[2].filter(w => !w.rarity || owned.includes(kind + '-' + w.id)).map(w => ({ value: w.id, name: w.name, good: goodById(kind + '-' + w.id), picture: () => winSample(kind, w.id), size: [44, 30] }));
 }
 
 /**
- * The Wardrobe page. [kit]: { pencilSample, paperSample, refreshTheme } from the Me card (shop.js).
+ * The Wardrobe page. [kit]: { pencilSample, paperSample, refreshTheme, scrollBox } from the Me card (shop.js).
  * Returns its node; it keeps itself up to date.
  */
 export function wardrobe(kit) {
@@ -62,6 +71,7 @@ export function wardrobe(kit) {
   const root = el('div', { class: 'col wardrobe' }, strip, looksRow, shelves);
   let tiles = []; // { kind, value, name, node, heart, die }
   const heads = {}; // kind -> its shelf, for the strip's taps
+  const pics = lazyPics(() => kit.scrollBox || null); // the shelves' pictures, drawn only near the screen
 
   const anyKind = kind => !store.anyLooks && store.anyLook.includes(kind);
   const ring = (node, on, seed) => { if ((node._sk.kind === 'ring') !== on) sk(node, { kind: on ? 'ring' : 'none', stroke: on ? 'accent' : null, seed }); node.classList.toggle('sel', on); node.setAttribute('aria-pressed', on ? 'true' : 'false'); };
@@ -75,11 +85,12 @@ export function wardrobe(kit) {
     changed(kind === 'pencil' || kind === 'paper');
   };
 
-  /** After a change: the paper and pencil colours when they moved (the pictures are drawn again in them), then the marks. */
-  const changed = (colours) => { if (colours) { kit.refreshTheme(); build(); } else update(); };
+  /** After a change: the paper and pencil colours when they moved (the pictures near the screen are drawn again in them
+   *  at once, the others when they come near), then the marks. The tiles themselves stay: over a thousand with everything owned. */
+  const changed = (colours) => { if (colours) { kit.refreshTheme(); pics.redraw(); } update(); };
 
-  const tile = (kind, t, seed) => {
-    const b = sk(el('button', { type: 'button', class: 'good' }, t.picture(), el('span', { class: 'gname', text: t.name }),
+  const tile = (kind, t, seed, first) => {
+    const b = sk(el('button', { type: 'button', class: 'good' }, t.size ? pics.pic(t.picture, t.size[0], t.size[1], first) : pics.pic(t.picture, 0, 0, true), el('span', { class: 'gname', text: t.name }),
       el('span', { class: 'gprice', text: from(t.good) })), { kind: 'none', seed });
     b.addEventListener('click', () => { if (store.wearing[kind] !== t.value || store.anyLook.includes(kind) || store.anyLooks) wear(kind, t.value); });
     const heart = el('button', { type: 'button', class: 'favheart', 'aria-label': `Favorite: ${t.name}` }, icon('heart', 18));
@@ -180,23 +191,25 @@ export function wardrobe(kit) {
 
   /** Marks what is worn (ring), the dice that are on, and the hearts. */
   const update = () => {
-    const worn = store.wearing, owned = store.owned;
+    // (Asked of the store once, not for each of a thousand tiles.)
+    const worn = store.wearing, owned = store.owned, looksDie = store.anyLooks, dice = store.anyLook, favs = store.favLook, rolls = {};
+    for (const k of LOOK_KINDS) rolls[k] = canRoll(k, owned);
     for (const t of tiles) {
       if (t.die) { const on = anyKind(t.kind); ring(t.node, on, t.seed); t.node.setAttribute('aria-label', `${t.name}, a different one of yours each board${on ? ', in use' : ''}`); continue; }
-      const use = !store.anyLooks && !store.anyLook.includes(t.kind) && worn[t.kind] === t.value;
+      const use = !looksDie && !dice.includes(t.kind) && worn[t.kind] === t.value;
       ring(t.node, use, t.seed);
-      t.node.setAttribute('aria-label', `${t.name}, ${use ? 'in use' : 'yours'}`);
-      const fav = store.isFav(t.kind, t.value);
-      t.heart.hidden = !canRoll(t.kind, owned); // hearts are for the die, so only where there is one
+      if (t.use !== use) { t.use = use; t.node.setAttribute('aria-label', `${t.name}, ${use ? 'in use' : 'yours'}`); }
+      const fav = (favs[t.kind] || []).includes(String(t.value));
+      t.heart.hidden = !rolls[t.kind]; // hearts are for the die, so only where there is one
       t.heart.classList.toggle('on', fav);
       t.heart.setAttribute('aria-pressed', fav ? 'true' : 'false');
     }
     top();
   };
 
-  /** Every shelf, drawn once (and again when the pencil or paper changes, since the pictures wear them). */
+  /** Every shelf, built once. */
   const build = () => {
-    tiles = [];
+    tiles = []; pics.stop();
     const owned = store.owned, kids = [];
     for (const kind of LOOK_KINDS) {
       const list = things(kind, owned, kit);
@@ -204,7 +217,7 @@ export function wardrobe(kit) {
       if (list.length < 2 && !(list.length && kind !== 'sticker')) continue; // (a sticker shelf with only "No sticker" has nothing to wear)
       const n = LOOK_KINDS.indexOf(kind) * 100;
       heads[kind] = el('div', { class: 'wardshelf', 'data-kind': kind }, el('div', { class: 'wardword', text: SHELF_WORDS[kind] }),
-        el('div', { class: 'shelf' + (kind === 'pings' ? ' pings' : '') }, ...(canRoll(kind, owned) ? [dieTile(kind, 2000 + n)] : []), ...list.map((t, k) => tile(kind, t, 2001 + n + k))));
+        el('div', { class: 'shelf' + (kind === 'pings' ? ' pings' : '') }, ...(canRoll(kind, owned) ? [dieTile(kind, 2000 + n)] : []), ...list.map((t, k) => tile(kind, t, 2001 + n + k, kind === LOOK_KINDS[0] && k < FIRST))));
       kids.push(heads[kind]);
     }
     shelves.replaceChildren(...kids);

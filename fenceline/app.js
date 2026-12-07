@@ -32,6 +32,7 @@ import { startReminders, reminderTapped } from './daily-remind.js';
 import { noteVisit } from './visits.js';
 import { letterButton, eventTickets } from './noticeboard.js';
 import { welcomeBack } from './welcome.js';
+import { newsCardOnHome } from './news-card.js';
 import { remindOnHome } from './remind-ui.js';
 import { hello } from './hello.js';
 import { streakNote } from './streak-note.js';
@@ -152,10 +153,13 @@ export function showMenu() {
   build();
   const onTheme = () => build();
   onThemeChange.add(onTheme);
-  setScreen('menu', el('div', { class: 'scroll' }, col), () => onThemeChange.delete(onTheme));
+  const box = el('div', { class: 'scroll' }, col);
+  setScreen('menu', box, () => onThemeChange.delete(onTheme));
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).
   requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) remindOnHome(); });
+  // News the player has not had yet (an event started or ends soon...): one small card, once a line (news-card.js).
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) newsCardOnHome(box, build); }));
 }
 
 /**

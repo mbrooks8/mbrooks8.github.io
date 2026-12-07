@@ -1,14 +1,23 @@
 // The Noticeboard's news lines (noticeboard.js draws them): what Michael writes in Remote Config's `news`, a JSON list
-// of [day, words] ([["2026-12-04", "Hexagon boards got new tricks"]]), and "X has started" for a fortnight after an
-// event's first day. Pure: no screens. A line shows from its day for 60 days, 8 lines at most, newest first.
+// of [day, words] ([["2026-12-04", "Hexagon boards got new tricks"]]), and lines the events write by themselves:
+// "X has started" for a fortnight after an event's first day, "X ends in 3 days" in its last three days, and, in the
+// week after it, "X is over. Spend your stars by January 7." while some are left. Pure: no screens. A line shows from
+// its day for 60 days, 8 lines at most, newest first. Each is also shown once on home's news card (news-card.js).
 import { today, daysBetween } from './store.js';
 import { tune } from './config.js';
 import * as events from './events.js';
 
 const NEWS_DAYS = 60, STARTED_DAYS = 14, NEWS_MAX = 8;
 const DAY = /^\d{4}-\d\d-\d\d$/;
+/** The last days of an event that get an "ends in" line. */
+export const ENDS_DAYS = 3;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** 'December 7' for '2026-12-07'. */
+export const dateWords = d => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
+const plusDays = (day, n) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+const endsWords = n => (n <= 1 ? 'ends today' : n === 2 ? 'ends tomorrow' : `ends in ${n - 1} days`);
 
-/** The news lines for [day], newest first: [{ id, words, day }]. */
+/** The news lines for [day], newest first: [{ id, words, day }], and [event] (its id) on the events' own lines. */
 export function newsOn(day = today()) {
   const out = [];
   try {
@@ -19,6 +28,14 @@ export function newsOn(day = today()) {
       if (words && n[0] <= day && daysBetween(n[0], day) <= NEWS_DAYS) out.push({ id: `${n[0]}:${words}`, words, day: n[0] });
     }
   } catch (e) { /* a typo in the console never breaks home */ }
-  for (const ev of events.open(day)) if (daysBetween(ev.from, day) <= STARTED_DAYS) out.push({ id: 'start:' + ev.id, words: `${ev.name} has started`, day: ev.from });
+  for (const ev of events.open(day)) {
+    if (daysBetween(ev.from, day) <= STARTED_DAYS) out.push({ id: 'start:' + ev.id, words: `${ev.name} has started`, day: ev.from, event: ev.id });
+    const left = events.daysLeft(ev, day);
+    if (events.isRunning(ev, day)) {
+      if (left <= ENDS_DAYS) out.push({ id: 'ends:' + ev.id, words: `${ev.name} ${endsWords(left)}`, day: plusDays(ev.to, 1 - ENDS_DAYS), event: ev.id });
+    } else if (events.wallet(ev.id) > 0) {
+      out.push({ id: 'over:' + ev.id, words: `${ev.name} is over. Spend your ${ev.mark === 'star' ? 'stars' : 'snowflakes'} by ${dateWords(plusDays(day, left - 1))}.`, day: plusDays(ev.to, 1), event: ev.id });
+    }
+  }
   return out.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)).slice(0, NEWS_MAX);
 }

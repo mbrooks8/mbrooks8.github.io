@@ -1238,3 +1238,12 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .bdevents .eventpts { font-size: 15px; }
 /* What the round moved, under the results (mp-progress.js): the win card's own rows. */
 .mpprogress { gap: 6px; width: 100%; }
+/* Home's news card (news-card.js): a taped scrap under the title, out of the way of the buttons' words, put away by any tap. */
+.newscard { position: fixed; z-index: 12; left: 50%; top: calc(84px + var(--sat)); width: min(330px, calc(100% - 28px)); transform: translateX(-50%) rotate(-.6deg) !important;
+  display: flex; flex-direction: column; gap: 4px; padding: 14px 12px 8px; animation: newsin .3s ease-out; }
+.newscard .tape { width: 50px; height: 15px; margin-left: -25px; top: -8px; }
+.newscard .evscenebox { margin: 0 0 2px; width: calc(100% - 34px); }
+.newscard .closex { top: 2px; right: 2px; }
+.newsline { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 40px; font-size: 18px; line-height: 1.15; }
+.newsline .btn { min-height: 36px; padding: 2px 12px; width: auto; }
+@keyframes newsin { from { opacity: 0; margin-top: -10px; } to { opacity: 1; margin-top: 0; } }
