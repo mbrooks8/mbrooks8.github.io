@@ -1,8 +1,10 @@
 // An event's own page (Michael, 2026-12-05: no Now tab in the Shop; each event has a page like other games' season
 // menus), and the events' scraps on the Goals card. events.js has the rules.
 // - On top the event's scene with its name lettered in (event-art.js), then its points with their mark and the days left.
-// - The page is drawn on the event's own paper with its own pencil (the first of each on its shelf), like the Shop's
-//   try-on, and the player's look comes back when it closes (Michael, 2026-12-05).
+// - The page opens on the player's own paper and pencil; only a tap on one of the event's papers or pencils on the shelf
+//   puts that one on the whole page, like the Shop's try-on, and the player's look comes back when it closes
+//   (Michael, 2026-12-07: "keep our normal background until someone actually clicks on it"; before, the page wore the
+//   event's own paper and pencil from the start).
 // - The points are a button with a ringed +: regular points buy more of them (event-trade.js; Michael, 2026-12-07).
 // - Ringed words: Things (the shelf: tap one, yours or not, and its try-on takes the scene's place: the pencil draws a
 //   little fence, a win animation plays, a paper's creatures move, with its name and what it is under it
@@ -32,12 +34,6 @@ import { signal } from './testing.js';
 const num = n => n.toLocaleString('en-US');
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const daysWords = n => `${n} day${n === 1 ? '' : 's'}`;
-
-/** The event's own paper and pencil: the first of each on its shelf ('' / null when it sells none). */
-export function lookOf(ev) {
-  const paper = ev.things.map(t => t.id).find(id => id.startsWith('bg-')), pencil = ev.things.map(t => pencilOf(t.id)).find(n => n != null);
-  return { paper: paper ? paper.slice(3) : '', pencil: pencil == null ? null : pencil };
-}
 
 /** The scene as an element ([small]: the cut for a ticket). */
 export function sceneNode(ev, small = false) {
@@ -119,7 +115,6 @@ export function eventDialog(id, onDone, tab = 'things') {
   if (tab === 'pass' && !ev.pass) tab = 'things';
   if (tab === 'things' && !ev.things.length) tab = 'tasks'; else if (tab === 'tasks' && !ev.tasks.length) tab = 'things';
   let selected = '', tried = null; // tried: the try-on on show, { id, node, stop }
-  const own = lookOf(ev);
   const sceneBox = el('div', {});
   const head = el('div', { class: 'evhead' });
   const tabs = el('div', { class: 'subtabs evtabs' });
@@ -129,11 +124,11 @@ export function eventDialog(id, onDone, tab = 'things') {
   col.dataset.event = ev.id;
   stats.track('event_opened', { event: ev.id, tab });
 
-  /** The page's own look, or the thing being tried on. */
+  /** The player's own look ('' / null), or the paper or pencil picked on the shelf. */
   const dress = () => {
-    const t = selected ? events.thingsOf(ev).find(x => x.id === selected) : null;
-    setPreviewPaper(t && t.good.kind === 'background' ? t.id.slice(3) : own.paper);
-    setPreviewPencil(t && t.good.kind === 'pencil' ? pencilOf(t.id) : own.pencil);
+    const t = selected && tab === 'things' ? events.thingsOf(ev).find(x => x.id === selected) : null;
+    setPreviewPaper(t && t.good.kind === 'background' ? t.id.slice(3) : '');
+    setPreviewPencil(t && t.good.kind === 'pencil' ? pencilOf(t.id) : null);
   };
   /** The event's points; while regular points can buy more, a button with a ringed + that opens the card for it. */
   const wallet = () => {
