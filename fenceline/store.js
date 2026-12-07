@@ -4,8 +4,8 @@ import { Shape, Boards } from './core.js';
 import { progressChanged, isApp } from './native.js';
 import { winLook } from './wins.js';
 import { stickerInUse } from './stickers.js';
-import { parseOwned, canBuy, goodById, ownedPencils, pingPackInUse, retiredRefund, GOODS, SHADE_GOODS } from './cosmetics.js';
-import { pencilBase, pencilShade, canShade, isPlain } from './pencils.js';
+import { parseOwned, canBuy, goodById, ownedPencils, pingPackInUse, retiredRefund, family, GOODS, SHADE_GOODS } from './cosmetics.js';
+import { pencilBase, pencilShade, canShade, isPlain, colourRoot } from './pencils.js';
 import { pingFrom } from './pings.js';
 import { LOOK_KINDS, rollLook } from './any-look.js';
 import { readLooks, writeLooks, lookWorn, rollSavedLook, freeLookName, LOOKS_MAX, LOOK_NAME_MAX } from './looks.js';
@@ -116,10 +116,19 @@ export const store = {
   set pencil(v) {
     set('pencil', v);
     const base = pencilBase(v);
-    if (canShade(base)) { const m = shadeMap(); m[base] = pencilShade(v); set('pencilShade', Object.entries(m).map(([b, s]) => b + ':' + s).join(',')); } else if (isPlain(base)) set('pencilPlain', base);
+    const root = colourRoot(base), m = shadeMap(), keep = () => set('pencilShade', Object.entries(m).map(([b, s]) => b + ':' + s).join(','));
+    // (A month's pencil in a pass colour is remembered by that colour's own number, 500 and up; a shade's number is under 100.)
+    if (canShade(base)) { m[base] = pencilShade(v); keep(); } else if (isPlain(base)) set('pencilPlain', base);
+    else if (root !== base || m[base]) { m[root] = root === base ? 0 : base; keep(); }
   },
-  /** Pattern [base] in the shade it last wore (saved as 'pencilShade', "130:6,117:2"), if that shade is still yours. */
-  shadeOn(base) { const n = base + 1000 * (shadeMap()[base] || 0); return ownedPencils(this.owned).includes(n) ? n : base; },
+  /**
+   * Pattern [base] in the shade it last wore (saved as 'pencilShade', "130:6,117:2"), if that shade is still yours.
+   * A month's pencil comes in the pass colour it last wore ("300:501"), or in the first colour of it that is yours.
+   */
+  shadeOn(base) {
+    const s = shadeMap()[base] || 0, n = s >= 100 ? s : base + 1000 * s, mine = ownedPencils(this.owned);
+    return mine.includes(n) && colourRoot(n) === base ? n : mine.includes(base) ? base : family(base, this.owned)[0];
+  },
   /** The plain pencil last worn (saved as 'pencilPlain'), for the Shop's Plain tile. */
   get plainPencil() { const p = int('pencilPlain', 0); return ownedPencils(this.owned).includes(p) && isPlain(p) ? p : 0; },
   /** The ping feeling your next ping carries ('' = plain rings); only one you own counts. */

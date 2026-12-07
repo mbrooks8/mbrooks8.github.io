@@ -3,6 +3,7 @@
 // - Stickers: the pack's small drawings that are not stickers yet (four at most).
 // - Pencils: the month's pencil in three more colours ("Teabag in blue"), each with a number of its own.
 // - Papers: the month's paper in three more colours ("Library in green").
+//   Each colour says what it is a colour of (`colourOf`, `colour`), so the Shop keeps it on that thing's tile, under its dots.
 // - Wins: two of the month's win animations with another of its drawings ("Teacup fill").
 // passExtras(pack, taken) returns them in the pack's own shapes, each marked 'pass' where a gift's tasks would be, so
 // event-packs.js makes them like any other thing; passRow(ids) lays them along the levels and fills every other level with points.
@@ -82,7 +83,7 @@ export function passExtras(p, taken, drawn) {
     const [hue] = toHsl(c.day), used = new Set([word(hue)]);
     TURNS.forEach((deg, v) => {
       const d = freeTurn(hue, deg, used);
-      out.pencils.push({ ...c, n: PASS_PENCIL_BASE + (c.n - 300) * 3 + v, name: `${c.name} in ${word(hue + d)}`, day: turned(c.day, d), night: turnedNight(c.night, d), gift: 'pass' });
+      out.pencils.push({ ...c, n: PASS_PENCIL_BASE + (c.n - 300) * 3 + v, name: `${c.name} in ${word(hue + d)}`, colourOf: c.n, colour: word(hue + d), day: turned(c.day, d), night: turnedNight(c.night, d), gift: 'pass' });
     });
   }
   const b = (p.papers || []).find(x => x.rarity !== 'legendary' && !x.gift);
@@ -90,7 +91,7 @@ export function passExtras(p, taken, drawn) {
     const used = new Set([word(b.hue)]);
     TURNS.forEach((deg, v) => {
       const d = freeTurn(b.hue, deg, used);
-      out.papers.push({ ...b, id: `${b.id}-${v + 2}`, name: `${b.name} in ${word(b.hue + d)}`, hue: wrap(b.hue + d), ...(b.dark ? {} : { sat: Math.min(b.sat == null ? 0.5 : b.sat, SAT) }), ...(b.ink == null ? {} : { ink: wrap(b.ink + d) }),
+      out.papers.push({ ...b, id: `${b.id}-${v + 2}`, name: `${b.name} in ${word(b.hue + d)}`, colourOf: b.id, colour: word(b.hue + d), hue: wrap(b.hue + d), ...(b.dark ? {} : { sat: Math.min(b.sat == null ? 0.5 : b.sat, SAT) }), ...(b.ink == null ? {} : { ink: wrap(b.ink + d) }),
         ...(b.dark ? { dark: darkTurned(b.dark, d) } : {}), gift: 'pass' });
     });
   }

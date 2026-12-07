@@ -160,5 +160,10 @@ export function shadesFor(base) {
   return out;
 }
 
-/** A pencil's name on the Shop's dots: the plain pencil's, the shade's, or the pattern's for its own colour. */
-export const shadeName = n => { const s = pencilShade(n), p = extraPencil(n); return s ? (SHADES[s - 1] || {}).name || '' : p ? p.name : (SHADES[n] || {}).name || ''; };
+/** The pencil that [n] is another colour of (a month's pass pencil, "Teabag in teal", event-pass.js), or [n]'s own pattern. */
+export const colourRoot = n => { const b = pencilBase(n), p = b >= EVENT_PENCIL_BASE ? EVENT_BY_NUMBER.get(b) : null; return p && p.colourOf != null ? p.colourOf : b; };
+/** A colour word as a name: "teal" is "Teal". */
+export const colourName = p => p.colour[0].toUpperCase() + p.colour.slice(1);
+
+/** A pencil's name on the Shop's dots: the plain pencil's, the shade's, a pass colour's word, or the pattern's for its own colour. */
+export const shadeName = n => { const s = pencilShade(n), p = extraPencil(n); return p && p.colour ? colourName(p) : s ? (SHADES[s - 1] || {}).name || '' : p ? p.name : (SHADES[n] || {}).name || ''; };

@@ -1,6 +1,6 @@
 // The store's goods: paper (backgrounds), ping feelings, pencils and the win's three parts (wins.js), and what they cost in points.
 // Pure data and small functions, no screens. Points are earned by playing (or bought in the Play Store app, purchases.js).
-import { EXTRA_PENCILS, EXTRA_PENCIL_BASE, SHADES, canShade, isPlain, shadesFor, withShade, pencilBase, pencilShade } from './pencils.js';
+import { EXTRA_PENCILS, EXTRA_PENCIL_BASE, SHADES, canShade, isPlain, shadesFor, withShade, pencilBase, pencilShade, colourRoot } from './pencils.js';
 import { tune, RARITIES } from './config.js';
 import { WIN_SLOTS } from './wins.js';
 import { STICKERS } from './stickers.js';
@@ -234,15 +234,25 @@ export const hasBackground = (id, owned) => id === 'cream' || owned.includes('bg
 /** Pencil numbers a player can use: the five everyone has, then the bought ones, each pattern followed by its bought shades. */
 export const ownedPencils = owned => [0, 1, 2, 3, 4, ...PENCIL_GOODS.filter(p => owned.includes(p.id)).flatMap(p => [p.pencil,
   ...(canShade(p.pencil) ? SHADES.map((sh, k) => (owned.includes(p.id + '~' + sh.id) ? withShade(p.pencil, k + 1) : -1)).filter(n => n >= 0) : [])])];
+/** A month's pencil with its pass colours (event-pass.js), the pencil itself first: the numbers that share a Shop tile with [n]. */
+const COLOURS = new Map();
+for (const p of EV_PENCILS) { const r = colourRoot(p.n); COLOURS.set(r, [...(COLOURS.get(r) || [r]), ...(r === p.n ? [] : [p.n])]); }
+export const pencilColours = n => COLOURS.get(colourRoot(n)) || [pencilBase(n)];
+/** The same for a paper id: the paper itself, then its pass colours ("Library in green"). */
+export const paperRoot = id => (BACKGROUNDS.find(b => b.id === id) || {}).colourOf || id;
+export const paperColours = id => { const r = paperRoot(id); return [r, ...BACKGROUNDS.filter(b => b.colourOf === r).map(b => b.id)]; };
 /** The plain pencils' numbers: the five everyone has, then ([all]) the store's plain colours. */
 export const plainPencils = all => [0, 1, 2, 3, 4, ...(all ? EXTRA_PENCILS.map((p, i) => (p.fx ? -1 : EXTRA_PENCIL_BASE + i)).filter(n => n >= 0) : [])];
 /**
  * The pencil numbers that share a Shop tile with pencil [n]: every plain pencil, or a pattern with the shades it is sold
- * in (and any other shade the player owns). A pencil that keeps its own colours is alone on its tile.
+ * in (and any other shade the player owns). A pencil that keeps its own colours is alone on its tile, but for a month's
+ * pencil and its pass colours ("Teabag in teal"): those share a tile, and since no points buy them, only the player's own are on it.
  */
 export function family(n, owned, all = true) {
   const base = pencilBase(n);
   if (isPlain(base)) return plainPencils(all);
+  const kin = pencilColours(base);
+  if (kin.length > 1) { const mine = ownedPencils(owned), got = kin.filter(m => mine.includes(m)); return got.length ? got : [base]; }
   if (!canShade(base)) return [base];
   const mine = ownedPencils(owned).filter(m => pencilBase(m) === base).map(pencilShade);
   return [base, ...SHADES.map((_, k) => k + 1).filter(s => shadesFor(base).includes(s) || mine.includes(s)).map(s => withShade(base, s))];

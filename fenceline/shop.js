@@ -19,8 +19,8 @@ import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from 
 import { store, shopOn } from './store.js';
 import * as stats from './stats.js';
 import { pencilCanvas } from './pencil-canvas.js';
-import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, ownedPencils, pencilGood, family } from './cosmetics.js';
-import { pencilBase, isPlain } from './pencils.js';
+import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, ownedPencils, pencilGood, family, pencilColours, paperColours, backgroundById, hasBackground } from './cosmetics.js';
+import { pencilBase, isPlain, colourRoot, colourName } from './pencils.js';
 import { shadeRow } from './shop-shades.js';
 import { WIN_SLOTS } from './wins.js';
 import { STICKERS, stickerNode } from './stickers.js';
@@ -112,7 +112,7 @@ export function meDialog(onDone, tab = 'me') {
   let stage = null, glyphs = null, winBoard = null;
 
   /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). Marks are set by update(). */
-  const good = (id, picture, name, { inUse = () => false, onUse = null, trial = null, seed = 1, showName = true, die = false, fav = null, members = null } = {}) => {
+  const good = (id, picture, name, { inUse = () => false, onUse = null, trial = null, seed = 1, showName = true, die = false, fav = null, members = null, total = 0, paper = false } = {}) => {
     const g = goodById(id);
     const price = el('span', { class: 'gprice' });
     const b = el('button', { type: 'button', class: 'good' + (die ? ' anygood' : '') }, picture, ...(showName ? [el('span', { class: 'gname', text: name })] : []), price);
@@ -121,7 +121,7 @@ export function meDialog(onDone, tab = 'me') {
     const heart = fav ? el('button', { type: 'button', class: 'favheart', hidden: true }, icon('heart', 18)) : null;
     // (A pencil tile's heart is for every colour of it you own: off when any is hearted, else all of them on.)
     if (heart) heart.addEventListener('click', e => { e.stopPropagation(); const on = !fav.values().some(v => store.isFav(fav.kind, v)); store.setFavs(fav.kind, fav.values(), on); stats.track('setting_changed', { setting: 'fav_' + fav.kind, on }); update(); });
-    items.push({ id, g, name, inUse, node: b, price, trial, die, fav, heart, members });
+    items.push({ id, g, name, inUse, node: b, price, trial, die, fav, heart, members, total, paper });
     b.addEventListener('click', () => {
       const owned = !g || store.owned.includes(id);
       if (die) { selected = ''; const kind = dieKind(); stats.track('setting_changed', { setting: 'any_' + kind, on: !inUse() }); store.setAnyLook(kind, !inUse()); }
@@ -147,6 +147,8 @@ export function meDialog(onDone, tab = 'me') {
     return sorted.flatMap((x, n) => (n && (x.r[0] !== sorted[n - 1].r[0] || x.r[1] !== sorted[n - 1].r[1]) ? [el('span', { class: 'shelfgap', 'aria-hidden': 'true' }), x.make()] : [x.make()]));
   };
   const usePencil = i => () => { store.pencil = i; refreshTheme(); };
+  /** The colours of paper [id] that are the player's (the paper itself and its pass colours). */
+  const myPapers = id => paperColours(id).filter(p => hasBackground(p, store.owned));
   /**
    * The die at the start of a shelf (any-look.js; Michael, 2026-12-04): "Any pencil" puts another one of yours on with
    * each new board. Only with two or more to pick from. Ringed while it is on; tapping it again, or picking one
@@ -173,10 +175,13 @@ export function meDialog(onDone, tab = 'me') {
       // One tile per pattern, its shades on the dots under the try-on, and one Plain tile for every plain colour (Michael, 2026-12-05).
       const mine = () => ownedPencils(store.owned), wear = n => () => { store.setAnyLook('pencil', false); usePencil(n)(); };
       // [n]: the pencil on the tile's picture; a tap wears the tile's pencil as it was last worn (its shade, or the plain colour).
-      const tile = (id, n, name, same) => { const members = () => family(n, store.owned); return [id, () => good(id, pencilSample(n), name, { inUse: () => !any('pencil') && same(pencilBase(store.pencil)),
-        onUse: () => wear(id ? store.shadeOn(pencilBase(n)) : store.plainPencil)(), trial: { pencil: pencilBase(n) }, seed: 7 + pencilBase(n), members, fav: { kind: 'pencil', values: () => members().filter(m => mine().includes(m)) } })]; };
+      // A month's pencil and its pass colours ("Teabag in teal") are one tile too (Michael, 2026-12-07), under the pencil's own name:
+      // the tile is yours when any colour of it is, and its dots are the colours you have.
+      const tile = (id, n, name, same, total) => { const root = colourRoot(n), members = () => family(n, store.owned); return [id, () => good(id, pencilSample(n), name, { inUse: () => !any('pencil') && same(pencilBase(store.pencil)),
+        onUse: () => wear(id ? store.shadeOn(root) : store.plainPencil)(), trial: { pencil: pencilBase(n) }, seed: 7 + root, members, total, fav: { kind: 'pencil', values: () => members().filter(m => mine().includes(m)) } })]; };
       return el('div', { class: 'shelf' }, ...arrange([...die('pencil'), tile('', store.plainPencil, 'Plain', isPlain),
-        ...PENCIL_GOODS.filter(p => !isPlain(p.pencil)).map(p => tile(p.id, store.shadeOn(p.pencil), p.name, b => b === p.pencil))]));
+        ...PENCIL_GOODS.filter(p => !isPlain(p.pencil) && colourRoot(p.pencil) === p.pencil).map(p => { const kin = pencilColours(p.pencil), n = store.shadeOn(p.pencil);
+          return tile(kin.length > 1 ? pencilGood(n).id : p.id, n, p.name, b => colourRoot(b) === p.pencil, kin.length > 1 ? kin.length : 0); })]));
     }
     if (tab === 'pencils') { // the web has only the five plain pencils: a tile each
       const plain = [0, 1, 2, 3, 4];
@@ -185,14 +190,19 @@ export function meDialog(onDone, tab = 'me') {
         ...(shopOn() ? PENCIL_GOODS : []).map(p => [p.id, () => good(p.id, pencilSample(p.pencil), p.name, { ...worn('pencil', p.pencil, () => store.pencil === p.pencil, usePencil(p.pencil)), trial: { pencil: p.pencil }, seed: 7 + p.pencil })])]));
     }
     if (tab === 'buy') return packShelf();
-    return el('div', { class: 'shelf' }, ...arrange([...die('paper'), ...BACKGROUNDS.filter(b => shopOn() || !b.price).map((b, k) => [b.price ? 'bg-' + b.id : '', () => good(b.price ? 'bg-' + b.id : '', paperSample(b), b.name,
-      { ...worn('paper', b.id, () => store.background === b.id, () => { store.background = b.id; refreshTheme(); }), trial: { paper: b.id }, seed: 300 + k })])]));
+    // A month's paper and its pass colours ("Library in green") are one tile, under the paper's own name, with a dot for
+    // each colour that is yours (Michael, 2026-12-07); its picture is the colour in use, or the first of yours.
+    return el('div', { class: 'shelf' }, ...arrange([...die('paper'), ...BACKGROUNDS.filter(b => (shopOn() || !b.price) && !b.colourOf).map((b, k) => {
+      const kin = paperColours(b.id), members = () => myPapers(b.id), on = kin.length < 2 ? b : backgroundById(members().includes(store.background) ? store.background : members()[0] || b.id), id = on.price ? 'bg-' + on.id : '';
+      return [id, () => good(id, paperSample(on), b.name, { ...worn('paper', on.id, () => store.background === b.id || (kin.length > 1 && kin.includes(store.background)), () => { store.background = on.id; refreshTheme(); }),
+        trial: { paper: on.id }, seed: 300 + k, ...(kin.length > 1 ? { members, total: kin.length, paper: true, fav: { kind: 'paper', values: members } } : {}) })]; })]));
   };
   const pingShelf = () => {
-    // Ping sets have no names on show: the pictures say it. The one in use is the set you bring to a game.
+    // A ping set's name sits under its seven feelings, beside its word, so you know which one you bring to a game
+    // (Michael, 2026-12-07: "I want the name of the thing so I can know what ping I'm using").
     return el('div', { class: 'shelf pings' }, ...arrange([...die('pings', false), ...PING_PACKS.filter(p => shopOn() || !p.price).map((p, k) => [p.price ? 'pings-' + p.id : '', () => good(p.price ? 'pings-' + p.id : '',
       el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 46, p.id))), p.name,
-      { ...worn('pings', p.id, () => store.pingPack === p.id, () => { store.pingPack = p.id; }), trial: { pings: p }, seed: 500 + k, showName: false })])]));
+      { ...worn('pings', p.id, () => store.pingPack === p.id, () => { store.pingPack = p.id; }), trial: { pings: p }, seed: 500 + k })])]));
   };
 
   /** Buy tab (buy-page.js): Remove ads and the five points packs as cards; a tap on one opens Play's sheet. */
@@ -332,7 +342,16 @@ export function meDialog(onDone, tab = 'me') {
     if (trialPencil === n) { selected = ''; trialPencil = null; } else { selected = g.id; trialPencil = n; stats.track('item_previewed', { ...stats.goodParams(g), can_buy: store.balance >= g.price }); }
     update();
   };
+  const paperDots = { name: id => { const b = backgroundById(id); return b.colour ? colourName(b) : b.name; },
+    colour: id => { const b = backgroundById(id), m = b.motif && MOTIFS[b.motif]; const ink = m && (theme.night ? m.night : m.day); return (Array.isArray(ink) ? ink[0] : ink) || ((theme.night ? b.night : b.day) || {}).paper || theme.pal.paper; } };
   const showShades = () => {
+    if (tab === 'paper' && shopOn()) { // the paper in use and its other colours, when two or more are yours
+      const kin = myPapers(store.background);
+      shadeBox.hidden = kin.length < 2;
+      return shadeBox.replaceChildren(...(shadeBox.hidden ? [] : [shadeRow(kin, store.owned, { inUse: any('paper') ? null : store.background, trying: null, favs: canRoll('paper', store.owned) },
+        { pick: id => { selected = ''; store.setAnyLook('paper', false); store.background = id; refreshTheme(); update(); }, isFav: id => store.isFav('paper', id),
+          heart: id => { stats.track('setting_changed', { setting: 'fav_paper', on: store.toggleFav('paper', id) }); update(); } }, paperDots)]));
+    }
     shadeBox.hidden = !(tab === 'pencils' && shopOn());
     if (shadeBox.hidden) return shadeBox.replaceChildren();
     const on = trialPencil != null ? trialPencil : store.pencil;
@@ -344,9 +363,9 @@ export function meDialog(onDone, tab = 'me') {
   const update = () => {
     let trial = null;
     for (const it of items) {
-      const fam = it.members ? it.members() : null; // a pencil tile: the pencils it holds
-      const owned = !it.g || store.owned.includes(it.id), use = it.inUse(), trying = fam ? trialPencil != null && fam.includes(trialPencil) : !!it.id && it.id === selected;
-      if (trying) trial = fam ? { pencil: trialPencil } : it.trial;
+      const fam = it.members ? it.members() : null, pen = fam && !it.paper; // a pencil tile: the pencils it holds (a paper tile: its colours)
+      const owned = !it.g || store.owned.includes(it.id), use = it.inUse(), trying = pen ? trialPencil != null && fam.includes(trialPencil) : !!it.id && it.id === selected;
+      if (trying) trial = pen ? { pencil: trialPencil } : it.trial;
       const kind = use ? 'ring' : trying ? 'wash' : 'none';
       if (it.node._sk.kind !== kind) sk(it.node, { kind, stroke: kind === 'ring' ? 'accent' : null, seed: it.node._sk.seed });
       it.node.classList.toggle('sel', use);
@@ -362,10 +381,10 @@ export function meDialog(onDone, tab = 'me') {
       }
       it.node.setAttribute('aria-label', `${it.name}, ${owned ? (use ? 'in use' : 'yours') : it.g.earned === 'event' ? 'from an event' : it.g.earned ? (it.g.earned.startsWith('marks_') ? 'from your marks' : 'from an achievement') : it.g.price + ' points'}${trying ? ', trying on' : ''}`);
       it.price.textContent = owned ? (use ? 'in use' : 'yours') : it.g.earned ? '★' : String(it.g.price);
-      if (fam && fam.length > 1 && owned) { // a tile of several: how many are yours
-        const n = fam.filter(m => ownedPencils(store.owned).includes(m)).length;
-        it.price.textContent = `${n} of ${fam.length}`;
-        it.node.setAttribute('aria-label', `${it.name}, ${use ? 'in use' : 'yours'}, ${n} of ${fam.length}${trying ? ', trying on' : ''}`);
+      if (fam && (it.total || fam.length) > 1 && owned) { // a tile of several: how many are yours ([total]: a month's pencil or paper in all its colours)
+        const all = it.total || fam.length, n = it.paper ? fam.length : fam.filter(m => ownedPencils(store.owned).includes(m)).length;
+        it.price.textContent = `${n} of ${all}`;
+        it.node.setAttribute('aria-label', `${it.name}, ${use ? 'in use' : 'yours'}, ${n} of ${all}${trying ? ', trying on' : ''}`);
       }
     }
     setPreviewPaper(trial && trial.paper ? trial.paper : '');

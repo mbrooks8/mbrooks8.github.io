@@ -473,7 +473,12 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 /* A ping set: its seven feelings across the whole row, as big as the row allows (44 px at most), and its word under them
    (Michael, 2026-12-04: they were 22 px and hard to read). */
 .shelf.pings .good { flex-direction: column; align-items: stretch; gap: 0; padding: 8px 6px 6px; }
+/* Under the feelings, one line: the set's name, then its word ("Garden  in use", "Critters  180"; Michael, 2026-12-07). */
+.shelf.pings .good:not(.anygood) { display: grid; grid-template-columns: 1fr auto auto 1fr; column-gap: 8px; }
+.shelf.pings .good:not(.anygood) .glyphs { grid-column: 1 / -1; }
+.shelf.pings .good:not(.anygood) .gname { grid-column: 2; margin-top: 4px; }
 .shelf.pings .good .gprice { text-align: center; margin-top: 4px; }
+.shelf.pings .good:not(.anygood) .gprice { grid-column: 3; }
 .shelf.pings .good.anygood { flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; }
 .good .gname { font-size: 16px; }
 .good .gprice { font-size: 14px; color: var(--inkSoft); }

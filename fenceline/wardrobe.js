@@ -79,7 +79,7 @@ export function wardrobe(kit) {
   const changed = (colours) => { if (colours) { kit.refreshTheme(); build(); } else update(); };
 
   const tile = (kind, t, seed) => {
-    const b = sk(el('button', { type: 'button', class: 'good' }, t.picture(), ...(kind === 'pings' ? [] : [el('span', { class: 'gname', text: t.name })]),
+    const b = sk(el('button', { type: 'button', class: 'good' }, t.picture(), el('span', { class: 'gname', text: t.name }),
       el('span', { class: 'gprice', text: from(t.good) })), { kind: 'none', seed });
     b.addEventListener('click', () => { if (store.wearing[kind] !== t.value || store.anyLook.includes(kind) || store.anyLooks) wear(kind, t.value); });
     const heart = el('button', { type: 'button', class: 'favheart', 'aria-label': `Favorite: ${t.name}` }, icon('heart', 18));

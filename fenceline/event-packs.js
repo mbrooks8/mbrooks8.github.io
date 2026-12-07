@@ -68,7 +68,7 @@ for (const p0 of [...PACKS, ...EXTRAS]) {
   for (const [name, parts] of Object.entries(p.glyphs || {})) { EV_GLYPHS[G(name)] = parts; EV_DOODLES[G(name)] = (s, f) => glyphSvg(parts, s, f); }
   for (const b of p.papers || []) {
     const motif = 'ev-' + b.id, tint = b.dark ? { day: b.dark, night: b.dark } : paperOf(b.hue, b.sat), ink = inkOf(b.ink == null ? b.hue : b.ink, tint);
-    EV_PAPERS.push({ id: b.id, name: b.name, rarity: b.rarity, motif, ...(b.rarity === 'epic' && !b.dark ? { edge: motif } : {}), ...(b.dark ? { dark: true } : {}), ...tint, ...from });
+    EV_PAPERS.push({ id: b.id, name: b.name, rarity: b.rarity, motif, ...(b.rarity === 'epic' && !b.dark ? { edge: motif } : {}), ...(b.dark ? { dark: true } : {}), ...(b.colourOf ? { colourOf: b.colourOf, colour: b.colour } : {}), ...tint, ...from });
     EV_MOTIFS[motif] = { tile: b.tile.map((g, i) => [G(g), ...SPOTS[i % SPOTS.length]]), ...(b.anim ? { anim: b.anim } : {}), ...(b.live ? { fx: true } : {}), day: b.dark ? ink.night : ink.day, night: ink.night };
     EV_CORNERS[motif] = [...new Set(b.tile)].slice(0, 3).map((g, i) => [G(g), ...STAND[i]]);
     if (b.rarity === 'epic' && !b.dark) EV_EDGES[motif] = [...new Set(b.tile)].slice(0, 2).flatMap((g, i) => (i ? [[G(g), 36, -1, 0.74, 20]] : [[G(g), 4, -2, 0.78, -6], [G(g), 68, -2, 0.78, 12]]));
@@ -77,7 +77,7 @@ for (const p0 of [...PACKS, ...EXTRAS]) {
   }
   for (const c of p.pencils || []) {
     const fx = 'ev-' + slug(c.name);
-    EV_PENCILS.push({ n: c.n, name: c.name, day: c.day, night: c.night, style: 'solid', fx, rarity: c.rarity, ...(c.accent ? { accent: c.accent } : {}), ...(c.accentDay ? { accentDay: c.accentDay } : {}), ...from });
+    EV_PENCILS.push({ n: c.n, name: c.name, day: c.day, night: c.night, style: 'solid', fx, rarity: c.rarity, ...(c.accent ? { accent: c.accent } : {}), ...(c.accentDay ? { accentDay: c.accentDay } : {}), ...(c.colourOf ? { colourOf: c.colourOf, colour: c.colour } : {}), ...from });
     EV_LINES[fx] = { ...c.line, ...(c.line.g ? { g: G(c.line.g) } : {}) };
     shelve('pencil-' + slug(c.name), c.gift);
   }
