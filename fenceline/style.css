@@ -1123,3 +1123,66 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .noadsbox { fill: none; stroke: var(--inkSoft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .noadsline { fill: none; stroke: var(--error); stroke-width: 3; stroke-linecap: round; }
 @media (max-width: 340px) { .packnum { font-size: 22px; } .pack.best .packnum { font-size: 24px; } .packprice { font-size: 16px; padding: 4px 10px 5px; } .pack.best .coinpile { width: 40%; } }
+/* The win card's moving bits (win-fx.js): the points count up (painted over the real words, which never change),
+   a new best's stars land, the streak grows, a rain day's drops fall past the flame. */
+.ptscount { font-size: 16px; color: var(--inkSoft); }
+.ptsnum { position: relative; display: inline-block; }
+.ptsnum.counting { color: transparent; }
+.ptsnum.counting::after { content: attr(data-show); position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--inkSoft); }
+.ptspart { display: inline-block; white-space: pre; animation: ptspop .3s cubic-bezier(.2,1.4,.4,1) both; }
+.ptscount.still .ptspart { animation: none; }
+@keyframes ptspop { from { opacity: 0; transform: translateY(8px) scale(.8); } to { opacity: 1; transform: none; } }
+.newbest { font-size: 17px; color: var(--hint); }
+.nbstar { display: inline-block; animation: starland .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.nbstar.a { animation-delay: .35s; } .nbstar.b { animation-delay: .55s; }
+.wincard .line.bestnudge { animation: bestnudge .35s ease-out .85s; }
+@keyframes bestnudge { 50% { transform: scale(1.12); } }
+.streakflame { position: relative; display: inline-block; line-height: 0; transform-origin: 50% 90%; }
+.streakflame.flare { animation: streakflare .75s ease-out .45s both; }
+.streakflame.rainy { animation: streakdip 1.2s ease-in-out .1s both, streakflare .6s ease-out 1.3s; }
+@keyframes streakflare { 0%, 100% { transform: none; } 40% { transform: scale(1.75) rotate(-5deg); } 70% { transform: scale(1.2) rotate(4deg); } }
+@keyframes streakdip { 0%, 100% { transform: none; } 30%, 70% { transform: scale(.72) rotate(-5deg); } 50% { transform: scale(.78) rotate(5deg); } }
+.raindrop { position: absolute; top: -22px; width: 2px; height: 8px; border-radius: 1px; background: #5b8fc4; opacity: 0; transform: rotate(14deg); animation: rainfall .7s linear both; }
+@keyframes rainfall { from { opacity: .9; translate: 0 0; } to { opacity: 0; translate: -4px 44px; } }
+.streakdays { position: relative; display: inline-block; }
+.streakdays.was { color: transparent; }
+.streakdays.was::after { content: attr(data-show); position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--inkSoft); }
+.streakdays.rolled { animation: streakroll .35s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes streakroll { from { opacity: 0; transform: translateY(70%); } to { opacity: 1; transform: none; } }
+.streakspare { display: inline-block; line-height: 0; }
+.streakspare.lands { animation: starland .5s cubic-bezier(.2, 1.6, .4, 1) 1.2s both; }
+@media (prefers-reduced-motion: reduce) { .ptspart, .nbstar, .wincard .line.bestnudge, .streakflame, .raindrop, .streakdays.rolled, .streakspare.lands { animation: none; } }
+/* Several rewards on one win share one scrap (win-show.js): side by side, wrapping on a narrow phone. */
+.winshowscrap.many { max-width: min(430px, 92vw); padding: 22px 14px 12px; }
+.winshowmany { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; }
+.winshowmany > * { flex: 0 1 auto; min-width: 104px; padding-left: 0; padding-right: 0; }
+.winshowmany .winachpic svg { width: 44px; height: 44px; }
+.winshowmany .winachscrap b { font-size: 20px; }
+.winshowmany .winachpts, .winshowmany .passshow, .winshowmany .passshow .evpts { font-size: 21px; }
+/* The loading note's scribble (loading-note.js): the line draws itself, over and over. */
+.scribble { display: inline-block; vertical-align: middle; margin-right: 8px; line-height: 0; color: var(--accent); }
+.scribble path { stroke-dasharray: 100; animation: scribble 1.7s ease-in-out infinite; }
+@keyframes scribble { from { stroke-dashoffset: 100; } 55% { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) { .scribble path { animation: none; } }
+/* A found trick's page, for a moment under the note (trick-pop.js). */
+.trickpop { position: fixed; left: 50%; z-index: 30; translate: -50% 0; padding: 6px 12px 8px; border: 0; background: var(--card); color: var(--ink); box-shadow: 0 3px 10px var(--shadow); transform: rotate(-2deg); transform-origin: 50% 0; animation: trickpopin .35s cubic-bezier(.2,1.4,.4,1) both; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+.trickpop.fold { transition: transform .26s ease-in, opacity .26s ease-in; transform: rotate(-2deg) scaleY(0); opacity: 0; }
+.trickpopnew { font-size: 14px; color: var(--accent); }
+.trickpoppics { display: flex; align-items: center; gap: 6px; }
+.trickpoppics .trickto { font-size: 20px; color: var(--inkSoft); }
+@keyframes trickpopin { from { opacity: 0; transform: rotate(4deg) scale(.3); } to { opacity: 1; transform: rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .trickpop { animation: none; } .trickpop.fold { transition: none; } }
+/* A bar that grows from where it was last seen (bar-grow.js). */
+.goalbar i.grows { transition: width .6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .goalbar i.grows { transition: none; } }
+/* A race's place stamp (place-stamp.js): the Clean stamp's look on the card's other top corner, in the pencil colour. */
+.cleanstamp.oncard.placestamp { right: auto; left: -6px; transform: rotate(-12deg); transform-origin: 70% 60%; }
+.cleanstamp.placestamp span { color: var(--accent); }
+.cleanstamp.placestamp.small { animation: fade .2s ease-out both; }
+.cleanstamp.oncard.placestamp.small span { font-size: 21px; padding: 4px 9px 3px; border-width: 2px; color: var(--inkSoft); }
+/* Home's Daily row, the first look after today's daily (daily-tick.js): the tick is drawn in, the flame flickers once. */
+.daily .dailytick, .daily .dailyflame { display: inline-flex; line-height: 0; }
+.daily .dailytick.draws path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: tickdraw .35s ease-out .45s forwards; }
+@keyframes tickdraw { to { stroke-dashoffset: 0; } }
+.daily .dailyflame.flick { transform-origin: 50% 90%; animation: candleflicker 1s ease-in-out .85s 1; }
+@media (prefers-reduced-motion: reduce) { .daily .dailytick.draws path { animation: none; stroke-dashoffset: 0; } .daily .dailyflame.flick { animation: none; } }

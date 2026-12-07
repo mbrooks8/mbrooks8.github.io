@@ -2,8 +2,10 @@
 // did it): a taped scrap pops up over the board, a stamp slams down on its corner like the Clean stamp, pencil rays
 // and stars fly out, and after about three seconds the scrap drops back into the card. One show for every such
 // moment, so they feel like one family: an achievement finished (win-ach.js) is the first; anything else pushes its
-// own scrap the same way. Several play one after another; a tap anywhere skips them all (the tap still does what it
-// was for, so no button ever waits for the show). Nothing to tap, no words of its own: the caller's [body] is the scrap.
+// own scrap the same way. Several that land on the same win share one scrap, side by side under one stamp (Michael,
+// 2026-12-06: an achievement, a star and a pass level were twelve seconds of shows): pushes within a short moment of
+// each other are gathered. A tap anywhere skips the show (the tap still does what it was for, so no button ever
+// waits for it). Nothing to tap, no words of its own: the caller's [body] is the scrap.
 // Sounds are ones the game already has (sound.js LOUD keeps their levels). Reduce motion: the scrap just appears.
 import { el } from './ui.js';
 import { icon } from './icons.js';
@@ -12,10 +14,13 @@ import { pause, signal } from './testing.js';
 
 /** From a scrap's start, in ms: the stamp begins, it lands (the cleanslam keyframes' 76% of .68 s), the scrap leaves. */
 const STAMP_AT = 380, IMPACT = STAMP_AT + 517, LEAVE_AT = 2650, LEAVE_MS = 320;
+/** Scraps pushed within this long of the first share one show; a shared show stays up this much longer. */
+const GATHER_MS = 350, MANY_MORE_MS = 600;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const queue = [];
-let now = null; // the one playing: { item, layer, timers, slammed, resolve }
+let now = null; // the one playing: { items, layer, timers, slammed }
+let gather = 0; // the timer that waits for more scraps before the show starts
 let where = null;
 
 /**
@@ -28,20 +33,21 @@ export function over(fn) { where = fn; }
  * Queues one scrap. [body]: the scrap's own content (a node). [stamp]: the word that slams onto its corner ('Done'),
  * or null for none. [onSlam] runs at the slam (flip your own star there, play your own sound: then pass sound null).
  * [into]: an element on the card the scrap drops back into as it leaves. [onEnd] runs when it is gone. [buzz](ms):
- * the phone's buzz at the slam. Skipped ones still get onSlam and onEnd, in order. Resolves when this scrap has ended.
+ * the phone's buzz at the slam. Skipped ones still get onSlam and onEnd, in order. Resolves when its show has ended.
  */
 export function push({ body, stamp = 'Done', onSlam = null, onEnd = null, into = null, sound = 'stamp', buzz = null }) {
   return new Promise(resolve => {
     queue.push({ body, stamp, onSlam, onEnd, into, sound, buzz, resolve });
-    if (!now) next();
+    if (!now && !gather) gather = setTimeout(next, pause(GATHER_MS));
   });
 }
 
-/** Is a scrap up, or waiting? */
+/** Is a show up, or waiting? */
 export const busy = () => !!now || queue.length > 0;
 
 /** Ends every scrap at once (a tap, a new board, leaving the screen): each one's onSlam and onEnd still run. */
 export function clear() {
+  clearTimeout(gather); gather = 0;
   const waiting = queue.splice(0);
   if (now) finish(now);
   for (const item of waiting) { safe(item.onSlam); safe(item.onEnd); item.resolve(); }
@@ -51,25 +57,30 @@ const safe = f => { try { if (f) f(); } catch (e) { /* a caller's hook never sto
 const onTap = () => clear();
 
 function next() {
-  const item = queue.shift();
-  if (!item) return;
-  const quiet = calm();
-  const scrap = el('div', { class: 'winshowscrap' }, el('div', { class: 'tape', 'aria-hidden': 'true' }), item.body);
+  clearTimeout(gather); gather = 0;
+  const items = queue.splice(0);
+  if (!items.length) return;
+  const quiet = calm(), many = items.length > 1;
+  // One stamp for the lot: "Done" when an achievement is among them, else the first that has one.
+  const stamp = (items.find(i => i.stamp === 'Done') || items.find(i => i.stamp) || {}).stamp || null;
+  const body = many ? el('div', { class: 'winshowmany' }, ...items.map(i => i.body)) : items[0].body;
+  const scrap = el('div', { class: 'winshowscrap' + (many ? ' many' : '') }, el('div', { class: 'tape', 'aria-hidden': 'true' }), body);
   const rays = el('div', { class: 'winshowrays', 'aria-hidden': 'true' });
   const spot = el('div', { class: 'winshowspot' }, rays, scrap);
   const layer = el('div', { class: 'winshow' }, spot);
-  const me = now = { item, layer, timers: [], slammed: false };
+  const me = now = { items, layer, timers: [], slammed: false };
+  const leaveAt = LEAVE_AT + (many ? MANY_MORE_MS : 0);
   document.body.append(layer);
   place(spot, scrap);
   play('done');
   document.addEventListener('pointerdown', onTap, true);
   const at = (ms, f) => me.timers.push(setTimeout(() => { if (now === me) f(); }, pause(ms)));
   at(quiet ? 0 : STAMP_AT, () => {
-    if (item.stamp) scrap.append(el('div', { class: 'winshowstamp', 'aria-hidden': 'true' }, el('span', { text: item.stamp })));
+    if (stamp) scrap.append(el('div', { class: 'winshowstamp', 'aria-hidden': 'true' }, el('span', { text: stamp })));
   });
-  at(quiet ? 0 : IMPACT, () => slam(me, scrap, rays, quiet));
-  at(LEAVE_AT, () => leave(me, scrap, quiet));
-  at(LEAVE_AT + (quiet ? 0 : LEAVE_MS), () => finish(me));
+  at(quiet ? 0 : IMPACT, () => slam(me, scrap, rays, quiet, leaveAt));
+  at(leaveAt, () => leave(me, scrap, quiet));
+  at(leaveAt + (quiet ? 0 : LEAVE_MS), () => finish(me));
 }
 
 /** Centres the scrap on the caller's part of the screen, kept whole on the screen. */
@@ -85,13 +96,13 @@ function place(spot, scrap) {
 }
 
 /** The slam: the sound, the buzz, the caller's hook; the scrap jolts, rays spread and stars fly out. */
-function slam(me, scrap, rays, quiet) {
+function slam(me, scrap, rays, quiet, leaveAt = LEAVE_AT) {
   if (me.slammed) return;
   me.slammed = true;
-  const { item } = me;
-  if (item.sound) play(item.sound);
-  if (item.buzz) safe(() => item.buzz(35));
-  safe(item.onSlam);
+  const { items } = me, sound = (items.find(i => i.sound) || {}).sound, buzz = (items.find(i => i.buzz) || {}).buzz;
+  if (sound) play(sound);
+  if (buzz) safe(() => buzz(35));
+  for (const item of items) safe(item.onSlam);
   signal('winshow-slam');
   if (quiet || typeof scrap.animate !== 'function') return;
   scrap.animate([{ transform: 'rotate(-2deg)' }, { transform: 'rotate(-2deg) translate(-3px,5px)' }, { transform: 'rotate(-2deg) translate(3px,-3px)' }, { transform: 'rotate(-2deg)' }], { duration: pause(220), easing: 'ease-out' });
@@ -105,7 +116,7 @@ function slam(me, scrap, rays, quiet) {
       { opacity: 0.55, transform: `rotate(${a}deg) translateY(${-R}px) scaleY(1)`, offset: 0.18 },
       { opacity: 0.45, transform: `rotate(${a + 5}deg) translateY(${-R * 1.06}px) scaleY(1)`, offset: 0.8 },
       { opacity: 0, transform: `rotate(${a + 6}deg) translateY(${-R * 1.1}px) scaleY(.8)` },
-    ], { duration: pause(LEAVE_AT - IMPACT), easing: 'ease-out', fill: 'forwards' });
+    ], { duration: pause(leaveAt - IMPACT), easing: 'ease-out', fill: 'forwards' });
   }
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + Math.random() * 0.5, d = R * (1.15 + Math.random() * 0.5), s = 16 + Math.round(Math.random() * 12);
@@ -123,7 +134,7 @@ function slam(me, scrap, rays, quiet) {
 function leave(me, scrap, quiet) {
   if (quiet || typeof scrap.animate !== 'function') return;
   let dx = 0, dy = 60;
-  const to = me.item.into;
+  const to = (me.items.find(i => i.into && i.into.isConnected) || {}).into;
   if (to && to.isConnected) {
     const a = scrap.getBoundingClientRect(), b = to.getBoundingClientRect();
     dx = b.left + b.width / 2 - (a.left + a.width / 2); dy = b.top + b.height / 2 - (a.top + a.height / 2);
@@ -137,9 +148,9 @@ function finish(me) {
   for (const t of me.timers) clearTimeout(t);
   document.removeEventListener('pointerdown', onTap, true);
   me.layer.remove();
-  if (!me.slammed) { me.slammed = true; safe(me.item.onSlam); signal('winshow-slam'); }
-  safe(me.item.onEnd);
+  if (!me.slammed) { me.slammed = true; for (const item of me.items) safe(item.onSlam); signal('winshow-slam'); }
+  for (const item of me.items) safe(item.onEnd);
   signal('winshow-end');
-  me.item.resolve();
-  next();
+  for (const item of me.items) item.resolve();
+  if (queue.length) next();
 }

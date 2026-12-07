@@ -9,6 +9,7 @@
 //   win's gain, and the next reward in a dashed box; when the win reaches a level the bar fills, the big show plays
 //   over the board (the reward large, a "Level N" stamp) and the row starts the next level (Michael's pick of win card, 2026-12-05).
 // No explaining sentences: numbers, bars and pictures.
+import { barFill } from './bar-grow.js';
 import { el } from './ui.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
@@ -47,7 +48,7 @@ export function passTab(ev) {
   const pts = events.passPoints(ev.id), at = levelAt(pts);
   const head = el('div', { class: 'passhead', role: 'img', 'aria-label': `Level ${at.level}, ${num(at.into)} of ${num(at.need)}` },
     el('span', { class: 'passlevel', text: `Level ${at.level}` }), el('span', { class: 'passnums', text: `${num(at.into)} / ${num(at.need)} points` }));
-  const bar = el('div', { class: 'goalbar passbar' }, el('i', { style: { width: pct(at.into / at.need) } }));
+  const bar = el('div', { class: 'goalbar passbar' }, barFill(`pass:${ev.id}:${at.level}`, at.into / at.need));
   const rows = rowsOf(ev, pts), paid = rows.some(r => r.paid), mine = paid && events.hasPass(ev.id);
   const list = rows.map(r => {
     const lock = (x, cls) => (x && cls === 'paid' && !mine ? el('span', { class: 'passlock' }, icon('lock', 14, 'var(--inkSoft)', 1.8)) : '');

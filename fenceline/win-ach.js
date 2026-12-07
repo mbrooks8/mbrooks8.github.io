@@ -3,7 +3,7 @@
 // win's gain), its points. winRow is that row's shape, for anything else that moves on a win.
 // When the win finishes one, it is paid at once (nothing left to collect on Goals) and the big show plays over the
 // board (win-show.js): its badge on a taped scrap, "Done" slams down, stars fly, then it drops back into the row,
-// which gets a tick. Several finished at once play one after another, the biggest last. Daily and weekly tasks keep
+// which gets a tick. Several finished at once share one scrap (win-show.js). Daily and weekly tasks keep
 // their small Collect row (win-collect.js), so the show stays special.
 import { el } from './ui.js';
 import { icon } from './icons.js';
@@ -32,7 +32,7 @@ export function achScrap(r) {
     el('span', { class: 'winachpic' }, badgeIcon(r.a.id, 64)), el('b', { text: r.a.name }), el('span', { class: 'winachpts', text: `+${num(r.reward)}` }));
 }
 
-/** Plays the show for each of [paid] (payDone), one after another. [into]: where each scrap drops back to. */
+/** Plays the show for [paid] (payDone), all on one scrap. [into]: where the scrap drops back to. */
 export function showDone(paid, { into = null, buzz = null, onEnd = null } = {}) {
   paid.forEach((r, i) => winShow.push({ body: achScrap(r), stamp: 'Done', into, buzz, onEnd: i === paid.length - 1 ? onEnd : null }));
 }

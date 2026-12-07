@@ -3,7 +3,7 @@
 // has not solved a puzzle yet, and never a notification: it waits until they open the game. Numbers in Remote Config.
 import { el, chip, sk } from './ui.js';
 import { store, today } from './store.js';
-import { play } from './sound.js';
+import { pop } from './goals-ui.js';
 import { pause, signal } from './testing.js';
 import * as stats from './stats.js';
 import { awayBucket, welcomePoints } from './visits.js';
@@ -25,7 +25,7 @@ export function welcomeBack(away) {
       el('div', { class: 'knocktitle', text: `Welcome back! Here are ${n} points.` }),
       el('div', { class: 'row gap6 voterow' }, chip('OK', false, done, { size: 15 }))), { stroke: 'inkSoft', width: 1.6 }));
   document.body.append(wrap);
-  play('collect');
+  pop(wrap.querySelector('.knocktitle'), n); // the Collect star and "+20" rise from the note (goals-ui.js; it plays the sound)
   setTimeout(done, pause(SHOW_FOR));
   signal('welcome-note');
   return n;

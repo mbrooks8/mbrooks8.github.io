@@ -1,6 +1,7 @@
 // Fenceline: start-up, the main menu, and moving between screens (menu <-> game, with the Back button).
 // The game screen is game.js, play together is play.js, dialogs are dialogs.js, shared helpers are common.js.
 // native.js comes first: inside the Android app it restores the player's progress copy before anything reads it.
+import { dailyTickFresh } from './daily-tick.js';
 import * as goals from './goals.js';
 import * as events from './events.js';
 import './compat.js';
@@ -9,7 +10,7 @@ import { report, crashKeys, breadcrumb } from './crash.js';
 import { webScreen } from './firebase-web.js';
 import { appReady, timedCard } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards, Edge } from './core.js';
-import { store, formatTime, SLOTS } from './store.js';
+import { store, formatTime, SLOTS, today } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
@@ -82,14 +83,15 @@ export function showMenu() {
     // daily is the one that keeps the streak. Just a fact on the row, no words or nudges.
     const streak = store.dailyStreak, done = store.dailyDoneToday;
     const rain = !done && streak > 0 && store.rainCovers;
+    const fresh = done && dailyTickFresh(today()); // the first look after today's daily: the tick draws in, the flame flickers once
     const daily = el('button', { type: 'button', class: 'daily' + (done ? ' done' : '') + (streak > 0 ? ' hasstreak' : '') + (rain ? ' rainy' : ''),
       'aria-label': 'Daily puzzle' + (streak ? `, ${streak} day${streak === 1 ? '' : 's'} in a row` : '') + (rain ? ', rain day' : '') + (done ? ', done today' : '') },
       icon('sun', 30, 'var(--hint)', 1.7),
       el('span', { class: 'grow', text: 'Daily puzzle' }),
-      done ? icon('check', 20, 'var(--done)', 2.2) : '',
+      done ? el('span', { class: 'dailytick' + (fresh ? ' draws' : '') }, icon('check', 20, 'var(--done)', 2.2)) : '',
       streak > 0 ? el('span', { class: 'streak' },
         rain ? el('span', { class: 'rain', title: 'Rain day' }, icon('umbrella', 20, 'var(--hint)')) : '',
-        icon('flame', 18, 'var(--hint)'), el('span', {}, String(streak), el('span', { class: 'w', text: streak === 1 ? ' day' : ' days' }))) : '',
+        el('span', { class: 'dailyflame' + (fresh ? ' flick' : '') }, icon('flame', 18, 'var(--hint)')), el('span', {}, String(streak), el('span', { class: 'w', text: streak === 1 ? ' day' : ' days' }))) : '',
       done ? '' : el('span', { class: 'go' }, icon('arrow', 22, 'var(--accent)')));
     daily.addEventListener('click', () => { if (!store.dailyDoneToday) openGame({ mode: 'daily' }); else if (store.dailyStreak > 0) streakNote(); }); // done: locked until tomorrow, and a tap explains the streak
     kids.push(el('div', { class: 'gap22' }, sk(daily, { stroke: 'inkSoft', width: 1.8 })));

@@ -3,6 +3,7 @@
 // docs/goals.md): Ready to collect (only while something is), Today (four tasks, new at midnight), This week (three, new on Monday; neither header says when, Michael 2026-11-30), then a short shelf of achievements with "see all". Each row is the
 // task's words, a thin pencil bar and, on the right, its points, a shaded Collect button, or a tick once collected.
 // Collect counts the points into your total with a small pencil star and the stamp's thunk. No pop-ups, no reminders.
+import { barFill } from './bar-grow.js';
 import { el, text, button, dialog } from './ui.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
@@ -36,7 +37,7 @@ export const collectButton = (label, onClick, size = 16, cls = '') =>
  * points; its Collect button sits in Ready to collect at the top ([collect] true).
  */
 function taskRow(r, kind, redraw, swapBtn = null, collect = false) {
-  const bar = el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * r.n / r.target) + '%' } }));
+  const bar = el('div', { class: 'goalbar' }, barFill(`task:${kind}:${r.task.id}`, r.n / r.target)); // grows from where it was last seen
   const words = r.target > 1 && !r.got && !r.done ? `${r.task.words} · ${num(r.n)}/${num(r.target)}` : r.task.words;
   const left = el('div', { class: 'goalwords' + (r.got ? ' got' : '') }, el('span', { text: words }), swapBtn, bar);
   let right;
@@ -197,7 +198,7 @@ function allDialog(redraw) {
       const right = r.got ? el('span', { class: 'goalpts' }, icon('check', 18, 'var(--done)', 2.2))
         : r.done ? collectButton(`Collect +${num(r.reward)}`, () => { const p = goals.collect('ach', r.a.id); if (p) { pop(right, p); fill(); redraw(); } }, 15)
           : el('span', { class: 'goalpts', text: `+${num(r.reward)}` });
-      const bar = el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * r.n / r.target) + '%' } }));
+      const bar = el('div', { class: 'goalbar' }, barFill(`ach:${r.a.id}`, r.n / r.target));
       return el('div', { class: 'goalrow' },
         badge(r, () => achCard(r, redraw, fill), 's'),
         el('div', { class: 'goalwords' },

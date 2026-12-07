@@ -28,6 +28,10 @@ import { stickerNode } from './stickers.js';
 import { leaveGame, setScreen, showMenu, soloBoard } from './app.js';
 import * as ads from './ads.js';
 import { pause } from './testing.js';
+import { winWait } from './win-wait.js';
+import { sharpening } from './loading-note.js';
+import { trickPop, clearTrickPop } from './trick-pop.js';
+import { pointsLine, newBest as bestStars, streakBits } from './win-fx.js';
 import { recordScores } from './leaderboards.js';
 import * as stats from './stats.js';
 import { winPoints, boardOf, cleanBonus } from './points.js';
@@ -127,7 +131,7 @@ export function showGame(opts) {
   }));
   window.addEventListener('resize', placeNote);
   const canvas = el('canvas', { class: 'board', 'aria-label': 'Puzzle board' });
-  const loading = el('div', { class: 'loading', text: 'sharpening pencils…' });
+  const loading = el('div', { class: 'loading' }, ...sharpening());
   const boardFrame = el('div', { class: 'boardframe' }, canvas, loading);
   // Bottom bar: Undo and Redo as ringed icons, the pen (with one word, so you know the mode), and co-op Ping.
   const tool = (name, word, aria, onClick, { kind = 'ring', cls = '' } = {}) => {
@@ -263,7 +267,10 @@ export function showGame(opts) {
   const trickWatch = trickWatcher();
   const newTricks = () => {
     if (mode === 'tutorial' || mode === 'mp' || !game || board.stroking) return;
-    if (trickWatch.moved(game).length && !game.isSolved()) setNote('You found a new trick. Its page is in Learn.');
+    const found = trickWatch.moved(game);
+    if (!found.length || game.isSolved()) return;
+    setNote('You found a new trick. Its page is in Learn.');
+    trickPop(found[0], (game.puzzle.shape.tiling || game.puzzle.shape).name, note); // its page, for a moment (trick-pop.js)
   };
   board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); newTricks(); };
   board.onOffGuide = () => { const s = guide[guideAt]; if (s) setNote('Try the glowing gap. ' + s.text); };
@@ -360,6 +367,7 @@ export function showGame(opts) {
     watchTaps(g); // taps, credit and % right for the clean bonus and the finish screens (taps.js)
     tapHooks.placed = n => { if (mode !== 'tutorial') goals.note('fence', n); }; // "Draw 500 fence pieces" (goals.js)
     clearClean();
+    clearTrickPop();
     winShow.clear();
     const p = g.puzzle;
     if (p) { crashKeys({ mode, shape: p.shape.name, size: `${p.width}x${p.height}`, difficulty: p.difficulty || '' }); breadcrumb(`board ${mode} ${p.shape.name} ${p.width}x${p.height}`); }
@@ -430,11 +438,11 @@ export function showGame(opts) {
   const newPuzzle = (w, h, d, seed, shape) => {
     mode = 'free';
     showLoading();
-    loading.textContent = 'sharpening pencils…';
+    loading.replaceChildren(...sharpening());
     setNote('');
     // Very big boards (from a code) can take a while to draw; say so rather than look stuck.
     const ask = ++asked;
-    setTimeout(() => { if (!disposed && ask === asked && !loading.hidden) loading.textContent = 'Big board! This one takes a little while to draw…'; }, 3000);
+    setTimeout(() => { if (!disposed && ask === asked && !loading.hidden) loading.replaceChildren(...sharpening('Big board! This one takes a little while to draw…')); }, 3000);
     freshLook(); // a new board: the Shop's dice put on another look of yours (any-look.js)
     factory.request(w, h, d, seed, shape).then(p => start(new Game(p)), err => {
       loading.textContent = "Oops, that puzzle wouldn't draw. Go back and try again.";
@@ -741,8 +749,10 @@ export function showGame(opts) {
     // The win (the player's Trace, Fill and Show, each with its sound: wins.js); the card waits for it.
     // In co-op the Show's coloured bits come in everyone's pencil colours.
     board.confettiColors = mode === 'mp' && mp.mpMode === Mode.COOP && mp.room ? mp.room.players.map(mp.colorOf) : null;
-    const showMs = alreadyDone ? 0 : Math.max(1300, Math.min(5000 + ZOOM_OUT_MS, board.playSolved()));
     const code = PuzzleCode.of(g.puzzle);
+    // A board solved before pays nothing, so it gets the Trace and Fill but no Show, and its card comes at once.
+    const again = (mode === 'free' || mode === 'daily') && !!code && store.isPaid(code);
+    const showMs = alreadyDone ? 0 : Math.max(1300, Math.min(5000 + ZOOM_OUT_MS, board.playSolved({ show: !again })));
     const daily = mode === 'daily' && isTodaysDaily(g.puzzle); // a daily finished after midnight is just a puzzle
     const kind = daily ? 'daily' : mode !== 'mp' ? '' : mp.mpMode === Mode.COOP ? 'coop' : 'versus';
     const tl = !alreadyDone && mode !== 'tutorial' && code ? keepRecording(g) : '';
@@ -821,7 +831,7 @@ export function showGame(opts) {
     if (!alreadyDone && mode === 'tutorial') stats.track('tutorial_complete', { lesson: step + 1, last: step + 1 >= Tutorial.steps.length });
     store.clearSlotsFor(g.puzzle.encode(true));
     if (!alreadyDone) board.buzz(40);
-    setTimeout(() => { if (!disposed) showWin(g, best, earned, tlEntry, repeat, clean, streak); }, pause(showMs)); // (quicker in fast tests)
+    winWait(showMs, board, boardFrame, () => { if (!disposed) showWin(g, best, earned, tlEntry, repeat, clean, streak); }); // a tap brings it sooner
   };
 
   /**
@@ -849,7 +859,7 @@ export function showGame(opts) {
       board.buzz(40);
     }
     store.clearSlotsFor(p.encode(true));
-    setTimeout(() => { if (!disposed) showWin(g, false, pts + clean, null, repeat, clean, null); }, pause(showMs));
+    winWait(showMs, board, boardFrame, () => { if (!disposed) showWin(g, false, pts + clean, null, repeat, clean, null); });
   };
 
   /** Keeps this game's timelapse (co-op: with everyone's pencil and name); returns its id for the history. */
@@ -888,7 +898,9 @@ export function showGame(opts) {
     // A lesson's hints don't count: its card shows just the time (audit 3).
     const hintWords = mode === 'tutorial' ? '' : ` · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`;
     const line = el('div', { class: 'line' }, formatTime(g.elapsedMs) + hintWords);
-    if (mode === 'daily' && isTodaysDaily(g.puzzle)) line.append(' · ', icon('flame', 16, 'var(--hint)'), daysWords(store.dailyStreak));
+    // Today's daily: the flame and its days; when this win grew the streak it shows (win-fx.js).
+    if (mode === 'daily' && isTodaysDaily(g.puzzle)) line.append(' · ', ...streakBits(store.dailyStreak, { grew: !!streak, rained, spare: !!dailyInfo.spareEarned }));
+    if (newBest) line.classList.add('bestnudge');
     kids.push(line);
     // The streak's small print (store.lastDaily): rain days that kept it, one saved up, or a kind word after it ended.
     const sd = dailyInfo;
@@ -898,14 +910,15 @@ export function showGame(opts) {
     if (streak && streak.days === 1 && store.bestStreak === 1 && !sd.restartedFrom) soft('That is day 1 of your streak. It grows each day you do the daily.'); // a first ever daily: what the flame is, once
     if (sd.restartedFrom) soft(`It is day 1 again, and your best is ${store.bestStreak} days.`);
     const pts = n => `+${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
-    if (giftWords(streak)) kids.push(el('div', { class: 'streakgift' }, icon('flame', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })));
+    const giftNode = giftWords(streak) ? el('div', { class: 'streakgift' }, icon('flame', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })) : null;
+    if (giftNode) kids.push(giftNode);
     // What moved, one row each (Michael's pick, 2026-12-05): the month's pass, then this board's mark.
     const passGot = eventGot.find(x => x.pass && events.eventById(x.id));
     let passRow = passGot ? winPass(events.eventById(passGot.id), passGot.pass.was, passGot.pass.now, { buzz: ms => board.buzz(ms) }) : null;
     if (earned > 0) {
       // One short line: "+19 points · clean +4 · streak +1" (audit 3).
       const parts = [clean ? `clean +${clean}` : '', streakWords(streak)].filter(Boolean);
-      const ptsText = text([pts(earned), ...parts].join(' · '), { size: 16, color: 'inkSoft', cls: 'center' });
+      const ptsText = pointsLine(earned, pts, parts); // counts up, then each extra pops in (win-fx.js)
       // One line of what the win paid (Michael, 2026-12-05): the points, then a star with the month's event points and a
       // snowflake with the season's (events.js), with no words for those.
       const evLine = eventPoints(eventGot);
@@ -948,7 +961,7 @@ export function showGame(opts) {
     }
     const ach = goalsSafe(() => winAch(achPaid, achNear, { buzz: ms => board.buzz(ms) }), null); // the achievement this win moved or finished
     if (ach) kids.push(ach.node);
-    if (newBest) kids.push(text('★ New best! ★', { size: 17, bold: true, color: 'hint', cls: 'center' }));
+    if (newBest) kids.push(bestStars());
     else if (quicker && store.showTimer) kids.push(text(QUICKER_WORDS, { size: 15, color: 'inkSoft', cls: 'center quicker' }));
     if (goalsDone.length) kids.push(winCollect(goalsDone)); // one Collect row for the finished tasks (win-collect.js)
     // (The daily reminder is asked on home, after the card: remind-ui.js remindOnHome.)
@@ -993,6 +1006,10 @@ export function showGame(opts) {
       return wide() ? { left: 0, right: c.left, top: t, bottom: innerHeight } : { left: 0, right: innerWidth, top: t, bottom: c.top };
     });
     if (ach) ach.start();
+    // A gift day (7, 14, 30 days): the streak gets the big show too, the flame and its days on the scrap (win-show.js).
+    // (It waits as long as the bars take to fill, so it shares its scrap with whatever else this win finished.)
+    if (streak && streak.gift && giftNode) setTimeout(() => !disposed && giftNode.isConnected && winShow.push({ stamp: null, into: giftNode, buzz: ms => board.buzz(ms),
+      body: el('div', { class: 'winachscrap', role: 'img', 'aria-label': giftWords(streak) }, el('span', { class: 'winachpic' }, icon('flame', 64, 'var(--hint)')), el('b', { text: daysWords(streak.days) }), el('span', { class: 'winachpts', text: `+${streak.gift}` })) }), pause(700));
     makeRoom();
   };
 
@@ -1028,6 +1045,7 @@ export function showGame(opts) {
     onThemeChange.delete(onTheme);
     mp.dispose();
     clearClean();
+    clearTrickPop();
     winShow.clear();
     board.destroy();
     keepAwake(false);

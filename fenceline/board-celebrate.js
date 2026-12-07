@@ -12,6 +12,8 @@ import { fillMoves, fillLive } from './winfx-fill.js';
 export const ZOOM_OUT_MS = 650;
 /** The Fill starts when the Trace is this far through its time. */
 export const FILL_AT = 0.7;
+/** The win card comes this long after the Trace ends; the Show plays on behind it (Michael, 2026-12-06: was 2200). */
+export const CARD_WAIT_MS = 1400;
 const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /** Methods of BoardView (mixed in by board.js). */
@@ -22,9 +24,10 @@ export class BoardCelebrate {
    * eases out to the whole board, then it all starts. With reduced motion nothing moves: the Fill is simply there and
    * the Show is one still picture for a moment.
    * [endAfter] (ms, for a video): everything is over that long after the loop closed; the Show fades out just before.
-   * Returns how long it all takes in ms, so the win card can wait for it.
+   * [show] false (a board solved before, which pays nothing): the Trace and Fill only, and the card comes as the Trace ends.
+   * Returns how long the win card should wait in ms.
    */
-  playSolved({ celebrate = true, endAfter = 0 } = {}) {
+  playSolved({ celebrate = true, endAfter = 0, show = true } = {}) {
     const calm = this.clock == null && reducedMotion();
     const look = this.winLook || PLAIN_WIN;
     const zoomMs = this.zoomOutToFit(calm);
@@ -35,7 +38,7 @@ export class BoardCelebrate {
     this.traceStart = n ? now : 0;
     this.solvedReveal = 0.0001;
     this.revealStart = now + this.traceMs * FILL_AT;
-    this.showStart = celebrate ? now + this.traceMs : 0;
+    this.showStart = celebrate && show ? now + this.traceMs : 0;
     this.showEnd = celebrate && endAfter ? now + endAfter : 0; // (a video: the Show fades out here)
     this.showStill = calm;
     this.showSeed = (n * 7919 + (this.game ? this.game.grid.edgeCount : 0) * 31) | 0; // the same show for the same board (a video matches the game)
@@ -46,7 +49,20 @@ export class BoardCelebrate {
       if (zoomMs) setTimeout(() => playWin(ms, opts), zoomMs); else playWin(ms, opts);
     }
     this.invalidate();
-    return zoomMs + this.traceMs + (this.showStart && !calm ? 2200 : 900);
+    return zoomMs + this.traceMs + (this.showStart && !calm ? CARD_WAIT_MS : celebrate && !show ? 250 : 900);
+  }
+
+  /**
+   * A tap right after the loop closed (win-wait.js; Michael, 2026-12-06): the zoom out, the Trace and the Fill are
+   * finished at once and the Show starts now, so the win card never has to wait for them.
+   */
+  finishSolved() {
+    const now = this.now();
+    if (this.zoomStart) { this.zoomStart = 0; this.resetZoom(); }
+    if (this.traceStart && now < this.traceStart + this.traceMs) this.traceStart = now - this.traceMs; // the glow fades from here
+    if (this.revealStart) { this.revealStart = 0; this.solvedReveal = 1; }
+    if (this.showStart > now) this.showStart = now;
+    this.invalidate();
   }
 
   /**

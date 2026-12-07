@@ -31,6 +31,7 @@ import { createWatch, versusCard } from './race-ui.js';
 import { createScores } from './coop-score.js';
 import { createMpDouble } from './mp-double.js';
 import { stampClean } from './clean.js';
+import { stampPlace } from './place-stamp.js';
 import { payDone, showDone } from './win-ach.js';
 import * as winShow from './win-show.js';
 import { pause } from './testing.js';
@@ -819,6 +820,9 @@ export function createPlay(ctx) {
       kids.push(scores.list(players, boardWorth(g), nameOf, dotLine)); // each friend's points, right / wrong taps, points in parts
     } else {
       kids.push(...versusCard({ r, finished, progress, nameOf, colorOf, dotLine, watch, tapsOf: p => (finished.has(p) ? scores.line(p, false) : ''), solved: g.isSolved(), earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat }));
+      // Your place, stamped on the card's corner once your loop is closed (place-stamp.js).
+      const mine = r && r.me >= 0 ? finished.get(r.me) : null;
+      if (g.isSolved() && mine && mine[2] > 0) stampPlace(mine[2], col.closest('.card'), ms => board.buzz(ms));
       if (!g.isSolved()) kids.push(button('Keep drawing', () => { if (resultsD) resultsD.close(); resultsD = null; resultsCol = null; }, { size: 17 }));
     }
     // A video for 2x this round's points, once they are known (co-op: when everyone's counts are in).

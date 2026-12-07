@@ -6,6 +6,7 @@
 // - Ringed words: Things (the shelf: tap one to try it on, then Buy), Tasks (the gifts along a bar, then every
 //   task with its bar, its pay and a Collect when done) and, for a month with a pass, Pass (pass-ui.js).
 // - No explaining sentences: marks, numbers and bars say it (Michael, 2026-12-05).
+import { barFill } from './bar-grow.js';
 import { el, text, button, chip, dialog, sk, theme, setPreviewPaper, setPreviewPencil } from './ui.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
@@ -68,7 +69,7 @@ function wear(good) {
 
 /** One task row: words and bar, then its pay, a Collect, or a tick. */
 function taskRow(ev, r, redraw) {
-  const bar = el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * r.n / r.target) + '%' } }));
+  const bar = el('div', { class: 'goalbar' }, barFill(`ev:${ev.id}:${r.task.id}`, r.n / r.target));
   const words = r.target > 1 && !r.done ? `${r.task.words} · ${num(r.n)}/${num(r.target)}` : r.task.words;
   const left = el('div', { class: 'goalwords' + (r.got ? ' got' : '') }, el('span', { text: words }), bar);
   let right;
@@ -88,7 +89,7 @@ const byNeed = rows => rows.slice().sort((a, b) => (a.got - b.got) || (b.done - 
 function giftBar(ev, redraw) {
   const p = events.progressOf(ev.id), gifts = events.giftsOf(ev, p), total = ev.tasks.length;
   const n = ev.tasks.filter(t => p.got.includes(t.id)).length;
-  const bar = el('div', { class: 'evgiftbar' }, el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * n / Math.max(1, total)) + '%' } })));
+  const bar = el('div', { class: 'evgiftbar' }, el('div', { class: 'goalbar' }, barFill(`evgifts:${ev.id}`, n / Math.max(1, total))));
   for (const g of gifts) {
     const pic = g.good ? (g.good.startsWith('sticker-') ? stickerNode(g.good.slice(8), theme.accent, 30, theme.night) : el('span', { class: 'evgiftpic' }, picture(goodById(g.good)))) || icon('bag', 22) : el('span', { class: 'evgiftpts', text: num(g.points) });
     const state = g.got ? 'got' : g.ready ? 'ready' : 'off';
