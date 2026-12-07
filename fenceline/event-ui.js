@@ -4,7 +4,10 @@
 // - The page is drawn on the event's own paper with its own pencil (the first of each on its shelf), like the Shop's
 //   try-on, and the player's look comes back when it closes (Michael, 2026-12-05).
 // - The points are a button with a ringed +: regular points buy more of them (event-trade.js; Michael, 2026-12-07).
-// - Ringed words: Things (the shelf: tap one to try it on, then Buy), Tasks (the gifts along a bar, then every
+// - Ringed words: Things (the shelf: tap one, yours or not, and its try-on takes the scene's place: the pencil draws a
+//   little fence, a win animation plays, a paper's creatures move, with its name and what it is under it
+//   (event-tryon.js; Michael, 2026-12-07); Buy is its own button under the shelf, and a look never spends or wears
+//   anything), Tasks (the gifts along a bar, then every
 //   task with its bar, its pay and a Collect when done) and, for a month with a pass, Pass (pass-ui.js).
 // - No explaining sentences: marks, numbers and bars say it (Michael, 2026-12-05).
 import { barFill } from './bar-grow.js';
@@ -21,6 +24,7 @@ import { WIN_SLOTS } from './wins.js';
 import { stickerNode } from './stickers.js';
 import { picture, pencilOf } from './event-pics.js';
 import { passTab } from './pass-ui.js';
+import { tryOn, kindWord } from './event-tryon.js';
 import { tradeCard } from './event-trade.js';
 import { collectButton, group } from './goals-ui.js';
 import { signal } from './testing.js';
@@ -114,7 +118,7 @@ export function eventDialog(id, onDone, tab = 'things') {
   if (!ev || !events.eventsOn() || !events.isOpen(ev)) return null;
   if (tab === 'pass' && !ev.pass) tab = 'things';
   if (tab === 'things' && !ev.things.length) tab = 'tasks'; else if (tab === 'tasks' && !ev.tasks.length) tab = 'things';
-  let selected = '';
+  let selected = '', tried = null; // tried: the try-on on show, { id, node, stop }
   const own = lookOf(ev);
   const sceneBox = el('div', {});
   const head = el('div', { class: 'evhead' });
@@ -163,10 +167,10 @@ export function eventDialog(id, onDone, tab = 'things') {
     events.thingsOf(ev).forEach((t, i) => {
       const trying = t.id === selected;
       const b = el('button', { type: 'button', class: 'good' + (trying ? ' trying' : ''), 'aria-pressed': trying ? 'true' : 'false',
-        'aria-label': `${t.good.name}, ${t.owned ? 'yours' : priceWords(ev, t)}${trying ? ', trying on' : ''}` },
+        'aria-label': `${t.good.name}, ${kindWord(t.good).toLowerCase()}, ${t.owned ? 'yours' : priceWords(ev, t)}${trying ? ', trying on' : ''}` },
         picture(t.good), el('span', { class: 'gname', text: t.good.name }), el('span', { class: 'gprice' }, t.owned ? 'yours' : priceNode(ev, t)));
       sk(b, { kind: trying ? 'wash' : 'none', seed: 3 + i });
-      b.addEventListener('click', () => { selected = t.owned || trying ? '' : t.id; fill(); });
+      b.addEventListener('click', () => { selected = trying ? '' : t.id; fill(); });
       shelf.append(b);
     });
     shelfBox.replaceChildren(shelf);
@@ -203,12 +207,16 @@ export function eventDialog(id, onDone, tab = 'things') {
   };
   function fill() {
     dress();
-    sceneBox.replaceChildren(sceneNode(ev));
+    // The scene, or in its place the try-on of the thing picked (kept while it stays picked, so it plays on).
+    const t = selected && tab === 'things' ? events.thingsOf(ev).find(x => x.id === selected) : null;
+    if (tried && (!t || tried.id !== t.id)) { tried.stop(); tried = null; }
+    if (t && !tried) tried = { id: t.id, ...tryOn(t.good) };
+    sceneBox.replaceChildren(tried ? tried.node : sceneNode(ev));
     fillHead(); fillTabs();
     if (tab === 'pass') { shelfBox.replaceChildren(passTab(ev)); foot.replaceChildren(); fillHead(); } else if (tab === 'tasks') fillTasks(); else fillThings();
     signal('event-page');
   }
-  const d = dialog(col, { onClose: () => { setPreviewPaper(''); setPreviewPencil(null); if (onDone) onDone(); } });
+  const d = dialog(col, { onClose: () => { if (tried) tried.stop(); setPreviewPaper(''); setPreviewPencil(null); if (onDone) onDone(); } });
   const card = col.closest('.card');
   if (card) card.classList.add('shopcard', 'eventcard');
   fill();

@@ -48,11 +48,11 @@ const num = n => n.toLocaleString('en-US');
  *  old squiggle hid the patterns). Still. */
 export const pencilSample = i => pencilCanvas(i, 56, 30, [[10, 15], [46, 15]], { dots: [[6, 15], [50, 15]], w: 4 });
 
-/** The try-on: a little closed fence on dots, drawn with pencil [i]. */
 /** A sticker's shelf picture (an empty dashed ring for no sticker). */
 const stickerSample = id => el('span', { class: 'stickersample' }, stickerNode(id, theme.accent, 30, theme.night) || el('span', { class: 'nosticker' }));
 
-function fenceStage(i) {
+/** The try-on: a little closed fence on dots, drawn with pencil [i]. */
+export function fenceStage(i) {
   const s = 26, ox = 13, oy = 10;
   const at = ([x, y]) => [ox + x * s, oy + y * s];
   const loop = [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [4, 1], [5, 1], [5, 2], [4, 2], [3, 2], [2, 2], [1, 2], [1, 1], [0, 1]].map(at);
