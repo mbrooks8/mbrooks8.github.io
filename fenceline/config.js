@@ -91,7 +91,7 @@ export const PARAMS = {
   event_price_epic: { def: 1800, min: 1, max: 100000 },
   event_legend_month: { def: 3000, min: 1, max: 100000 },  // ...and an event-only legendary's in regular points
   event_legend_season: { def: 8000, min: 1, max: 100000 },
-  event_buy_rate: { def: 3, min: 0, max: 1000 },           // regular points for one event point, a month's or a season's (0: they can't be bought)
+  event_buy_rate: { def: 3, min: 0, max: 1000 },           // regular points for one season's event point (0: they can't be bought; a month's never can)
   event_task_month: { def: 40, min: 0, max: 10000 },       // event points for a month's event task
   event_task_season: { def: 60, min: 0, max: 10000 },      // ...and a season's
   news: { def: '', text: 2000 },                           // the Noticeboard's news: JSON [["2026-12-04", "Hexagon boards got new tricks"], ...] (noticeboard.js)

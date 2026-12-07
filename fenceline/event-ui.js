@@ -130,10 +130,10 @@ export function eventDialog(id, onDone, tab = 'things') {
     setPreviewPaper(t && t.good.kind === 'background' ? t.id.slice(3) : '');
     setPreviewPencil(t && t.good.kind === 'pencil' ? pencilOf(t.id) : null);
   };
-  /** The event's points; while regular points can buy more, a button with a ringed + that opens the card for it. */
+  /** The event's points; while regular points can buy more (a season's, never a month's), a button with a ringed + that opens the card for it. */
   const wallet = () => {
     const have = events.wallet(ev.id), pts = markPoints(ev.mark, have, { size: 20 });
-    if (!events.buyRate()) return el('span', { class: 'evwallet', 'aria-label': `${num(have)} ${ev.name} points` }, pts);
+    if (!events.tradable(ev)) return el('span', { class: 'evwallet', 'aria-label': `${num(have)} ${ev.name} points` }, pts);
     const b = el('button', { type: 'button', class: 'evwallet evmore', 'aria-label': `${num(have)} ${ev.name} points, buy more` }, pts, el('span', { class: 'evplus', 'aria-hidden': 'true', text: '+' }));
     b.addEventListener('click', () => trade(0));
     return b;
@@ -177,7 +177,7 @@ export function eventDialog(id, onDone, tab = 'things') {
         if (!events.buy(ev.id, t.id)) {
           // Short of the event's points: the card that buys them, with what is missing picked.
           const c = events.canBuy(ev.id, t.id);
-          if (c.why === 'short' && t.pay === 'event' && events.buyRate()) trade(c.need);
+          if (c.why === 'short' && t.pay === 'event' && events.tradable(ev)) trade(c.need);
           return;
         }
         play('buy');

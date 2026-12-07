@@ -2,7 +2,8 @@
 // the saved progress, no screens (event-ui.js draws them; game.js and play.js tell us what was earned and won).
 // - Each event has its own points. Every solve pays the same number into each running event as it pays in regular
 //   points (the 2x video doubles them too), and an event task pays a few more. They are never sold for money, and
-//   they are gone with the event. Regular points buy them, 3 for one (event_buy_rate), as many as the player likes.
+//   they are gone with the event. Regular points buy a season's, 3 for one (event_buy_rate), as many as the player likes;
+//   a month's stars never (they come with the month's pass, which is what is sold: Michael, 2026-12-07).
 // - An event's things are bought with its points; its one legendary is bought with regular points.
 // - Event tasks count only while the event runs. Collecting some of them earns its gifts, which are free.
 // - After its last day an event stays open a week (event_cooldown_days): nothing more is earned or counted, but its
@@ -275,10 +276,13 @@ export function buy(id, goodId, day = today()) {
 // ---- event points for regular points (Michael, 2026-12-07: "buy event points with real points at like 1:3", no cap) ----
 /** Regular points one event point costs (0: they can't be bought). */
 export const buyRate = () => tune('event_buy_rate');
+/** Can event [ev]'s points be bought with regular points at all? Only a season's: a month's stars come with its pass, the
+ *  thing players are meant to buy (Michael, 2026-12-07: "we shouldn't be able to buy the monthly pass stars"). */
+export const tradable = ev => !!ev && ev.kind !== 'month' && buyRate() > 0;
 /** Can [n] of event [id]'s points be bought now? { ok, cost, why: 'closed' | 'short', need }. They only ever buy things: no pass level, task or score. */
 export function canTrade(id, n, day = today()) {
   const ev = eventById(id), rate = buyRate();
-  if (!ev || !eventsOn() || !isOpen(ev, day) || !rate || !whole(n, 1, 1e6)) return { ok: false, why: 'closed', cost: 0 };
+  if (!ev || !eventsOn() || !isOpen(ev, day) || !tradable(ev) || !whole(n, 1, 1e6)) return { ok: false, why: 'closed', cost: 0 };
   const cost = n * rate;
   return store.balance >= cost ? { ok: true, cost } : { ok: false, why: 'short', cost, need: cost - store.balance };
 }

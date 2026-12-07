@@ -1,5 +1,5 @@
 // The card that buys an event's points with regular points (Michael, 2026-12-07: "add a way to buy event points with
-// real points at like 1:3", the season's too, and no cap). events.js has the rule (trade); event-ui.js opens this from
+// real points at like 1:3", the season's too, and no cap; never a month's stars, which its pass gives, 2026-12-07). events.js has the rule (trade); event-ui.js opens this from
 // the + beside the event's points and from a Buy that is short.
 // - No sentences: each pick is the event's mark with what it gives over the bare number it costs, and the shaded
 //   button says the same again before anything is spent. A pick the player can't pay for is faint.
@@ -18,7 +18,7 @@ export const AMOUNTS = [100, 500, 1000];
 
 /** Opens the card for event [ev]. [need]: event points a tried-on thing still lacks (0: none). [onDone] runs after a buy. */
 export function tradeCard(ev, { need = 0, onDone } = {}) {
-  if (!events.buyRate()) return null;
+  if (!events.tradable(ev)) return null;
   const amounts = [...new Set([...(need > 0 ? [need] : []), ...AMOUNTS])];
   let pick = need > 0 && events.canTrade(ev.id, need).ok ? need : 0;
   const have = el('div', { class: 'tradehave' }), picks = el('div', { class: 'tradepicks' }), foot = el('div', { class: 'col' });
