@@ -32,6 +32,7 @@ export function goodValue(k, v) {
   if (k === 'dailyDays') return /^(\d{4}-\d{2}=[.tclk]{1,31}(\n|$))*$/.test(v);
   if (k === 'dailyTimes') return /^(\d{4}-\d{2}=[\d,]{1,250}(\n|$))*$/.test(v);
   // A bought shade is `pencil-vine~forest` (cosmetics.js), so owned ids may hold a ~.
+  if (k === 'gifts') return v === '' || /^(\*|[\w~-]+)(,(\*|[\w~-]+))*$/.test(v); // what gift codes gave (store.js)
   if (k === 'owned' || k === 'tricks' || k === 'tricksSeen') return v === '' || /^[\w~-]+(,[\w~-]+)*$/.test(v);
   return true;
 }

@@ -71,7 +71,7 @@ export function mergeProgress(local, cloud) {
     else if (MAX.has(k) || k.startsWith('solved_') || k.startsWith('time_')) v = String(Math.max(int(a), int(b)));
     else if (k.startsWith('best_')) v = String(int(a) > 0 && int(b) > 0 ? Math.min(int(a), int(b)) : Math.max(int(a), int(b)));
     else if (k === 'lessonsDone') v = String(int(a) | int(b));
-    else if (k === 'owned') v = joinList(a, b, ',').join(',');
+    else if (k === 'owned' || k === 'gifts') v = joinList(a, b, ',').join(',');
     else if (k === 'tricks' || k === 'tricksSeen') v = joinList(a, b, ',').join(',');
     else if (k === 'paid') v = joinList(b, a, ' ', PAID_MAX).join(' ');
     else if (k === 'buyTokens') v = joinList(b, a, ' ', BUY_TOKENS_MAX).join(' ');

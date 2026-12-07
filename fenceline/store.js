@@ -12,6 +12,7 @@ import { readLooks, writeLooks, lookWorn, rollSavedLook, freeLookName, LOOKS_MAX
 import { rude } from './words.js';
 import { readDays, writeDays, markDay, dayOfWin, readTimes, writeTimes, timesWith } from './daily-days.js';
 import { tune } from './config.js';
+import { GIFT_ID } from './unlock.js';
 
 const P = 'fenceline.';
 const mem = {};
@@ -407,29 +408,48 @@ export const store = {
     return parseOwned(raw);
   },
   /**
-   * Ids of the goods this player can wear: the bought ones, or with Michael's unlock code (unlock.js) everything the
-   * Shop knows, gifts and event things too, whatever a later version adds. The code only changes what this getter
-   * says: nothing is written to the saved list, so nothing is paid, counted (goals.js counts `bought`) or copied to
-   * the cloud save.
+   * Ids of the goods this player can wear: the bought ones, then what gift codes gave (`gifts`), then with Michael's
+   * unlock on everything the Shop knows, gifts and event things too, whatever a later version adds (unlock.js). Codes
+   * never write to the bought list, so nothing they give is paid or counted (goals.js counts `bought`).
    */
   get owned() {
     const mine = this.bought;
-    if (!this.unlockAll || !shopOn()) return mine;
-    return [...mine, ...EVERY_GOOD().filter(id => !mine.includes(id))];
+    if (!shopOn()) return mine;
+    const given = this.gifts, all = this.unlockAll || given.includes('*');
+    const more = all ? EVERY_GOOD() : given.filter(id => goodById(id));
+    return [...mine, ...more.filter(id => !mine.includes(id))];
   },
   /** Michael's unlock code is on (this phone only: the key is not in the cloud save, cloud.js NOT_IN_CLOUD). */
   get unlockAll() { return bool('unlockAll', false); },
-  /** Ids of the unlock codes used on this phone, so each works once (the last UNLOCK_USED_MAX). */
+  /**
+   * What gift codes gave: good ids, or '*' for everything. Kept for good and in the cloud save. An id this version
+   * doesn't know is kept too (a newer release's good), so it shows once the app knows it.
+   */
+  get gifts() { return (get('gifts', '') || '').split(',').filter(id => id === '*' || GIFT_ID.test(id)); },
+  /** Ids of the codes used on this phone, so each works once (the last UNLOCK_USED_MAX). */
   get unlockUsed() { return (get('unlockUsed', '') || '').split(' ').filter(Boolean); },
-  /** Turns the unlock on with code [id] (checked by unlock.js readCode first). False when that code was used before. */
-  unlockWith(id) {
+  /** Marks code [id] used here. False when it was used before (or isn't a code id). */
+  useCode(id) {
     id = String(id || '');
     if (!/^[A-Z2-9]{10}$/.test(id) || this.unlockUsed.includes(id)) return false;
     set('unlockUsed', [...this.unlockUsed, id].slice(-UNLOCK_USED_MAX).join(' '));
+    return true;
+  },
+  /** Turns the unlock on with code [id] (checked by unlock.js readCode first). False when that code was used before. */
+  unlockWith(id) {
+    if (!this.useCode(id)) return false;
     set('unlockAll', true);
     return true;
   },
-  /** Turns the unlock off again: back to what was bought. Used codes stay used. */
+  /** Keeps what gift code [id] gives ([ids], or ['*']). False when that code was used before. */
+  giftWith(id, ids) {
+    ids = (ids || []).filter(g => g === '*' || GIFT_ID.test(g));
+    if (!ids.length || !this.useCode(id)) return false;
+    const now = this.gifts;
+    set('gifts', [...now, ...ids.filter(g => !now.includes(g))].join(','));
+    return true;
+  },
+  /** Turns the unlock off again: back to what was bought and given. Used codes stay used. */
   lockAgain() { set('unlockAll', null); },
   /** Gives a good for free (an achievement's gift, goals.js). */
   grant(id) {
