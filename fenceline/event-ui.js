@@ -3,6 +3,7 @@
 // - On top the event's scene with its name lettered in (event-art.js), then its points with their mark and the days left.
 // - The page is drawn on the event's own paper with its own pencil (the first of each on its shelf), like the Shop's
 //   try-on, and the player's look comes back when it closes (Michael, 2026-12-05).
+// - The points are a button with a ringed +: regular points buy more of them (event-trade.js; Michael, 2026-12-07).
 // - Ringed words: Things (the shelf: tap one to try it on, then Buy), Tasks (the gifts along a bar, then every
 //   task with its bar, its pay and a Collect when done) and, for a month with a pass, Pass (pass-ui.js).
 // - No explaining sentences: marks, numbers and bars say it (Michael, 2026-12-05).
@@ -20,6 +21,7 @@ import { WIN_SLOTS } from './wins.js';
 import { stickerNode } from './stickers.js';
 import { picture, pencilOf } from './event-pics.js';
 import { passTab } from './pass-ui.js';
+import { tradeCard } from './event-trade.js';
 import { collectButton, group } from './goals-ui.js';
 import { signal } from './testing.js';
 
@@ -129,10 +131,20 @@ export function eventDialog(id, onDone, tab = 'things') {
     setPreviewPaper(t && t.good.kind === 'background' ? t.id.slice(3) : own.paper);
     setPreviewPencil(t && t.good.kind === 'pencil' ? pencilOf(t.id) : own.pencil);
   };
+  /** The event's points; while regular points can buy more, a button with a ringed + that opens the card for it. */
+  const wallet = () => {
+    const have = events.wallet(ev.id), pts = markPoints(ev.mark, have, { size: 20 });
+    if (!events.buyRate()) return el('span', { class: 'evwallet', 'aria-label': `${num(have)} ${ev.name} points` }, pts);
+    const b = el('button', { type: 'button', class: 'evwallet evmore', 'aria-label': `${num(have)} ${ev.name} points, buy more` }, pts, el('span', { class: 'evplus', 'aria-hidden': 'true', text: '+' }));
+    b.addEventListener('click', () => trade(0));
+    return b;
+  };
+  /** The card that buys event points with regular points; [need]: what the thing being tried on still lacks. */
+  const trade = need => tradeCard(ev, { need, onDone: fill });
   const fillHead = () => {
     const running = events.isRunning(ev), left = events.daysLeft(ev);
     head.replaceChildren(
-      el('span', { class: 'evwallet', 'aria-label': `${num(events.wallet(ev.id))} ${ev.name} points` }, markPoints(ev.mark, events.wallet(ev.id), { size: 20 })),
+      wallet(),
       el('span', { class: 'evdays', 'aria-label': running ? `${daysWords(left)} left` : `Over: ${daysWords(left)} left to spend` }, running ? '' : icon('bag', 16), daysWords(left)));
   };
   const fillTabs = () => {
@@ -163,7 +175,12 @@ export function eventDialog(id, onDone, tab = 'things') {
     if (t && !t.owned) {
       const can = events.canBuy(ev.id, t.id);
       const buy = button(`Buy ${t.good.name} ·`, () => {
-        if (!events.buy(ev.id, t.id)) return;
+        if (!events.buy(ev.id, t.id)) {
+          // Short of the event's points: the card that buys them, with what is missing picked.
+          const c = events.canBuy(ev.id, t.id);
+          if (c.why === 'short' && t.pay === 'event' && events.buyRate()) trade(c.need);
+          return;
+        }
         play('buy');
         stats.track('spend_virtual_currency', { virtual_currency_name: t.pay === 'points' ? 'points' : 'event_points', value: t.cost, item_name: t.id, event: ev.id });
         wear(t.good);

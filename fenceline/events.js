@@ -1,8 +1,8 @@
 // Events (Michael, 2026-12-05; docs/events.md): a month's event and a season's event run side by side. Pure rules and
 // the saved progress, no screens (event-ui.js draws them; game.js and play.js tell us what was earned and won).
 // - Each event has its own points. Every solve pays the same number into each running event as it pays in regular
-//   points (the 2x video doubles them too), and an event task pays a few more. They are never sold, and they are
-//   gone with the event.
+//   points (the 2x video doubles them too), and an event task pays a few more. They are never sold for money, and
+//   they are gone with the event. Regular points buy them, 3 for one (event_buy_rate), as many as the player likes.
 // - An event's things are bought with its points; its one legendary is bought with regular points.
 // - Event tasks count only while the event runs. Collecting some of them earns its gifts, which are free.
 // - After its last day an event stays open a week (event_cooldown_days): nothing more is earned or counted, but its
@@ -270,6 +270,26 @@ export function buy(id, goodId, day = today()) {
   of(st, id).x += can.thing.cost;
   save(st);
   return true;
+}
+
+// ---- event points for regular points (Michael, 2026-12-07: "buy event points with real points at like 1:3", no cap) ----
+/** Regular points one event point costs (0: they can't be bought). */
+export const buyRate = () => tune('event_buy_rate');
+/** Can [n] of event [id]'s points be bought now? { ok, cost, why: 'closed' | 'short', need }. They only ever buy things: no pass level, task or score. */
+export function canTrade(id, n, day = today()) {
+  const ev = eventById(id), rate = buyRate();
+  if (!ev || !eventsOn() || !isOpen(ev, day) || !rate || !whole(n, 1, 1e6)) return { ok: false, why: 'closed', cost: 0 };
+  const cost = n * rate;
+  return store.balance >= cost ? { ok: true, cost } : { ok: false, why: 'short', cost, need: cost - store.balance };
+}
+/** Buys [n] of event [id]'s points with regular points. Returns what it cost (0: nothing bought). */
+export function trade(id, n, day = today()) {
+  const can = canTrade(id, n, day);
+  if (!can.ok || !store.spendPoints(can.cost)) return 0;
+  const st = load();
+  of(st, id).e += n;
+  save(st);
+  return can.cost;
 }
 
 // ---- tasks and gifts ----

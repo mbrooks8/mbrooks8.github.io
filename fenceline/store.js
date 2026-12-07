@@ -466,6 +466,12 @@ export const store = {
     set('owned', [...this.bought, id].join(','));
     return true;
   },
+  /** Spends [n] regular points on something that is not a good (an event's points, events.js trade). Returns true when paid. */
+  spendPoints(n) {
+    if (!shopOn() || !Number.isInteger(n) || n <= 0 || this.balance < n) return false;
+    set('spent', this.spent + n);
+    return true;
+  },
   /** Something saved outside these keys changed (goals.js): back it up and send it to the cloud. */
   touch() { progressChanged(); },
   /** Buys a good with points. Returns true when bought. */

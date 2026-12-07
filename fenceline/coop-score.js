@@ -4,6 +4,7 @@
 import { coopPoints, cleanBonus, carryBonus } from './points.js';
 import { counts, isClean, helped, knobs, tapsLine } from './taps.js';
 import { el } from './ui.js';
+import { coopDetail } from './score-breakdown.js';
 
 export const WAIT_MS = 2500;
 
@@ -65,6 +66,15 @@ export function createScores({ room, onChange }) {
       const carry = main > 0 ? carryBonus({ board, credit: t.credit, credits, helper: t.helper, part: k.carry, lead: k.lead }) : 0;
       return { board: base, share: main - base, clean, carry, total: main + clean + carry };
     },
+    /** Co-op: [player]'s points in detail for the (i) card (score-breakdown.js); noHints: the no-hints half inside the board's points. Null before their numbers are in. */
+    detailOf(player, board, noHints = 0) {
+      const t = got.get(player);
+      if (!t) return null;
+      const k = knobs();
+      return coopDetail({ t, credits: [...got.values()].filter(x => x.helper).map(x => x.credit), parts: s.partsOf(player, board), k, noHints: k.factor === 1 ? noHints : 0 });
+    },
+    /** A player's counts as they came in ({ taps, pct, noClean, ... }), or null. */
+    countsOf: p => got.get(p) || null,
     cleanOf(player) { const t = got.get(player); return !!t && !t.noClean && isClean(t.pct, knobs().cutoff); },
     has: p => got.has(p),
     /**

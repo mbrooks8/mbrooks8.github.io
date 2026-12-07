@@ -954,7 +954,7 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .winmark .shapechip { width: 22px; height: 22px; }
 .winmark .goalbar { margin-top: 0; height: 7px; display: flex; }
 .winmark .goalbar i { border-radius: 0; flex: none; }
-.winmark .goalbar i.gain { opacity: .5; transition: width .6s ease-out; }
+.winmark .goalbar i.gain { opacity: .5; transition: width var(--barfill, 1.2s) ease-out; }
 @media (prefers-reduced-motion: reduce) { .winmark .goalbar i { transition: none; } .mstar.landed { animation: none; } }
 
 /* An event's page (event-ui.js): its scene on top, its points and days, Things / Tasks, on the event's own paper and pencil. */
@@ -963,6 +963,17 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .evscenebox.small svg { aspect-ratio: 150 / 116; }
 .evhead { display: flex; justify-content: space-between; align-items: center; flex: none; padding: 6px 4px 2px; font-size: 20px; }
 .evhead .evdays { color: var(--inkSoft); font-size: 18px; display: inline-flex; align-items: center; gap: 4px; }
+/* The event's points as a button with a ringed +, and the card it opens (event-trade.js): regular points buy more. */
+button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin: -8px 0 -8px -4px; padding: 0 4px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.evplus { width: 22px; height: 22px; border-radius: 50%; border: 1.8px solid var(--accent); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-size: 19px; line-height: 1; }
+.tradecard { gap: 12px; min-width: 250px; padding-top: 6px; }
+.tradehave { display: flex; justify-content: center; font-size: 24px; }
+.tradepicks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.tradepick { position: relative; flex: 1 1 28%; min-width: 84px; min-height: 58px; padding: 7px 6px; background: none; border: 0; color: inherit; font: inherit; font-size: 19px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.tradepick > * { position: relative; }
+.tradepick .tradecost { font-size: 15px; color: var(--inkSoft); }
+.tradepick.dim { opacity: .4; cursor: default; }
+.tradecard .evbuy .lbl { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
 .evtabs { justify-content: space-around; margin-top: 2px; }
 .evtabs .chip { position: relative; }
 .evtabs .chip .mecount { position: absolute; top: 2px; right: -6px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--card); color: var(--ink); border: 1.2px solid var(--inkSoft); }
@@ -1046,7 +1057,7 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .winrowpic { flex: 0 0 22px; display: grid; place-items: center; color: var(--ink); line-height: 0; }
 .winrow .goalbar { position: relative; flex: 1 1 60px; min-width: 40px; height: 7px; margin-top: 0; }
 .winrow .goalbar i { position: absolute; left: 0; top: 0; }
-.winrow .goalbar .gain { background: color-mix(in srgb, var(--done) 45%, var(--paperShade)); transition: width .6s ease-out; }
+.winrow .goalbar .gain { background: color-mix(in srgb, var(--done) 45%, var(--paperShade)); transition: width var(--barfill, 1.2s) ease-out; }
 .winrow .goalpts { flex: 0 0 auto; min-width: 34px; justify-content: flex-end; font-size: 15.5px; }
 @media (prefers-reduced-motion: reduce) { .winrow .goalbar .gain { transition: none; } }
 /* A win card bar with its words on top: what it counts on the left, how far on the right (win-ach.js winBar). */
@@ -1173,7 +1184,7 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 @keyframes trickpopin { from { opacity: 0; transform: rotate(4deg) scale(.3); } to { opacity: 1; transform: rotate(-2deg); } }
 @media (prefers-reduced-motion: reduce) { .trickpop { animation: none; } .trickpop.fold { transition: none; } }
 /* A bar that grows from where it was last seen (bar-grow.js). */
-.goalbar i.grows { transition: width .6s ease-out; }
+.goalbar i.grows { transition: width var(--barfill, 1.2s) ease-out; }
 @media (prefers-reduced-motion: reduce) { .goalbar i.grows { transition: none; } }
 /* A race's place stamp (place-stamp.js): the Clean stamp's look on the card's other top corner, in the pencil colour. */
 .cleanstamp.oncard.placestamp { right: auto; left: -6px; transform: rotate(-12deg); transform-origin: 70% 60%; }
@@ -1186,3 +1197,29 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 @keyframes tickdraw { to { stroke-dashoffset: 0; } }
 .daily .dailyflame.flick { transform-origin: 50% 90%; animation: candleflicker 1s ease-in-out .85s 1; }
 @media (prefers-reduced-motion: reduce) { .daily .dailytick.draws path { animation: none; stroke-dashoffset: 0; } .daily .dailyflame.flick { animation: none; } }
+/* Play together's results: the (i) for the points in detail, and its card (score-breakdown-ui.js). */
+.bdinfo { align-self: center; width: 44px; height: 44px; margin: -8px 0; background: none; border: 0; color: var(--inkSoft); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.bd { gap: 12px; min-width: min(300px, calc(100vw - 72px)); padding-top: 22px; }
+.bdp { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1.5px dashed rgba(128,118,104,.4); border-radius: 8px; text-align: left; }
+.bdp.me { border-style: solid; background: color-mix(in srgb, var(--paperShade) 45%, transparent); }
+.bdhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 18px; }
+.bdhead .pl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bdtotal { flex: none; font-variant-numeric: tabular-nums; }
+.bdline { font-size: 14.5px; color: var(--inkSoft); line-height: 1.25; }
+.bdcredit b { color: var(--ink); }
+.bdbar { position: relative; height: 9px; margin: 5px 0 1px; border-radius: 5px; background: var(--paperShade); }
+.bdbar i { display: block; height: 100%; border-radius: 5px; background: var(--done); }
+.bdtick { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dotted var(--ink); }
+.bdtick.carry { border-left: 2.5px solid var(--ink); }
+.bdkey { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 13px; color: var(--inkSoft); line-height: 1.3; }
+.bdkey > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.bdkey .bdtick { position: static; display: inline-block; height: 13px; }
+.bdrow { display: flex; align-items: baseline; gap: 8px; font-size: 15.5px; line-height: 1.3; }
+.bdrow:first-of-type { margin-top: 3px; }
+.bdlabel { flex: none; }
+.bdnote { flex: 1 1 0; min-width: 0; font-size: 13px; color: var(--inkSoft); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bdpts { flex: none; min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+.bdpts.none { color: var(--inkSoft); }
+.bdevents .eventpts { font-size: 15px; }
+/* What the round moved, under the results (mp-progress.js): the win card's own rows. */
+.mpprogress { gap: 6px; width: 100%; }

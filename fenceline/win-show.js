@@ -11,9 +11,12 @@ import { el } from './ui.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
 import { pause, signal } from './testing.js';
+import { fxMs } from './fx-pace.js';
 
-/** From a scrap's start, in ms: the stamp begins, it lands (the cleanslam keyframes' 76% of .68 s), the scrap leaves. */
-const STAMP_AT = 380, IMPACT = STAMP_AT + 517, LEAVE_AT = 2650, LEAVE_MS = 320;
+/** From a scrap's start, in ms: the stamp begins, it lands (the cleanslam keyframes' 76% of .68 s). When the scrap
+ * leaves and how long it takes to drop into the card are fx-pace.js's showStay and showLeave. */
+const STAMP_AT = 380, IMPACT = STAMP_AT + 517;
+const LEAVE_AT = () => fxMs('showStay'), LEAVE_MS = () => fxMs('showLeave');
 /** Scraps pushed within this long of the first share one show; a shared show stays up this much longer. */
 const GATHER_MS = 350, MANY_MORE_MS = 600;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -69,7 +72,7 @@ function next() {
   const spot = el('div', { class: 'winshowspot' }, rays, scrap);
   const layer = el('div', { class: 'winshow' }, spot);
   const me = now = { items, layer, timers: [], slammed: false };
-  const leaveAt = LEAVE_AT + (many ? MANY_MORE_MS : 0);
+  const leaveAt = LEAVE_AT() + (many ? MANY_MORE_MS : 0);
   document.body.append(layer);
   place(spot, scrap);
   play('done');
@@ -80,7 +83,7 @@ function next() {
   });
   at(quiet ? 0 : IMPACT, () => slam(me, scrap, rays, quiet, leaveAt));
   at(leaveAt, () => leave(me, scrap, quiet));
-  at(leaveAt + (quiet ? 0 : LEAVE_MS), () => finish(me));
+  at(leaveAt + (quiet ? 0 : LEAVE_MS()), () => finish(me));
 }
 
 /** Centres the scrap on the caller's part of the screen, kept whole on the screen. */
@@ -96,7 +99,7 @@ function place(spot, scrap) {
 }
 
 /** The slam: the sound, the buzz, the caller's hook; the scrap jolts, rays spread and stars fly out. */
-function slam(me, scrap, rays, quiet, leaveAt = LEAVE_AT) {
+function slam(me, scrap, rays, quiet, leaveAt = LEAVE_AT()) {
   if (me.slammed) return;
   me.slammed = true;
   const { items } = me, sound = (items.find(i => i.sound) || {}).sound, buzz = (items.find(i => i.buzz) || {}).buzz;
@@ -139,7 +142,7 @@ function leave(me, scrap, quiet) {
     const a = scrap.getBoundingClientRect(), b = to.getBoundingClientRect();
     dx = b.left + b.width / 2 - (a.left + a.width / 2); dy = b.top + b.height / 2 - (a.top + a.height / 2);
   }
-  scrap.animate([{ opacity: 1, transform: 'rotate(-2deg)' }, { opacity: 0, transform: `translate(${dx}px,${dy}px) scale(.25)` }], { duration: pause(LEAVE_MS), easing: 'ease-in', fill: 'forwards' });
+  scrap.animate([{ opacity: 1, transform: 'rotate(-2deg)' }, { opacity: 0, transform: `translate(${dx}px,${dy}px) scale(.25)` }], { duration: pause(LEAVE_MS()), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' });
 }
 
 function finish(me) {

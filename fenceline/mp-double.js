@@ -7,8 +7,8 @@ import { earn as earnEvents } from './events.js';
 import * as stats from './stats.js';
 import { text, button } from './ui.js';
 
-/** One per game screen. redraw(): the results card draws itself again (a video became ready, or was watched). */
-export function createMpDouble(redraw) {
+/** One per game screen. redraw(): the results card draws itself again (a video became ready, or was watched). onEvents(list): what the video's points put into the running events. */
+export function createMpDouble(redraw, onEvents = null) {
   let round = 0, asked = false, offer = null, got = 0, busy = false;
   return {
     /** A new round: its results start with nothing asked and nothing watched. */
@@ -36,7 +36,7 @@ export function createMpDouble(redraw) {
           got = gain;
           store.addPoints(gain);
           stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: gain, source: 'double_video' });
-          try { earnEvents(gain); } catch (e) { /* an event never stops a result */ }
+          try { const ev = earnEvents(gain); if (onEvents) onEvents(ev); } catch (e) { /* an event never stops a result */ }
         } else if (!o.again) offer = null; // a web video can be shown once
         redraw();
       }, { size: 17 });

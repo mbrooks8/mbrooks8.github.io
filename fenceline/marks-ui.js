@@ -17,7 +17,7 @@ import { paperSample } from './shop.js';
 import * as goals from './goals.js';
 import * as winShow from './win-show.js';
 import { winBar } from './win-ach.js';
-import { pause } from './testing.js';
+import { fx } from './fx-pace.js';
 import { STARS, DIFFS, kinds, sizesOf, markOf, barOf, summary, nearest } from './marks.js';
 
 const num = n => n.toLocaleString('en-US');
@@ -137,7 +137,7 @@ export function winMark(m, { buzz = null } = {}) {
       } });
     };
     inner.addEventListener('transitionend', go, { once: true });
-    setTimeout(go, pause(900)); // no transition (reduced motion, a hidden page): the star still lands
+    setTimeout(go, fx('barWait')); // no transition (reduced motion, a hidden page): the star still lands
   }));
   return row;
 }

@@ -764,6 +764,7 @@ export function showGame(opts) {
     const tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
     if (mode === 'made') { madeSolved(g, alreadyDone, showMs); return; }
     const mpGoalsBefore = mode === 'mp' && !alreadyDone ? goalsSafe(() => goals.snapshot(), null) : null;
+    let mpMark = null, mpTasks = []; // this board's mark and the tasks the win finished, for the results card's rows (mp-progress.js)
     if (mode === 'mp' && !alreadyDone) {
       const r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
       goalsSafe(() => {
@@ -771,6 +772,7 @@ export function showGame(opts) {
           friends: r ? r.players.filter(x => x !== r.me).map(x => r.names[x]) : [],
           bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) });
         goals.won(info);
+        if (mpGoalsBefore) { mpMark = landed(mpGoalsBefore, goals.state(), info); mpTasks = goals.newlyDone(mpGoalsBefore); }
         goalsSafe(() => events.won(info)); // the running events' tasks (events.js)
       });
     }
@@ -780,13 +782,14 @@ export function showGame(opts) {
       if (!alreadyDone) board.buzz(40);
       if (mp.mpMode === Mode.COOP) {
         // Co-op points wait for everyone's credit; play.js calls pay once they are in.
-        const pay = n => { if (alreadyDone) return; store.addPoints(n); goalsSafe(() => events.earn(n)); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: playedClean(g) }); };
-        mp.mpSolved(g, showMs, board0, tlEntry, repeat, { pay, goalsBefore: mpGoalsBefore });
+        const pay = n => { if (alreadyDone) return []; store.addPoints(n); const ev = goalsSafe(() => events.earn(n), []); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: playedClean(g) }); return ev; }; // returns what went into each event
+        mp.mpSolved(g, showMs, board0, tlEntry, repeat, { pay, goalsBefore: mpGoalsBefore, mark: mpMark, tasks: mpTasks });
         return;
       }
       const clean = cleanFor(g, board0);
-      if (!alreadyDone) { store.addPoints(board0 + clean); goalsSafe(() => events.earn(board0 + clean)); if (board0 > 0) store.markPaid(code); statEnd(g, { points: board0 + clean, repeat, clean: clean > 0 }); }
-      mp.mpSolved(g, showMs, board0, tlEntry, repeat, { clean, goalsBefore: mpGoalsBefore });
+      let evGot = [];
+      if (!alreadyDone) { store.addPoints(board0 + clean); evGot = goalsSafe(() => events.earn(board0 + clean), []); if (board0 > 0) store.markPaid(code); statEnd(g, { points: board0 + clean, repeat, clean: clean > 0 }); }
+      mp.mpSolved(g, showMs, board0, tlEntry, repeat, { clean, goalsBefore: mpGoalsBefore, mark: mpMark, tasks: mpTasks, events: evGot });
       return;
     }
     if (!alreadyDone && mode !== 'tutorial') ads.noteWin();

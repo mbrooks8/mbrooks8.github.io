@@ -91,6 +91,7 @@ export const PARAMS = {
   event_price_epic: { def: 1800, min: 1, max: 100000 },
   event_legend_month: { def: 3000, min: 1, max: 100000 },  // ...and an event-only legendary's in regular points
   event_legend_season: { def: 8000, min: 1, max: 100000 },
+  event_buy_rate: { def: 3, min: 0, max: 1000 },           // regular points for one event point, a month's or a season's (0: they can't be bought)
   event_task_month: { def: 40, min: 0, max: 10000 },       // event points for a month's event task
   event_task_season: { def: 60, min: 0, max: 10000 },      // ...and a season's
   news: { def: '', text: 2000 },                           // the Noticeboard's news: JSON [["2026-12-04", "Hexagon boards got new tricks"], ...] (noticeboard.js)
@@ -101,6 +102,10 @@ export const PARAMS = {
   pass_after: { def: 300, min: 1, max: 100000 },           // after the last level, every this many points...
   pass_after_points: { def: 50, min: 0, max: 10000 },      // ...pay this many regular points
   pass_paid: { def: 1, min: 0, max: 1 },                   // 1 shows the pass's paid row (locked; nothing sells it yet), 0 hides it
+  // How slow the win card's rewards move (fx-pace.js): every bar fill and big show x this %; and how many seconds a
+  // found trick's page stays under the game's note.
+  fx_pace: { def: 100, min: 25, max: 300 },
+  tip_s: { def: 7, min: 2, max: 30 },
   // A short line on the Buy tab (Play Store app only), e.g. "Weekend: Remove ads is on sale". Empty = none.
   buy_note: { def: '', text: 90 },
 };

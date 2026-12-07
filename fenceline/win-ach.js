@@ -10,11 +10,9 @@ import { icon } from './icons.js';
 import * as goals from './goals.js';
 import { badgeIcon } from './badges.js';
 import * as winShow from './win-show.js';
-import { pause } from './testing.js';
+import { fx } from './fx-pace.js';
 
 const num = n => n.toLocaleString('en-US');
-/** The bar fills for this long before the show starts (style.css .winrow .goalbar .gain). */
-const FILL_MS = 700;
 
 /**
  * Pays every achievement in [moved].done (goals.achMoved), as Collect on Goals would (points, and its gift). Returns
@@ -88,7 +86,7 @@ export function winAch(paid, near, { buzz = null } = {}) {
         pts.classList.add('got');
         node.setAttribute('aria-label', `${r.a.name}: done, collected ${num(sum)}`);
       } });
-    }, pause(FILL_MS));
+    }, fx('barWait')); // the bar fills first (fx-pace.js barFill), then the show
   };
   return { node, start };
 }

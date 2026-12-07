@@ -7,7 +7,7 @@ import { RematchClock } from './rematch.js';
 import { PingLimiter, pingFrom, pingGlyph, pingWord } from './pings.js';
 import { store, formatTime } from './store.js';
 import { earn as earnEvents } from './events.js';
-import { winnerBonus, winPoints, boardOf } from './points.js';
+import { winnerBonus, winPoints, basePoints, cleanBonus, boardOf } from './points.js';
 import * as goals from './goals.js';
 import { theme, el, text, button, dialog, setRoomPaper, freshLook } from './ui.js';
 import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
@@ -30,9 +30,13 @@ import { packLines, lastCallDue, ordinal } from './race.js';
 import { createWatch, versusCard } from './race-ui.js';
 import { createScores } from './coop-score.js';
 import { createMpDouble } from './mp-double.js';
+import { createMpProgress } from './mp-progress.js';
+import { versusDetail } from './score-breakdown.js';
+import { breakdownButton, breakdownCard } from './score-breakdown-ui.js';
+import { knobs } from './taps.js';
 import { stampClean } from './clean.js';
 import { stampPlace } from './place-stamp.js';
-import { payDone, showDone } from './win-ach.js';
+import { payDone } from './win-ach.js';
 import * as winShow from './win-show.js';
 import { pause } from './testing.js';
 import { createFriendTie } from './friends-room.js';
@@ -624,6 +628,7 @@ export function createPlay(ctx) {
     if (lobbyD) { lobbyD.close(); lobbyD = null; lobbyCol = null; }
     closeLobbyFriends();
     ctx.root.classList.remove('inlobby');
+    if (bdCard) bdCard.close();
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
     if (!keep) { pickingMap = false; if (mapD) mapD.close(); }
     // Back in the same round with our board: we still know it is the room's (coop-board.js), even as a guest.
@@ -738,8 +743,34 @@ export function createPlay(ctx) {
   };
 
   let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0;
-  const mpDouble = createMpDouble(() => fillResults()); // the 2x video on the results card (mp-double.js)
-  let mpGoalsBefore = null; // the goals before this win counted: the results card plays the show for achievements it finished
+  const mpProgress = createMpProgress({ buzz: ms => board.buzz(ms) }); // what the round moved: event points, pass, mark, achievement, tasks (mp-progress.js)
+  const mpDouble = createMpDouble(() => fillResults(), ev => mpProgress.earned(ev)); // the 2x video on the results card (mp-double.js)
+  let mpGoalsBefore = null, mpGoals = null; // the goals before this win counted, and its mark and finished tasks: the results card's rows
+  let bdCard = null; // the points in detail, open over the results card (score-breakdown-ui.js)
+  /** The (i) card's blocks, you first: every player's points in parts (score-breakdown.js). */
+  const breakdownBlocks = () => {
+    const g = ctx.game, r = room;
+    if (!g || !r) return [];
+    const coop = mpMode === Mode.COOP, k = knobs(), b0 = boardOf(g.puzzle), diff = g.puzzle.difficulty || 'EASY';
+    const half = hints => (hints ? 0 : winPoints({ ...b0, difficulty: diff, hints: 0, daily: false }) - basePoints({ ...b0, difficulty: diff }));
+    const mine = p => (p === r.me && !mpRepeat ? { video: mpDouble.got, events: mpProgress.events } : null);
+    const order = r.players.slice().sort((a, b) => (b === r.me) - (a === r.me));
+    return order.map(p => {
+      const head = dotLine(p, nameOf(p)), me = p === r.me;
+      if (coop) {
+        const d = me && mpRepeat ? null : scores.detailOf(p, boardWorth(g), half(g.hintsUsed));
+        return { player: p, head, coop, me, d, extra: mine(p), wait: me && mpRepeat ? 'Already solved, so no points' : r.away[p] ? 'left' : '' };
+      }
+      const f = finished.get(p), t = scores.countsOf(p);
+      if (!f) return { player: p, head, coop, me, d: null, wait: r.away[p] ? 'left' : `still drawing (${Math.floor((progress.get(p) || 0) * 100)}%)` };
+      // Your own block shows what this phone was paid; a friend's is worked out from their time, hints and taps by the same rules.
+      const board0 = me ? (mpRepeat ? 0 : mpEarned - mpBonus) : winPoints({ ...b0, difficulty: diff, hints: f[1], daily: false });
+      const d = versusDetail({ place: f[2], ms: f[0], hints: f[1], taps: t ? t.taps : 0, pct: t ? t.pct : null, noClean: !!(t && t.noClean), board: board0, noHints: half(f[1]),
+        first: me ? mpBonus : f[2] === 1 ? winnerBonus(board0) : 0, cleanPts: me ? mpClean : t ? cleanBonus(board0, scores.cleanOf(p), k.part) : 0, k });
+      return { player: p, head, coop, me, d, extra: mine(p) };
+    });
+  };
+  const showBreakdown = () => { if (bdCard) bdCard.close(); bdCard = breakdownCard(breakdownBlocks, () => { bdCard = null; }); };
   /** Versus: finishing first pays half again on top (once a round; nothing on a board paid before). */
   const payWinner = () => {
     if (mpMode !== Mode.VERSUS || mpBonus || mpRepeat) return;
@@ -747,7 +778,7 @@ export function createPlay(ctx) {
     if (ctx.game) goals.note('raceWin', 1, ctx.game.puzzle.difficulty || 'EASY'); // goals.js: versus wins
     if (!mpBonus) return;
     store.addPoints(mpBonus);
-    try { earnEvents(mpBonus); } catch (e) { /* an event never stops a result */ }
+    try { mpProgress.earned(earnEvents(mpBonus)); } catch (e) { /* an event never stops a result */ }
     mpEarned += mpBonus;
     fillResults();
   };
@@ -759,13 +790,15 @@ export function createPlay(ctx) {
    */
   const mpSolved = (g, showMs = 1300, earned = 0, tl = null, repeat = false, extra = {}) => {
     mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat; mpClean = extra.clean || 0;
-    mpDouble.reset();
+    mpDouble.reset(); mpProgress.reset();
+    if (bdCard) bdCard.close();
     mpTl = tl;
-    mpGoalsBefore = extra.goalsBefore || null;
+    mpGoalsBefore = extra.goalsBefore || null; mpGoals = { mark: extra.mark || null, tasks: extra.tasks || [] };
+    mpProgress.earned(extra.events);
     const r = room;
     scores.send(g); // our taps, credit and % right, for everyone's results card
     tie.solved(r);
-    if (mpMode === Mode.COOP && extra.pay) scores.payWhenReady(boardWorth(g), repeat || !earned, n => { extra.pay(n); mpEarned = n; });
+    if (mpMode === Mode.COOP && extra.pay) scores.payWhenReady(boardWorth(g), repeat || !earned, n => { mpProgress.earned(extra.pay(n)); mpEarned = n; });
     if (mpMode === Mode.VERSUS) {
       if (r && r.me >= 0) {
         const d = r.finish(g.elapsedMs, g.hintsUsed);
@@ -792,15 +825,18 @@ export function createPlay(ctx) {
     const me = room ? room.me : -1;
     // The Clean stamp (clean.js), on the results card's corner, clear of the names.
     if (ctx.game && ctx.game.isSolved() && (mpClean || (mpMode === Mode.COOP && scores.cleanOf(me) && !mpRepeat))) stampClean(null, resultsCol.closest('.card'));
-    // Achievements this win finished (First co-op, a race win...): paid now, and their show plays above the card (win-ach.js).
+    // What the win moved, as on the solo win card (mp-progress.js): achievements it finished are paid now, and their
+    // show plays above the card (win-ach.js) once the row's bar has filled.
     if (mpGoalsBefore) {
       const before = mpGoalsBefore;
       mpGoalsBefore = null;
       try {
-        const paid = payDone(goals.achMoved(before));
+        const moved = goals.achMoved(before);
+        mpProgress.goals({ ...mpGoals, paid: payDone(moved), near: moved.near });
         const card = resultsCol.closest('.card');
         winShow.over(() => (card && card.isConnected ? { left: 0, right: innerWidth, top: 0, bottom: card.getBoundingClientRect().top + 60 } : null));
-        if (paid.length) setTimeout(() => { if (!ctx.disposed) showDone(paid, { buzz: ms => board.buzz(ms) }); }, pause(700));
+        fillResults();
+        mpProgress.shown();
       } catch (e) { /* goals never stop the results */ }
     }
   };
@@ -818,16 +854,19 @@ export function createPlay(ctx) {
       if (mpRepeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
       else if (scores.paid == null) kids.push(text('Adding up points…', { size: 15, color: 'inkSoft', cls: 'center' }));
       kids.push(scores.list(players, boardWorth(g), nameOf, dotLine)); // each friend's points, right / wrong taps, points in parts
+      if (scores.has(r ? r.me : -1) && !mpRepeat) kids.push(breakdownButton(showBreakdown)); // (i): the points in detail
     } else {
       kids.push(...versusCard({ r, finished, progress, nameOf, colorOf, dotLine, watch, tapsOf: p => (finished.has(p) ? scores.line(p, false) : ''), solved: g.isSolved(), earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat }));
       // Your place, stamped on the card's corner once your loop is closed (place-stamp.js).
       const mine = r && r.me >= 0 ? finished.get(r.me) : null;
       if (g.isSolved() && mine && mine[2] > 0) stampPlace(mine[2], col.closest('.card'), ms => board.buzz(ms));
+      if (g.isSolved() && mine && scores.has(r.me)) kids.push(breakdownButton(showBreakdown)); // (i): the points in detail
       if (!g.isSolved()) kids.push(button('Keep drawing', () => { if (resultsD) resultsD.close(); resultsD = null; resultsCol = null; }, { size: 17 }));
     }
     // A video for 2x this round's points, once they are known (co-op: when everyone's counts are in).
     const dbl = g.isSolved() && !mpRepeat ? mpDouble.row(mpMode === Mode.COOP ? mpEarned : mpEarned + mpClean) : null;
     if (dbl) kids.push(dbl);
+    if (g.isSolved()) kids.push(...mpProgress.rows()); // event points, the pass, this board's mark, an achievement, finished tasks
     const tlr = g.isSolved() ? timelapseRow(mpTl) : null;
     if (tlr) kids.push(tlr);
     if (r && wantsRematch.size) {
@@ -849,6 +888,7 @@ export function createPlay(ctx) {
     }
     kids.push(button('Leave', () => leaveGame(), { size: 16 }));
     col.replaceChildren(...kids);
+    if (bdCard) bdCard.refresh();
   };
 
   /** Host, after a round: pick the shape, size and difficulty of the next one, then start it. */
@@ -860,6 +900,7 @@ export function createPlay(ctx) {
       if (room) room.setup = setupText();
       prepareNextPuzzle();
     }
+    if (bdCard) bdCard.close();
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
     launchRound();
   }, { must, onLeave: () => leaveGame() }); const was = d.close; d.close = () => { if (mapD === d) mapD = null; was(); }; };
@@ -882,7 +923,7 @@ export function createPlay(ctx) {
       clearTimeout(awayTimer);
       votes.dispose(); knocks.clear(); stopWaiting(); mapD = null;
       clearTimeout(syncTimer); clearTimeout(countTimer); clearTimeout(progTimer); clearTimeout(soonTimer);
-      scores.clear(); tie.dispose(); closeLobbyFriends();
+      scores.clear(); tie.dispose(); closeLobbyFriends(); if (bdCard) bdCard.close();
       if (coop) coop.detach();
       if (link) link.close();
       link = null; room = null; applyPaper();

@@ -3,6 +3,7 @@
 // the time the win card's bars take. A bar seen for the first time, or one that went back (a new day's task), is just
 // drawn. What was seen is kept on this phone only (its own small key: never synced, never part of a save).
 import { el } from './ui.js';
+import './fx-pace.js'; // sets the bars' time (--barfill)
 
 const KEY = 'fl.barsSeen';
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -21,7 +21,7 @@ import { markPoints, markIcon } from './event-bits.js';
 import * as winShow from './win-show.js';
 import { picture } from './event-pics.js';
 import { passPrice, buyPass } from './pass-buy.js';
-import { pause } from './testing.js';
+import { fx } from './fx-pace.js';
 import { winBar } from './win-ach.js';
 
 const num = n => n.toLocaleString('en-US');
@@ -126,7 +126,7 @@ export function winPass(ev, was, now, { buzz = null } = {}) {
     gain.addEventListener('transitionend', go, { once: true });
     // No transition (reduced motion, a hidden page): the level still lands. A card not on the page yet is waited for.
     const later = (n = 0) => { if (done) return; if (row.isConnected) go(); else if (n < 200) requestAnimationFrame(() => later(n + 1)); };
-    setTimeout(later, pause(900));
+    setTimeout(later, fx('barWait'));
   }));
   return row;
 }
