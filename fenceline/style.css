@@ -663,15 +663,6 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   .home.resume .btn-primary, .home.resume .btn-outline { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
 }
 
-/* ---- website ads (ads-web.js): a strip under the game screen; the game and its cards sit above it, never over it ---- */
-body { --adbar: 0px; }
-body.hasadbar { --adbar: 60px; }
-body.hasadbar #app { height: calc(100% - var(--adbar) - var(--sab)); }
-body.hasadbar .overlay { bottom: calc(var(--adbar) + var(--sab)); }
-body.hasadbar .game { padding-bottom: 6px; }
-#adbar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--adbar); padding-bottom: var(--sab); z-index: 5;
-  background: var(--paper); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--inkSoft); font-size: 13px; }
-#adbar ins { max-width: 728px; margin: 0 auto; }
 .mockad { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: #222; color: #eee; font-size: 22px; }
 
 /* ---- the Clean stamp (clean.js) ---- */
@@ -1238,21 +1229,44 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .bdevents .eventpts { font-size: 15px; }
 /* What the round moved, under the results (mp-progress.js): the win card's own rows. */
 .mpprogress { gap: 6px; width: 100%; }
-/* Home's news on opening (news-card.js): a page almost as big as the screen, a picture more than words. */
-.overlay.place-splash { background: rgba(40,30,20,.55); padding: calc(14px + var(--sat)) 12px calc(14px + var(--sab)); }
-.card.place-splash { width: min(560px, 100%); height: min(760px, 100%); max-height: 100%; display: flex; animation: newsin .35s cubic-bezier(.2,1.4,.4,1); }
-.card.place-splash .card-inner { flex: 1; display: flex; padding: 40px 16px 18px; }
-.newspage { flex: 1; gap: 18px; align-items: stretch; justify-content: space-evenly; }
-.newspage .evscenebox { margin: 0; }
-.newsthings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.newsthing { position: relative; height: 104px; display: flex; align-items: center; justify-content: center; background: var(--paperShade); border-radius: 6px; overflow: hidden; }
-.newspic { display: inline-flex; transform: scale(1.8); }
-.newstick { position: absolute; right: 4px; bottom: 4px; color: var(--accent); background: var(--card); border-radius: 50%; display: flex; }
-.newswhen { display: flex; justify-content: center; align-items: center; gap: 22px; font-size: 32px; color: var(--ink); }
-.newsdays { display: inline-flex; align-items: center; gap: 6px; }
-.newsdays.soon { color: var(--error); border-bottom: 2px dashed var(--error); }
-.newsgo .btn { width: 100%; min-height: 64px; }
+/* Home's news on opening (news-card.js): laid out like a game's pack page. The scene breaks out over the page's top, a ribbon
+   across holds the days, framed boxes hold the things and the gifts, one big Open, and a round × under the page. */
+.overlay.place-splash { background: rgba(30,22,14,.72); padding: calc(10px + var(--sat)) 12px calc(10px + var(--sab)); flex-direction: column; }
+.newsstack { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(520px, 100%); max-height: 100%; min-height: 0; }
+.card.place-splash { width: 100%; flex: 0 1 auto; min-height: 0; overflow: visible; animation: newsin .4s cubic-bezier(.2,1.4,.4,1); }
+.card.place-splash.withart { margin-top: 96px; }
+.card.place-splash .card-inner { padding: 30px 14px 16px; min-height: 0; display: flex; overflow: hidden; }
+.card.place-splash.withart .card-inner { padding-top: 34px; }
+.card.place-splash > .tape { display: none; }
+.newsart { position: absolute; left: 5%; right: 5%; top: -100px; z-index: 4; pointer-events: none; transform: rotate(-2deg); animation: newsart .55s cubic-bezier(.2,1.5,.4,1) .08s both; }
+.newsart .evscenebox { margin: 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+.newsart .evscenebox svg { border-radius: 10px; }
+.newsspark { position: absolute; animation: newsspark 1.6s ease-in-out infinite alternate; }
+.newsspark.s0 { left: -4px; top: 14px; } .newsspark.s1 { right: 2px; top: -16px; animation-delay: .4s; }
+.newsspark.s2 { left: 30%; top: -22px; animation-delay: .8s; } .newsspark.s3 { right: 18%; bottom: -10px; animation-delay: 1.2s; }
+.newspage { flex: 1; min-height: 0; gap: 14px; align-items: stretch; }
+.newsmid { flex: 0 1 auto; min-height: 0; overflow-y: auto; gap: 12px; padding: 2px; }
+.newspage > .newsribbon, .newspage > .newsgo { flex: none; }
+.newsribbon { position: relative; z-index: 5; align-self: center; display: flex; align-items: center; gap: 10px; margin-top: -4px; padding: 6px 26px; font-size: 30px; color: var(--onAccent); background: var(--accent); border-radius: 4px;
+  box-shadow: 0 3px 0 rgba(0,0,0,.18); clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); }
+.newsribbon .ic, .newsribbon .evpts { color: var(--onAccent); }
+.newsribbon.soon { background: var(--error); }
+.newsribbon.soon .newsdays { border-bottom: 2px dashed var(--onAccent); }
+.newsbox { flex: none; background: var(--paper); border-radius: 8px; box-shadow: inset 0 0 0 2px var(--paperShade), 0 2px 0 var(--shadow); overflow: hidden; }
+.newsboxhead { display: flex; justify-content: center; padding: 4px 0; background: var(--accentTint); color: var(--accent); }
+.newsbox.gifts .newsboxhead { color: var(--hint); background: rgba(224,160,48,.16); }
+.newstiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 8px; }
+.newsthing { position: relative; width: 66px; height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--card); border-radius: 8px; box-shadow: inset 0 0 0 2px var(--paperShade), 0 2px 0 var(--shadow); }
+.newspic { display: inline-flex; height: 44px; align-items: center; transform: scale(1.35); }
+.newscount { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; color: var(--ink); }
+.newsgiftpts { font-size: 18px; }
+.newstick { color: var(--accent); display: flex; }
+.newsthing.owned .newspic { opacity: .55; }
+.newsgo .btn { width: 100%; min-height: 62px; }
+.newsx { width: 54px; height: 54px; flex: none; border-radius: 50%; border: 3px solid var(--card); background: var(--ink); color: var(--card); display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,.35); }
 .newsletter { display: flex; justify-content: center; color: var(--accent); margin-top: 18px; }
 .newsnote { font-size: 26px; line-height: 1.3; text-align: center; margin: 0 6px; }
 @keyframes newsin { from { opacity: 0; transform: scale(.92) rotate(var(--tilt, 0deg)); } to { opacity: 1; transform: scale(1) rotate(var(--tilt, 0deg)); } }
-@media (prefers-reduced-motion: reduce) { .card.place-splash { animation: none; } }
+@keyframes newsart { from { opacity: 0; transform: translateY(40px) scale(.7) rotate(-6deg); } to { opacity: 1; transform: translateY(0) scale(1) rotate(-2deg); } }
+@keyframes newsspark { from { transform: scale(.7) rotate(-10deg); opacity: .6; } to { transform: scale(1.15) rotate(12deg); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .card.place-splash, .newsart, .newsspark { animation: none; } }

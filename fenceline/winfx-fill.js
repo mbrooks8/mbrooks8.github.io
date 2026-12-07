@@ -4,6 +4,7 @@
 import { rng, blend, pencilHatch } from './sketch.js';
 import { EV_WINFX } from './event-packs.js';
 import { eventFill } from './winfx-events.js';
+import { FILL_MOTIONS } from './event-fill-map.js';
 
 const BLOOMS = ['#F08FB0', '#6E94D6', '#F2B134'];
 /** A spot in the cell that keeps clear of its middle (where the number is): [x, y]. */
@@ -12,13 +13,52 @@ const offMiddle = (rnd, l, t, w, h) => {
   return [l + w * (0.5 + Math.cos(a) * d), t + h * (0.5 + Math.sin(a) * d * 0.95)];
 };
 
+/** How long a Fill takes (ms): board-draw.js shades the loop in over this long. */
+export const FILL_MS = 2000;
+/** True for a Fill that moves while it fills (an event's, event-fill-map.js): every cell is drawn from the start, by its time. */
+export const fillHasMotion = id => !!(FILL_MOTIONS[id] && EV_WINFX.fill[id]);
+
+/**
+ * Where a moving Fill is, [ms] after it began, for each cell of the loop: [g] the board, [inside] its cells inside the
+ * loop, [cx] / [cy] a cell's middle on screen, [inr] a cell's inner radius on screen, [from] the player's last piece on
+ * screen ([x, y]; null: the loop's top-left corner). Returns c => at, what fillCell hands the motion: k (0..1 of
+ * FILL_MS), ms, the cell's u, v (0..1 across and down the loop), d (0..1, how far from [from]), ring (0..1, how far in
+ * from the fence), and the loop's box (L, T, R, B) and the start (ox, oy) on screen. A pure function of its arguments.
+ */
+export function fillFrame(g, inside, ms, cx, cy, inr, from) {
+  const cells = [];
+  for (let c = 0; c < g.cellCount; c++) if (inside[c]) cells.push(c);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const X = new Float64Array(g.cellCount), Y = new Float64Array(g.cellCount);
+  for (const c of cells) { X[c] = cx(c); Y[c] = cy(c); x0 = Math.min(x0, X[c]); x1 = Math.max(x1, X[c]); y0 = Math.min(y0, Y[c]); y1 = Math.max(y1, Y[c]); }
+  const [ox, oy] = from || [x0 - inr, y0 - inr];
+  // How far in from the fence: 0 for a cell beside it, then one more each cell further in.
+  const ring = new Int32Array(g.cellCount).fill(-1), queue = [];
+  for (const c of cells) {
+    if (g.cellEdges[c].some(e => g.edgeCells[e].length < 2 || g.edgeCells[e].some(n => !inside[n]))) { ring[c] = 0; queue.push(c); }
+  }
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i];
+    for (const e of g.cellEdges[c]) for (const n of g.edgeCells[e]) if (inside[n] && ring[n] < 0) { ring[n] = ring[c] + 1; queue.push(n); }
+  }
+  let far = 0, deep = 0;
+  for (const c of cells) { far = Math.max(far, Math.hypot(X[c] - ox, Y[c] - oy)); deep = Math.max(deep, ring[c]); }
+  const pad = inr * 2.1, k = ms / FILL_MS, L = x0 - pad, T = y0 - pad, R = x1 + pad, B = y1 + pad;
+  return c => ({
+    k, ms, L, T, R, B, ox, oy,
+    u: x1 > x0 ? (X[c] - x0) / (x1 - x0) : 0.5, v: y1 > y0 ? (Y[c] - y0) / (y1 - y0) : 0.5,
+    d: far ? Math.hypot(X[c] - ox, Y[c] - oy) / far : 0, ring: deep ? Math.max(0, ring[c]) / deep : 0,
+  });
+}
+
 /**
  * Fills one cell. [box] = { l, t, r, b } of the cell on screen, [color] the player's pencil, [gap] the space between
- * shading lines (about a sixth of a side), [seed] the cell's own, [night] the dark theme.
+ * shading lines (about a sixth of a side), [seed] the cell's own, [night] the dark theme, [at] where a moving Fill is
+ * (fillFrame; none: finished).
  */
-export function fillCell(ctx, id, box, color, gap, seed, night = false) {
+export function fillCell(ctx, id, box, color, gap, seed, night = false, at = null) {
   const { l, t, r, b } = box;
-  if (EV_WINFX.fill[id]) return eventFill(ctx, id, box, color, gap, seed, night); // an event's own (winfx-events.js)
+  if (EV_WINFX.fill[id]) return eventFill(ctx, id, box, color, gap, seed, night, at); // an event's own (winfx-events.js)
   if (id === 'cross') { // shading one way, then the other, a little lighter each
     ctx.save(); ctx.globalAlpha = 0.6;
     pencilHatch(ctx, l, t, r, b, color, gap * 1.6, seed);

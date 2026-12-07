@@ -8,6 +8,7 @@ import { BoardCelebrate } from './board-celebrate.js';
 import { BoardLayers } from './board-layers.js';
 import { BoardOverview } from './board-overview.js';
 import { BoardFriends } from './board-friends.js';
+import { BoardCritters } from './board-critters.js';
 import { PingLimiter } from './pings.js';
 
 /** A board whose frames take this long (ms) slides a picture while it moves; REST_MS without a move draws it for real. */
@@ -146,6 +147,30 @@ export class BoardView {
     const left = Math.max(r.left, r.left + this.offX + g.minX * this.scale - pad), right = Math.min(r.right, r.left + this.offX + g.maxX * this.scale + pad);
     const top = Math.max(r.top, r.top + this.offY + g.minY * this.scale - pad), bottom = Math.min(r.bottom, r.top + this.offY + g.maxY * this.scale + pad);
     return right > left && bottom > top ? { left, top, right, bottom, width: right - left, height: bottom - top } : null;
+  }
+
+  /**
+   * The fences on screen for a paper that answers them (paper-answer.js): { v, segs: [[ax, ay, bx, by, edge], ...] in
+   * page CSS pixels, len: one gap's length on screen }. [v] changes whenever a fence comes or goes or the board moves,
+   * so it is cheap to ask every frame (one pass over the marks; the list is only made again when something changed).
+   */
+  fenceSegments() {
+    const g = this.game && this.game.grid, m = this.game && this.game.marks;
+    if (!g || !m || !this.w) return null;
+    let h = m.length | 0, n = 0;
+    for (let e = 0; e < m.length; e++) if (m[e] === 1) { h = Math.imul(h ^ e, 0x9E3779B1) + 0x7F4A7C15 | 0; n++; } // 1 = Edge.LINE
+    const r = this.canvas.getBoundingClientRect(), key = `${h},${n},${this.offX},${this.offY},${this.scale},${r.left},${r.top}`;
+    const c = this.fenceCache;
+    if (c && c.key === key && c.game === this.game) return c.out;
+    const s = this.scale, x0 = r.left + this.offX, y0 = r.top + this.offY, segs = [];
+    for (let e = 0; e < m.length; e++) {
+      if (m[e] !== 1) continue;
+      const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
+      segs.push([x0 + g.vx[a] * s, y0 + g.vy[a] * s, x0 + g.vx[b] * s, y0 + g.vy[b] * s, e]);
+    }
+    const out = { v: (c ? c.out.v : 0) + 1, segs, len: g.edgeLength * s, game: this.game };
+    this.fenceCache = { key, game: this.game, out };
+    return out;
   }
 
   resetZoom() {
@@ -293,8 +318,8 @@ export class BoardView {
 
 }
 
-// The rest of BoardView lives in four files, so drawing, input, the win animation and co-op marks can change separately.
-for (const part of [BoardDraw, BoardLayers, BoardOverview, BoardInput, BoardCelebrate, BoardFriends]) {
+// The rest of BoardView lives in other files (and its creatures in board-critters.js), so drawing, input, the win animation and co-op marks can change separately.
+for (const part of [BoardDraw, BoardLayers, BoardOverview, BoardInput, BoardCelebrate, BoardFriends, BoardCritters]) {
   for (const k of Object.getOwnPropertyNames(part.prototype)) {
     if (k !== 'constructor') Object.defineProperty(BoardView.prototype, k, Object.getOwnPropertyDescriptor(part.prototype, k));
   }

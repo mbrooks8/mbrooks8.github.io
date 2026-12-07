@@ -1,11 +1,12 @@
 // Draws an event's small drawings (event-glyph.js) on a canvas, for the looks that move: its pencil's line, its win
 // animations and its living paper. Each drawing's paths are made once, the first time it is drawn.
 import { EV_GLYPHS } from './event-packs.js';
+import { CRITTER_GLYPHS } from './event-critters.js';
 
 const made = new Map();
 function partsOf(key) {
   if (made.has(key)) return made.get(key);
-  const src = EV_GLYPHS[key];
+  const src = EV_GLYPHS[key] || CRITTER_GLYPHS[key]; // (and the board creatures' own few)
   const list = src && typeof Path2D === 'function' ? src.map(p => ({ k: p[0], path: new Path2D(p.slice(1)) })) : null;
   made.set(key, list);
   return list;

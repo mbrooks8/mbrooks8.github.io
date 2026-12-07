@@ -9,6 +9,7 @@
 // board never waits on the paper. Nothing while the app is hidden, and a still picture for players who ask for less motion.
 import { EV_LIVE } from './event-packs.js';
 import { drawGlyph } from './event-canvas.js';
+import { answerFor, paintAnswer, answerStale, showPaperAnswer } from './paper-answer.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -487,7 +488,10 @@ export function showPaperFx(motif, night) {
   if (live) live.stop();
   live = null;
   clearCard();
+  // An event paper that answers your fences: a living one draws it with its creatures, any other on a quiet layer of its own.
+  showPaperAnswer(FX[motif] ? null : motif, night);
   if (!FX[motif] || typeof document === 'undefined') return;
+  const answer = answerFor(motif, true);
   const c = document.createElement('canvas');
   c.id = 'paperlive'; c.className = 'paperlive'; c.setAttribute('aria-hidden', 'true');
   document.body.prepend(c);
@@ -504,6 +508,7 @@ export function showPaperFx(motif, night) {
     c.dataset.paints = (+c.dataset.paints || 0) + 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
     drawFx(ctx, scene, reduced() ? STILL_AT : now / 1000, { night, k: dpr, rect });
+    if (answer) paintAnswer(answer, ctx, now, { night, k: dpr, rect, w: scene.w, h: scene.h, still: reduced() });
     copyToCard(c, dpr, now);
   };
   const frame = now => {
@@ -525,7 +530,7 @@ export function showPaperFx(motif, night) {
   window.addEventListener('resize', onResize);
   if (mq && mq.addEventListener) mq.addEventListener('change', onMotion);
   // A still picture with less motion; when it moves, the board's place is picked up again when screens change.
-  const still = setInterval(() => { if (reduced() && !stopped) { const r = boardRect(); if (String(r && r.top) !== String(rect && rect.top)) paint(performance.now()); } }, 1000);
+  const still = setInterval(() => { if (reduced() && !stopped) { const r = boardRect(); if (String(r && r.top) !== String(rect && rect.top) || (answer && answerStale(answer))) paint(performance.now()); } }, 1000);
   size(); paint(performance.now()); start();
   live = {
     motif, night,

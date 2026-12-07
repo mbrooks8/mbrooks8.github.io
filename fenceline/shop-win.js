@@ -58,7 +58,7 @@ export function winStage(look) {
     // (The finished picture keeps the Trace most of the way round, so a held-still try-on still shows all three.)
     const fade = t == null || t <= TRACE_MS ? 1 : Math.max(0, 1 - (t - TRACE_MS) / GLOW_FADE_MS);
     if (fade > 0) drawTrace(ctx, look.trace, { pt: i => loop[i % n], n, f: t == null ? 0.8 : traceEase(t / TRACE_MS), fade, lineW: 4, hint: theme.pal.hint, night: theme.night, seed: n });
-    const env = { w: W, h: H, seed: 11, night: theme.night, small: true, colors: showColors(), cache };
+    const env = { w: W, h: H, seed: 11, night: theme.night, small: true, colors: showColors(), cache, loop: { pts: loop }, unit: s };
     if (t == null) drawShow(ctx, look.show, 1000, { ...env, still: true });
     else if (t > TRACE_MS) drawShow(ctx, look.show, t - TRACE_MS, env);
   };

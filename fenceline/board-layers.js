@@ -159,10 +159,11 @@ export class BoardLayers {
     }
     const dots = [];
     for (let v = 0; v < g.vertexCount; v++) if (ends[v]) dots.push(v);
-    const over = moving || this.pings.length > 0 || !!(this.friends && this.friends.size);
+    const crit = this.syncCritters(st); // event pencils' creatures (board-critters.js) live on the layer too
+    const over = moving || crit || this.pings.length > 0 || !!(this.friends && this.friends.size);
     const top = over ? this.topCanvas() : null;
     if (!top) this.clearTop();
-    this.overNow = { st, view, edges, lineOnly, dots, liveFill, settleBy, top };
+    this.overNow = { st, view, edges, lineOnly, dots, liveFill, settleBy, top, crit };
     // The screen: each held tile where it falls. Nothing moved and nothing drawn on it? Then only the fresh tiles.
     const onBoard = over && !top; // no layer (the board isn't on the page): drawn on the board, wiped by copying it all again
     const same = !full && L.shown && L.shown[0] === ox && L.shown[1] === oy && this.shownLayer && !onBoard;
@@ -187,7 +188,7 @@ export class BoardLayers {
 
   /**
    * What sits over the saved picture: the moving pencils on screen (only their moving bits where the line stays in the
-   * picture) and the dots at their ends, then pings and friends' marks. On the see-through layer when there is one
+   * picture) and the dots at their ends, the event pencils' creatures, then pings and friends' marks. On the see-through layer when there is one
    * (wiped first), else on the board itself. Returns true while a ping is still going.
    */
   drawOver() {
@@ -200,6 +201,7 @@ export class BoardLayers {
     if (O.liveFill) this.drawLiveFill(c, st, O.view);
     for (const e of O.edges) this.drawMark(c, g, gm, st.pal, e, gm.marks[e], st.unit, st.lineW, st.fxClock, false, O.lineOnly[e] ? 'over' : null);
     for (const v of O.dots) this.drawDot(c, st, v);
+    if (O.crit) this.drawCritters(c, st, O.view); else this.critNext = Infinity;
     const pinging = this.drawPings(c, st);
     this.drawFriends(c, g, st.unit, st.lineW);
     return pinging;

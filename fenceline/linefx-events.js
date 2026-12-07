@@ -11,6 +11,8 @@ import { pencilLine, blend } from './sketch.js';
 import { seg, dot, strokePath, shaped, pop } from './linefx.js';
 import { EV_LINES } from './event-packs.js';
 import { drawGlyph } from './event-canvas.js';
+import { critterSpec, critterFill } from './event-critters.js';
+import { stillPose } from './critters-draw.js';
 
 function base(ctx, kind, { ax, ay, bx, by, col, w, seed, L, at, night }) {
   if (kind === 'thin') return pencilLine(ctx, ax, ay, bx, by, col, w * 0.5, seed);
@@ -31,11 +33,13 @@ export function eventFx(ctx, fx, P) {
   const S = EV_LINES[fx];
   if (!S) return pencilLine(ctx, P.ax, P.ay, P.bx, P.by, P.col, P.w, P.seed);
   const { col, w, seed, L, at, ux, uy, t, clock, accent, night, part, grow } = P;
+  // A look with board creatures (event-critters.js) is a calm line: its stamps stay still, or are the creatures.
+  const C = critterSpec(fx), move = C ? null : S.move;
   if (part !== 'over') { ctx.save(); base(ctx, S.base, P); ctx.restore(); }
-  if (!S.g) return undefined;
+  if (!S.g || (C && part === 'over')) return undefined;
   // Stamps that move are drawn on top each frame; still ones stay in the board's saved picture with the line.
-  const moving = !!S.move && S.move !== 'slide';
-  const stamps = !S.only && (part == null || (part === 'line' ? !moving : moving));
+  const moving = !!move && move !== 'slide';
+  const stamps = C ? C.keep : !S.only && (part == null || (part === 'line' ? !moving : moving));
   const gs = w * (S.size || 1.5) * 1.7, n = Math.max(1, Math.round(L / (w * (S.every || 4))));
   const fill = S.fill === 'col' ? col : accent, edge = blend(col, night ? '#FFFFFF' : '#000000', 0.18), ang = Math.atan2(uy, ux);
   const still = t == null;
@@ -48,13 +52,15 @@ export function eventFx(ctx, fx, P) {
       let [x, y] = at(p, side * w * 0.95), turn = S.side === 'hang' || S.side === 'top' ? 0 : ang + (side > 0 ? Math.PI : 0), size = gs * g, a = 0.96;
       if (S.side === 'hang') y += gs * 0.52; else if (S.side === 'top') y -= gs * 0.52;
       const ph = (seed * 0.7 + i * 1.9) % 6.283, c = still ? 0 : clock / (S.period || 1600) * 6.283;
-      if (S.move === 'twinkle') { const k = still ? (i % 2 ? 1 : 0.55) : 0.5 + 0.5 * Math.sin(c + ph); size *= 0.6 + 0.55 * k; a = 0.55 + 0.45 * k; }
-      if (S.move === 'swing') turn += (still ? 0.18 : Math.sin(c + ph) * 0.4);
-      if (S.move === 'float') { const k = still ? 0.35 : ((clock / (S.period || 2600) + ph / 6.283) % 1); y -= k * w * 3.2; x += Math.sin(k * 6.283 + ph) * w * 0.6; a = 0.95 * Math.sin(Math.min(1, k * 1.15) * Math.PI); size *= 0.7 + 0.4 * k; }
+      if (move === 'twinkle') { const k = still ? (i % 2 ? 1 : 0.55) : 0.5 + 0.5 * Math.sin(c + ph); size *= 0.6 + 0.55 * k; a = 0.55 + 0.45 * k; }
+      if (move === 'swing') turn += (still ? 0.18 : Math.sin(c + ph) * 0.4);
+      if (move === 'float') { const k = still ? 0.35 : ((clock / (S.period || 2600) + ph / 6.283) % 1); y -= k * w * 3.2; x += Math.sin(k * 6.283 + ph) * w * 0.6; a = 0.95 * Math.sin(Math.min(1, k * 1.15) * Math.PI); size *= 0.7 + 0.4 * k; }
       stamp(x, y, size, turn, a);
     }
   }
-  if (S.move === 'slide' && part !== 'line') {
+  // On the board the creatures are the board's own (board-critters.js, part 'calm'); a still picture shows them resting.
+  if (C) { if (part !== 'calm') stillPose(ctx, C, P, critterFill(C, col, accent), edge); return undefined; }
+  if (move === 'slide' && part !== 'line') {
     // One glides along each piece, fading in and out at its dots, each piece in its own time.
     const q = still ? 0.5 : (clock / (S.period || 2200) + (seed % 7) / 7) % 1, fade = Math.min(1, q * 6, (1 - q) * 6);
     const [x, y] = at(seed % 2 ? q : 1 - q, still ? 0 : Math.sin(clock / 260 + seed) * w * 0.25);

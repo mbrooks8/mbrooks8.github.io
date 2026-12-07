@@ -4,8 +4,6 @@
 export const WEB_ADS = {
   /** AdSense publisher id, "ca-pub-" and 16 digits. Empty turns every web ad off. */
   client: '',
-  /** A display ad unit's slot number for the banner under the game screen. Empty: no banner (the videos can still run). */
-  bannerSlot: '',
   /** true: Google's test ads only (data-adbreak-test), for trying it out before going live. */
   test: false,
 };

@@ -4,7 +4,7 @@
 import { rng, rgba, blend } from './sketch.js';
 import { SCENES } from './winfx-scenes.js';
 import { EV_WINFX } from './event-packs.js';
-import { eventShowBit } from './winfx-events.js';
+import { eventShowBit, eventShowScene } from './winfx-events.js';
 
 /** How long each show runs, and the moment that makes its still picture (reduced motion). */
 const SHOWS = {
@@ -26,7 +26,12 @@ const SHOWS = {
   fireflies: { ms: 7000, still: 3400 },
   starshower: { ms: 7000, still: 2600 },
 };
-export const showMs = id => (SCENES[id] || SHOWS[id] || SHOWS.confetti).ms;
+/** The events' Shows that are scenes of their own (event-scenes.js), by id. */
+const EV_SCENES = {};
+const sceneOf = id => SCENES[id] || EV_SCENES[id];
+/** True when show [id] is one picture (a scene), not a cloud of bits. */
+export const isScene = id => !!sceneOf(id);
+export const showMs = id => (sceneOf(id) || SHOWS[id] || SHOWS.confetti).ms;
 /** With reduced motion: the show's one still picture fades in, stays, and fades out over this long. */
 export const STILL_SHOW_MS = 2600;
 
@@ -339,8 +344,11 @@ const MOVE = {
   butterfly: (p, age, env) => [p.x + Math.sin(age / 1100 + p.flip) * env.w * 0.12, env.h + p.w * 2 - age * (env.h + p.w * 4) / (4800 + part(p, 1) * 2400) + Math.sin(age / 400 + p.flip) * p.w * 0.7],
 };
 
-// The events' own shows (winfx-events.js): each is one of the ways of moving above with the event's own drawings as its bits.
+// The events' own shows (winfx-events.js): a scene of its own where it has one, otherwise one of the ways of moving
+// above with the event's own drawings as its bits.
 for (const [id, S] of Object.entries(EV_WINFX.show)) {
+  const scene = eventShowScene(id);
+  if (scene) { EV_SCENES[id] = scene; continue; }
   SHOWS[id] = { ms: S.ms || 6500, still: S.still || 3000 };
   TOSS[id] = S.move ? { topOnly: true, count: S.count || 0.2, spread: S.spread || 3000 } : { count: S.count || 0.6 };
   if (S.move) MOVE[id] = MOVE[S.move];
@@ -355,7 +363,7 @@ for (const [id, S] of Object.entries(EV_WINFX.show)) {
  * Returns false once it is over.
  */
 export function drawShow(ctx, id, e, env) {
-  const scene = SCENES[id], draw = DRAW[id] ? id : 'confetti', sh = scene || SHOWS[draw];
+  const scene = sceneOf(id), draw = DRAW[id] ? id : 'confetti', sh = scene || SHOWS[draw];
   const total = env.still ? STILL_SHOW_MS : sh.ms;
   if (e < 0 || e > total) return e < 0;
   const at = env.still ? sh.still : e;
@@ -382,7 +390,8 @@ export function drawShow(ctx, id, e, env) {
 const ICON_SIZE = { lanterns: 0.5, fireflies: 0.9, fishjump: 0.45, fireworks: 0.45, balloons: 0.55, planes: 0.5, stickers: 0.75, bubbles: 0.8, butterfly: 0.8, shooting: 0.8 }; // big things, drawn smaller on the shelf
 /** A small still picture of show [id] for its shelf: three of its bits, big enough to tell apart. */
 export function showIcon(ctx, id, w, h, colors, night) {
-  if (SCENES[id]) { ctx.save(); SCENES[id].draw(ctx, SCENES[id].still, { w, h, colors, night, small: true, seed: 3 }, 1); ctx.restore(); return; }
+  const scene = sceneOf(id);
+  if (scene) { ctx.save(); scene.draw(ctx, scene.still, { w, h, colors, night, small: true, seed: 3 }, 1); ctx.restore(); return; }
   const draw = DRAW[id] ? id : 'confetti', u = Math.min(w, h) * 0.3;
   [[0.24, 0.62, 0.3, 0], [0.52, 0.34, -0.4, 1], [0.78, 0.66, 0.9, 3]].forEach(([x, y, rot, kind], i) => {
     ctx.save();

@@ -1,13 +1,13 @@
 // Drawing the board: paper, dots, clues, fences, X marks, highlights, pings. Called once per frame.
 import { PLAIN_WIN } from './wins.js';
 import { drawTrace, traceEase, GLOW_FADE_MS } from './winfx-trace.js';
-import { fillCell, fillMoves, fillLive } from './winfx-fill.js';
+import { fillCell, fillMoves, fillLive, fillHasMotion, fillFrame } from './winfx-fill.js';
 import { drawShow } from './winfx-show.js';
 import { Edge } from './core.js';
 import { pingGlyph, pingSize, EMOJI_FILL } from './pings.js';
 import { hasPingArt, pingImage } from './ping-art.js';
 import { rgba, blend, pencilLine, pencilCircle } from './sketch.js';
-import { drawFx, isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
+import { drawFx, isAnimated, drawsIn, hasCritters, DRAW_IN_MS } from './linefx.js';
 import { tintSides, INSIDE } from './tint.js';
 
 const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -16,6 +16,8 @@ const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-
 const PING_MS = 2500;
 /** Moving pencils move on to their next moment this often (ms): about 18 a second. */
 export const FX_STEP_MS = 55;
+/** Board creatures that fly, fall or swing move on this often (ms): about 30 a second (board-critters.js). */
+export const CRITTER_STEP_MS = 33;
 /** More new fence pieces than this in one frame (a sync, a saved game) don't draw in. */
 const MAX_FRESH = 8;
 
@@ -110,7 +112,8 @@ export class BoardDraw {
       const fx = gm.hinted[e] || sketch ? '' : ((who >= 0 ? this.ownerFx && this.ownerFx[who] : this.pencilFx) || ''); // a hinted piece stays amber
       if (fx) {
         const age = this.pieceAge(e);
-        drawFx(ctx, fx, ax, ay, bx, by, col, lineW, e * 7919 + 3, fxClock, (who >= 0 && this.ownerAccents && this.ownerAccents[who]) || this.pencilAccent || '#FFFFFF', this.night, age, part);
+        // A look with creatures draws a calm line here; the creatures are the board's own (board-critters.js).
+        drawFx(ctx, fx, ax, ay, bx, by, col, lineW, e * 7919 + 3, fxClock, (who >= 0 && this.ownerAccents && this.ownerAccents[who]) || this.pencilAccent || '#FFFFFF', this.night, age, hasCritters(fx) && part !== 'over' ? 'calm' : part);
         const settling = drawsIn(fx) && age < DRAW_IN_MS && fxClock != null;
         if (settling) this.settling = true;
         moving = (isAnimated(fx) || settling) && fxClock != null;
@@ -163,7 +166,7 @@ export class BoardDraw {
     const ctx = this.ctx, gm = this.game, pal = this.palette;
     const d = this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!gm || !pal) { ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.shownLayer = false; this.clearTop(); return; }
+    if (!gm || !pal) { ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.shownLayer = false; this.clearTop(); this.swarms = null; return; }
     this.notePieces(gm);
     this.settling = false; // a piece in a draw-in pencil still drawing in (set by drawMark): smooth frames until it settles
     const g = gm.grid;
@@ -281,6 +284,7 @@ export class BoardDraw {
     }
 
     this.drawDots(ctx, st, view, null);
+    if (this.syncCritters(st)) this.drawCritters(ctx, st, view); // under the numbers here
     this.drawClues(ctx, st, view);
     if (this.drawLiveFill(ctx, st, view)) fxMoving = true;
     if (this.drawPings(ctx, st)) animate = true;
@@ -296,6 +300,8 @@ export class BoardDraw {
         const going = drawShow(ctx, (this.winLook || PLAIN_WIN).show, e, {
           w: this.w, h: this.h, seed: this.showSeed, night: this.night, still: this.showStill, light: this.lightShow, cache: this.showCache, fade: Math.min(1, left / 500),
           colors: this.confettiColors || [this.pencilColor, this.palette.hint, this.palette.done],
+          // An event Show's scene follows the solved loop on screen (event-scenes-kit.js).
+          unit, loop: this.loopPath ? { pts: this.loopPath.map(v => [this.sx(g, v), this.sy(g, v)]) } : null,
         });
         if (!going) { this.showStart = 0; this.showCache = null; }
       }
@@ -371,18 +377,27 @@ export class BoardDraw {
   afterFrame(animate, fxMoving) {
     if (this.manual) return; // a video draws each frame itself
     const light = this.lastLayered && this.overNow && this.overNow.top;
+    const crit = this.critterWait(); // ms until the board's creatures move again (Infinity: at rest)
     if (animate || this.settling) {
       if (!light) this.invalidate();
       else if (!this.tickFrame) this.tickFrame = requestAnimationFrame(() => { this.tickFrame = 0; this.fxTick(); });
-    } else if (fxMoving && document.hidden) {
-      // Nothing to see while the app is in the background: moving pencils wait until it is back.
+    } else if ((fxMoving || crit < Infinity) && document.hidden) {
+      // Nothing to see while the app is in the background: moving pencils and creatures wait until it is back.
       if (!this.onShown) {
         this.onShown = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', this.onShown); this.onShown = null; this.invalidate(); };
         document.addEventListener('visibilitychange', this.onShown);
       }
-    } else if (fxMoving && !this.fxTimer) {
+    } else if (fxMoving || crit < Infinity) {
       // About 18 a second; fewer on a board whose moments are slow to draw, so they never take more than about 40% of the time.
-      const wait = Math.round(Math.min(110, Math.max(FX_STEP_MS, ((light ? this.tickMs : this.frameMs) || 0) * 2.5)));
+      // Creatures in flight get up to about 30; resting ones none, or one frame when an idle hop is due.
+      const cost = ((light ? this.tickMs : this.frameMs) || 0) * 2.5;
+      let wait = fxMoving ? Math.min(110, Math.max(FX_STEP_MS, cost)) : Infinity;
+      if (crit < Infinity) wait = Math.min(wait, crit === 0 ? Math.min(110, Math.max(CRITTER_STEP_MS, cost)) : Math.max(crit, CRITTER_STEP_MS, cost));
+      wait = Math.round(wait);
+      const due = performance.now() + wait;
+      // Without creatures a pending step is never moved (the old pace); creatures may pull it sooner.
+      if (this.fxTimer) { if (crit === Infinity || this.fxDue <= due + 1) return; clearTimeout(this.fxTimer); }
+      this.fxDue = due;
       this.fxTimer = setTimeout(() => { this.fxTimer = 0; if (light) this.fxTick(); else this.invalidate(); }, wait);
     }
   }
@@ -437,8 +452,11 @@ export class BoardDraw {
     if (st.hatch) {
       const inside = this.insideCells(gm);
       const limit = g.minY + (g.maxY - g.minY) * this.solvedReveal;
+      const fill = (this.winLook || PLAIN_WIN).fill;
+      // A Fill that moves (an event's) draws every cell from the start, each by its own time (winfx-fill.js fillFrame).
+      const at = this.revealStart && st.fxClock != null && fillHasMotion(fill) ? fillFrame(g, inside, this.now() - this.revealStart, c => this.cx(g, c), c => this.cy(g, c), st.inr, this.lastPieceAt(gm)) : null;
       for (let c = 0; c < g.cellCount; c++) {
-        if (!inside[c] || g.cellCenterY[c] > limit + 0.5 || !cellSeen(c)) continue;
+        if (!inside[c] || (!at && g.cellCenterY[c] > limit + 0.5) || !cellSeen(c)) continue;
         const vs = g.cellVertices[c];
         ctx.save();
         ctx.beginPath();
@@ -447,13 +465,21 @@ export class BoardDraw {
         ctx.clip();
         let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
         for (const v of vs) { const x = this.sx(g, v), y = this.sy(g, v); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
-        const fill = (this.winLook || PLAIN_WIN).fill;
-        fillCell(ctx, fill, { l, t, r, b }, this.pencilColor, unit / 6, c * 131, this.night);
+        fillCell(ctx, fill, { l, t, r, b }, this.pencilColor, unit / 6, c * 131, this.night, at && at(c));
         // Nothing moves (reduced motion, the small overview): a fill's moving part is simply drawn once, here.
         if (st.fxClock == null && fillMoves(fill)) fillLive(ctx, fill, this.cx(g, c), this.cy(g, c), st.inr, 0, c * 131, this.night);
         ctx.restore();
       }
     }
+  }
+
+  /** The middle of the last fence piece put down, on screen ([x, y]), or null when it isn't known. */
+  lastPieceAt(gm) {
+    let last = -1;
+    if (this.bornAt) for (let e = 0; e < gm.grid.edgeCount; e++) if (gm.marks[e] === Edge.LINE && this.bornAt[e] > -Infinity && (last < 0 || this.bornAt[e] > this.bornAt[last])) last = e;
+    if (last < 0) return null;
+    const g = gm.grid, a = g.edgeVertices[2 * last], b = g.edgeVertices[2 * last + 1];
+    return [(this.sx(g, a) + this.sx(g, b)) / 2, (this.sy(g, a) + this.sy(g, b)) / 2];
   }
 
   /** The shade of each square from Sketch: Tint (tint.js), or null when nothing is tinted. */

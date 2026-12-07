@@ -1,5 +1,5 @@
 // Ads on the website: Google's H5 Games Ads (adBreak) for the video between puzzles and the optional videos
-// (hint, 2x points), and one AdSense display unit for the banner. ads.js decides when; this file only talks to Google.
+// (hint, 2x points). No banner (Michael, 2026-12-07). ads.js decides when; this file only talks to Google.
 // - Google's script loads only when ads are on (ads-config.js) and only after the game is up, so start-up stays fast.
 // - Blocked or not filled: nothing waits and nothing is offered ("Watch" buttons appear only once Google has a video).
 // - Consent (EEA, UK, Switzerland, US states) is Google's own message from AdSense > Privacy & messaging, shown by
@@ -12,7 +12,7 @@ const BREAK_WAIT = 120000; // give up on an ad break that never finishes
 export function createWebAds(cfg, hooks = {}, win = window) {
   const doc = win.document;
   const event = (name, info) => { try { hooks.event?.(name, info); } catch (e) { /* logging never breaks ads */ } };
-  let loaded = false, ready = false, blocked = false, bar = null, gdpr = false;
+  let loaded = false, ready = false, blocked = false, gdpr = false;
 
   function start() {
     if (loaded) return;
@@ -25,7 +25,7 @@ export function createWebAds(cfg, hooks = {}, win = window) {
     s.src = `${SRC}?client=${encodeURIComponent(cfg.client)}`;
     s.setAttribute('data-ad-frequency-hint', '30s');
     if (cfg.test) s.setAttribute('data-adbreak-test', 'on');
-    s.onerror = () => { blocked = true; event('ad_blocked'); hideBar(); };
+    s.onerror = () => { blocked = true; event('ad_blocked'); };
     doc.head.append(s);
     win.adConfig({ preloadAdBreaks: 'on', sound: hooks.soundOn?.() === false ? 'off' : 'on', onReady: () => { ready = true; event('ad_ready'); } });
   }
@@ -91,29 +91,6 @@ export function createWebAds(cfg, hooks = {}, win = window) {
         });
       });
     },
-    banner(on) {
-      if (!on || !cfg.bannerSlot || blocked) { hideBar(); return; }
-      start();
-      if (bar) return;
-      const ins = doc.createElement('ins');
-      ins.className = 'adsbygoogle';
-      ins.style.cssText = 'display:block;width:100%;height:var(--adbar)';
-      ins.setAttribute('data-ad-client', cfg.client);
-      ins.setAttribute('data-ad-slot', cfg.bannerSlot);
-      ins.setAttribute('data-ad-format', 'horizontal');
-      ins.setAttribute('data-full-width-responsive', 'false');
-      bar = doc.createElement('div');
-      bar.id = 'adbar';
-      bar.setAttribute('aria-label', 'Advertisement');
-      bar.append(ins);
-      doc.body.append(bar);
-      doc.body.classList.add('hasadbar');
-      // Google marks a slot it couldn't fill; then the bar goes away so the board gets the room back.
-      const watch = new win.MutationObserver(() => { if (ins.getAttribute('data-ad-status') === 'unfilled') { event('ad_no_fill', { name: 'banner' }); hideBar(); } });
-      watch.observe(ins, { attributes: true, attributeFilter: ['data-ad-status'] });
-      bar._watch = watch;
-      try { win.adsbygoogle.push({}); event('ad_banner'); } catch (e) { hideBar(); }
-    },
     sound(on) { if (loaded) win.adConfig({ sound: on ? 'on' : 'off' }); },
     /** Google's consent message applies here (EEA, UK, Switzerland): Settings shows Privacy choices. */
     privacyNeeded() {
@@ -127,11 +104,4 @@ export function createWebAds(cfg, hooks = {}, win = window) {
       fc.callbackQueue.push(() => { try { fc.showRevocationMessage?.(); } catch (e) { /* nothing to open */ } });
     },
   };
-
-  function hideBar() {
-    if (!bar) { doc.body.classList.remove('hasadbar'); return; }
-    bar._watch?.disconnect();
-    bar.remove(); bar = null;
-    doc.body.classList.remove('hasadbar');
-  }
 }

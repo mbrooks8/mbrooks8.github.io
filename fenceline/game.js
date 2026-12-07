@@ -380,7 +380,6 @@ export function showGame(opts) {
       paintTrace.attr({ mode: mode === 'tutorial' ? 'tutorial' : statMode(), ...stats.boardParams(p) });
       requestAnimationFrame(() => requestAnimationFrame(() => paintTrace.stop({ wait_ms: waited, edges: g.grid.edgeCount })));
     }
-    ads.banner(mode !== 'tutorial' && mode !== 'mp');
     rec = resumeTl && resumeTl.seen.length === g.grid.edgeCount ? resumeTl : new Recorder(g.grid.edgeCount);
     resumeTl = null;
     g.autoCross = store.autoCross;
@@ -674,7 +673,7 @@ export function showGame(opts) {
     soloFrom = was; soloGame = g;
     let code = '';
     try { code = await mp.hostFromSolo(open); } finally { if (!code && mode !== 'mp') { soloFrom = ''; soloGame = null; } }
-    if (code) { ads.banner(false); refresh(); save(); goals.note('invite'); }
+    if (code) { refresh(); save(); goals.note('invite'); }
     return code;
   }, friendRows);
 
@@ -1036,7 +1035,6 @@ export function showGame(opts) {
     drawSpeed.end();
     disposed = true;
     stopPlayingNow(); stopWatchRoom();
-    ads.banner(false);
     save();
     clearInterval(ticker);
     document.removeEventListener('visibilitychange', onVis);

@@ -1,0 +1,192 @@
+// Board creatures that stay on their piece (critters.js has the Swarm they live in). They are the line's own stamps,
+// drawn by the engine instead of stamped still (linefx-events.js leaves them out on the board):
+// hang (they hang under pieces and swing as damped pendulums, kicked by a new piece close by; or sway over the line,
+// wobble on it, or drop on a thread and climb back), grow (each piece's stamps grow through three stages with the
+// piece's age, and fall when a grown piece is taken away) and spark (a new piece sends a wave along every joined
+// piece in turn, and the stamps brighten as it passes; the line keeps its still stamps, only the bright ones are drawn).
+// Pure: no DOM. Positions in board units; [spec] fields are in event-critters.js.
+import { stampsPer, stampSize, pop, clamp01 } from './critters.js';
+
+const FAST = 0;
+/** Pendulums: stiffness and damping (per second), and the small steps they move in (s), so any frame rate agrees. */
+const K = 30, DAMP = 1.8, H = 1 / 60;
+/** How far a new piece reaches (edge lengths) to shake hangers, and how hard. */
+const KICK_R = 1.8, KICK = 6;
+
+/** Where stamp [i] of [n] on piece [e] sits, and how it is turned, for a line whose stamps go on [side]. */
+function spot(sw, e, i, n, side, size, w = 0.12 * sw.g.edgeLength) {
+  const U = sw.g.edgeLength, [a, b] = sw.ends(e), g = sw.g;
+  const L = sw.len(e), ux = (g.vx[b] - g.vx[a]) / L, uy = (g.vy[b] - g.vy[a]) / L;
+  let [x, y] = sw.at(e, (i + 0.5) / n), turn = 0;
+  if (side === 'hang') y += size * U * 0.52;
+  else if (side === 'top') y -= size * U * 0.52;
+  else {
+    const s = side === 'alt' ? (i % 2 ? 1 : -1) : 0, o = s * w * 0.95;
+    x += -uy * o; y += ux * o; turn = Math.atan2(uy, ux) + (s > 0 ? Math.PI : 0);
+  }
+  return [x, y, turn];
+}
+
+// ---- hang ----
+function hangersOf(sw, e) {
+  let h = sw.hg.get(e);
+  if (!h) { const n = stampsPer(sw.spec.line); h = { a: new Float64Array(n), v: new Float64Array(n), born: -Infinity, kicked: -Infinity }; sw.hg.set(e, h); }
+  return h;
+}
+const hang = {
+  init(sw) { sw.hg = new Map(); sw.moving = new Set(); sw.wisps = []; sw.popTill = -Infinity; sw.acc = 0; },
+  start(sw) { for (const e of sw.on) hangersOf(sw, e); },
+  add(sw, e, t, quiet) {
+    const h = hangersOf(sw, e);
+    if (quiet) return;
+    h.born = t; sw.popTill = Math.max(sw.popTill, t + 350);
+    const U = sw.g.edgeLength, [mx, my] = sw.mid(e), n = h.a.length;
+    for (const f of sw.near(mx, my, KICK_R + 0.5)) {
+      const q = hangersOf(sw, f);
+      for (let i = 0; i < n && i < q.a.length; i++) {
+        const [px, py] = sw.at(f, (i + 0.5) / n), d = Math.hypot(px - mx, py - my) / U;
+        if (d >= KICK_R) continue;
+        const dir = f === e ? (i % 2 ? 1 : -1) * 0.4 : Math.sign(px - mx) || (i % 2 ? 1 : -1);
+        q.v[i] += dir * KICK * (1 - d / KICK_R);
+        sw.moving.add(f);
+        if (sw.spec.extra === 'steam' && f !== e && d < 1 && t - q.kicked > 1500 && sw.wisps.length < 6) { q.kicked = t; sw.wisps.push({ x: px, y: py, t0: t }); }
+      }
+    }
+  },
+  remove(sw, e, t) {
+    const h = sw.hg.get(e);
+    if (!h) return;
+    const n = h.a.length, s = stampSize(sw.spec.line) * (sw.spec.scale || 1);
+    for (let i = 0; i < n; i++) { const [x, y] = pos(sw, e, i, n, h, s); sw.drop(sw.spec.g, x, y, s, t, h.a[i]); }
+    sw.hg.delete(e); sw.moving.delete(e);
+  },
+  step(sw, t, dt) {
+    sw.acc = Math.min(0.25, sw.acc + dt);
+    while (sw.acc >= H) {
+      sw.acc -= H;
+      for (const e of sw.moving) {
+        const h = sw.hg.get(e);
+        if (!h) { sw.moving.delete(e); continue; }
+        let still = true;
+        for (let i = 0; i < h.a.length; i++) {
+          h.v[i] += (-h.a[i] * K - h.v[i] * DAMP) * H; h.a[i] = Math.max(-1, Math.min(1, h.a[i] + h.v[i] * H));
+          if (Math.abs(h.a[i]) > 0.004 || Math.abs(h.v[i]) > 0.02) still = false;
+        }
+        if (still) { h.a.fill(0); h.v.fill(0); sw.moving.delete(e); }
+      }
+    }
+    if (sw.wisps.length) sw.wisps = sw.wisps.filter(w => t - w.t0 < 2000);
+  },
+  settle(sw) { for (const e of sw.moving) { const h = sw.hg.get(e); if (h) { h.a.fill(0); h.v.fill(0); } } sw.moving.clear(); sw.wisps = []; sw.popTill = -Infinity; sw.acc = 0; },
+  next(sw, t) { return sw.moving.size || sw.wisps.length || t < sw.popTill ? FAST : Infinity; },
+  draw(sw, P) {
+    const s = stampSize(sw.spec.line) * (sw.spec.scale || 1), U = sw.g.edgeLength;
+    for (const e of sw.on) {
+      if (!P.seen(e)) continue;
+      const h = sw.hg.get(e);
+      if (!h) continue;
+      const n = h.a.length, g = h.born > -Infinity ? pop((P.t - h.born) / 300) : 1;
+      if (g <= 0) continue;
+      for (let i = 0; i < n; i++) {
+        const [x, y, rot] = pos(sw, e, i, n, h, s);
+        if (sw.spec.mode === 'drop') { const [px, py] = sw.at(e, (i + 0.5) / n); P.line(px, py, x, y - s * U * 0.4); }
+        P.paint(sw.spec.g, x, y, s * g, rot);
+      }
+    }
+    for (const w of sw.wisps) P.wisp(w.x, w.y - s * U * 0.3, (P.t - w.t0) / 2000, U);
+  },
+};
+/** Where hanger [i] of piece [e] is drawn now, and how it is turned. */
+function pos(sw, e, i, n, h, s) {
+  const U = sw.g.edgeLength, [px, py] = sw.at(e, (i + 0.5) / n), a = h.a[i], mode = sw.spec.mode || 'swing';
+  if (mode === 'wobble') return [px, py, a * 1.6];
+  if (mode === 'sway') { const r = s * U * 0.55; return [px + Math.sin(a) * r, py - Math.cos(a) * r, a]; }
+  const r = s * U * 0.55 + (mode === 'drop' ? Math.min(0.5, Math.abs(a) * 2 + Math.abs(h.v[i]) * 0.25) * U * 0.5 : 0);
+  return [px - Math.sin(a) * r, py + Math.cos(a) * r, a];
+}
+
+// ---- grow ----
+const STAGE_SCALE = [0.45, 0.75, 1], STAGE_ALPHA = [0.8, 0.9, 1], POP_MS = 350;
+const stageAt = (sw, age) => { const at = sw.spec.at || [2500, 8000]; return age < at[0] ? 0 : age < at[1] ? 1 : 2; };
+const grow = {
+  init(sw) { sw.gb = new Map(); },
+  start(sw) { for (const e of sw.on) sw.gb.set(e, -Infinity); },
+  add(sw, e, t, quiet) { sw.gb.set(e, quiet ? -Infinity : t); },
+  remove(sw, e, t) {
+    const b = sw.gb.get(e);
+    sw.gb.delete(e);
+    if (b == null || stageAt(sw, t - b) < 1) return; // nothing grown yet: nothing to drop
+    const n = stampsPer(sw.spec.line), s = stampSize(sw.spec.line) * (sw.spec.scale || 1), side = sw.spec.line.side;
+    for (let i = 0; i < n; i++) { const [x, y, r] = spot(sw, e, i, n, side, s); sw.drop(sw.spec.drop || sw.spec.g, x, y, s * 0.7, t, r); }
+  },
+  step() {},
+  settle() {},
+  next(sw, t) {
+    const at = sw.spec.at || [2500, 8000];
+    let w = Infinity;
+    for (const b of sw.gb.values()) {
+      if (b === -Infinity) continue;
+      const age = t - b;
+      for (const a of at) { if (age >= a && age < a + POP_MS) return FAST; if (age < a) { w = Math.min(w, a - age); break; } }
+      if (age < POP_MS) return FAST;
+    }
+    return w;
+  },
+  draw(sw, P) {
+    const S = sw.spec, n = stampsPer(S.line), s = stampSize(S.line) * (S.scale || 1), at = S.at || [2500, 8000], side = S.line.side;
+    for (const e of sw.on) {
+      if (!P.seen(e)) continue;
+      const b = sw.gb.has(e) ? sw.gb.get(e) : -Infinity, age = P.t - b, st = stageAt(sw, age);
+      // A stage just reached pops from the last one's size to its own.
+      const since = st ? age - at[st - 1] : age, from = st ? STAGE_SCALE[st - 1] : 0;
+      const k = from + (STAGE_SCALE[st] - from) * (since < POP_MS ? pop(since / POP_MS) : 1);
+      const gl = S.gs ? S.gs[st] : S.g;
+      for (let i = 0; i < n; i++) {
+        const [x, y, r] = spot(sw, e, i, n, side, s * k);
+        P.paint(gl, x, y, s * k, r, STAGE_ALPHA[st]);
+      }
+    }
+  },
+};
+
+// ---- spark ----
+const STEP_MS = 90, GLOW_MS = 1000, MAX_WAVE = 600;
+function wave(sw, e0, t) {
+  const seen = new Map([[e0, 0]]), q = [e0];
+  for (let h = 0; h < q.length && seen.size < MAX_WAVE; h++) {
+    const e = q[h], d = seen.get(e);
+    for (const v of sw.ends(e)) for (const f of sw.joined(e, v)) if (!seen.has(f)) { seen.set(f, d + 1); q.push(f); }
+  }
+  let last = 0;
+  for (const [e, d] of seen) { const at = t + d * STEP_MS, was = sw.lit.get(e); if (was == null || was < t - 200 || at < was) sw.lit.set(e, at); last = Math.max(last, at); }
+  sw.waveEnd = Math.max(sw.waveEnd, last + GLOW_MS);
+}
+const spark = {
+  init(sw) { sw.lit = new Map(); sw.waveEnd = -Infinity; sw.nextIdle = Infinity; },
+  start(sw, t) { sw.nextIdle = t + 2500; },
+  add(sw, e, t, quiet) { if (!quiet) wave(sw, e, t); },
+  remove(sw, e) { sw.lit.delete(e); },
+  step(sw, t) {
+    if (sw.lively(t) && t >= sw.nextIdle && sw.on.size) { wave(sw, sw.pick(sw.pieces()), t); sw.nextIdle = t + 5000 + sw.rng() * 2000; }
+    if (sw.lit.size && t > sw.waveEnd) sw.lit.clear();
+  },
+  settle(sw) { sw.lit.clear(); sw.waveEnd = -Infinity; },
+  next(sw, t) { return t < sw.waveEnd ? FAST : sw.lively(t) ? Math.max(1, sw.nextIdle - t) : Infinity; },
+  draw(sw, P) {
+    const S = sw.spec, L = S.line, U = sw.g.edgeLength, w = P.lw / P.k; // the line's width in board units, as drawn now
+    for (const [e, t0] of sw.lit) {
+      const k = (P.t - t0) / GLOW_MS;
+      if (k < 0 || k > 1 || !P.seen(e)) continue;
+      const g = k < 0.08 ? k / 0.08 : Math.exp(-(k - 0.08) * 3.4);
+      if (g < 0.04) continue;
+      const n = Math.max(1, Math.round(sw.len(e) / (w * (L.every || 4)))), gs = w * (L.size || 1.5) * 1.7;
+      for (let i = 0; i < n; i++) {
+        const [x, y, r] = spot(sw, e, i, n, L.side, gs / U, w);
+        P.glow(x, y, gs * (0.3 + 0.35 * g), 0.4 * g); // small, so it never reaches a number
+        P.paint(S.g, x, y, gs / U * (1 + 0.45 * g), L.side === 'hang' || L.side === 'top' ? 0 : r, clamp01(0.4 + g));
+      }
+    }
+  },
+};
+
+export const STAY = { hang, grow, spark };

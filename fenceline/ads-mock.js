@@ -11,7 +11,6 @@ export function createMockAds(mode, hooks = {}, doc = document) {
   const log = (typeof window !== 'undefined' && (window.adLog = window.adLog || [])) || [];
   const event = (name, info) => { log.push(name); try { hooks.event?.(name, info); } catch (e) { /* ignore */ } };
   const fill = mode !== 'none';
-  let bar = null;
   const playAd = (kind) => new Promise(resolve => {
     hooks.pause?.(true);
     const card = doc.createElement('div');
@@ -35,12 +34,6 @@ export function createMockAds(mode, hooks = {}, doc = document) {
       if (!fill) { event('ad_no_fill'); return null; }
       event('ad_offer ' + name);
       return { show: async () => { const r = await playAd('reward'); event(r.earned ? 'ad_reward_earned' : 'ad_reward_dismissed'); return r; } };
-    },
-    banner(on) {
-      if (on && fill && !bar) {
-        bar = doc.createElement('div'); bar.id = 'adbar'; bar.textContent = 'Test banner';
-        doc.body.append(bar); doc.body.classList.add('hasadbar'); event('ad_banner');
-      } else if (!on && bar) { bar.remove(); bar = null; doc.body.classList.remove('hasadbar'); }
     },
     sound() {},
     privacyNeeded: () => false,

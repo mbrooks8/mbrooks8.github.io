@@ -7,9 +7,14 @@ import { pencilLine, rng, blend } from './sketch.js';
 import { MORE_FX, MORE_ANIMATED, MORE_ON_TOP, MORE_DRAWS_IN } from './linefx-more.js';
 import { EV_LINES } from './event-packs.js';
 import { eventFx } from './linefx-events.js';
+import { critterSpec } from './event-critters.js';
 
-// The event pencils (linefx-events.js draws them from EV_LINES): the ones that move, and the ones that draw in.
-const EV_MOVES = Object.keys(EV_LINES).filter(k => EV_LINES[k].move), EV_GROWS = Object.keys(EV_LINES).filter(k => EV_LINES[k].grow);
+// The event pencils (linefx-events.js draws them from EV_LINES): the ones that move, and the ones that draw in. A look
+// with board creatures (event-critters.js) is a calm line instead: only its kept stamps still draw in.
+const EV_MOVES = Object.keys(EV_LINES).filter(k => EV_LINES[k].move && !critterSpec(k));
+const EV_GROWS = Object.keys(EV_LINES).filter(k => EV_LINES[k].grow && (!critterSpec(k) || critterSpec(k).keep));
+/** Does a fence piece in this look put creatures on the board (board-critters.js)? */
+export const hasCritters = fx => !!critterSpec(fx);
 
 const ANIMATED = new Set(['sparkle', 'ember', 'confetti', 'aurora', 'rainbow', 'lights', 'heartbeat', 'petals', 'comet', 'opal', 'lanterns', 'ripple', ...MORE_ANIMATED, ...EV_MOVES]);
 /** Does this look move? (The board only keeps redrawing while a moving line is on it.) */

@@ -1,12 +1,12 @@
 // Ads: this file decides when (all numbers in AD_RULES); a provider shows them.
 // - Play Store production app: AdMob through the bridge (android/app/src/ads/.../Ads.kt). See ADMOB.md.
 //   The testers' build from Play is the same, with Google's test ads in place of real ones (Michael, 2026-12-06).
-// - Website (browsers, iPhone, desktop): Google H5 Games Ads + one AdSense banner (ads-web.js), only once
+// - Website (browsers, iPhone, desktop): Google H5 Games Ads (ads-web.js), only once
 //   ads-config.js has the publisher id. Never inside the Android app, so ads never double up. See docs/web-ads.md.
 // - Tests and local play: pretend ads (ads-mock.js, localStorage 'fenceline.adsMock').
 // The website APK and the web without an id get none: every function below does nothing there.
 //
-// - a banner under the game screen (never on the main menu, in lessons or in Play together)
+// No banner anywhere (Michael, 2026-12-07: while playing, only the ads a player opts into).
 // - now and then a video between puzzles, when you tap Next puzzle
 // - an optional video for an extra hint, after the free ones
 // - an optional video on a solo win card that doubles that win's points (a few a day)
@@ -37,7 +37,7 @@ export const AD_RULES = Object.freeze({
 
 // ---- the log: every ad event goes to listeners (an analytics layer can subscribe) and the crash breadcrumbs ----
 const listeners = new Set();
-/** Calls fn(name, info) for each ad event (ad_banner, ad_interstitial_shown, ad_offer, ad_reward_earned, ad_no_fill...). */
+/** Calls fn(name, info) for each ad event (ad_interstitial_shown, ad_offer, ad_reward_earned, ad_no_fill...). */
 export function onAdEvent(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function event(name, info = {}) {
   breadcrumb(`ads ${name}${info.name ? ' ' + info.name : ''}`);
@@ -75,7 +75,6 @@ const appProvider = {
   ready: appReady,
   interstitial: () => appReady('video') ? appPlay('video') : Promise.resolve({ shown: false }),
   offer: () => Promise.resolve(appReady('reward') ? { again: true, show: () => appPlay('reward') } : null),
-  banner: on => call('adBanner', !!on),
   sound() {},
   privacyNeeded: () => call('adPrivacyRequired') === true,
   privacyOptions: () => call('adPrivacyOptions'),
@@ -104,9 +103,6 @@ export const adsOn = () => !!live();
 export function startAds() { live()?.start(); }
 /** Settings changed the sound: web videos follow it. */
 export function adSound(on) { live()?.sound(on); }
-
-/** The banner under the game screen. */
-export function banner(show) { live()?.banner(!!show); }
 
 /** A puzzle was finished (not a lesson, not Play together). */
 export function noteWin() { if (adsOn()) store.adWins = store.adWins + 1; }
