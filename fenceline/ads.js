@@ -12,7 +12,7 @@
 // - an optional video on a solo win card that doubles that win's points (a few a day)
 // A video that isn't ready never blocks anything: the hint is just given, the next puzzle just starts.
 // "Watch" is only offered once a video is ready, and rewards only come from a video watched to the end.
-import { native, isApp, adsOn as appAds, onNative } from './native.js';
+import { native, isApp, adsOn as appAds, rewardsOn, onNative } from './native.js';
 import { store } from './store.js';
 import * as stats from './stats.js';
 import { el, dialog, text, button } from './ui.js';
@@ -32,6 +32,7 @@ export const AD_RULES = Object.freeze({
   get graceSolves() { return tune('ads_grace_solves'); },     // ...and none at all until a new player has solved this many
   waitMs: 180000,                                             // give up on an ad that never says it's done
   get doublesPerDay() { return tune('ads_doubles_per_day'); }, // win-card videos for 2x points, per day
+  get doubleMin() { return tune('ads_double_min'); },         // the least such a video adds
 });
 
 // ---- the log: every ad event goes to listeners (an analytics layer can subscribe) and the crash breadcrumbs ----
@@ -92,6 +93,11 @@ function provider() {
 }
 /** The app asks again each time (Remove ads can switch it off); the web picks once. */
 const live = () => { if (isApp) chosen = undefined; return provider(); };
+/**
+ * Who plays a video the player asked for (the 2x points video). After Remove ads the app still has these
+ * (Michael, 2026-12-06: paying must not take away the video players want); nothing else is shown then.
+ */
+const chosenVideo = () => live() || (isApp && rewardsOn() ? appProvider : null);
 /** Does this player see ads at all? */
 export const adsOn = () => !!live();
 /** Website: loads Google's script once the game is up (app.js calls this a moment after start). */
@@ -183,8 +189,12 @@ export async function doubleOffer(earned) {
   signal('double-offer'); // tests: the win card knows now whether it shows the button
   return offer;
 }
+/** What the 2x video adds to a win that paid [earned]: as much again, and never less than ads_double_min. */
+export const doubleGain = earned => (earned > 0 ? Math.max(Math.round(earned), AD_RULES.doubleMin) : 0);
+/** The button's words: "2x points", or "+10 points" when the win was too small for 2x to be worth a video. */
+export const doubleWords = earned => (doubleGain(earned) > earned ? `Watch a video for +${doubleGain(earned)} points` : 'Watch a video for 2× points');
 async function findDouble(earned) {
-  const p = live();
+  const p = chosenVideo();
   if (!p || !(earned > 0) || !doublesLeft()) return null;
   const offer = await p.offer('double-points');
   if (offer) event('ad_offer', { name: 'double-points' });
@@ -203,5 +213,5 @@ export async function watchForDouble(offer) {
 }
 
 /** EU/UK: a way to change the ad consent later (Settings shows it only when Google says it's needed). */
-export const privacyChoicesNeeded = () => live()?.privacyNeeded() === true;
-export function privacyChoices() { live()?.privacyOptions(); }
+export const privacyChoicesNeeded = () => chosenVideo()?.privacyNeeded() === true;
+export function privacyChoices() { chosenVideo()?.privacyOptions(); }

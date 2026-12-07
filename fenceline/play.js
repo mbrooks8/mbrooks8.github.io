@@ -29,6 +29,7 @@ import { createKnocks } from './knock-ui.js';
 import { packLines, lastCallDue, ordinal } from './race.js';
 import { createWatch, versusCard } from './race-ui.js';
 import { createScores } from './coop-score.js';
+import { createMpDouble } from './mp-double.js';
 import { stampClean } from './clean.js';
 import { payDone, showDone } from './win-ach.js';
 import * as winShow from './win-show.js';
@@ -736,6 +737,7 @@ export function createPlay(ctx) {
   };
 
   let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0;
+  const mpDouble = createMpDouble(() => fillResults()); // the 2x video on the results card (mp-double.js)
   let mpGoalsBefore = null; // the goals before this win counted: the results card plays the show for achievements it finished
   /** Versus: finishing first pays half again on top (once a round; nothing on a board paid before). */
   const payWinner = () => {
@@ -756,6 +758,7 @@ export function createPlay(ctx) {
    */
   const mpSolved = (g, showMs = 1300, earned = 0, tl = null, repeat = false, extra = {}) => {
     mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat; mpClean = extra.clean || 0;
+    mpDouble.reset();
     mpTl = tl;
     mpGoalsBefore = extra.goalsBefore || null;
     const r = room;
@@ -818,6 +821,9 @@ export function createPlay(ctx) {
       kids.push(...versusCard({ r, finished, progress, nameOf, colorOf, dotLine, watch, tapsOf: p => (finished.has(p) ? scores.line(p, false) : ''), solved: g.isSolved(), earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat }));
       if (!g.isSolved()) kids.push(button('Keep drawing', () => { if (resultsD) resultsD.close(); resultsD = null; resultsCol = null; }, { size: 17 }));
     }
+    // A video for 2x this round's points, once they are known (co-op: when everyone's counts are in).
+    const dbl = g.isSolved() && !mpRepeat ? mpDouble.row(mpMode === Mode.COOP ? mpEarned : mpEarned + mpClean) : null;
+    if (dbl) kids.push(dbl);
     const tlr = g.isSolved() ? timelapseRow(mpTl) : null;
     if (tlr) kids.push(tlr);
     if (r && wantsRematch.size) {

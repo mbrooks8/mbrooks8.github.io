@@ -386,9 +386,14 @@ export const store = {
   get buyTokens() { return (get('buyTokens', '') || '').split(' ').filter(Boolean); },
   /** Adds [n] bought points for Play purchase [token]. Returns false when that purchase was already counted. */
   grantPoints(token, n) {
-    token = String(token || '');
-    if (!token || /\s/.test(token) || !(n > 0) || this.buyTokens.includes(token)) return false;
+    if (!(n > 0) || !this.useToken(token)) return false;
     set('boughtPoints', this.boughtPoints + Math.round(n));
+    return true;
+  },
+  /** Notes Play purchase [token] as used. Returns false when it was used before (or is no token at all). */
+  useToken(token) {
+    token = String(token || '');
+    if (!token || /\s/.test(token) || this.buyTokens.includes(token)) return false;
     set('buyTokens', [...this.buyTokens, token].slice(-BUY_TOKENS_MAX).join(' '));
     return true;
   },

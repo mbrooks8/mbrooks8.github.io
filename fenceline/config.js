@@ -26,6 +26,7 @@ export const PARAMS = {
   ads_video_gap_min: { def: 4, min: 0, max: 240 },   // ...and never two within this many minutes
   ads_grace_solves: { def: 10, min: 0, max: 200 },   // ...and none until a new player has solved this many puzzles
   ads_doubles_per_day: { def: 5, min: 0, max: 50 },  // win-card videos for 2x points, per day (0 = none)
+  ads_double_min: { def: 10, min: 0, max: 1000 },    // ...and the least such a video adds, so it is worth watching after a small board too
   // Scoring (docs/scoring.md). Percents.
   board_points: { def: 150, min: 25, max: 1000 },    // every board's points (points.js basePoints) x this
   clean_cutoff: { def: 80, min: 1, max: 100 },       // % right that counts as clean
@@ -94,9 +95,9 @@ export const PARAMS = {
   event_task_season: { def: 60, min: 0, max: 10000 },      // ...and a season's
   news: { def: '', text: 2000 },                           // the Noticeboard's news: JSON [["2026-12-04", "Hexagon boards got new tricks"], ...] (noticeboard.js)
   pass_levels: { def: 40, min: 1, max: 200 },              // the monthly pass (pass.js): how many levels,
-  pass_first: { def: 50, min: 1, max: 100000 },            // points for level 1,
-  pass_early: { def: 100, min: 1, max: 100000 },           // for each of levels 2 to 8,
-  pass_step: { def: 115, min: 1, max: 100000 },            // and for every later one
+  pass_first: { def: 12, min: 1, max: 100000 },            // points for level 1,
+  pass_early: { def: 12, min: 1, max: 100000 },           // for each of levels 2 to 8,
+  pass_step: { def: 12, min: 1, max: 100000 },            // and for every later one
   pass_after: { def: 300, min: 1, max: 100000 },           // after the last level, every this many points...
   pass_after_points: { def: 50, min: 0, max: 10000 },      // ...pay this many regular points
   pass_paid: { def: 1, min: 0, max: 1 },                   // 1 shows the pass's paid row (locked; nothing sells it yet), 0 hides it

@@ -1,6 +1,6 @@
 // The monthly pass's levels (Michael, 2026-12-05: "levels", filled by the regular points earned in the month, with no
 // points of its own; docs/events.md). Pure sums, no saved data: events.js keeps the points and gives the rewards.
-// - Level 1 takes pass_first points (50), levels 2 to 8 pass_early each (100), every later one pass_step (115), up to
+// - Level 1 takes pass_first points (12), levels 2 to 8 pass_early each (12), every later one pass_step (12), up to
 //   pass_levels (40). Early levels are cheap so a first day already climbs a few.
 // - After the last level every pass_after points (300) pay pass_after_points regular points (50), always the same.
 // - A month's event has a pass when its list entry has `pass`; the free row's rewards are given the moment their

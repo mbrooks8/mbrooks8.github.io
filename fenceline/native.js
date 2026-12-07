@@ -16,6 +16,8 @@ function call(name, ...args) {
 export function platform() { return isApp ? String(call('platform') || 'android') : 'web'; }
 /** Ads are on only in the Play Store production app; never on the web, for testers or in the website APK. */
 export function adsOn() { return isApp && call('ads') === true; }
+/** Can this app play a video the player asks for (2x points)? Also after Remove ads, which only ends the ads nobody asked for. An app from before this says nothing. */
+export function rewardsOn() { return isApp && call('adRewards') === true; }
 /** A tester build of the app (Play closed testing, debug, the website APK): built without -Pads. Older apps say nothing. */
 export function testBuild() { return isApp && call('testBuild') === true; }
 

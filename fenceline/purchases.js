@@ -8,6 +8,7 @@
 //   to consume it so it can be bought again. A purchase that arrives twice (app closed halfway) only counts once.
 //   Bought points can be spent like earned ones, but never count towards the points total (leaderboards, stats).
 // - Remove ads is bought once and kept by Play: the app asks Play at every start, so it comes back after a reinstall.
+// - The month's paid pass is consumable too (pass-buy.js, through sells() below), so it can be bought again next month.
 // - Nothing here is random: every pack and every good says exactly what you get.
 import { native, isApp, onNative } from './native.js';
 import { store } from './store.js';
@@ -59,15 +60,31 @@ export function onPurchase(fn) { listeners.add(fn); return () => listeners.delet
 const changed = () => { for (const fn of [...listeners]) { try { fn(); } catch (e) { console.error(e); } } };
 
 /**
- * A points pack purchase from Play: adds its points once, then asks Play to consume it (consuming twice is harmless).
+ * A purchase from Play. The pass: the month's paid row becomes the player's, once per purchase, then Play consumes it.
+ * A points pack: adds its points once, then asks Play to consume it (consuming twice is harmless).
  * Returns the points added (0 when it was already counted or isn't a points pack).
  */
 export function deliver(p, s = store, consume = token => call('billingConsume', token)) {
+  const other = p && others.get(p.id);
+  if (other) { // something that is not points (the month's pass): its own module gives it
+    if (p.token && other(String(p.token), s)) consume(String(p.token)); // not taken: Play keeps it, and it comes again at the next start
+    return 0;
+  }
   const pack = p && packById(p.id);
   if (!pack || !p.token) return 0;
   const added = s.grantPoints(p.token, pack.points) ? pack.points : 0;
   consume(String(p.token));
   return added;
+}
+
+const others = new Map();
+/**
+ * Another consumable Play product (the month's pass, pass-buy.js). take(token, store) gives it, once per token, and
+ * returns true when Play may forget the purchase. Purchases of it that Play sent before this call are handed over now.
+ */
+export function sells(id, take) {
+  others.set(id, take);
+  if (isApp) for (const p of json(call('billingPending'), [])) if (p && p.id === id) deliver(p);
 }
 
 let waiting = null;

@@ -1,8 +1,9 @@
 // The monthly pass on screen (Michael, 2026-12-05; pass.js has the levels, events.js the points and rewards):
 // - passTab(): the Pass word of the month's event page: the level being filled with its bar and numbers, then every
 //   level that has a reward, ticked once reached. The paid row shows beside it in dashed boxes, each with a small lock,
-//   under a Pass button with a lock and no price: nothing sells it yet, so a tap only wobbles the lock (Michael,
-//   2026-12-06: the paid things are in and do nothing until he hooks them up; events.js givePass is the hook).
+//   under a Pass button. While Play has no price for the pass (pass-buy.js passPrice: Michael has not made the
+//   product yet, a tester's build, the month is over) the button is a lock and the word, and a tap only wobbles the
+//   lock. With a price it shows the price, and a tap opens Play's sheet; a finished purchase makes the row yours.
 //   `pass_paid` 0 hides the row and the button.
 // - winPass(): the win card's row: the level, a bar whose darker part is where you were and whose lighter end is this
 //   win's gain, and the next reward in a dashed box; when the win reaches a level the bar fills, the big show plays
@@ -18,6 +19,7 @@ import { tune } from './config.js';
 import { markPoints, markIcon } from './event-bits.js';
 import * as winShow from './win-show.js';
 import { picture } from './event-pics.js';
+import { passPrice, buyPass } from './pass-buy.js';
 import { pause } from './testing.js';
 import { winBar } from './win-ach.js';
 
@@ -58,9 +60,18 @@ export function passTab(ev) {
     row.dataset.level = String(r.at);
     return row;
   });
-  // The paid row's own button: a lock and the word, no price. Nothing sells the pass yet, so it only wobbles.
+  // The paid row's own button. No price from Play: a lock and the word, and a tap only wobbles the lock.
+  // With a price: the word and the price, and a tap opens Play's sheet (one tap, as on the Buy page).
   let buy = '';
-  if (paid && !mine) {
+  const price = paid && !mine ? passPrice(ev) : '';
+  if (price) {
+    buy = el('button', { class: 'passbuy forsale', type: 'button', 'aria-label': `Pass, ${price}` }, el('span', { text: 'Pass' }), el('span', { class: 'passprice', text: price }));
+    buy.addEventListener('click', async () => {
+      buy.disabled = true;
+      await buyPass();
+      if (box.isConnected) box.replaceWith(passTab(ev)); // yours now, or as it was
+    });
+  } else if (paid && !mine) {
     buy = el('button', { class: 'passbuy', type: 'button', 'aria-label': 'Pass, locked' }, icon('lock', 18, 'currentColor', 2), el('span', { text: 'Pass' }));
     buy.addEventListener('click', () => { buy.classList.remove('nudge'); void buy.offsetWidth; buy.classList.add('nudge'); });
   }

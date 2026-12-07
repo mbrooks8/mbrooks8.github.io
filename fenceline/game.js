@@ -917,13 +917,14 @@ export function showGame(opts) {
       if (mode !== 'tutorial') {
         if (own > 0) ads.doubleOffer(own).then(offer => {
           if (!offer || disposed || winCard !== d || !ptsText.isConnected) return;
-          const dbl = button('Watch a video for 2× points', async () => {
+          const gain = ads.doubleGain(own); // 2x, and never less than a few points (ads_double_min)
+          const dbl = button(ads.doubleWords(own), async () => {
             dbl.disabled = true;
             if (await ads.watchForDouble(offer)) {
-              store.addPoints(own);
-              stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: own, source: 'double_video' });
-              ptsText.textContent = `${pts(earned + own)} · doubled`;
-              const more = goalsSafe(() => events.earn(own), []);
+              store.addPoints(gain);
+              stats.track('earn_virtual_currency', { virtual_currency_name: 'points', value: gain, source: 'double_video' });
+              ptsText.textContent = gain > own ? `${pts(earned + gain)} · video +${gain}` : `${pts(earned + own)} · doubled`;
+              const more = goalsSafe(() => events.earn(gain), []);
               if (evLine && more.length) evLine.replaceWith(eventPoints(more.map(m => ({ ...m, n: m.n + ((eventGot.find(x => x.id === m.id) || {}).n || 0) }))));
               const mp = more.find(m => m.pass); // the pass row again, with the doubled points in its gain
               if (mp && passRow && passRow.isConnected) { const next = winPass(events.eventById(mp.id), passGot ? passGot.pass.was : mp.pass.was, mp.pass.now); passRow.replaceWith(next); passRow = next; }
