@@ -1,6 +1,5 @@
 // The card for Michael's codes (unlock.js; docs/unlock-code.md): a field and Unlock, and Lock again while his own
-// unlock is on. It opens from a long press on Privacy in Settings, in the Android app only, and nothing on any screen
-// points at it. A gift code made for a number of people asks the code worker first (push/worker.js /redeem), and so
+// unlock is on. It opens from Settings' Redeem code, in the Android app only. A gift code made for a number of people asks the code worker first (push/worker.js /redeem), and so
 // does a short name (WINTER2026), which the worker turns into the signed code behind it.
 import { store, today } from './store.js';
 import { el, dialog, text, button, sk, applyTheme, onThemeChange } from './ui.js';

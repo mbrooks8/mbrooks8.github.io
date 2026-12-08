@@ -103,9 +103,10 @@ export function settingsDialog(onDone) {
       ...(canRemoveAds() ? [el('div', { class: 'gap12 center' }, button('Remove ads', () => meDialog(build, 'buy'), { size: 17, kind: 'link' }))] : []),
       ...(isApp ? [] : [el('p', { class: 'about gap16' },
         'Playing on Android? ', el('a', { href: './Fenceline.apk', download: '' }, 'Download the app'), '.')]),
+      // Android app (where the Shop is): the box for Michael's codes and gift codes, in plain sight (Michael, 2026-12-08).
+      ...(shopOn() ? [el('div', { class: 'gap12 center' }, button('Redeem code', () => { d.close(); unlockDialog(); }, { size: 17, kind: 'link' }))] : []),
       // The privacy policy, always one tap away (Google Play asks for it inside the app too). The app opens it in the browser.
-      // Held for half a second where there is a Shop (the Android app): Michael's unlock code (unlock-ui.js). Nothing says so.
-      el('p', { class: 'about gap12' }, (a => (shopOn() ? onHold(a, () => { d.close(); unlockDialog(); }) : a))(el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy'))),
+      el('p', { class: 'about gap12' }, el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy')),
     );
   };
   build();
