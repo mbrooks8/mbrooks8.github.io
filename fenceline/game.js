@@ -102,14 +102,27 @@ export function showGame(opts) {
   // Just back, the timer and ⋯ (a small line above the timer only in lessons).
   const top = el('div', { class: 'topbar' }, back, el('div', { class: 'topmid' }, title, timerText), menuBtn);
   const appLink = el('div', { class: 'applink', hidden: true });
+  // In a game the note is a yellow sticky note taped over the top of the board, so it is seen at once (Michael,
+  // 2026-12-08: "make the in game notification popup more noticeable"); lessons keep a plain one by the board.
   const note = sk(el('div', { class: 'note', hidden: true }), { stroke: 'inkSoft', width: 1.6 });
   const noteText = el('span');
   const noteAct = el('div', { class: 'noteact' }); // a button on the note, e.g. "Erase them" under the wrong marks
-  note.append(noteText, noteAct);
+  note.append(noteText, noteAct, el('span', { class: 'tape', 'aria-hidden': 'true' })); // the tape last: tests read the first span
+  // A new note drops in with a little bounce. A note that only changes its words (a countdown) drops in again only
+  // after a short while, so nothing keeps jumping.
+  let noteIn = -1e9;
+  const dropIn = () => {
+    const now = performance.now();
+    if (now - noteIn < 2000) return;
+    noteIn = now;
+    note.classList.remove('dropin'); void note.offsetWidth; note.classList.add('dropin');
+  };
   note.addEventListener('click', () => { if (mode !== 'tutorial') setNote(''); });
   // Notes float over the top of the board so a ping or hint never pushes the board down (lessons keep theirs in the flow).
   // [act]: { label, run } puts one button on the note; any other note takes it away.
   const setNote = (s, act) => {
+    const fresh = !!s && (note.hidden || s !== noteText.textContent);
+    if (fresh && note.hidden) noteIn = -1e9;
     noteText.textContent = s;
     noteAct.replaceChildren();
     if (s && act) {
@@ -118,7 +131,10 @@ export function showGame(opts) {
       noteAct.append(b);
     }
     noteAct.hidden = !noteAct.childElementCount;
-    note.classList.toggle('float', mode !== 'tutorial'); note.classList.toggle('byboard', mode === 'tutorial'); note.hidden = !s; placeNote();
+    const float = mode !== 'tutorial';
+    if (float !== note.classList.contains('float')) sk(note, float ? { fill: 'pop', stroke: 'ink', width: 2 } : { stroke: 'inkSoft', width: 1.6 });
+    note.classList.toggle('float', float); note.classList.toggle('byboard', !float); note.hidden = !s; placeNote();
+    if (fresh && float) dropIn();
   };
   /** Lessons: the words sit just above the board, where the eyes already are. */
   const placeNote = () => requestAnimationFrame(() => requestAnimationFrame(() => {

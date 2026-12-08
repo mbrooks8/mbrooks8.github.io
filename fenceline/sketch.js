@@ -23,11 +23,13 @@ const extra = i => extraPencil(i);
 export const DAY = {
   paper: '#F5EDDC', paperShade: '#EDE2CC', ink: '#4A4641', inkSoft: '#655C50', done: '#6A9A5B',
   error: '#D1495B', hint: '#E0A030', ruling: 'rgba(91,136,181,0.165)', card: '#FBF6EA',
+  pop: '#FFE38A', // the in-game note: a yellow sticky note that stands out on any paper
 };
 const DAY_BASE = { ...DAY };
 export const NIGHT = {
   paper: '#2A2520', paperShade: '#332D27', ink: '#E8DFD0', inkSoft: '#AEA598', done: '#8FBF82',
   error: '#F08A7A', hint: '#F2C45A', ruling: 'rgba(63,110,156,0.133)', card: '#35302A',
+  pop: '#5E4D1E',
 };
 
 const NIGHT_BASE = { ...NIGHT };

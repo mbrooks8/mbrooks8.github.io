@@ -23,8 +23,9 @@ export function trickPop(id, shape, under) {
   const node = el('button', { type: 'button', class: 'trickpop', 'aria-label': 'New trick. Open the Tricks notebook.' },
     el('span', { class: 'trickpopnew', text: '★ New' }),
     el('span', { class: 'trickpoppics' }, trickArt(pic, false, 70), el('span', { class: 'trickto', text: '→' }), trickArt(pic, true, 70)));
-  const r = under && under.isConnected && !under.hidden ? under.getBoundingClientRect() : null;
-  node.style.top = Math.round((r ? r.bottom : 70) + 8) + 'px';
+  // Where the note rests, not where it is mid drop-in (offsetTop leaves out its little bounce).
+  const box = under && under.isConnected && !under.hidden && under.offsetParent ? under.offsetParent.getBoundingClientRect() : null;
+  node.style.top = Math.round((box ? box.top + under.offsetTop + under.offsetHeight : 70) + 8) + 'px';
   const me = up = { node, timer: 0 };
   const gone = () => { if (up === me) up = null; node.remove(); signal('trickpop-gone'); };
   node.addEventListener('click', () => { clearTimeout(me.timer); gone(); tricksDialog(); });
