@@ -3,7 +3,7 @@
 // notes when someone asks to be friends or a friend asks you to play (docs/friends.md). The page: asks to you, your
 // friends (here now first, each with Invite, inviteToPlay; tap a name for their card, friend-card.js, which also has Remove friend), your own asks still waiting, and the people you played with, each with Add
 // (not for someone who turned Friend requests off in Settings: their phone said so in the room, FKEY).
-import { el, text, button, chip, pick, sk, theme, closeAllDialogs } from './ui.js';
+import { el, text, button, chip, pick, popNote, theme, closeAllDialogs } from './ui.js';
 import { icon } from './icons.js';
 import { pencilSwatch } from './sketch.js';
 import { store, today, formatTime } from './store.js';
@@ -156,11 +156,12 @@ function note(id, title, no, yes, yesLabel, ms = 0) {
   if (notes.has(id)) return;
   if (!box) { box = el('div', { class: 'knocks frnotes' }); document.body.append(box); }
   const done = () => { const c = notes.get(id); if (c) { c.remove(); notes.delete(id); } if (!notes.size && box) { box.remove(); box = null; } };
-  const card = sk(el('div', { class: 'knockcard', role: 'status' },
+  const card = el('div', { class: 'knockcard', role: 'status' },
     el('div', { class: 'knocktitle', text: title }),
     yesLabel ? el('div', { class: 'row gap6 voterow' },
       chip('Not now', false, () => { done(); no(); }, { size: 15 }),
-      chip(yesLabel, false, () => { done(); yes(); }, { size: 15 })) : null), { stroke: 'inkSoft', width: 1.6 });
+      chip(yesLabel, false, () => { done(); yes(); }, { size: 15 })) : null);
+  popNote(card); // a yellow sticky note, like the game's notes
   if (!yesLabel) card.addEventListener('click', done); // only news: a tap puts it away
   notes.set(id, card);
   box.append(card);

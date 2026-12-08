@@ -57,7 +57,7 @@ export function pingImage(pack, key, color, style, paper) {
   return img.complete && img.naturalWidth ? img : null;
 }
 
-/** A small <img> of the drawing for menus (the picker, the store, the wardrobe). */
+/** A small <img> of the drawing for menus (the picker, the store). */
 export function pingPicture(pack, key, color, style, paper, size = 28) {
   const img = document.createElement('img');
   img.className = 'pingart'; img.alt = ''; img.width = size; img.height = size;

@@ -1,7 +1,7 @@
 // The rarity mark on a shelf tile (Michael, 2026-12-08: "some kind of indicator that shows the rarity"): a small pencil
 // doodle in the tile's top left corner, with no word. Common to epic are a little pile of 1 to 4 gems in their own colour
 // (grey, green, blue, violet), so the count reads without colour too; legendary is one gold star with two sparkle ticks.
-// Free things (no rarity) have none. Used by the Shop, the Wardrobe, an event's Things and the pass rows.
+// Free things (no rarity) have none. Used by the Shop, an event's Things and the pass rows.
 // The colours are CSS (style.css .rmark), one set by day and one by night.
 import { RARITIES } from './config.js';
 

@@ -2,7 +2,7 @@
 // never moves and nobody's race or drawing is in the way). The host always sees it; in co-op everyone
 // playing does, and any one "Let in" lets them in (room.js: KNOCK / LETIN / KNOCKED). "Not now" from the
 // host turns them down; from anyone else it only hides that player's own note.
-import { el, chip, sk } from './ui.js';
+import { el, chip, popNote } from './ui.js';
 
 /** ctx: { root, getRoom() }. Returns { add(id, name, returning), remove(id), clear() }. */
 export function createKnocks({ root, getRoom }) {
@@ -29,11 +29,11 @@ export function createKnocks({ root, getRoom }) {
       remove(id);
       if (room) room.answerKnock(id, yes);
     };
-    const card = sk(el('div', { class: 'knockcard', role: 'status' },
+    const card = popNote(el('div', { class: 'knockcard', role: 'status' },
       el('div', { class: 'knocktitle', text: returning ? `${name} is back!` : `${name} wants to join.` }),
       el('div', { class: 'row gap6 voterow' },
         chip('Not now', false, () => answer(false), { size: 15 }),
-        chip('Let in', false, () => answer(true), { size: 15 }))), { stroke: 'inkSoft', width: 1.6 });
+        chip('Let in', false, () => answer(true), { size: 15 }))));
     cards.set(id, card);
     place();
     box.append(card);

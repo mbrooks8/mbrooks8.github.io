@@ -131,6 +131,18 @@ export function sk(node, opts = {}) {
   return node;
 }
 
+/**
+ * Makes [node] a yellow sticky note with a strip of tape that drops in with a small bounce (style.css .popnote): how
+ * the game's notes and the cards that come in during play (a friend asks you to play, someone wants to join) show,
+ * so they are seen at once (Michael, 2026-12-08).
+ */
+export function popNote(node) {
+  sk(node, { fill: 'pop', stroke: 'ink', width: 2 });
+  node.classList.add('popnote', 'dropin');
+  node.append(el('span', { class: 'tape', 'aria-hidden': 'true' }));
+  return node;
+}
+
 /** Draws every box again (a new colour). Every size is read first and only then is anything drawn: reading one after
  *  drawing another made the browser lay the whole page out again for each box. */
 export function redrawBoxes() {

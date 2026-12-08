@@ -566,6 +566,21 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .frhere { font-size: 14px; color: var(--accent); font-weight: bold; }
 .frdaily { font-size: 14px; display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
 .knockcard { padding: 10px 12px; background: var(--note); box-shadow: 0 2px 8px var(--shadow); font-size: 15px; }
+/* Cards that come in during play (a friend asks you to play, someone wants to join): yellow sticky notes like the game's
+   note (ui.js popNote), with tape, a tilt and a drop-in (Michael, 2026-12-08). */
+.knockcard.popnote { background: none; box-shadow: none; padding: 13px 12px 10px; font-size: 16px; -webkit-text-stroke: .25px currentColor;
+  filter: drop-shadow(0 5px 7px var(--shadow)) drop-shadow(0 1px 1px var(--shadow)); transform: rotate(.8deg); }
+.knockcard.popnote > .tape { top: -9px; width: 54px; height: 18px; margin-left: -27px; }
+.knockcard.popnote .knocktitle { margin-bottom: 8px; }
+.knockcard.popnote.dropin { animation: knockdrop .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes knockdrop {
+  0% { opacity: 0; transform: translateY(-22px) rotate(3.5deg) scale(.96); }
+  55% { opacity: 1; transform: translateY(3px) rotate(-.4deg) scale(1.01); }
+  80% { transform: translateY(-1px) rotate(1.1deg); }
+  100% { opacity: 1; transform: rotate(.8deg); }
+}
+@media (prefers-reduced-motion: reduce) { .knockcard.popnote.dropin { animation: none; } }
+.knocks { padding-top: 6px; } /* room for the tape */
 .knocktitle { margin-bottom: 6px; overflow-wrap: anywhere; }
 .knocking .note.float { top: calc(150px + var(--sat)); } /* a floating note drops below the ask */
 @media (max-width: 520px) { /* no room beside a hint vote: the ask goes under it */
@@ -923,25 +938,7 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 .evpts .ic { flex: none; }
 .eventpts { display: inline-flex; align-items: center; gap: 12px; font-size: 16px; color: var(--inkSoft); line-height: 1.2; }
 .ptsline { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 14px; }
-/* The Wardrobe (wardrobe.js): the strip of what is worn, the saved looks, then a shelf per kind. */
-.wardrobe { gap: 10px; padding-top: 14px; }
-.wornstrip { display: flex; justify-content: space-around; align-items: center; gap: 2px; margin: 0 8px; padding: 12px 6px 6px; transform: none !important; }
-.wornspot { background: none; border: 0; padding: 0; min-width: 0; flex: 1 1 0; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink); }
-.wornspot > * { transform: scale(.66); flex: none; }
-.wornspot .pingart, .wornspot .glyph { transform: none; }
-.wornspot:focus-visible { outline: 2px dashed var(--hint); outline-offset: -2px; }
-.looksrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px 2px; }
-.looktile .gname, .lookhead .gname { font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paperprev.lookpaper { width: 58px; height: 40px; display: flex; align-items: center; justify-content: center; }
-.lookpaper > canvas { flex: none; }
-.lookplus { justify-content: center; }
-.plusmark { font-size: 30px; line-height: 1; color: var(--inkSoft); }
-.wardshelf { border-top: 1.5px dashed var(--ruling); padding-top: 4px; scroll-margin-top: 4px; }
-.wardword { font-size: 15px; color: var(--accent); padding: 0 4px 2px; }
-.wardshelf .good .gprice:empty { display: none; }
-.lookcard { gap: 10px; }
-.lookhead { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-/* Four words in the Me card's row (Me, Wardrobe, History, Friends): a little closer, so they fit 320 px with large text. */
+/* Four words in a card's row (the Shop: Pencils, Paper, Wins, Pings): a little closer, so they fit 320 px with large text. */
 .metabs.four .chip { padding: 6px 7px; --skx: 4px; margin-left: -4px; margin-right: -4px; }
 .metabs.four .chip > .sk-bg { left: 4px; right: 4px; }
 /* Mastery marks (marks-ui.js; Michael, 2026-12-05): stars, bars and numbers, no sentences. A shaded star is earned, an

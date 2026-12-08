@@ -1,7 +1,6 @@
 // Two cards built the same way, each one row of ringed words on top (Michael, 2026-12-01: Goals and Shop take the two
 // free home slots, so less sits inside Me):
-// - Me (the Me icon): Me · Wardrobe · History · Friends. Wardrobe (wardrobe.js): everything you own, worn from one
-//   page, with saved looks. Me: a name tag (your name, solved, streak, points to spend), the other
+// - Me (the Me icon): Me · History · Friends. Me: a name tag (your name, solved, streak, points to spend), the other
 //   numbers on taped scraps (me-stats.js) and Leaderboards. History (history.js). Friends (friends-ui.js, the same page as Play together's).
 // - Shop (the Shop icon): Pencils · Paper · Wins · Pings, each its own shelf. Wins holds the win's Trace, Fill and Show
 //   behind small words under the try-on (shop-win.js); the web has no Wins (only free goods there, and the win has one).
@@ -37,7 +36,6 @@ import { friendsView } from './friends-ui.js';
 import { moreStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
 import { goalsDialog } from './goals-ui.js';
-import { wardrobe } from './wardrobe.js';
 import { lazyPics } from './lazy-pic.js';
 import { withRarity } from './rarity-mark.js';
 import { daysWords } from './streak.js';
@@ -73,7 +71,7 @@ export const paperSample = bg => {
 };
 
 /** Which card a tab lives on, and each card's words. */
-const ME_TABS = [['me', 'Me'], ['wardrobe', 'Wardrobe'], ['history', 'History'], ['friends', 'Friends']];
+const ME_TABS = [['me', 'Me'], ['history', 'History'], ['friends', 'Friends']];
 const shopTabs = () => [['pencils', 'Pencils'], ['paper', 'Paper'], ...(shopOn() ? [['wins', 'Wins']] : []), ['pings', 'Pings']];
 /** The Wins tab's shelves: the win's three parts, then the sticker for your win card and friend card (stickers.js). */
 const WIN_SHELVES = [...WIN_SLOTS, ['sticker', 'Sticker', STICKERS]];
@@ -83,7 +81,7 @@ const SHOP_TABS = ['pencils', 'paper', 'wins', 'pings', ...WIN_SHELVES.map(w => 
 export const shopDialog = (onDone, tab = 'pencils') => meDialog(onDone, SHOP_TABS.includes(tab) ? tab : 'pencils');
 
 /**
- * [tab]: 'me' (default), 'wardrobe', 'history', 'friends' or 'buy' (Play Store app only) open the Me card; 'pencils', 'paper',
+ * [tab]: 'me' (default), 'history', 'friends' or 'buy' (Play Store app only) open the Me card; 'pencils', 'paper',
  * 'wins' or 'pings' the Shop card, and 'trace', 'fill' or 'show' Wins on that shelf (store only: the web has just the
  * free ones, so no Wins tab).
  * Shelves hold still pictures. Tapping something you don't own tries it on: paper covers the whole screen (this card
@@ -415,7 +413,6 @@ export function meDialog(onDone, tab = 'me') {
     pics.stop(); made = 0; drawnAs = lookKey();
     if (fv) { fv.stop(); fv = null; }
     if (tab === 'me') shelfBox.replaceChildren(...meTab());
-    else if (tab === 'wardrobe') shelfBox.replaceChildren(wardrobe({ pencilSample, paperSample, refreshTheme, scrollBox: shelfBox }));
     else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
     else if (tab === 'friends') { fv = friendsView(null); shelfBox.replaceChildren(fv.el); }
     else if (tab === 'pings') shelfBox.replaceChildren(pingShelf());

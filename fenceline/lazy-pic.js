@@ -1,5 +1,5 @@
-// Shelf pictures that are only drawn near the screen (Michael, 2026-12-07: with every cosmetic owned the Shop and the
-// Wardrobe hold over a thousand small pictures, and drawing them all made opening and picking slow). A picture far from
+// Shelf pictures that are only drawn near the screen (Michael, 2026-12-07: with every cosmetic owned the Shop
+// holds over a thousand small pictures, and drawing them all made opening and picking slow). A picture far from
 // view is an empty box of its own size, so nothing on the page moves when it is drawn; it is drawn a good way before it
 // scrolls into view, and once drawn it stays. Where the browser can't tell what is near, every picture is drawn at once.
 import { el } from './ui.js';
