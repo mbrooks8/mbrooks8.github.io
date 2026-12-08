@@ -1,5 +1,5 @@
 // The History tab: the daily calendar (calendar.js), then the solved puzzles, newest first (only one day's, when a day
-// is picked on the calendar; a puzzle belongs to the day it was finished on, the phone's own date, as History saves it): a small picture, when and how long, and watch / play again / share
+// is picked on the calendar, and it opens on today's: Michael 2026-12-08; a puzzle belongs to the day it was finished on, the phone's own date, as History saves it): a small picture, when and how long, and watch / play again / share
 // (a daily shares its result as a few lines of text, share-daily.js).
 // Shown on the Me card (shop.js). A win that got the Clean stamp (clean.js) keeps a small one here.
 import { PuzzleCode, Boards } from './core.js';
@@ -70,6 +70,5 @@ export function historyRows(close) {
     if (rows.length) list.replaceChildren(...rows);
     else list.replaceChildren(text(day && items.length ? 'Nothing played this day.' : 'Every puzzle you solve will show up here.', { size: 16, color: 'inkSoft', cls: 'center histnone' }));
   };
-  show(null);
   return [calendar(close, show), list, note]; // the daily calendar first (calendar.js), then the solved puzzles
 }

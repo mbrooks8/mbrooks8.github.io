@@ -2,7 +2,7 @@
 // free home slots, so less sits inside Me):
 // - Me (the Me icon): Me · History · Friends. Me: a name tag (your name, solved, streak, points to spend), the other
 //   numbers on taped scraps (me-stats.js) and Leaderboards. History (history.js). Friends (friends-ui.js, the same page as Play together's).
-// - Shop (the Shop icon): Pencils · Paper · Wins · Pings, each its own shelf. Wins holds the win's Trace, Fill and Show
+// - Shop (the Shop icon): Pencils · Paper · Wins · Pings, each its own shelf, with the saved looks on top (shop-looks.js). Wins holds the win's Trace, Fill and Show
 //   behind small words under the try-on (shop-win.js); the web has no Wins (only free goods there, and the win has one).
 // The shelves are the store and the wardrobe in one: spend points on paper, ping feelings and pencils, and tap one you
 // own to use it. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
@@ -14,6 +14,7 @@ import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange, s
 import { defaultName } from './common.js';
 import { icon } from './icons.js';
 import { historyRows } from './history.js';
+import { looksRow } from './shop-looks.js';
 import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
 import { store, shopOn } from './store.js';
 import * as stats from './stats.js';
@@ -115,6 +116,7 @@ export function meDialog(onDone, tab = 'me') {
   // The shelf's pictures are drawn only near the screen (lazy-pic.js): with everything owned a shelf has over 200.
   const pics = lazyPics(() => shelfBox);
   let made = 0, drawnAs = '';
+  let looks = null; // the saved looks row on top of a Shop shelf (shop-looks.js)
   const pic = (make, w, h) => pics.pic(make, w, h, made++ < FIRST);
   /** What the shelf's pictures were drawn in: day or night, and on Wins the pencil's colour too. */
   const lookKey = () => (theme.night ? 'n' : 'd') + (tab === 'wins' ? theme.accent : '');
@@ -405,18 +407,22 @@ export function meDialog(onDone, tab = 'me') {
     col.classList.toggle('shades', !shadeBox.hidden); // a short phone: the dots go beside the try-on (style.css)
     col.classList.toggle('tryon', !stageBox.hidden); // a phone on its side: the try-on goes left of the shelf (style.css)
     fillFoot(selected ? goodById(selected) : null);
+    if (looks) looks.update();
   };
 
   /** Fills the scrolling part for the tab on show (only on a tab change, or the Buy tab's own picks). */
   const fill = () => {
-    items = [];
+    items = []; looks = null;
     pics.stop(); made = 0; drawnAs = lookKey();
     if (fv) { fv.stop(); fv = null; }
     if (tab === 'me') shelfBox.replaceChildren(...meTab());
     else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
     else if (tab === 'friends') { fv = friendsView(null); shelfBox.replaceChildren(fv.el); }
-    else if (tab === 'pings') shelfBox.replaceChildren(pingShelf());
-    else shelfBox.replaceChildren(shelf());
+    else {
+      // Every Shop shelf starts with the saved looks (Michael, 2026-12-08), then the shelf itself.
+      looks = looksRow({ pencilSample, paperSample }, { onWear: () => { selected = ''; trialPencil = null; refreshTheme(); update(); }, onChange: () => update() });
+      shelfBox.replaceChildren(looks.el, tab === 'pings' ? pingShelf() : shelf());
+    }
     // Wins: small ringed words under the try-on pick the shelf (store only).
     subRow.hidden = tab !== 'wins';
     if (!subRow.hidden) subRow.replaceChildren(...WIN_SHELVES.map(([key, label]) => {

@@ -4,6 +4,7 @@
 // softer tick. Today's square opens today's daily. Free everywhere: no video in front of an old day.
 // A tapped day is picked (Michael, 2026-12-04): History's list below then shows only that day's puzzles (history.js),
 // and a short row under the month names the day, with Play for a missed day or today and Show all to go back.
+// History opens with today picked (Michael, 2026-12-08: "looking at history should default to today's history").
 // A picked day whose daily was solved shows its time there, and Clean (Michael, 2026-12-05: every past daily keeps its
 // time; store.dailyTimes, which outlasts History's rows).
 // The days come from store.dailyDays (daily-days.js); past dailies are made from their date, so they never change.
@@ -29,11 +30,11 @@ function playMissed(day) {
 
 /**
  * The calendar, opening on this month. [close] closes the Me card (Play leaves it for the board).
- * [onPick] hears the picked day ('YYYY-MM-DD'), or null when all days show again.
+ * [onPick] hears the picked day ('YYYY-MM-DD'), or null when all days show again; it first hears today, picked from the start.
  */
 export function calendar(close, onPick = () => {}) {
   const now = today(), first = FIRST_DAY.slice(0, 7), last = now.slice(0, 7);
-  let month = last, picked = null;
+  let month = last, picked = now;
   const days = store.dailyDays, times = store.dailyTimes;
   const timeOf = day => (days.has(day) && times.has(day) ? formatTime(times.get(day) * 1000) : '');
   const box = el('div', { class: 'cal' });
@@ -75,5 +76,6 @@ export function calendar(close, onPick = () => {}) {
     box.replaceChildren(...kids);
   };
   draw();
+  onPick(picked);
   return box;
 }

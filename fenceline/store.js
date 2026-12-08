@@ -8,6 +8,7 @@ import { parseOwned, canBuy, goodById, ownedPencils, pingPackInUse, retiredRefun
 import { pencilBase, pencilShade, canShade, isPlain, colourRoot } from './pencils.js';
 import { pingFrom } from './pings.js';
 import { LOOK_KINDS, rollLook } from './any-look.js';
+import { readLooks, writeLooks, lookWorn, rollSavedLook, freeLookName, LOOKS_MAX, LOOK_NAME_MAX } from './looks.js';
 import { rude } from './words.js';
 import { readDays, writeDays, markDay, dayOfWin, readTimes, writeTimes, timesWith } from './daily-days.js';
 import { tune } from './config.js';
@@ -147,7 +148,8 @@ export const store = {
   get sticker() { return stickerInUse(this.owned, get('sticker', 'none')).id; }, set sticker(v) { set('sticker', v); },
   /** The Shop's dice that are on (any-look.js): the kinds of look that change with each new board, e.g. ['pencil', 'paper']. */
   get anyLook() { return get('anyLook', '').split(',').filter(k => LOOK_KINDS.includes(k)); },
-  setAnyLook(kind, on) { if (LOOK_KINDS.includes(kind)) set('anyLook', LOOK_KINDS.filter(k => (k === kind ? on : this.anyLook.includes(k))).join(',')); },
+  // (Any single die, on or off, or a thing picked by hand, which turns its die off, also turns Any look off.)
+  setAnyLook(kind, on) { if (LOOK_KINDS.includes(kind)) { set('anyLook', LOOK_KINDS.filter(k => (k === kind ? on : this.anyLook.includes(k))).join(',')); this.anyLooks = false; } },
   /** The hearted looks (the Shop's hearts): { kind: [values as text] }, e.g. { pencil: ['3', '104'], paper: ['mint'] }.
    *  Saved as "pencil:3,pencil:104,paper:mint"; a die that is on rolls among a kind's hearts when it has any (any-look.js). */
   get favLook() {
@@ -166,9 +168,44 @@ export const store = {
     set('favLook', LOOK_KINDS.flatMap(k => (favs[k] || []).map(x => k + ':' + x)).join(','));
     return on;
   },
+  /** Everything worn now, by kind (looks.js). */
+  get wearing() { return { pencil: this.pencil, paper: this.background, ...this.win, sticker: this.sticker, pings: this.pingPack }; },
+  /** The saved looks (the Shop's looks row, shop-looks.js; looks.js): [{ n: name, pencil, paper, trace, fill, show, sticker, pings }], six at most. */
+  get looks() { return readLooks(get('looks', '')); },
+  /** Which saved look is worn now, or -1. */
+  get lookWorn() { return lookWorn(this.looks, this.wearing); },
+  /** A name fit for a look: trimmed and short; '' when it has a rude word. An empty name becomes "Look N". */
+  lookName(name) { const n = String(name || '').trim().slice(0, LOOK_NAME_MAX); return rude(n) ? '' : n || freeLookName(this.looks); },
+  /** Keeps what is worn as a look: a new one called [name], or over look [at] (its name stays unless [name] is given). False when it can't. */
+  saveLook(name, at = -1) {
+    const looks = this.looks, n = at >= 0 && !name ? looks[at]?.n : this.lookName(name);
+    if (!n || (at < 0 ? looks.length >= LOOKS_MAX : !looks[at])) return false;
+    const look = { n, ...this.wearing };
+    if (at < 0) looks.push(look); else looks[at] = look;
+    set('looks', writeLooks(looks));
+    return true;
+  },
+  renameLook(at, name) { const looks = this.looks, n = this.lookName(name); if (!looks[at] || !n) return false; looks[at].n = n; set('looks', writeLooks(looks)); return true; },
+  removeLook(at) { const looks = this.looks; if (!looks[at]) return false; looks.splice(at, 1); set('looks', writeLooks(looks)); if (looks.length < 2) this.anyLooks = false; return true; },
+  /** Puts on every part of saved look [at]. A part that is no longer yours falls back to the plain one, as always. */
+  wearLook(at) {
+    const l = this.looks[at];
+    if (!l) return false;
+    this.pencil = l.pencil; this.background = l.paper; this.sticker = l.sticker; this.pingPack = l.pings;
+    for (const k of ['trace', 'fill', 'show']) this.setWin(k, l[k]);
+    return true;
+  },
+  /** Any look (the die on the Shop's looks row): each new board wears another saved look. Needs two looks. */
+  get anyLooks() { return bool('anyLooks', false); }, set anyLooks(v) { set('anyLooks', !!v); },
   /** A new board: puts on another look of yours for every die that is on (not the kinds in [skip], and not a value in
    *  [taken], e.g. { pencil: [3, 104] }, while another is free). True when something changed. */
   rollLook(skip = [], taken = {}) {
+    // Any look takes over from the single dice: a whole saved look, all at once. (A room's first board comes with
+    // [skip]: the look was rolled on the way in, so it stays.)
+    if (this.anyLooks && this.looks.length > 1) {
+      if (skip.length) return false;
+      return this.wearLook(rollSavedLook(this.looks, this.wearing, Math.random, taken.pencil || []));
+    }
     const kinds = this.anyLook.filter(k => !skip.includes(k));
     if (!kinds.length) return false;
     const got = rollLook(kinds, this.owned, { pencil: this.pencil, paper: this.background, ...this.win, sticker: this.sticker, pings: this.pingPack }, Math.random, taken, this.favLook);

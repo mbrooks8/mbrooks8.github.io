@@ -938,6 +938,16 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 .evpts .ic { flex: none; }
 .eventpts { display: inline-flex; align-items: center; gap: 12px; font-size: 16px; color: var(--inkSoft); line-height: 1.2; }
 .ptsline { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 14px; }
+/* Saved looks on top of the Shop's shelves (shop-looks.js): a row of small pictures, a dashed line under it. */
+.looksrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px 2px; }
+.shoplooks { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1.5px dashed var(--ruling); }
+.looktile .gname, .lookhead .gname { font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paperprev.lookpaper { width: 58px; height: 40px; display: flex; align-items: center; justify-content: center; }
+.lookpaper > canvas { flex: none; }
+.lookplus { justify-content: center; }
+.plusmark { font-size: 30px; line-height: 1; color: var(--inkSoft); }
+.lookcard { gap: 10px; }
+.lookhead { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 /* Four words in a card's row (the Shop: Pencils, Paper, Wins, Pings): a little closer, so they fit 320 px with large text. */
 .metabs.four .chip { padding: 6px 7px; --skx: 4px; margin-left: -4px; margin-right: -4px; }
 .metabs.four .chip > .sk-bg { left: 4px; right: 4px; }
