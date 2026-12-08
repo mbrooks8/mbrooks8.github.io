@@ -45,7 +45,8 @@ export function describePlaying({ mode, game, today, room, mpMode, online = true
     return { m: mpMode === Mode.COOP ? 'coop' : 'versus', ...board, ...people, ...(watchable(room, online) ? { wa: 1 } : {}) };
   }
   if (!p || game.isSolved()) return null;
-  return mode === 'daily' && today ? { m: 'daily' } : { m: 'solo', ...board };
+  // wa: friends may watch this board (solo-watch.js); a friend sees Watch on a daily only once they did theirs (friends-ui.js).
+  return mode === 'daily' && today ? { m: 'daily', wa: 1 } : { m: 'solo', ...board, wa: 1 };
 }
 
 const people = (pl, alone) => {

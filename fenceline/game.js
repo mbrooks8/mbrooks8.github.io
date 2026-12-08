@@ -53,6 +53,7 @@ import { tintText, readTint } from './tint.js';
 import { trickWatcher, hintTricks } from './tricks.js';
 import { setPlayingSource, describePlaying, setWatchRoom } from './playing-now.js';
 import { watchingText } from './room-watch.js';
+import { setSoloSource, soloWatching } from './solo-watch.js';
 import { showWatch } from './watch-game.js';
 import { showMake } from './make.js';
 import { readToken, puzzleOf, shareWords } from './made.js';
@@ -658,7 +659,8 @@ export function showGame(opts) {
     if (multi && mp.canNewMap()) item('newp', 'New map', () => mp.askNewMap()); // a team vote, then the host picks the next board (play.js)
     if (multi) item('leave', 'Leave game', () => leaveGame());
     // Friends looking on (room-watch.js): only here, as a quiet line with how many; nothing announces them (Michael, 2026-12-04).
-    if (multi && mp.room && mp.room.watching.length) col.append(el('div', { class: 'notewatch' }, icon('eye', 20), el('span', { text: watchingText(mp.room.watching.length) })));
+    const lookers = multi ? (mp.room ? mp.room.watching.length : 0) : soloWatching(); // a solo board's watchers: solo-watch.js
+    if (lookers) col.append(el('div', { class: 'notewatch' }, icon('eye', 20), el('span', { text: watchingText(lookers) })));
     // Effects and Music, as in Settings (Michael, 2026-12-02). Not with Sound off, and not in a lesson (its note stays short).
     if (store.sound && mode !== 'tutorial') col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }), el('div', { class: 'notevol' }, volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')));
     // A lesson that asked for Hint or Clear mistakes: closing the menu without it glows ⋯ again (never a dead end).
@@ -1028,13 +1030,14 @@ export function showGame(opts) {
   // Friends who are on see what this is (playing-now.js; Settings' Show friends what I'm playing).
   const stopPlayingNow = setPlayingSource(() => describePlaying({ mode, game, today: !!game && isTodaysDaily(game.puzzle), room: mp.room, mpMode: mp.mpMode, online: !mp.nearby }));
   const stopWatchRoom = setWatchRoom(() => (mode === 'mp' && !mp.nearby ? mp.room : null)); // a friend may ask this phone for a ticket to watch (room-watch.js)
+  const stopSoloWatch = setSoloSource(() => (mode !== 'mp' && mode !== 'tutorial' && store.sharePlaying && game && game.puzzle ? game : null)); // friends watching this solo board (solo-watch.js)
   if (window.__fenceline) window.__fenceline.mp = mp; // tests wait for mp.countingDown instead of a fixed pause
 
   setScreen('game', root, () => {
     statQuit();
     drawSpeed.end();
     disposed = true;
-    stopPlayingNow(); stopWatchRoom();
+    stopPlayingNow(); stopWatchRoom(); stopSoloWatch();
     save();
     clearInterval(ticker);
     document.removeEventListener('visibilitychange', onVis);

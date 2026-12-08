@@ -18,6 +18,7 @@ import { tune } from './config.js';
 import { noteInvited } from './room-pass.js';
 import { playingNow, watchTicketFor } from './playing-now.js';
 import { watchId } from './room-watch.js';
+import { soloAnswer, addSoloWatcher } from './solo-watch.js';
 import { madeKeys, madeOut, madeHeard } from './made-net.js';
 
 const PREFIX = 'fenceline-v1-f-';
@@ -83,7 +84,9 @@ function open() {
     if (!p) { retryLater(); return null; }
     if (!visible() || !started) { try { p.destroy(); } catch (_) { /* gone */ } return null; }
     p.on('connection', conn => {
+      let watcher = false; // this line now carries my solo board to a friend (solo-watch.js); nothing more is read from it
       conn.on('data', async d => {
+        if (watcher) return;
         const got = await readHi(d).catch(() => null);
         if (!got) { try { conn.close(); } catch (_) { /* gone */ } return; }
         const { m, proven } = got;
@@ -92,8 +95,11 @@ function open() {
         const wt = proven && m.wq && friends.isFriend(m.k) && store.sharePlaying ? await watchTicketFor(m.wq).catch(() => null) : null;
         // Made puzzles a friend sent, or their "solved it" (made-net.js): the answer says what was taken.
         const mk = proven && friends.isFriend(m.k) ? madeHeard(m.k, m) : null;
-        const more = { ...(wt ? { wt } : {}), ...(mk ? { mk } : {}) };
+        // Not in a room: my solo board, down this same line, for a friend whose phone can show one (ws).
+        const wv = proven && m.wq && m.ws === 1 && !wt && friends.isFriend(m.k) && store.sharePlaying ? soloAnswer() : '';
+        const more = { ...(wt ? { wt } : {}), ...(mk ? { mk } : {}), ...(wv ? { wv: wv === 'ok' ? 1 : wv } : {}) };
         try { conn.send(await writeHi(m.k, { re: m.nd, ...(Object.keys(more).length ? { more } : {}) })); } catch (_) { /* gone */ }
+        if (wv === 'ok' && addSoloWatcher(conn)) { watcher = true; return; }
         setTimeout(() => { try { conn.close(); } catch (_) { /* gone */ } }, 3000); // the caller hangs up first
       });
       conn.on('error', () => {});
@@ -121,8 +127,9 @@ function close() {
 
 /**
  * Says hi to phone [k] (or sends an invite to room [room]). Resolves with what happened (friends.meet), or null
- * when that phone isn't on. [more]: locked extras for this hi (watching's wq); [pick](got) chooses what to resolve
- * with instead, from the answer { m, proven }.
+ * when that phone isn't on. [more]: locked extras for this hi (watching's wq); [pick](got, line) chooses what to resolve
+ * with instead, from the answer { m, proven } (and the line, and what came on it so far); an answer with { line } keeps
+ * the line open (solo-watch.js).
  */
 export async function dial(k, room = '', more = null, pick = null) {
   const p = await open();
@@ -133,7 +140,7 @@ export async function dial(k, room = '', more = null, pick = null) {
     const nd = callNumber(); // a friend's answer must carry this back (an old answer kept by someone else won't)
     const finish = v => {
       if (done) return; done = true; clearTimeout(timer); p.off('error', onErr);
-      try { if (conn) conn.close(); } catch (_) { /* gone */ }
+      try { if (conn && !(v && v.line === conn)) conn.close(); } catch (_) { /* gone */ }
       resolve(v);
     };
     const onErr = e => { if (e && e.type === 'peer-unavailable' && String(e.message || '').includes(id)) finish(null); };
@@ -145,7 +152,9 @@ export async function dial(k, room = '', more = null, pick = null) {
       const all = more || mine ? { ...(mine || {}), ...(more || {}) } : null;
       try { conn.send(await writeHi(k, { room, nd, ...(all ? { more: all } : {}) })); } catch (_) { finish(null); }
     });
-    conn.on('data', async d => { const got = await readHi(d, nd).catch(() => null); if (got && got.m.k === k && !done) { const what = heard(got.m, got.proven); if (got.proven && friends.isFriend(k)) madeHeard(k, { mk: got.m.mk }); finish(pick ? pick(got) : what); } });
+    const early = []; // everything that came, in order: a solo board can follow the answer before anyone listens for it
+    conn.on('data', d => { if (early.length < 50) early.push(d); });
+    conn.on('data', async d => { const got = await readHi(d, nd).catch(() => null); if (got && got.m.k === k && !done) { const what = heard(got.m, got.proven); if (got.proven && friends.isFriend(k)) madeHeard(k, { mk: got.m.mk }); finish(pick ? pick(got, conn, early) : what); } });
     conn.on('error', () => finish(null));
   });
 }
@@ -186,10 +195,17 @@ export function lookForFriends() {
 /** This phone's id as a watcher (room-watch.js). */
 export const myWatchId = () => watchId(store.installId);
 /**
- * Asks friend [k]'s phone to let me watch their game. Resolves { r: room code, t: ticket } (their phone made it for
- * my id, only for a proven friend), or null: not on, not in a game that can be watched, or they keep it to themselves.
+ * Asks friend [k]'s phone to let me watch their game. Resolves { r: room code, t: ticket } (a room: their phone made it
+ * for my id, only for a proven friend), { line } (a solo board: it comes down this open line, solo-watch.js),
+ * { full: true }, or null: not on, not in a game that can be watched, or they keep it to themselves.
  */
-export const askToWatch = k => dial(k, '', { wq: myWatchId() }, got => (got.proven && got.m.wt) || null).catch(() => null);
+export const askToWatch = k => dial(k, '', { wq: myWatchId(), ws: 1 }, (got, line, early) => {
+  if (!got.proven) return null;
+  if (got.m.wt) return got.m.wt;
+  // listen(fn): fn(text) for what came already (the answer too: fn drops what it can't read) and all that comes.
+  if (got.m.wv === 1) return { line, listen: fn => { for (const d of early.splice(0)) fn(d); line.on('data', fn); } };
+  return got.m.wv === 'full' ? { full: true } : null;
+}).catch(() => null);
 
 /** Asks [k] to be friends, and tries to hand it over now. */
 export function askFriend(k) { const ok = friends.ask(k); if (ok) dial(k).catch(() => {}); return ok; }

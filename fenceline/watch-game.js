@@ -4,6 +4,8 @@
 // it sends reaches anyone. Co-op shows the shared board live, each line in its player's pencil; versus shows one
 // racer's board at a time (tap a name). No drawing tools at all: the board only pans and zooms. Ask to join leaves
 // the watching and knocks on the room like anyone joining a started game; in versus it waits for the race to end.
+// A friend on a solo board (or today's daily, once you did yours) has no room: their phone sends the board down the
+// line the ask came on (solo-watch.js), and the screen shows it in their pencil, with no Ask to join.
 import { el, theme, button, sk } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
@@ -14,6 +16,7 @@ import { store } from './store.js';
 import { defaultName, diffLabel } from './common.js';
 import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
 import { askToWatch, myWatchId } from './friends-net.js';
+import { readSolo } from './solo-watch.js';
 import { unpackLines, ordinal } from './race.js';
 import { setScreen, openGame, leaveGame } from './app.js';
 import { play } from './sound.js';
@@ -56,8 +59,10 @@ export function showWatch(opts) {
   const board = new BoardView(canvas);
   board.locked = true; board.showErrors = false; board.pings = [];
   if (window.__fenceline) window.__fenceline.watchBoard = board;
+  let solo = null; // a friend's solo board: the line it comes down (solo-watch.js)
   const look = () => {
     board.palette = theme.pal; board.pencilColor = theme.accent; board.night = theme.night;
+    if (solo) { const pc = opts.p || 0; board.pencilColor = pencilColor(pc, theme.night); board.pencilFx = pencilFx(pc); board.pencilAccent = pencilAccent(pc, theme.night); }
     if (!room) return;
     const pc = p => room.pencils[p] || 0, styles = seatStyles(room.pencils, room.players);
     board.ownerColors = Array.from({ length: SEATS }, (_, i) => pencilColor(pc(i), theme.night));
@@ -74,7 +79,8 @@ export function showWatch(opts) {
   const end = t => {
     over = true;
     if (link) { try { link.close(); } catch (_) { /* gone */ } }
-    link = null;
+    if (solo) { try { solo.close(); } catch (_) { /* gone */ } }
+    link = null; solo = null;
     say(t); setNote(''); joinBtn.hidden = true;
   };
 
@@ -176,18 +182,50 @@ export function showWatch(opts) {
   /** The ask that waited for the race: send it now that the race is over. */
   const askIfWaiting = () => { if (waiting && !over && !disposed && !racing()) { waiting = false; askToJoin(); } };
 
+  /** A friend's solo board, from their phone down [w.line] (solo-watch.js): each board, its marks as they change, the end. */
+  const watchSolo = w => {
+    solo = w.line;
+    stats.track('watch_started', {});
+    let solved = false;
+    const setMarks = mk => { for (let e = 0; e < mk.length; e++) game.marks[e] = mk.charCodeAt(e) - 48; board.invalidate(); };
+    const onData = d => {
+      if (disposed || over) return;
+      const m = readSolo(d, game ? game.grid.edgeCount : -1);
+      if (!m) return;
+      if (m.t === 'end') { end(game && solved ? `${friend} finished the loop!` : 'The game is over, or the line was lost.'); return; }
+      if (m.t === 'board') {
+        game = new Game(m.puzzle); game.onLocalChange = null; solved = false;
+        look(); board.clearCelebration(); board.setGame(game);
+        loading.hidden = true;
+        title.replaceChildren(el('div', { class: 'head', text: `${Boards.label(m.puzzle.shape, m.puzzle.width, m.puzzle.height)} ${diffLabel(m.puzzle.difficulty)}` }));
+        playersText.replaceChildren(el('span', { class: 'pl' }, pencilSwatch(opts.p || 0, theme.night), friend.slice(0, 12)));
+        setNote(`You are watching ${friend}. Only they can draw.`);
+      }
+      if (!game) return;
+      setMarks(m.marks);
+      if (!solved && game.isSolved()) { solved = true; setNote(`${friend} finished the loop!`); play('done'); }
+    };
+    w.listen(onData);
+    const gone = () => { if (!disposed && !over) end(solved ? `${friend} finished the loop!` : 'The game is over, or the line was lost.'); };
+    solo.on('close', gone); solo.on('error', gone);
+  };
+
   setScreen('game', root, () => {
     disposed = true;
     if (coop) coop.detach();
     if (link) { try { link.close(); } catch (_) { /* gone */ } }
+    if (solo) { try { solo.close(); } catch (_) { /* gone */ } }
+    solo = null;
     link = null;
     board.destroy();
   });
 
   (async () => {
     const wt = opts.k ? await askToWatch(opts.k) : null;
-    if (disposed) return;
+    if (disposed) { if (wt && wt.line) { try { wt.line.close(); } catch (_) { /* gone */ } } return; }
     if (!wt) { end(`${friend}’s game can’t be watched right now.`); return; }
+    if (wt.full) { end('Too many friends are watching this game already.'); return; }
+    if (wt.line) { watchSolo(wt); return; }
     const mine = link = new Link();
     link.ui = ui;
     if (window.__fenceline) window.__fenceline.watchLink = link;

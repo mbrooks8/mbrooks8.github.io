@@ -63,9 +63,12 @@ export async function inviteToPlay(f, show, room = currentRoom()) {
   show(res === 'here' ? 'Asked!' : res === 'sent' ? 'Sent to their phone' : 'Not on now', res ? '' : room);
   stats.track('friend_invited', { ok: res ? 1 : 0, push: res === 'sent' ? 1 : 0 });
 }
-/** Watch friend [f]'s room (watch-game.js): a friend whose phone says its game can be watched, and only while we are in no room ourselves. */
-export const canWatch = f => !!(f && f.here && f.now && f.now.wa) && !currentRoom();
-export function watchFriend(f) { stats.track('friend_watch', {}); closeAllDialogs(); openGame({ mode: 'watch', k: f.k, name: f.n }); }
+/**
+ * Watch friend [f]'s game (watch-game.js): a friend whose phone says its game can be watched (a room, or a solo board,
+ * solo-watch.js), only while we are in no room ourselves, and today's daily only once we did ours.
+ */
+export const canWatch = f => !!(f && f.here && f.now && f.now.wa) && !currentRoom() && (f.now.m !== 'daily' || store.dailyDoneToday);
+export function watchFriend(f) { stats.track('friend_watch', {}); closeAllDialogs(); openGame({ mode: 'watch', k: f.k, name: f.n, p: f.p }); }
 /** Sends the room's link with the phone's share sheet (or copies it); [note] says when it was copied. */
 export const sendLink = (room, note) => shareRoom(room, note);
 

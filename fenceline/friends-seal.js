@@ -17,8 +17,12 @@ import { cleanSent, cleanSolved, cleanAck } from './made.js';
 import { cleanName, validKey, validHandle, validPaper, validSticker, validPub, cleanStats, cleanPlaying } from './friends.js';
 
 /** What only a friend may see: these fields leave the plain hi and go into the box. */
-export const PRIVATE = ['ph', 'bg', 'sk', 'st', 'pl', 'wq', 'wt', 'mz', 'ms', 'mk'];
-/** Watching (room-watch.js): wq = "may I watch your game?" with my watcher id; wt = the answer, { r: room code, t: ticket }. */
+export const PRIVATE = ['ph', 'bg', 'sk', 'st', 'pl', 'wq', 'wt', 'mz', 'ms', 'mk', 'ws', 'wv'];
+/**
+ * Watching (room-watch.js): wq = "may I watch your game?" with my watcher id; wt = the answer, { r: room code, t: ticket }.
+ * A solo board (solo-watch.js): ws = 1 with wq, "I can watch a solo board too"; wv = the answer, 1 (the board follows on
+ * this line) or 'full'.
+ */
 const validAsk = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v);
 const validTicketFor = v => !!v && typeof v === 'object' && /^[a-z0-9]{4}$/.test(v.r) && /^[0-9a-f]{32}$/.test(v.t);
 /** A hi older (or newer) than this by the clock is not taken; an invite must be much fresher. */
@@ -108,6 +112,8 @@ function takePrivate(m, out) {
   const pl = cleanPlaying(m.pl); if (pl) out.pl = pl; // what they are playing now
   if (validAsk(m.wq)) out.wq = m.wq;
   if (validTicketFor(m.wt)) out.wt = { r: m.wt.r, t: m.wt.t };
+  if (m.ws === 1) out.ws = 1;
+  if (m.wv === 1 || m.wv === 'full') out.wv = m.wv;
   // Made puzzles between friends (made.js): puzzles sent, "solved it", and what was taken.
   for (const [f, clean] of [['mz', cleanSent], ['ms', cleanSolved], ['mk', cleanAck]]) { const v = m[f] === undefined ? [] : clean(m[f]); if (v.length) out[f] = v; }
 }
