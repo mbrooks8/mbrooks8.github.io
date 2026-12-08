@@ -39,6 +39,14 @@ export function stickerSvg(id, color, size = 44, night = false) {
   const s = stickerById(id);
   if (!s || !s.art || !D[s.art]) return '';
   const label = night ? '#F1EADB' : '#FFFDF7', ink = night ? shade(color) : color;
+  if (s.rarity === 'rare' || s.rarity === 'uncommon') { // cut to the doodle's own shape, with a white edge and a little shine
+    const art = D[s.art](ink, tint(ink, 0.45)), white = D[s.art]('#FFFFFF', '#FFFFFF');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true">` +
+      `<g transform="translate(1.6 2.4) scale(1.2)" fill="rgba(60,45,30,.2)" stroke="rgba(60,45,30,.2)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${D[s.art]('rgba(60,45,30,.2)', 'rgba(60,45,30,.2)')}</g>` +
+      `<g transform="translate(1.6 1.6) scale(1.2)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="#FFFFFF">${white}</g>` +
+      `<g transform="translate(1.6 1.6) scale(1.2)" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${art}</g>` +
+      (s.rarity === 'rare' ? '<path d="M7 9 Q9 6.5 12 6" stroke="#FFFFFF" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".85"/>' : '') + '</svg>';
+  }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true">` +
     `<circle cx="16.6" cy="17.2" r="13.6" fill="rgba(60,45,30,.18)"/><circle cx="16" cy="16" r="13.6" fill="${label}" stroke="${tint(ink, 0.55)}" stroke-width="1"/>` +
     `<g transform="translate(4.6 4.6) scale(.95)" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${D[s.art](ink, tint(ink, 0.28))}</g></svg>`;

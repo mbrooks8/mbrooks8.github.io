@@ -1060,6 +1060,8 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 /* An achievement's scrap and its row on the win card (win-ach.js). */
 .winachscrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .winachscrap b { font-family: var(--hand); font-weight: 400; font-size: 27px; line-height: 1.1; }
+.winachscrap b.winachdid { font-size: 23px; max-width: 250px; text-wrap: balance; }
+.winachname { font-size: 17px; line-height: 1.2; color: var(--inkSoft); }
 .winachpic { color: var(--ink); line-height: 0; margin-bottom: 4px; }
 .winachpts { font-size: 26px; line-height: 1.1; color: var(--accent); }
 /* A "this moved" row of the win card (win-ach.js winRow): a small drawing, a bar (darker: before; lighter end: this win), what it gives. */
@@ -1179,6 +1181,8 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .winshowmany > * { flex: 0 1 auto; min-width: 104px; padding-left: 0; padding-right: 0; }
 .winshowmany .winachpic svg { width: 44px; height: 44px; }
 .winshowmany .winachscrap b { font-size: 20px; }
+.winshowmany .winachscrap b.winachdid { font-size: 18px; max-width: 140px; }
+.winshowmany .winachname { font-size: 15px; }
 .winshowmany .winachpts, .winshowmany .passshow, .winshowmany .passshow .evpts { font-size: 21px; }
 /* The loading note's scribble (loading-note.js): the line draws itself, over and over. */
 .scribble { display: inline-block; vertical-align: middle; margin-right: 8px; line-height: 0; color: var(--accent); }

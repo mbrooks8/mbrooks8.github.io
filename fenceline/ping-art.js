@@ -17,6 +17,8 @@ const FILTER = '<filter id="p" x="-8%" y="-8%" width="116%" height="116%">' +
 // dotted pencil's drawing still reads, yet a friend's ping on the board can be told from yours without colour.
 const DASH = { dashed: '3 1.7', dotted: '.9 1.7', zigzag: '3 1.6 .5 1.6' };
 
+
+export const SET_FILL = { garden: '#F2A0BE', critters: '#E8A65C', sea: '#6FB4E0', kitties: '#F0B860', pond: '#7CC49A', cosmos: '#9C8AD6', woods: '#B8925A', songbirds: '#E8C25A', crabs: '#E8826A', hedgehogs: '#C49A6C', penguins: '#8FB0D0', ducklings: '#F2D060', sunflowers: '#F2C040', squirrels: '#D08A50', reindeer: '#C8A070' };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 /** True when set [pack] draws feeling [key] (Feelings, unknown sets and unknown keys don't). */
 export const hasPingArt = (pack, key) => own(ART, pack || '') && own(ART[pack], key || '');
@@ -25,7 +27,7 @@ export const hasPingArt = (pack, key) => own(ART, pack || '') && own(ART[pack], 
 export function pingSvg(pack, key, color, style = 'solid', paper = '#F5EDDC') {
   const body = ART[pack][key]
     .replace(/="C"/g, `="${color}"`)
-    .replace(/fill="T"/g, `fill="${color}" fill-opacity=".2"`)
+    .replace(/fill="T"/g, SET_FILL[pack] ? `fill="${SET_FILL[pack]}" fill-opacity=".5"` : `fill="${color}" fill-opacity=".2"`) // the set's own colour inside, the player's pencil for the lines
     .replace(/fill="D"/g, `fill="${color}" fill-opacity=".55"`)
     .replace(/="P"/g, `="${paper}"`);
   const dash = DASH[style] ? ` stroke-dasharray="${DASH[style]}"` : '';

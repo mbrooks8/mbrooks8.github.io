@@ -123,6 +123,31 @@ export const ACHIEVEMENTS = [
   A('lucky_roll', 'Lucky roll', 1, 'Finish a board from the dice', 1, 15, 'dice', { hidden: true }),
 ];
 
+/**
+ * What the player did to finish [a], in plain past-tense words for the big show (Michael, 2026-12-08: most players
+ * don't know an achievement's name, so the scrap says the thing they did): "Solved 10 puzzles", "7 days in a row".
+ * Made from its goal; the few that don't read well that way are written out here.
+ */
+const DID = {
+  first_loop: 'Solved your first puzzle',
+  first_clean: 'Finished a puzzle clean',
+  challenge: 'Sent a friend a puzzle',
+  lessons: 'Finished the tutorial',
+  guess_keep: 'Drew a guess that turned out right',
+  first_outline: 'Solved a board with an outline',
+  one_of_each: 'Got a pencil of every kind',
+  rain_day: 'A rain day kept your streak going',
+};
+const PAST = { Solve: 'Solved', Finish: 'Finished', Win: 'Won', Play: 'Played', Send: 'Sent', Save: 'Saved', Watch: 'Watched',
+  Invite: 'Invited', Draw: 'Drew', Earn: 'Earned', Own: 'Got', Put: 'Put' };
+export function didWords(a) {
+  if (DID[a.id]) return DID[a.id];
+  const streak = /^Daily streak of (\d+)$/.exec(a.goal);
+  if (streak) return `${streak[1]} days in a row`;
+  const [verb, ...rest] = a.goal.split(' ');
+  return PAST[verb] ? [PAST[verb], ...rest].join(' ') : a.goal;
+}
+
 /** Sizes of plain [tiling] not yet solved (the smallest, which never counts, left out). */
 function sizesLeft(st, tiling) {
   const sizes = Boards.sizes(Shape[tiling]).slice(1);

@@ -24,10 +24,15 @@ export function payDone(moved) {
   return out.sort((a, b) => a.reward - b.reward);
 }
 
-/** The scrap for one finished achievement: its badge, its name, its points. */
+/**
+ * The scrap for one finished achievement: its badge, what the player did ("Solved 100 Medium puzzles", the big line:
+ * most players don't know the names, Michael 2026-12-08), its name under it, small, and its points.
+ */
 export function achScrap(r) {
-  return el('div', { class: 'winachscrap', role: 'img', 'aria-label': `${r.a.name}, done: +${num(r.reward)} points` },
-    el('span', { class: 'winachpic' }, badgeIcon(r.a.id, 64)), el('b', { text: r.a.name }), el('span', { class: 'winachpts', text: `+${num(r.reward)}` }));
+  const did = goals.didWords(r.a);
+  return el('div', { class: 'winachscrap', role: 'img', 'aria-label': `${did}. ${r.a.name}, done: +${num(r.reward)} points` },
+    el('span', { class: 'winachpic' }, badgeIcon(r.a.id, 64)), el('b', { class: 'winachdid', text: did }), el('span', { class: 'winachname', text: r.a.name }),
+    el('span', { class: 'winachpts', text: `+${num(r.reward)}` }));
 }
 
 /** Plays the show for [paid] (payDone), all on one scrap. [into]: where the scrap drops back to. */

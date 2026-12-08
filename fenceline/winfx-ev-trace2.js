@@ -146,6 +146,7 @@ function Stitch(ctx, E, S, o, kit) {
 
 /** Things fly in from the page's edge (stars streak, feathers sway down) and land in order round the loop. */
 function Gather(ctx, E, S, o, kit) {
+  E = { ...E, capAll: 40 }; 
   const { pt, n, upto, h, A, U, size, sec, col, lineW, geo, night } = E, D = 0.55;
   kit.line(ctx, pt, 0, n, rgba(col, 0.16 * A), Math.max(1, lineW * 0.3)); // where they will land
   kit.line(ctx, pt, 0, upto, rgba(col, 0.75 * A), Math.max(1.2, lineW * 0.5));

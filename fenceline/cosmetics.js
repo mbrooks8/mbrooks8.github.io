@@ -272,3 +272,12 @@ export function family(n, owned, all = true) {
 }
 /** The set of pings a player brings to a game: the pack they picked in the store if they own it, else the free one. */
 export const pingPackInUse = (owned, id) => PING_PACKS.find(p => p.id === id && (p.price === 0 || owned.includes('pings-' + p.id))) || PING_PACKS[0];
+
+// Each dark legendary paper has a night colour of its own, not the shared navy (Michael, 2026-12-08, cosmetics pace audit a3).
+const NIGHT_TINT = { fireflydusk: '#262A1B', moonlitowls: '#22282F', ghostparade: '#2D1B32', starrysnow: '#1D2C42', northernlights: '#0E2A2B' };
+const lift = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.min(255, Math.round(v + (255 - v) * k)).toString(16).padStart(2, '0'); return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255); };
+for (const b of BACKGROUNDS) if (NIGHT_TINT[b.id]) for (const m of ['day', 'night']) if (b[m]) b[m] = { ...b[m], paper: NIGHT_TINT[b.id], paperShade: lift(NIGHT_TINT[b.id], 0.04), card: lift(NIGHT_TINT[b.id], 0.08) };
+
+// Every legendary paper wears its signature along the top of the page (paper-signature.js), so it is its own even when
+// nothing on it moves (Michael, 2026-12-08, cosmetics pace audit a2).
+for (const b of BACKGROUNDS) if (b.rarity === 'legendary' && !b.edge) b.edge = 'sig-' + b.motif;

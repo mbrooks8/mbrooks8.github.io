@@ -6,6 +6,7 @@
 // All drawn as small SVG pictures (doodles.js, no image files), made once per paper and theme, then used as CSS backgrounds.
 // The doodles stay very light so clues and fence lines are always easy to read (tests/cosmetics.test.mjs checks it).
 import { D, CORNER, place } from './doodles.js';
+import { SIGNATURE } from './paper-signature.js';
 import { EV_MOTIFS, EV_EDGES } from './event-packs.js';
 
 /**
@@ -227,6 +228,8 @@ const EDGES = {
 };
 // An event's epic paper has a strip of its own little drawings (event-packs.js).
 for (const [edge, list] of Object.entries(EV_EDGES)) EDGES[edge] = (s, f) => place(list, s, f);
+// A legendary paper's signature strip (paper-signature.js).
+for (const [motif, draw] of Object.entries(SIGNATURE)) EDGES['sig-' + motif] = draw;
 /** Edge strips that bring their own [stroke, fill] colours, day and night (the rest use the paper's doodle colours). */
 const EDGE_INK = { gingham: { day: ['#C4463C', '#F2C4BC'], night: ['#F08A7A', '#5E3A34'] } };
 /** [stroke, fill] of [edge] on a paper with [motif]. */

@@ -1003,11 +1003,14 @@ export function showGame(opts) {
     if (st && stCard) stCard.append(st);
     // The Clean stamp lands on the card's top right corner, as in Play together (Michael, 2026-12-04); the sticker moves left for it.
     if (clean) stampClean(ms => board.buzz(ms), stCard);
-    // The big show goes over the board: the part of the screen the win card leaves free (win-show.js).
+    // The big show goes over the board, low (win-show.js): half on the win card's top edge, clear of its first row;
+    // sideways, low beside the card.
     winShow.over(() => {
       const c = stCard && stCard.isConnected ? stCard.getBoundingClientRect() : null, t = top.getBoundingClientRect().bottom;
       if (!c) return null;
-      return wide() ? { left: 0, right: c.left, top: t, bottom: innerHeight } : { left: 0, right: innerWidth, top: t, bottom: c.top };
+      if (wide()) return { left: 0, right: c.left, top: t, bottom: innerHeight, at: t + (innerHeight - t) * 0.7 };
+      const row = stCard.querySelector('.winrow');
+      return { left: 0, right: innerWidth, top: t, bottom: c.top, at: c.top, keep: row ? row.getBoundingClientRect().top : c.top + 90 };
     });
     if (ach) ach.start();
     // A gift day (7, 14, 30 days): the streak gets the big show too, the flame and its days on the scrap (win-show.js).

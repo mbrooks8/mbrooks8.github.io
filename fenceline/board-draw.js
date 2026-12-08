@@ -277,7 +277,7 @@ export class BoardDraw {
       else {
         drawTrace(ctx, (this.winLook || PLAIN_WIN).trace, {
           pt: i => { const v = path[i % n]; return [this.sx(g, v), this.sy(g, v)]; },
-          n, f: traceEase(t), fade, lineW, hint: pal.hint, night: this.night, seed: n,
+          n, f: traceEase(t), fade, lineW, hint: pal.hint, night: this.night, seed: n, ms: now - this.traceStart, traceMs: this.traceMs,
         });
         animate = true;
       }
@@ -327,7 +327,7 @@ export class BoardDraw {
           ctx.strokeStyle = pm.color;
           ctx.globalAlpha = Math.max(0, Math.min(1, (1 - r) * (230 / 255) * (1 - t * 0.5)));
           ctx.lineWidth = lineW * 0.6;
-          ctx.beginPath(); ctx.arc(this.offX + pm.x * this.scale, this.offY + pm.y * this.scale, unit * (0.15 + r * 0.6), 0, 6.2832); ctx.stroke();
+          ctx.beginPath(); ctx.arc(this.offX + pm.x * this.scale, this.offY + pm.y * this.scale, Math.max(unit * (0.15 + r * 0.6), 5 + r * 18), 0, 6.2832); ctx.stroke(); // rings never smaller than about 14 px, on big boards too
           ctx.restore();
         }
       }

@@ -254,7 +254,7 @@ function glow(spec, live, seed) {
     const s = E.lit && E.segs.get(E.lit.e), k = s ? c01((t - E.lit.t0) / 0.3) * c01((GLOW_S - (t - E.lit.t0)) / 1.5) : 0;
     if (k > 0) { // the piece itself glows like a lantern
       const pulse = 0.85 + 0.15 * Math.sin(t * 3);
-      for (const u of [0.2, 0.5, 0.8]) { const [x, y] = at(s, u); put(ctx, look.light, x, y, Math.max(36, 0.9 * E.len), 0.55 * k * pulse); }
+      for (const u of [0.2, 0.5, 0.8]) { const [x, y] = at(s, u); put(ctx, look.light, x, y, Math.max(18, 0.45 * E.len), 0.28 * k * pulse); } // half the size, dimmer
     }
     const S = clamp(0.32 * E.len, 9, 16);
     for (const f of E.ff) {

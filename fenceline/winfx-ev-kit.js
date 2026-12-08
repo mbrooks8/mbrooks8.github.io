@@ -107,16 +107,20 @@ export function shapeOf(pt, n) {
  * ago(i) (seconds since the front passed dot i), col (the event's line colour), geo (shapeOf).
  */
 export function frameOf(env, upto, S) {
-  const { n, f, fade, lineW, night } = env, U = Math.max(lineW, 5.5);
-  const ms = Math.max(1200, Math.min(2800, 500 + n * 40)) / 1000; // board-celebrate.js's trace time, only to count seconds
-  const h = f >= 1 ? c01(1 - fade) : 0, sec = (upto / n) * ms + h * 1.4, spd = ms / n;
+  const { n, f, fade, lineW, night } = env, U = Math.min(Math.max(lineW, 5), 7); // small and cozy on a 3x3 too (Michael, 2026-12-08)
+  const ms = (env.traceMs || Math.max(1200, Math.min(2800, 500 + n * 40))) / 1000;
+  const h = f >= 1 ? c01(1 - fade) : 0, sec = env.ms != null ? env.ms / 1000 : (upto / n) * ms + h * 1.4, spd = ms / n;
+  // seconds since the tip passed dot i, from the real clock.
+  const agoS = env.ago ? (i => env.ago(i) * 0.05) : (i => sec - i * spd);
   // A thing's size: half again the line's on a roomy board, never smaller than it was, and never crowding the dots.
-  const geo = shapeOf(env.pt, n), base = U * (S.size || 2.3), size = Math.min(base * 1.6, Math.max(base, geo.gap * 0.55));
-  return { ...env, upto, U, size, h, A: Math.min(1, fade * 2.5), sec, ago: i => sec - i * spd, col: S.line[night ? 1 : 0], geo };
+  const geo = shapeOf(env.pt, n), base = U * (S.size || 2.3), size = Math.min(base * 1.4, Math.max(base, geo.gap * 0.4));
+  return { ...env, upto, U, size, h, A: Math.min(1, fade * 2.5), sec, ago: agoS, col: S.line[night ? 1 : 0], geo };
 }
 /** The dots that get a thing: every [step] from 0, as far as the front has reached ([all]: every one). */
 export function spots(E, step, all = false) {
   const out = [], last = all ? E.n - 1 : Math.min(E.n - 1, Math.floor(E.upto));
+  // one thing per ~28 px of loop, and at most ~60 (Gather 40) on the whole board.
+  if (E.geo) step = Math.max(step, Math.ceil(28 / E.geo.gap), Math.ceil(((E.N || E.n) / (E.capAll || 60)) / 1));
   for (let i = 0, k = 0; i <= last; i += step, k++) out.push([i, k]);
   return out;
 }

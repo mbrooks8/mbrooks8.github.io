@@ -246,7 +246,7 @@ const drift = {
       if (h.st === 'float') {
         h.vx *= 1 - Math.min(1, dt * 0.9);
         h.x += (h.vx + Math.sin(t / 330 + h.ph) * 0.25 * U) * dt; h.y += h.vy * dt;
-        if (t - h.t0 > 1700) settleOn(sw, h, t);
+        if (t - h.t0 > 1100) settleOn(sw, h, t); // shorter drift
       } else if (h.st === 'land') {
         const [x, y] = sw.at(h.e, h.u), k = ease((t - h.t0) / 1100);
         h.x = h.fx + (x - h.fx) * k; h.y = h.fy + (y - sizeOf(sw) * 0.4 - h.fy) * k - bump(k) * 0.25 * U;
@@ -268,7 +268,7 @@ const drift = {
     return w;
   },
   draw(sw, P) {
-    const s = sizeOf(sw) / sw.g.edgeLength;
+    const s = Math.min(sizeOf(sw) / sw.g.edgeLength, 0.3); // never bigger than a third of a side
     for (const h of sw.dr) {
       const up = h.st !== 'sit';
       P.paint(sw.spec.g, h.x, h.y, s * (up ? 1.1 : 1), h.turn + (up ? Math.sin(P.t / 250 + h.ph) * 0.35 : 0), up ? 0.92 : 1);

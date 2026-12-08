@@ -56,7 +56,17 @@ export function fillFrame(g, inside, ms, cx, cy, inr, from) {
  * shading lines (about a sixth of a side), [seed] the cell's own, [night] the dark theme, [at] where a moving Fill is
  * (fillFrame; none: finished).
  */
+const BLOCKED = new Set(['cross', 'dots', 'gingham', 'bloom', 'mosaic', 'yarn', 'meadow', 'pond', 'pine', 'nightsky', 'goldfish', 'sunbeam']);
 export function fillCell(ctx, id, box, color, gap, seed, night = false, at = null) {
+  // on small cells the pattern is drawn for a block of cells about 26 px across, so it keeps its size.
+  const cw = box.r - box.l;
+  if (cw < 20 && !at && (BLOCKED.has(id) || EV_WINFX.fill[id]) && !box.block) {
+    // Blocks sit on a fixed screen grid, so neighbouring cells continue one pattern; the cell's clip keeps it inside.
+    const k = Math.ceil(26 / cw), S = cw * k;
+    for (let bx = Math.floor(box.l / S); bx * S < box.r; bx++) for (let by = Math.floor(box.t / S); by * S < box.b; by++)
+      fillCell(ctx, id, { l: bx * S, t: by * S, r: (bx + 1) * S, b: (by + 1) * S, block: true, small: true }, color, gap * k, (bx * 7919 + by * 104729) >>> 0, night, at);
+    return;
+  }
   const { l, t, r, b } = box;
   if (EV_WINFX.fill[id]) return eventFill(ctx, id, box, color, gap, seed, night, at); // an event's own (winfx-events.js)
   if (id === 'cross') { // shading one way, then the other, a little lighter each
@@ -97,12 +107,12 @@ export function fillCell(ctx, id, box, color, gap, seed, night = false, at = nul
   } else if (id === 'bloom') {
     // A drop of paint in every cell, soft in the middle with the darker rim wet paint dries to.
     const rnd = rng(seed), w = r - l, h = b - t, m = Math.min(w, h);
-    const cx = l + w * (0.42 + rnd() * 0.16), cy = t + h * (0.42 + rnd() * 0.16), col = blend(color, BLOOMS[seed % BLOOMS.length], 0.25 + rnd() * 0.3);
+    const [cx, cy] = offMiddle(rnd, l, t, w, h), col = blend(color, BLOOMS[seed % BLOOMS.length], 0.25 + rnd() * 0.3); // off the number
     // (At night the drop is fainter, or the pale numbers would be lost in it.)
     ctx.save(); ctx.fillStyle = col;
-    for (let i = 0; i < 4; i++) { ctx.globalAlpha = night ? 0.055 : 0.1; ctx.beginPath(); ctx.arc(cx, cy, m * (0.2 + i * 0.13), 0, 6.2832); ctx.fill(); }
-    ctx.globalAlpha = night ? 0.3 : 0.22; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, m * 0.05);
-    ctx.beginPath(); ctx.arc(cx, cy, m * 0.59, 0, 6.2832); ctx.stroke();
+    for (let i = 0; i < 3; i++) { ctx.globalAlpha = night ? 0.05 : 0.08; ctx.beginPath(); ctx.arc(cx, cy, m * (0.1 + i * 0.07), 0, 6.2832); ctx.fill(); }
+    ctx.globalAlpha = night ? 0.25 : 0.18; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, m * 0.04);
+    ctx.beginPath(); ctx.arc(cx, cy, m * 0.27, 0, 6.2832); ctx.stroke();
     ctx.restore();
   } else if (id === 'mosaic') {
     // Four little tiles a cell, each its own shade, with paper showing between them.

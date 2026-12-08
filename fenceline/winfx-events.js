@@ -18,6 +18,8 @@ import { frameOf } from './winfx-ev-kit.js';
 import { FILL_MOTIONS } from './event-fill-map.js';
 import { drawFillMotion } from './winfx-ev-fill.js';
 
+
+const OWN = { moons: ['#4E5A9C', '#AFA8E0'], lovenotes: ['#C8507A', '#F29BB8'], blossoms: ['#D97AA0', '#F2B4CC'], blanket: ['#3F7FB0', '#8FC0E0'], leafpile: ['#C26A22', '#E8A060'], steam: ['#7C8A96', '#C9D2DA'], combs: ['#D9962A', '#F0C060'] };
 /** One frame of an event trace: the motion event-trace-map.js names for it (winfx-ev-trace.js). [kit]: winfx-trace.js's own line(), posAt() and along(). */
 export function eventTrace(ctx, env, upto, id, kit) {
   const S = EV_WINFX.trace[id], o = EV_TRACE_MAP[id] || { m: 'Leader' };
@@ -29,6 +31,7 @@ export function eventTrace(ctx, env, upto, id, kit) {
  * (winfx-ev-fill.js), [at] saying where the Fill is (winfx-fill.js fillFrame; null: finished).
  */
 export function eventFill(ctx, id, box, color, gap, seed, night, at = null) {
+  if (OWN[id]) color = OWN[id][night ? 1 : 0]; // its own colours, not the pencil's
   if (FILL_MOTIONS[id]) return drawFillMotion(ctx, EV_WINFX.fill[id], FILL_MOTIONS[id], box, color, seed, night, at);
   const S = EV_WINFX.fill[id], { l, t, r, b } = box, w = r - l, h = b - t, rnd = rng(seed);
   ctx.save();

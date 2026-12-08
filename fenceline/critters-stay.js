@@ -81,8 +81,9 @@ const hang = {
   next(sw, t) { return sw.moving.size || sw.wisps.length || t < sw.popTill ? FAST : Infinity; },
   draw(sw, P) {
     const s = stampSize(sw.spec.line) * (sw.spec.scale || 1), U = sw.g.edgeLength;
+    const every = sw.on.size > 60 ? 3 : 2; // a hanger on every second piece (every third on a big board)
     for (const e of sw.on) {
-      if (!P.seen(e)) continue;
+      if (!P.seen(e) || e % every) continue;
       const h = sw.hg.get(e);
       if (!h) continue;
       const n = h.a.length, g = h.born > -Infinity ? pop((P.t - h.born) / 300) : 1;

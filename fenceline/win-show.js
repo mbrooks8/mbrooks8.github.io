@@ -27,8 +27,11 @@ let gather = 0; // the timer that waits for more scraps before the show starts
 let where = null;
 
 /**
- * Where the scrap goes: [fn] returns the part of the screen to centre it on ({ left, top, right, bottom }: the board
- * above the win card), asked again for each scrap. Without one it is the upper half of the screen.
+ * Where the scrap goes: [fn] returns the part of the screen it may use ({ left, top, right, bottom }), asked again for
+ * each scrap. It is centred across that part; down it sits as low as it can (Michael, 2026-12-08: the scrap sat too
+ * high): its middle at [at] (the win card's top edge, so it rests half on the board and half on the card's tape),
+ * yet its bottom stays above [keep] (the card's first row, the one it drops back into), and all of it on screen.
+ * Without [at] it is the middle of the part; without one at all, the upper half of the screen.
  */
 export function over(fn) { where = fn; }
 
@@ -86,14 +89,17 @@ function next() {
   at(leaveAt + (quiet ? 0 : LEAVE_MS()), () => finish(me));
 }
 
-/** Centres the scrap on the caller's part of the screen, kept whole on the screen. */
+/** Puts the scrap where over() says, kept whole on the screen and clear of the top bar. */
 function place(spot, scrap) {
   let r = null;
   try { r = where ? where() : null; } catch (e) { r = null; }
   if (!r) r = { left: 0, right: innerWidth, top: 0, bottom: innerHeight * 0.55 };
   const w = scrap.offsetWidth, h = scrap.offsetHeight;
+  let y = r.at != null ? r.at : (r.top + r.bottom) / 2;
+  if (r.keep != null) y = Math.min(y, r.keep - h / 2 - 8);
+  y = Math.max(y, r.top + h / 2 + 14);
   const x = Math.min(Math.max((r.left + r.right) / 2, w / 2 + 12), innerWidth - w / 2 - 12);
-  const y = Math.min(Math.max((r.top + r.bottom) / 2, h / 2 + 30), innerHeight - h / 2 - 12);
+  y = Math.min(Math.max(y, h / 2 + 30), innerHeight - h / 2 - 12);
   spot.style.left = Math.round(x) + 'px';
   spot.style.top = Math.round(y) + 'px';
 }

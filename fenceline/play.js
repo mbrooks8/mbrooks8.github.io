@@ -834,7 +834,7 @@ export function createPlay(ctx) {
         const moved = goals.achMoved(before);
         mpProgress.goals({ ...mpGoals, paid: payDone(moved), near: moved.near });
         const card = resultsCol.closest('.card');
-        winShow.over(() => (card && card.isConnected ? { left: 0, right: innerWidth, top: 0, bottom: card.getBoundingClientRect().top + 60 } : null));
+        winShow.over(() => { if (!card || !card.isConnected) return null; const c = card.getBoundingClientRect(); return { left: 0, right: innerWidth, top: 0, bottom: c.top, at: c.top, keep: c.top + 90 }; });
         fillResults();
         mpProgress.shown();
       } catch (e) { /* goals never stop the results */ }
