@@ -74,3 +74,12 @@ export function pingMark(key, look, size = 28, pack = '') {
   span.className = 'glyph'; span.textContent = g;
   return span;
 }
+
+/** What stands in for pingMark(...) until it is drawn (a shelf far down the Shop, lazy-pic.js): a drawing's empty box of
+ *  the same size, or the mark itself where it is no drawing (an emoji, the rings). */
+export function pingHolder(key, look, size = 28, pack = '') {
+  if (!hasPingArt(pack, key)) return pingMark(key, look, size, pack);
+  const img = document.createElement('img');
+  img.className = 'pingart'; img.alt = ''; img.width = size; img.height = size;
+  return img;
+}

@@ -11,7 +11,7 @@ import { webScreen } from './firebase-web.js';
 import { appReady, timedCard } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards, Edge } from './core.js';
 import { store, formatTime, SLOTS, today } from './store.js';
-import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, redrawBoxes } from './ui.js';
+import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
 import { icon } from './icons.js';
@@ -74,10 +74,28 @@ export function showMenu() {
   const foot = el('div', { class: 'homefoot' });
   const bar = el('div', { class: 'homebar' }, foot);
   const wrap = el('div', { class: 'homewrap' }, el('div', { class: 'scroll' }, col), bar);
-  const tab = (name, open) => timedCard(name, () => { const top = topDialog(); if (top && !top.cancelable) return; closeAllDialogs(); open(); }); // a card that must be answered first stays
+  // A tap on the bar swaps cards. The card going away asks for home to be drawn again (its onDone): only the bar is,
+  // at once (Goals' count), and the rest of home, hidden under the cards, once the last card is closed. Drawing all of
+  // home behind the new card made every swap wait (speed, 2026-12-08).
+  let swapping = false, owed = false;
+  const tab = (name, open) => timedCard(name, () => {
+    const top = topDialog(); if (top && !top.cancelable) return; // a card that must be answered first stays
+    swapping = true;
+    try { closeAllDialogs(); } finally { swapping = false; }
+    if (owed) barNow();
+    open();
+  });
+  const allClosed = () => { if (owed && col.isConnected) build(); };
+  onDialogsClosed.add(allClosed);
   let showAll = false; // "more" sizes open
   let nextRandom = null; // with a die picked: the board Start drawing opens (rolled each time home is drawn, and warmed up)
-  const build = () => {
+  const build = () => { if (swapping) { owed = true; return; } owed = false; buildNow(); };
+  const barNow = () => foot.replaceChildren(
+    iconButton('book', 'Learn', tab('learn', () => learnDialog())),
+    iconButton('me', 'Me', tab('me', () => meDialog(build))),
+    goalsButton(build, tab),
+    iconButton('bag', 'Shop', tab('shop', () => shopDialog(build))));
+  const buildNow = () => {
     const kids = [];
     // Settings is a small gear beside the name (the home row keeps room for more).
     // Beside it, while there is an event, something to collect or news: a letter that opens the Noticeboard (noticeboard.js).
@@ -146,11 +164,7 @@ export function showMenu() {
     if (tickets) kids.push(tickets);
     col.classList.toggle('hastickets', !!tickets);
     wrap.classList.toggle('hastickets', !!tickets);
-    foot.replaceChildren(
-      iconButton('book', 'Learn', tab('learn', () => learnDialog())),
-      iconButton('me', 'Me', tab('me', () => meDialog(build))),
-      goalsButton(build, tab),
-      iconButton('bag', 'Shop', tab('shop', () => shopDialog(build))));
+    barNow();
     col.classList.toggle('resume', !!last); // three big buttons: a very short screen makes them a little lower (style.css)
     col.replaceChildren(...kids);
     // Warm up a puzzle for the selected settings so Start is instant.
@@ -164,7 +178,7 @@ export function showMenu() {
   onThemeChange.add(onTheme);
   const barSize = new ResizeObserver(() => document.body.style.setProperty('--barh', bar.offsetHeight + 'px'));
   barSize.observe(bar);
-  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); barSize.disconnect(); });
+  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); });
   document.body.classList.add('withbar');
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).

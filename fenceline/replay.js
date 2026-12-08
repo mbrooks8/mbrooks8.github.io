@@ -128,7 +128,8 @@ export function replayDialog(entry, opts = {}) {
     vb.w = vb.h = BOARD.size; vb.dpr = 1;
     vb.setGame(vgame);
     // After the last move: your win animation (Trace, Fill, Show; 6 s), then the video ends.
-    let vi = 0, solved = false, last = -1;
+    let vi = 0, solved = false, last = -1, shown = null;
+    const catchUp = () => { if (shown) { mirror(shown.n, shown.f, shown.end); shown = null; } };
     const frames = Math.ceil((vt.total + END_MS) * FPS / 1000);
     const title = `Fenceline · ${Boards.label(code.shape, code.width, code.height)} ${diffLabel(code.difficulty)}`;
     const font = getComputedStyle(document.body).fontFamily || 'sans-serif';
@@ -147,7 +148,8 @@ export function replayDialog(entry, opts = {}) {
       vb.clock = t;
       const ending = vi >= vt.at.length && !solved && t >= vt.total;
       if (ending) { solved = true; if (vgame.isSolved()) vb.playSolved({ endAfter: END_MS }); }
-      mirror(vi, vt.total > 0 ? Math.min(1, t / vt.total) : 1, ending);
+      // (The screen catches up once per slice of pictures, in onProgress: drawing it for every picture is wasted work.)
+      shown = { n: vi, f: vt.total > 0 ? Math.min(1, t / vt.total) : 1, end: ending || (shown && shown.end && shown.n === vi) };
       vb.draw();
       const done = vi >= vt.at.length;
       const h = hintNote(t, vt.at);
@@ -161,8 +163,9 @@ export function replayDialog(entry, opts = {}) {
     try {
       res = await encodeVideo(frames, draw, {
         cancelled: () => closed,
-        onProgress: f => { if (!closed) { status = `Making the video… ${Math.round(f * 100)}%`; showNote(); } },
+        onProgress: f => { catchUp(); if (!closed) { status = `Making the video… ${Math.round(f * 100)}%`; showNote(); } },
       });
+      catchUp();
     } catch (e) { res = null; }
     vb.destroy();
     if (closed || res === 'cancelled') return;

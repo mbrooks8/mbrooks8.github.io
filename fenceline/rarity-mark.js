@@ -39,10 +39,20 @@ function star() {
 /** The rarity of good [g] (cosmetics.js), or '' for a free thing or no good. */
 export const rarityOf = g => (g && RARITIES.includes(g.rarity) ? g.rarity : '');
 
+const made = new Map(); // rarity and seed -> the mark, copied for each tile
+
 /** The mark for good [g], or null when it has no rarity. [seed]: the tile's, so its gems keep their wobble. */
 export function rarityMark(g, seed = 1) {
   const r = rarityOf(g);
   if (!r) return null;
+  // Made once for each rarity and seed, then copied: a Shop shelf holds a few hundred of these (speed, 2026-12-08).
+  const key = r + ' ' + seed;
+  let m = made.get(key);
+  if (!m) { m = makeMark(r, seed); made.set(key, m); }
+  return m.cloneNode(true);
+}
+
+function makeMark(r, seed) {
   const n = RARITIES.indexOf(r) + 1;
   const svg = document.createElementNS(NS, 'svg');
   const [w, h] = r === 'legendary' ? [15, 10.4] : [n > 1 ? 13.4 : 6.4, n > 2 ? 16.4 : 8.4];

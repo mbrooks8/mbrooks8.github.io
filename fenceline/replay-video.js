@@ -58,7 +58,20 @@ async function encoderConfig() {
   }
   return null;
 }
-const later = () => new Promise(r => setTimeout(r, 0));
+/**
+ * Waits until the screen has shown its next picture, then a moment more, so the work after it never holds that
+ * picture back (the replay on screen, the paper and the progress note keep moving while the video is made).
+ * Off screen there is no next picture: just a moment.
+ */
+const afterPaint = () => new Promise(r => {
+  if (typeof requestAnimationFrame !== 'function' || document.hidden) { setTimeout(r, 0); return; }
+  let done = false;
+  const go = () => { if (!done) { done = true; setTimeout(r, 0); } };
+  requestAnimationFrame(go);
+  setTimeout(go, 100); // (a page hidden mid-wait gets no picture)
+});
+/** How long the video is drawn and encoded at a time before the screen gets its turn (ms). */
+export const SLICE_MS = 8;
 
 /** WebCodecs: draws and encodes [frames] pictures as fast as the phone can, then packs them as an MP4 Blob. */
 async function encodeMp4(ctx, out, frames, draw, { onProgress, cancelled }) {
@@ -81,6 +94,7 @@ async function encodeMp4(ctx, out, frames, draw, { onProgress, cancelled }) {
   });
   enc.configure(config);
   const us = 1e6 / FPS;
+  let slice = performance.now();
   for (let i = 0; i < frames; i++) {
     if (fail) break;
     if (cancelled()) { try { enc.close(); } catch (e) { /* closed */ } return 'cancelled'; }
@@ -88,9 +102,14 @@ async function encodeMp4(ctx, out, frames, draw, { onProgress, cancelled }) {
     const vf = new VideoFrame(out, { timestamp: Math.round(i * us), duration: Math.round(us) });
     enc.encode(vf, { keyFrame: i % (FPS * 2) === 0 });
     vf.close();
-    // Let the encoder catch up, and the page breathe (the progress note, the close button).
-    while (enc.encodeQueueSize > 6 && !fail) await new Promise(r => setTimeout(r, 4));
-    if (i % 6 === 5) { if (onProgress) onProgress(i / frames); await later(); }
+    // A few pictures at a time (as many as fit in SLICE_MS, at least one), then the screen shows its next picture:
+    // the replay on screen follows along smoothly instead of in jumps. The encoder catches up meanwhile.
+    if (performance.now() - slice >= SLICE_MS || enc.encodeQueueSize > 6) {
+      if (onProgress) onProgress((i + 1) / frames);
+      await afterPaint();
+      while (enc.encodeQueueSize > 6 && !fail) await new Promise(r => setTimeout(r, 4));
+      slice = performance.now();
+    }
   }
   if (!fail) { try { await enc.flush(); } catch (e) { fail = e; } }
   try { enc.close(); } catch (e) { /* closed */ }

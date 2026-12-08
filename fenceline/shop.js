@@ -19,7 +19,7 @@ import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from 
 import { store, shopOn } from './store.js';
 import * as stats from './stats.js';
 import { pencilCanvas } from './pencil-canvas.js';
-import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, shelfRank, ownedPencils, pencilGood, family, pencilColours, paperColours, backgroundById, hasBackground } from './cosmetics.js';
+import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, shelfRank, ownedPencils, ownsPencil, pencilGood, family, pencilColours, paperColours, backgroundById, hasBackground } from './cosmetics.js';
 import { pencilBase, isPlain, colourRoot, colourName } from './pencils.js';
 import { shadeRow } from './shop-shades.js';
 import { WIN_SLOTS } from './wins.js';
@@ -27,7 +27,7 @@ import { STICKERS, stickerNode } from './stickers.js';
 import { canRoll, favChoices, LOOK_WORDS } from './any-look.js';
 import { winSample, winStage } from './shop-win.js';
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
-import { pingMark } from './ping-art.js';
+import { pingMark, pingHolder } from './ping-art.js';
 import { REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
 import { buyPage } from './buy-page.js';
 import { tune } from './config.js';
@@ -44,8 +44,9 @@ import { streakNote } from './streak-note.js';
 import * as goals from './goals.js';
 
 const num = n => n.toLocaleString('en-US');
-/** How many of a shelf's first pictures are drawn at once (the rest when they come near the screen, lazy-pic.js). */
-const FIRST = 24;
+/** How many of a shelf's first pictures are drawn at once (the rest when they come near the screen, lazy-pic.js): a
+ *  phone shows at most 14 tiles of a shelf. A ping set's seven drawings are many more pictures, and five sets fill a screen. */
+const FIRST = 16, FIRST_PINGS = 5;
 
 /** A pencil's picture on its shelf: one straight fence piece between two dots, as it looks on a board (2026-12-02: the
  *  old squiggle hid the patterns). Still. */
@@ -117,7 +118,7 @@ export function meDialog(onDone, tab = 'me') {
   const pics = lazyPics(() => shelfBox);
   let made = 0, drawnAs = '';
   let looks = null; // the saved looks row on top of a Shop shelf (shop-looks.js)
-  const pic = (make, w, h) => pics.pic(make, w, h, made++ < FIRST);
+  const pic = (make, w, h, opts = {}) => pics.pic(make, w, h, made++ < (opts.first || FIRST), opts);
   /** What the shelf's pictures were drawn in: day or night, and on Wins the pencil's colour too. */
   const lookKey = () => (theme.night ? 'n' : 'd') + (tab === 'wins' ? theme.accent : '');
 
@@ -185,12 +186,12 @@ export function meDialog(onDone, tab = 'me') {
     }
     if (tab === 'pencils' && shopOn()) {
       // One tile per pattern, its shades on the dots under the try-on, and one Plain tile for every plain colour (Michael, 2026-12-05).
-      const mine = () => ownedPencils(store.owned), wear = n => () => { store.setAnyLook('pencil', false); usePencil(n)(); };
+      const wear = n => () => { store.setAnyLook('pencil', false); usePencil(n)(); };
       // [n]: the pencil on the tile's picture; a tap wears the tile's pencil as it was last worn (its shade, or the plain colour).
       // A month's pencil and its pass colours ("Teabag in teal") are one tile too (Michael, 2026-12-07), under the pencil's own name:
       // the tile is yours when any colour of it is, and its dots are the colours you have.
       const tile = (id, n, name, same, total) => { const root = colourRoot(n), members = () => family(n, store.owned); return [id, () => good(id, pic(() => pencilSample(n), 56, 30), name, { inUse: () => !any('pencil') && same(pencilBase(store.pencil)),
-        onUse: () => wear(id ? store.shadeOn(root) : store.plainPencil)(), trial: { pencil: pencilBase(n) }, seed: 7 + root, members, total, fav: { kind: 'pencil', values: () => members().filter(m => mine().includes(m)) } })]; };
+        onUse: () => wear(id ? store.shadeOn(root) : store.plainPencil)(), trial: { pencil: pencilBase(n) }, seed: 7 + root, members, total, fav: { kind: 'pencil', values: () => members().filter(m => ownsPencil(store.owned, m)) } })]; };
       return el('div', { class: 'shelf' }, ...arrange([...die('pencil'), tile('', store.plainPencil, 'Plain', isPlain),
         ...PENCIL_GOODS.filter(p => !isPlain(p.pencil) && colourRoot(p.pencil) === p.pencil).map(p => { const kin = pencilColours(p.pencil), n = store.shadeOn(p.pencil);
           return tile(kin.length > 1 ? pencilGood(n).id : p.id, n, p.name, b => colourRoot(b) === p.pencil, kin.length > 1 ? kin.length : 0); })]));
@@ -209,11 +210,17 @@ export function meDialog(onDone, tab = 'me') {
       return [id, () => good(id, pic(() => paperSample(on), 44, 30), b.name, { ...worn('paper', on.id, () => store.background === b.id || (kin.length > 1 && kin.includes(store.background)), () => { store.background = on.id; refreshTheme(); }),
         trial: { paper: on.id }, seed: 300 + k, ...(kin.length > 1 ? { members, total: kin.length, paper: true, fav: { kind: 'paper', values: members } } : {}) })]; })]));
   };
+  /** A ping set's seven feelings. Its drawings are pictures of their own, slow to make (about a hundred on the shelf), so
+   *  they too wait until they come near the screen, in boxes of their size (speed, 2026-12-08). */
+  const setPics = p => {
+    const glyphs = mark => el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => mark(x.key, myLook(), 46, p.id)));
+    return pic(() => glyphs(pingMark), 0, 0, { holder: () => glyphs(pingHolder), weight: p.kinds.length, first: FIRST_PINGS });
+  };
   const pingShelf = () => {
     // A ping set's name sits under its seven feelings, beside its word, so you know which one you bring to a game
     // (Michael, 2026-12-07: "I want the name of the thing so I can know what ping I'm using").
     return el('div', { class: 'shelf pings' }, ...arrange([...die('pings', false), ...PING_PACKS.filter(p => shopOn() || !p.price).map((p, k) => [p.price ? 'pings-' + p.id : '', () => good(p.price ? 'pings-' + p.id : '',
-      el('span', { class: 'glyphs', 'aria-hidden': 'true' }, ...p.kinds.map(x => pingMark(x.key, myLook(), 46, p.id))), p.name,
+      setPics(p), p.name,
       { ...worn('pings', p.id, () => store.pingPack === p.id, () => { store.pingPack = p.id; }), trial: { pings: p }, seed: 500 + k })])]));
   };
 
@@ -394,7 +401,7 @@ export function meDialog(onDone, tab = 'me') {
       it.node.setAttribute('aria-label', `${it.name}, ${owned ? (use ? 'in use' : 'yours') : it.g.earned === 'event' ? 'from an event' : it.g.earned ? (it.g.earned.startsWith('marks_') ? 'from your marks' : 'from an achievement') : it.g.price + ' points'}${trying ? ', trying on' : ''}`);
       it.price.textContent = owned ? (use ? 'in use' : 'yours') : it.g.earned ? '★' : String(it.g.price);
       if (fam && (it.total || fam.length) > 1 && owned) { // a tile of several: how many are yours ([total]: a month's pencil or paper in all its colours)
-        const all = it.total || fam.length, n = it.paper ? fam.length : fam.filter(m => ownedPencils(store.owned).includes(m)).length;
+        const all = it.total || fam.length, n = it.paper ? fam.length : fam.filter(m => ownsPencil(store.owned, m)).length;
         it.price.textContent = `${n} of ${all}`;
         it.node.setAttribute('aria-label', `${it.name}, ${use ? 'in use' : 'yours'}, ${n} of ${all}${trying ? ', trying on' : ''}`);
       }

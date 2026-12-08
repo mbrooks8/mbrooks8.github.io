@@ -247,6 +247,13 @@ export const ownedPencils = (owned) => {
   return out.slice(); // a list of the caller's own
 };
 const PENCILS_OF = new WeakMap();
+/** Is pencil [n] one of ownedPencils(owned)? (Quick: a Shop shelf asks it for every colour of every tile.) */
+export const ownsPencil = (owned, n) => {
+  let has = MINE_OF.get(owned);
+  if (!has) { has = new Set(ownedPencils(owned)); MINE_OF.set(owned, has); }
+  return has.has(n);
+};
+const MINE_OF = new WeakMap();
 /** A month's pencil with its pass colours (event-pass.js), the pencil itself first: the numbers that share a Shop tile with [n]. */
 const COLOURS = new Map();
 for (const p of EV_PENCILS) { const r = colourRoot(p.n); COLOURS.set(r, [...(COLOURS.get(r) || [r]), ...(r === p.n ? [] : [p.n])]); }
@@ -265,7 +272,7 @@ export function family(n, owned, all = true) {
   const base = pencilBase(n);
   if (isPlain(base)) return plainPencils(all);
   const kin = pencilColours(base);
-  if (kin.length > 1) { const mine = ownedPencils(owned), got = kin.filter(m => mine.includes(m)); return got.length ? got : [base]; }
+  if (kin.length > 1) { const got = kin.filter(m => ownsPencil(owned, m)); return got.length ? got : [base]; }
   if (!canShade(base)) return [base];
   const mine = ownedPencils(owned).filter(m => pencilBase(m) === base).map(pencilShade);
   return [base, ...SHADES.map((_, k) => k + 1).filter(s => shadesFor(base).includes(s) || mine.includes(s)).map(s => withShade(base, s))];

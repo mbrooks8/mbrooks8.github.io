@@ -99,8 +99,7 @@ function drawSk(node, r = skSize(node)) {
   if (!r || r.width < 2 || r.height < 2) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, c.width, c.height);
+  const ctx = c.getContext('2d'); // (setting its width above has cleared it)
   const o = node._sk;
   const W = c.width, H = c.height;
   if (o.kind === 'ring') drawRing(ctx, W, H, { stroke: color(o.stroke || 'accent'), width: o.width || 2, seed: o.seed, dpr });
@@ -245,6 +244,8 @@ export function row(...kids) { return el('div', { class: 'row' }, ...kids); }
 // ---- dialogs ----
 
 const openDialogs = [];
+/** Called each time the last open card closes. */
+export const onDialogsClosed = new Set();
 
 /**
  * A taped paper card holding [content]. Returns { close }.
@@ -268,6 +269,7 @@ export function dialog(content, { cancelable = true, onClose, place = 'center', 
       const i = openDialogs.indexOf(d);
       if (i >= 0) openDialogs.splice(i, 1);
       if (onClose) onClose();
+      if (!openDialogs.length) onDialogsClosed.forEach(f => f());
     },
     cancelable,
   };

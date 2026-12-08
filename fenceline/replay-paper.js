@@ -36,15 +36,42 @@ export async function loadPaper(motif, night) {
   return { tile, corner, grain, size: tileSize(motif), anim: (m && m.anim) || (fx ? 'fx' : ''), fx, night: !!night };
 }
 
+function scaledOf(img, s) {
+  if (!Number.isInteger(s) || typeof document === 'undefined') return null;
+  const m = img._scaled || (img._scaled = new Map());
+  if (!m.has(s)) { const c = document.createElement('canvas'); c.width = c.height = s; c.getContext('2d').drawImage(img, 0, 0, s, s); m.set(s, c); }
+  return m.get(s);
+}
 /** A picture repeated over [w] x [h], [k] times its size, shifted by (ox, oy). */
 function tiled(ctx, img, size, k, w, h, ox = 0, oy = 0, alpha = 1) {
   if (!img) return;
   const s = size * k;
   const x0 = ((ox % s) + s) % s - s, y0 = ((oy % s) + s) % s - s;
+  const one = scaledOf(img, s);
   ctx.save();
   ctx.globalAlpha = alpha;
-  for (let y = y0; y < h; y += s) for (let x = x0; x < w; x += s) ctx.drawImage(img, x, y, s, s);
+  for (let y = y0; y < h; y += s) for (let x = x0; x < w; x += s) { if (one) ctx.drawImage(one, x, y); else ctx.drawImage(img, x, y, s, s); }
   ctx.restore();
+}
+
+/**
+ * [paper]'s colour and grain over [w] x [h] at [k], kept on the paper for the next picture (one per size: the replay
+ * card and its video share a paper). Null where no canvas can be made.
+ */
+function baseOf(paper, w, h, k, colour) {
+  const key = `${w}x${h}@${k} ${colour}`;
+  const bases = paper.bases || (paper.bases = new Map());
+  if (bases.has(key)) return bases.get(key);
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  if (!x) return null;
+  x.fillStyle = colour; x.fillRect(0, 0, w, h);
+  if (paper.grain) tiled(x, paper.grain, paper.grain.naturalWidth, k, w, h);
+  if (bases.size >= 3) bases.delete(bases.keys().next().value); // (a turned phone: the oldest size goes)
+  bases.set(key, c);
+  return c;
 }
 
 /**
@@ -53,9 +80,15 @@ function tiled(ctx, img, size, k, w, h, ox = 0, oy = 0, alpha = 1) {
  * so a legendary paper's creatures keep quiet there).
  */
 export function paintPaper(ctx, w, h, paper, pal, { k = 1, t = null, rect = null } = {}) {
-  ctx.fillStyle = pal.paper; ctx.fillRect(0, 0, w, h);
-  if (!paper) return;
-  if (paper.grain) tiled(ctx, paper.grain, paper.grain.naturalWidth, k, w, h);
+  if (!paper) { ctx.fillStyle = pal.paper; ctx.fillRect(0, 0, w, h); return; }
+  // The colour and the grain never move: put together once, then copied in one go (a moving paper is painted
+  // many times a second, and a video picture by picture).
+  const base = baseOf(paper, w, h, k, pal.paper);
+  if (base) { ctx.drawImage(base, 0, 0); }
+  else {
+    ctx.fillStyle = pal.paper; ctx.fillRect(0, 0, w, h);
+    if (paper.grain) tiled(ctx, paper.grain, paper.grain.naturalWidth, k, w, h);
+  }
   const mv = paper.anim && MOTION[paper.anim];
   const f = mv && t != null ? (t % mv[2]) / mv[2] : 0;
   tiled(ctx, paper.tile, paper.size, k, w, h, mv ? mv[0] * f * k : 0, mv ? mv[1] * f * k : 0);
