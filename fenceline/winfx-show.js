@@ -254,7 +254,7 @@ const DRAW = {
       const inner = i >= 14, ang = (inner ? (i - 14) * 0.7854 + 0.3 : i * 0.4488) + p.rot, c = Math.cos(ang), q = Math.sin(ang);
       const far = R * k * (inner ? 0.42 : i % 2 ? 1 : 0.72), sag = b * b * u * 1.2; // the sparks droop as they go out
       const ink = inner ? '#FFF3C4' : i % 2 ? col : GOLDS[i % GOLDS.length];
-      ctx.globalAlpha = a; ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.2, u * 0.2);
+      ctx.globalAlpha = a; ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.2, u * 0.14);
       ctx.beginPath(); ctx.moveTo(c * far * 0.5, q * far * 0.5 + sag * 0.5); ctx.lineTo(c * far, q * far + sag); ctx.stroke();
       ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(c * far * 1.08, q * far * 1.08 + sag, u * 0.11, 0, 6.2832); ctx.fill();
     }
@@ -292,12 +292,12 @@ const DRAW = {
   },
 };
 const TOSS = {
-  stars: { topOnly: true, count: 0.45 }, starshower: { count: 0.9, spread: 3600 }, snow: { topOnly: true, count: 0.4, slow: 0.7 }, hearts: { count: 0.75 },
+  stars: { topOnly: true, count: 0.45 }, starshower: { count: 0.45, spread: 3600 }, snow: { topOnly: true, count: 0.4, slow: 0.7 }, hearts: { count: 0.55 }, confetti: { count: 0.75 },
   bubbles: { topOnly: true, count: 0.28, spread: 3400 }, leaves: { topOnly: true, count: 0.3 }, balloons: { topOnly: true, count: 0.1, spread: 2400 },
   planes: { topOnly: true, count: 0.06, spread: 3000 }, dandelion: { topOnly: true, count: 0.28, spread: 3400 }, stickers: { topOnly: true, count: 0.13, spread: 2800 },
   shooting: { topOnly: true, count: 0.5, spread: 4600 }, butterfly: { topOnly: true, count: 0.11, spread: 2800 },
   lanterns: { topOnly: true, count: 0.1, spread: 3200 }, fireflies: { topOnly: true, count: 0.3, spread: 900 },
-  fireworks: { topOnly: true, count: 0.2, spread: 3700 }, fishjump: { topOnly: true, count: 0.1, spread: 3900 },
+  fireworks: { topOnly: true, count: 0.12, spread: 3700 }, fishjump: { topOnly: true, count: 0.1, spread: 3900 },
 };
 /** A number from 0 to 1 that belongs to the bit (for where it starts, how fast it is). */
 const part = (p, k) => ((p.seed * (k * 2 + 1)) % 997) / 997;

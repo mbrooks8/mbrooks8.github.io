@@ -48,6 +48,7 @@ let screen = null; // { name, dispose }
 export function setScreen(name, node, dispose) {
   if (screen && screen.dispose) screen.dispose();
   closeAllDialogs();
+  document.body.classList.remove('withbar'); // home puts it back (showMenu): cards then stop above the Learn / Me / Goals / Shop bar
   app.replaceChildren(node);
   screen = { name, dispose };
   crashKeys({ screen: name }); breadcrumb('screen ' + name); webScreen(name);
@@ -58,15 +59,22 @@ export function setScreen(name, node, dispose) {
  * Goals on the home row (Michael, 2026-12-01): tasks and achievements. Its little bubble counts the things waiting for
  * you there (finished tasks and achievements to collect, goals.js). Me and Shop sit beside it.
  */
-function goalsButton(rebuild) {
+function goalsButton(rebuild, tab) {
   const n = goals.readyCount() + events.open().reduce((k, ev) => k + events.readyCount(ev), 0); // event tasks and gifts wait on the Goals card too
-  const b = iconButton('star', 'Goals', timedCard('goals', () => goalsDialog(rebuild)), { aria: n ? `Goals, ${n} to collect` : 'Goals' });
+  const b = iconButton('star', 'Goals', tab('goals', () => goalsDialog(rebuild)), { aria: n ? `Goals, ${n} to collect` : 'Goals' });
   if (n) b.prepend(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) }));
   return b;
 }
 
 export function showMenu() {
   const col = el('div', { class: 'menu home' });
+  // The Learn / Me / Goals / Shop bar is pinned to the bottom of the screen (Michael, 2026-12-08): only the part above it
+  // scrolls when home is taller than the screen, and the cards it opens stop just above it, so it stays in view and a tap
+  // on another icon swaps the card.
+  const foot = el('div', { class: 'homefoot' });
+  const bar = el('div', { class: 'homebar' }, foot);
+  const wrap = el('div', { class: 'homewrap' }, el('div', { class: 'scroll' }, col), bar);
+  const tab = (name, open) => timedCard(name, () => { const top = topDialog(); if (top && !top.cancelable) return; closeAllDialogs(); open(); }); // a card that must be answered first stays
   let showAll = false; // "more" sizes open
   let nextRandom = null; // with a die picked: the board Start drawing opens (rolled each time home is drawn, and warmed up)
   const build = () => {
@@ -137,11 +145,12 @@ export function showMenu() {
     const tickets = eventTickets(build);
     if (tickets) kids.push(tickets);
     col.classList.toggle('hastickets', !!tickets);
-    kids.push(el('div', { class: 'homefoot' },
-      iconButton('book', 'Learn', timedCard('learn', () => learnDialog())),
-      iconButton('me', 'Me', timedCard('me', () => meDialog(build))),
-      goalsButton(build),
-      iconButton('bag', 'Shop', timedCard('shop', () => shopDialog(build)))));
+    wrap.classList.toggle('hastickets', !!tickets);
+    foot.replaceChildren(
+      iconButton('book', 'Learn', tab('learn', () => learnDialog())),
+      iconButton('me', 'Me', tab('me', () => meDialog(build))),
+      goalsButton(build, tab),
+      iconButton('bag', 'Shop', tab('shop', () => shopDialog(build))));
     col.classList.toggle('resume', !!last); // three big buttons: a very short screen makes them a little lower (style.css)
     col.replaceChildren(...kids);
     // Warm up a puzzle for the selected settings so Start is instant.
@@ -153,7 +162,10 @@ export function showMenu() {
   build();
   const onTheme = () => build();
   onThemeChange.add(onTheme);
-  setScreen('menu', el('div', { class: 'scroll' }, col), () => onThemeChange.delete(onTheme));
+  const barSize = new ResizeObserver(() => document.body.style.setProperty('--barh', bar.offsetHeight + 'px'));
+  barSize.observe(bar);
+  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); barSize.disconnect(); });
+  document.body.classList.add('withbar');
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).
   requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) remindOnHome(); });

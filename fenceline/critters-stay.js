@@ -99,7 +99,7 @@ const hang = {
 /** Where hanger [i] of piece [e] is drawn now, and how it is turned. */
 function pos(sw, e, i, n, h, s) {
   const U = sw.g.edgeLength, [px, py] = sw.at(e, (i + 0.5) / n), a = h.a[i], mode = sw.spec.mode || 'swing';
-  if (mode === 'wobble') return [px, py, a * 1.6];
+  if (mode === 'wobble') { const [x, y, turn] = spot(sw, e, i, n, sw.spec.line.side, s); return [x, y, turn + a * 1.6]; }
   if (mode === 'sway') { const r = s * U * 0.55; return [px + Math.sin(a) * r, py - Math.cos(a) * r, a]; }
   const r = s * U * 0.55 + (mode === 'drop' ? Math.min(0.5, Math.abs(a) * 2 + Math.abs(h.v[i]) * 0.25) * U * 0.5 : 0);
   return [px - Math.sin(a) * r, py + Math.cos(a) * r, a];

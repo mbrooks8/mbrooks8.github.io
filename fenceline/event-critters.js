@@ -85,7 +85,7 @@ export const CRITTERS = {
   350: hang(), // Awning stripe
   351: grow({ at: [3000, 9000] }), // Apple branch
   352: hang({ mode: 'sway' }), // Wheat ears
-  353: hang(), // Conker string
+  353: hang(), // Chestnut string
   354: perch('autumn28_goose', { fly: 'glide', n: 4 }), // Flying south
   355: spark(), // Tartan
   356: grow(), // Fairy ring

@@ -19,21 +19,21 @@ const CATS = ['#E39A4B', '#9A958E', '#4A443E', '#F1E3C8', '#C98A5A'];
 export const SCENES = {
   /** Six pencil bands sweep over the board from left to right, and a cloud settles on each foot. */
   rainbow: { ms: 5600, still: 3200, draw(ctx, t, env, fade) {
-    const { w, h } = env, R = Math.min(w * 0.46, h * (env.small ? 0.8 : 0.42)), cx = w / 2, cy = h * (env.small ? 0.95 : 0.6), bw = R * 0.075;
+    const { w, h } = env, R = Math.min(w * 0.46, h * (env.small ? 0.8 : 0.42)), cx = w / 2, cy = h * (env.small ? 0.95 : 0.6), bw = R * (env.small ? 0.075 : 0.045);
     ctx.lineCap = 'round';
     BOW.forEach((col, i) => {
       const k = ease((t - i * 160) / 1300);
       if (k <= 0) return;
       for (let pass = 0; pass < 3; pass++) { // three soft passes of the pencil
-        ctx.globalAlpha = 0.34 * fade; ctx.strokeStyle = col; ctx.lineWidth = bw * (0.95 - pass * 0.2);
+        ctx.globalAlpha = (env.small ? 0.34 : 0.17) * fade; ctx.strokeStyle = col; ctx.lineWidth = bw * (0.95 - pass * 0.2);
         ctx.beginPath(); ctx.arc(cx + (pass - 1) * 0.6, cy + (pass - 1) * 0.5, R - i * bw, Math.PI, Math.PI * (1 + k)); ctx.stroke();
       }
     });
     for (const [side, at] of [[-1, 1300], [1, 2000]]) {
-      const k = pop((t - at) / 350) * R * 0.11;
+      const k = pop((t - at) / 350) * R * (env.small ? 0.11 : 0.065);
       if (k <= 0) continue;
       const x = cx + side * (R - bw * 2.5);
-      ctx.globalAlpha = 0.96 * fade; ctx.fillStyle = env.night ? '#E9E6DE' : '#FFFFFF';
+      ctx.globalAlpha = (env.small ? 0.96 : 0.75) * fade; ctx.fillStyle = env.night ? '#E9E6DE' : '#FFFFFF';
       for (const [dx, dy, r] of [[-1.3, 0.2, 1], [0, -0.5, 1.35], [1.3, 0.15, 1.05], [0, 0.4, 1.2]]) disc(ctx, x + dx * k, cy + dy * k, r * k);
       ctx.globalAlpha = 0.5 * fade; ctx.strokeStyle = '#8A7A66'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(x - 1.3 * k, cy + 0.2 * k, k, 2.2, 4.6); ctx.arc(x, cy - 0.5 * k, 1.35 * k, 3.6, 5.9); ctx.arc(x + 1.3 * k, cy + 0.15 * k, 1.05 * k, 4.9, 7.3); ctx.stroke();
@@ -135,16 +135,16 @@ export const SCENES = {
   } },
   /** The gift for a whole year of dailies: the sun comes up behind the board, rays turning slowly, a few birds across it. */
   sunrise: { ms: 7000, still: 3800, draw(ctx, t, env, fade) {
-    const { w, h } = env, R = Math.min(w, h) * (env.small ? 0.42 : 0.3), up = ease(t / 2600), cx = w / 2, cy = h + R - up * R * (env.small ? 1.5 : 1.25);
-    ctx.fillStyle = '#F2A04E'; ctx.globalAlpha = 0.03 * up * fade;
+    const { w, h } = env, R = Math.min(w, h) * (env.small ? 0.42 : 0.2), up = ease(t / 2600), cx = w / 2, cy = h + R - up * R * (env.small ? 1.5 : 0.9);
+    ctx.fillStyle = '#F2A04E'; ctx.globalAlpha = (env.small ? 0.03 : 0.012) * up * fade;
     for (let i = 0; i < 9; i++) ctx.fillRect(0, h * (0.28 + i * 0.08), w, h); // the sky warming, more towards the ground
     ctx.lineCap = 'round'; ctx.strokeStyle = '#F2B134';
     for (let i = 0; i < 16; i++) { // rays
       const a = i * 0.3927 + t / 5200, c = Math.cos(a), s = Math.sin(a), far = R * (i % 2 ? 1.9 : 1.55) * (0.6 + 0.4 * up);
-      ctx.globalAlpha = 0.5 * up * fade; ctx.lineWidth = Math.max(1.5, R * 0.05);
+      ctx.globalAlpha = (env.small ? 0.5 : 0.32) * up * fade; ctx.lineWidth = Math.max(1.5, R * 0.05);
       ctx.beginPath(); ctx.moveTo(cx + c * R * 1.15, cy + s * R * 1.15); ctx.lineTo(cx + c * far, cy + s * far); ctx.stroke();
     }
-    for (let i = 0; i < 3; i++) { ctx.globalAlpha = (i ? 0.16 : 0.82) * fade; ctx.fillStyle = i ? '#FFD45A' : '#F7C948'; disc(ctx, cx, cy, R * (1 + i * 0.13)); }
+    for (let i = 0; i < 3; i++) { ctx.globalAlpha = (i ? 0.12 : env.small ? 0.82 : 0.7) * fade; ctx.fillStyle = i ? '#FFD45A' : '#F7C948'; disc(ctx, cx, cy, R * (1 + i * 0.13)); }
     ctx.globalAlpha = 0.5 * fade; ctx.strokeStyle = '#E39A2D'; ctx.lineWidth = Math.max(1, R * 0.03); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.stroke();
     ctx.strokeStyle = env.night ? '#E9E6DE' : '#4A443E'; ctx.lineWidth = Math.max(1.2, R * 0.035); ctx.lineJoin = 'round';
     for (let i = 0; i < 3; i++) { // three birds across the sun

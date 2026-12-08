@@ -288,8 +288,8 @@ export const SCENES = {
 
   /** Sweep: a lighthouse beam turns across the page, and gulls show up in its light. */
   gullcall(ctx, s) {
-    const { t, w, h, unit: u, cols } = s, lx = 1.3 * u, ly = h - 2.6 * u, a = lerp(0.25, -1.55, eio(t / 4200)), L = 1.6 * Math.max(w, h), half = 0.17;
-    ctx.save(); ctx.globalAlpha = s.night ? 0.32 : 0.26; ctx.fillStyle = s.night ? '#F7E08A' : '#F2C24B';
+    const { t, w, h, unit: u, cols } = s, lx = 1.3 * u, ly = h - 2.6 * u, a = lerp(0.25, -1.55, eio(t / 4200)), L = 1.6 * Math.max(w, h), half = 0.09;
+    ctx.save(); ctx.globalAlpha = s.night ? 0.16 : 0.13; ctx.fillStyle = s.night ? '#F7E08A' : '#F2C24B';
     ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + Math.cos(a - half) * L, ly + Math.sin(a - half) * L); ctx.lineTo(lx + Math.cos(a + half) * L, ly + Math.sin(a + half) * L); ctx.fill(); ctx.restore();
     for (let i = 0; i < 6; i++) {
       const gx = w * (0.3 + 0.62 * s.rnd(i)), gy = h * (0.08 + 0.6 * s.rnd(i + 20)), ga = Math.atan2(gy - ly, gx - lx), lit = lerp(0.25, -1.55, 0), k = c01((lit - ga) / (lit + 1.55));
@@ -459,10 +459,10 @@ export const SCENES = {
       const topY = x => top0 + c * 0.35 * u + Math.sin(x / (1.6 * u) + t / 650 + c * 1.3) * 0.45 * u, len = x => (2 + 1.2 * Math.sin(x / (2.3 * u) + c + t / 900)) * u * drop * (1.3 + 0.2 * c);
       const tops = along(x0, x1, topY, 18), col = cols[c % cols.length];
       const gr = ctx.createLinearGradient ? ctx.createLinearGradient(0, top0, 0, top0 + 5 * u) : null; if (gr) { gr.addColorStop(0, col); gr.addColorStop(1, col + '00'); }
-      ctx.save(); ctx.globalAlpha = s.night ? 0.42 : 0.5; ctx.fillStyle = gr || col; ctx.beginPath();
+      ctx.save(); ctx.globalAlpha = s.night ? 0.2 : 0.22; ctx.fillStyle = gr || col; ctx.beginPath();
       tops.forEach(p => ctx.lineTo(...p)); for (let i = tops.length - 1; i >= 0; i--) ctx.lineTo(tops[i][0], tops[i][1] + len(tops[i][0])); ctx.fill(); ctx.restore();
-      for (let j = 1; j < 9; j++) { const x = lerp(x0, x1, (j + Math.sin(t / 500 + j + c) * 0.3) / 9), y = topY(x); pencil(ctx, [[x, y], [x + Math.sin(t / 400 + j) * 0.2 * u, y + len(x) * 0.7]], col, 1.4, 0.55, c * 9 + j); }
-      pencil(ctx, tops, mix(col, '#000000', s.night ? 0 : 0.2), 1.6, 0.8 * drop, c);
+      for (let j = 1; j < 9; j++) { const x = lerp(x0, x1, (j + Math.sin(t / 500 + j + c) * 0.3) / 9), y = topY(x); pencil(ctx, [[x, y], [x + Math.sin(t / 400 + j) * 0.2 * u, y + len(x) * 0.7]], col, 1.4, 0.28, c * 9 + j); }
+      pencil(ctx, tops, mix(col, '#000000', s.night ? 0 : 0.2), 1.6, 0.5 * drop, c);
     }
     for (let i = 0; i < 8; i++) { const q = ((t - 1200 - i * 450) % 1600) / 1600; if (t > 1200 + i * 450) G(ctx, s, 'winter28_glint', box.l + (box.r - box.l) * s.rnd(i), top0 + (0.5 + 2.5 * s.rnd(i + 9)) * u, 0.55 * u, '#FFFFFF', 0, arch(q), popk(arch(q)), popk(arch(q))); }
     G(ctx, s, 'winter28_ribbon', w / 2 + Math.sin(t / 800) * u, top0 - 0.1 * u, 1.6 * u, cols[0], 0, eo((t - 800) / 800) * 0.8);

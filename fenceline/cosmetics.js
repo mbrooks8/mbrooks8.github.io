@@ -7,7 +7,7 @@ import { STICKERS } from './stickers.js';
 import { EV_PAPERS, EV_PINGS, EV_PENCILS } from './event-packs.js';
 
 /**
- * Price by rarity. Rarity is only used here, to set prices: it is never shown to players.
+ * Price by rarity. Players see a rarity only as the small mark on a tile (rarity-mark.js), never as a word.
  * Earning is about 5 points a puzzle (see points.js), so a casual hour is roughly 40 to 50 points:
  * a first common item in the first session, a legendary line after many evenings of play (docs/economy.md).
  * The numbers live in config.js (30 / 75 / 180 / 450 / 1000) and can be tuned with Remote Config, so each

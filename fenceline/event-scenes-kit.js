@@ -70,13 +70,25 @@ function boxLoop({ l, t, r, b }, step) {
 }
 
 /**
+ * The size a scene draws its things by, in CSS px: the board's edge length ([env.unit]), but never more than a ninth
+ * of the screen's short side (60 px at most), so a 3x3 board's huge cells don't make its dragonflies cover the numbers
+ * (Michael, 2026-12-08). Without a board (the Shop's try-on) and on a small picture (a shelf) it is as before.
+ */
+export const SCENE_UNIT_MAX = 60;
+export function sceneUnit(env) {
+  const m = Math.min(env.w, env.h);
+  if (!env.unit) return env.small ? Math.max(4, m / 6) : Math.max(16, Math.min(48, m / 9));
+  return env.small ? env.unit : Math.min(env.unit, Math.max(16, Math.min(SCENE_UNIT_MAX, m / 9)));
+}
+
+/**
  * Plays [scene] (scene(ctx, s)) at [t] ms of a Show [ms] long. [env]: as winfx-show.js drawShow's, and optionally
  * loop ({ box, pts } in CSS px) and unit (the board's edge length): without them the loop is a square in the middle.
  * [S]: the Show's EV_WINFX entry. [fade]: 0..1, from drawShow (the end of the Show, or a video fading it early).
  */
 export function playScene(ctx, scene, t, ms, env, S, fade) {
   const { w, h } = env, m = Math.min(w, h);
-  const unit = env.unit || (env.small ? Math.max(4, m / 6) : Math.max(16, Math.min(48, m / 9)));
+  const unit = sceneUnit(env);
   let loop = env.loop;
   if (!loop || !loop.pts || loop.pts.length < 3) {
     // (On a shelf's small picture the square sits low, so what happens above the loop shows too.)

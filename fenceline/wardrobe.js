@@ -23,6 +23,7 @@ import { pingMark } from './ping-art.js';
 import { pause } from './testing.js';
 import { rude } from './words.js';
 import { lazyPics } from './lazy-pic.js';
+import { withRarity } from './rarity-mark.js';
 
 /** How many of a shelf's first pictures are drawn at once (the rest when they come near the screen, lazy-pic.js). */
 const FIRST = 24;
@@ -92,6 +93,7 @@ export function wardrobe(kit) {
   const tile = (kind, t, seed, first) => {
     const b = sk(el('button', { type: 'button', class: 'good' }, t.size ? pics.pic(t.picture, t.size[0], t.size[1], first) : pics.pic(t.picture, 0, 0, true), el('span', { class: 'gname', text: t.name }),
       el('span', { class: 'gprice', text: from(t.good) })), { kind: 'none', seed });
+    withRarity(b, t.good, seed);
     b.addEventListener('click', () => { if (store.wearing[kind] !== t.value || store.anyLook.includes(kind) || store.anyLooks) wear(kind, t.value); });
     const heart = el('button', { type: 'button', class: 'favheart', 'aria-label': `Favorite: ${t.name}` }, icon('heart', 18));
     heart.addEventListener('click', e => { e.stopPropagation(); stats.track('setting_changed', { setting: 'fav_' + kind, on: store.toggleFav(kind, t.value) }); update(); });

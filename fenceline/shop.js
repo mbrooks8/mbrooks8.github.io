@@ -39,6 +39,7 @@ import { monthCard } from './month-card.js';
 import { goalsDialog } from './goals-ui.js';
 import { wardrobe } from './wardrobe.js';
 import { lazyPics } from './lazy-pic.js';
+import { withRarity } from './rarity-mark.js';
 import { daysWords } from './streak.js';
 import { streakNote } from './streak-note.js';
 import * as goals from './goals.js';
@@ -126,6 +127,7 @@ export function meDialog(onDone, tab = 'me') {
     const price = el('span', { class: 'gprice' });
     const b = el('button', { type: 'button', class: 'good' + (die ? ' anygood' : '') }, picture, ...(showName ? [el('span', { class: 'gname', text: name })] : []), price);
     sk(b, { kind: 'none', seed });
+    withRarity(b, g, seed);
     // The heart on one of yours (update() shows it where the shelf has a die): a favourite, which narrows the die to your favourites.
     const heart = fav ? el('button', { type: 'button', class: 'favheart', hidden: true }, icon('heart', 18)) : null;
     // (A pencil tile's heart is for every colour of it you own: off when any is hearted, else all of them on.)

@@ -11,6 +11,7 @@
 // No explaining sentences: numbers, bars and pictures.
 import { barFill } from './bar-grow.js';
 import { el } from './ui.js';
+import { withRarity } from './rarity-mark.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
 import { goodById } from './cosmetics.js';
@@ -35,7 +36,7 @@ export function rewardWords(ev, r) {
 }
 /** A reward drawn: the thing's picture ([named]: with its name), the event's mark and a number, or a bare number. */
 function rewardNode(ev, r, named = true) {
-  if (r.good) { const g = goodById(r.good); return el('span', { class: 'passgood' }, picture(g), named ? el('span', { class: 'gname', text: g.name }) : ''); }
+  if (r.good) { const g = goodById(r.good); return withRarity(el('span', { class: 'passgood' }, picture(g), named ? el('span', { class: 'gname', text: g.name }) : ''), g); }
   if (r.ev) return markPoints(ev.mark, r.ev, { size: 15, sign: true });
   return el('span', { class: 'passpts', text: `+${num(r.points)}` });
 }

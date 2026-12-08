@@ -3,6 +3,8 @@
 import { el, theme } from './ui.js';
 import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
 import { drawFx, isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
+import { critterSpec } from './event-critters.js';
+import { poseEvery } from './critters-draw.js';
 
 const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -28,7 +30,10 @@ export function pencilCanvas(i, W, H, pts, { closed = false, dots = null, w = 3.
       const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length];
       const age = drawingIn(t) ? t - start - k * STEP : Infinity;
       if (age < 0) continue; // not drawn yet
-      if (fx) drawFx(ctx, fx, ax, ay, bx, by, col, w, pencil * 9 + k, t, accent, theme.night, age);
+      // A look with board creatures shows them resting on its first piece and every poseEvery() after (critters-draw.js),
+      // so a shelf's one piece always has its creature; the pieces between are its calm line.
+      const C = fx && critterSpec(fx), part = C ? (k % poseEvery(C) === 0 ? 'pose' : 'calm') : null;
+      if (fx) drawFx(ctx, fx, ax, ay, bx, by, col, w, pencil * 9 + k, t, accent, theme.night, age, part);
       else pencilLine(ctx, ax, ay, bx, by, col, w, pencil * 9 + k, 2);
     }
   };

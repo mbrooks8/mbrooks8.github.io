@@ -68,18 +68,24 @@ export function painter(ctx, { ox, oy, k, U, dpr, t, lw, fill, edge, accent, see
   };
 }
 
+/** A still picture of a look whose creatures travel shows one on about every this many pieces (1: every piece). */
+export const poseEvery = S => S.eng === 'perch' || S.eng === 'walk' ? 3 : S.eng === 'drift' ? 2 : 1;
+
 /**
  * One piece's creatures at rest, for still pictures ([P]: linefx's piece in screen px; [fill]/[edge]: the stamp colours).
- * Fliers, walkers and drifters sit on some pieces (by the piece's seed), so a short try-on line shows one or two.
+ * Fliers, walkers and drifters sit on some pieces (P.part 'pose', or by the piece's seed), so a short try-on line shows
+ * a few and a shelf's one piece always one.
  */
 export function stillPose(ctx, S, P, fill, edge) {
   const { L, at, seed } = P, glyph = (g, x, y, px, turn = 0) => {
     ctx.save(); ctx.translate(x, y); if (turn) ctx.rotate(turn);
     drawGlyph(ctx, g, px, fill, edge, Math.max(1.3, 24 / px)); ctx.restore();
   };
-  const sz = (S.size || 0.5) * BOX * L;
+  const sz = Math.min((S.size || 0.5) * BOX * L, 4 * P.w); // big ones (kites, hedgehogs) still fit a shelf's picture
   if (S.eng === 'perch' || S.eng === 'walk' || S.eng === 'drift') {
-    const pick = S.eng === 'perch' ? seed % 3 === 0 : S.eng === 'walk' ? seed % 3 === 1 : seed % 2 === 0;
+    // A picture that says which pieces get one (part 'pose', pencil-canvas.js: always its first piece, so a shelf's one
+    // piece has its creature) has them there; otherwise about one piece in poseEvery() by its seed.
+    const pick = P.part === 'pose' || (P.part == null && seed % poseEvery(S) === (S.eng === 'walk' ? 1 : 0));
     if (!pick) return;
     const [x, y] = at(S.eng === 'walk' ? 0.35 : S.eng === 'drift' ? 0.62 : 0.5);
     glyph(S.g, x, S.under ? y + sz * 0.5 : y - sz * 0.42, sz);
@@ -98,7 +104,12 @@ export function stillPose(ctx, S, P, fill, edge) {
       continue;
     }
     const a = (i % 2 ? 1 : -1) * 0.12, mode = S.mode || 'swing';
-    if (mode === 'wobble') { glyph(S.g, x, y, s, a); continue; }
+    if (mode === 'wobble') {
+      // Where the line's own stamp sits (critters-stay.js spot): on the line, or either side of it in turn.
+      const sd = side === 'alt' ? (i % 2 ? 1 : -1) : 0, [gx, gy] = at((i + 0.5) / n, sd * P.w * 0.95);
+      glyph(S.g, gx, gy, s, (side === 'hang' || side === 'top' ? 0 : ang + (sd > 0 ? Math.PI : 0)) + a);
+      continue;
+    }
     const r = s * 0.55 * (mode === 'drop' ? 1.6 : 1), up = mode === 'sway' ? -1 : 1;
     if (mode === 'drop') { ctx.save(); ctx.strokeStyle = edge; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(0.8, P.w * 0.15); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + r - s * 0.4); ctx.stroke(); ctx.restore(); }
     glyph(S.g, x - Math.sin(a) * r * up, y + Math.cos(a) * r * up, s, a);

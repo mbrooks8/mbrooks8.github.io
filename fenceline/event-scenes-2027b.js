@@ -24,7 +24,7 @@ export const SCENES_2027B = {
     const { unit: u, t, f, g, cols, loop: { box } } = s, cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2, open = ease(seg(f, 0, 0.2));
     for (let i = 0; i < 3; i++) {
       const rx = ((box.r - box.l) / 2 + u * (0.6 + i * 1.1)) * open, ry = rx * 0.42, tilt = -0.18;
-      ctx.save(); ctx.globalAlpha = 0.6; ctx.setLineDash([u * 0.35, u * 0.3]); ctx.strokeStyle = cols[i]; ctx.lineWidth = Math.max(1, u * 0.08);
+      ctx.save(); ctx.globalAlpha = 0.3; ctx.setLineDash([u * 0.3, u * 0.45]); ctx.strokeStyle = cols[i]; ctx.lineWidth = Math.max(1, u * 0.06);
       ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(0.1, rx), Math.max(0.1, ry), tilt, 0, TAU); ctx.stroke(); ctx.restore();
       if (open < 0.3) continue;
       const a = (t / (1400 + i * 900)) * TAU * (i % 2 ? -1 : 1) + i * 2, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
@@ -88,8 +88,8 @@ export const SCENES_2027B = {
   leafswirl(ctx, s) {
     const { w, h, unit: u, t, f, g, cols, loop: { box } } = s, cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
     const R = Math.max(box.r - box.l, box.b - box.t) / 2 + u * 0.8;
-    for (let i = 0; i < 16; i++) {
-      const e = 0.03 + i * 0.022, go = 0.55 + i * 0.015, th = t / 520 + i * 0.39, r = R * (0.92 + 0.12 * Math.sin(t / 300 + i));
+    for (let i = 0; i < 10; i++) {
+      const e = 0.03 + i * 0.035, go = 0.55 + i * 0.024, th = t / 520 + i * 0.39, r = R * (0.92 + 0.12 * Math.sin(t / 300 + i));
       const whirl = th0 => [cx + Math.cos(th0) * r, cy + Math.sin(th0) * r * 0.85];
       let x, y;
       const k = ease(seg(f, e, e + 0.14));
@@ -99,7 +99,7 @@ export const SCENES_2027B = {
         const tg = go * s.ms, th1 = tg / 520 + i * 0.39, [wx, wy] = whirl(th1), d = (t - tg) * u / 18;
         x = wx - Math.sin(th1) * d + d * 0.6; y = wy + Math.cos(th1) * d * 0.85 + d * 0.2;
       }
-      if (x < w + u * 2 && y < h + u * 2 && y > -u * 2) g(s.gs[i % s.gs.length], x, y, u * 1.2, cols[i % cols.length], null, t / 260 + i);
+      if (x < w + u * 2 && y < h + u * 2 && y > -u * 2) g(s.gs[i % s.gs.length], x, y, u, cols[i % cols.length], null, t / 260 + i);
     }
   },
 
@@ -180,11 +180,11 @@ export const SCENES_2027B = {
   jinglebells(ctx, s) {
     const { w, h, unit: u, t, f, g, cols } = s, [bell, bow] = s.gs, n = Math.max(3, Math.min(6, Math.floor(w / (u * 2)))), drop = ease(seg(f, 0, 0.15));
     for (let i = 0; i < n; i++) {
-      const x = (i + 0.5) * w / n, L = (h * 0.14 + (i % 2) * u * 1.2) * drop + u, ring = bump(seg(f, 0.15 + i * 0.1, 0.4 + i * 0.1));
+      const x = (i + 0.5) * w / n, L = (h * 0.06 + (i % 2) * u * 0.8) * drop + u, ring = bump(seg(f, 0.15 + i * 0.1, 0.4 + i * 0.1));
       const a = Math.sin(t / 170) * 0.55 * ring + Math.sin(t / 900 + i) * 0.04, bx = x + Math.sin(a) * L, by = Math.cos(a) * L;
       stroke(ctx, [[x, -u], [bx, by - u * 0.3]], cols[i % 2 ? 1 : 0], Math.max(1.5, u * 0.22), i);
       g(bow, x, u * 0.5, u * 1.2, cols[0], null, 0);
-      g(bell, bx, by + u * 0.4, u * 1.6, '#E0B03A', '#8A6A1E', -a);
+      g(bell, bx, by + u * 0.4, u * 1.3, '#E0B03A', '#8A6A1E', -a);
       if (ring > 0.3) { // ring marks either side
         ctx.globalAlpha = (ring - 0.3) * Math.abs(Math.sin(t / 170)); ctx.strokeStyle = ink(s); ctx.lineWidth = Math.max(1, u * 0.09);
         for (const side of [-1, 1]) for (let j = 1; j <= 2; j++) { ctx.beginPath(); ctx.arc(bx, by + u * 0.4, u * (0.6 + j * 0.35), side > 0 ? -0.5 : Math.PI - 0.5, side > 0 ? 0.5 : Math.PI + 0.5); ctx.stroke(); }
@@ -196,7 +196,7 @@ export const SCENES_2027B = {
   sledrun(ctx, s) {
     const { w, h, unit: u, f, g, cols, loop: { box } } = s, [sled, penguin] = s.gs, hill = x => lerp(h * 0.32, h * 0.94, x / w), slope = Math.atan2(h * 0.62, w);
     const snow = s.night ? '#E8EEF6' : '#FFFFFF', drawn = ease(seg(f, 0, 0.1));
-    ctx.globalAlpha = (s.night ? 0.16 : 0.55) * drawn; ctx.fillStyle = snow; ctx.beginPath(); ctx.moveTo(0, hill(0)); ctx.lineTo(w * drawn, hill(w * drawn)); ctx.lineTo(w * drawn, h); ctx.lineTo(0, h); ctx.fill();
+    ctx.globalAlpha = (s.night ? 0.05 : 0.09) * drawn; ctx.fillStyle = snow; ctx.beginPath(); ctx.moveTo(0, hill(0)); ctx.lineTo(w * drawn, hill(w * drawn)); ctx.lineTo(w * drawn, h); ctx.lineTo(0, h); ctx.fill();
     stroke(ctx, [[0, hill(0)], [w, hill(w)]], s.night ? '#BFD6EE' : '#7FA3C8', Math.max(1.5, u * 0.16), 2, drawn);
     const xa = w * 0.28, xb = Math.min(w * 0.85, box.r + u), top = Math.min(hill(xa), box.t) - u * 1.5;
     for (let i = 0; i < 3; i++) {

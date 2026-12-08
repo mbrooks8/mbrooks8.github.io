@@ -13,7 +13,7 @@ import { native, onNative } from './native.js';
 
 /** Every tunable value, its default (what the game does with no Remote Config) and what is allowed. */
 export const PARAMS = {
-  // Store prices in points, by rarity (cosmetics.js). Rarity is never shown to players.
+  // Store prices in points, by rarity (cosmetics.js). Players see a rarity only as a tile's mark (rarity-mark.js).
   price_common: { def: 30, min: 1, max: 100000 },
   price_uncommon: { def: 75, min: 1, max: 100000 },
   price_rare: { def: 180, min: 1, max: 100000 },

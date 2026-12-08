@@ -14,6 +14,7 @@
 // - No explaining sentences: marks, numbers and bars say it (Michael, 2026-12-05).
 import { barFill } from './bar-grow.js';
 import { el, text, button, chip, dialog, sk, theme, setPreviewPaper, setPreviewPencil } from './ui.js';
+import { withRarity } from './rarity-mark.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
 import { store } from './store.js';
@@ -165,6 +166,7 @@ export function eventDialog(id, onDone, tab = 'things') {
         'aria-label': `${t.good.name}, ${kindWord(t.good).toLowerCase()}, ${t.owned ? 'yours' : priceWords(ev, t)}${trying ? ', trying on' : ''}` },
         picture(t.good), el('span', { class: 'gname', text: t.good.name }), el('span', { class: 'gprice' }, t.owned ? 'yours' : priceNode(ev, t)));
       sk(b, { kind: trying ? 'wash' : 'none', seed: 3 + i });
+      withRarity(b, t.good, 3 + i);
       b.addEventListener('click', () => { selected = trying ? '' : t.id; fill(); });
       shelf.append(b);
     });

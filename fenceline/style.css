@@ -257,7 +257,17 @@ canvas.board {
 .continue .what { font-size: 15px; -webkit-text-stroke: 0; opacity: .9; }
 .home .shapes { padding: 0 6px; margin-top: 26px; }
 .home .shapechip { height: 64px; }
-.homefoot { margin-top: auto; padding-top: 20px; display: flex; justify-content: space-around; }
+.homefoot { padding-top: 20px; display: flex; justify-content: space-around; }
+/* The Learn / Me / Goals / Shop bar stays at the bottom of the screen (Michael, 2026-12-08): home is a column of the part
+   that scrolls and the bar under it. While home is showing (body.withbar), cards stop just above the bar and the bar sits
+   over their dimming, so it stays in view and in reach. --barh is the bar's height (app.js). */
+.homewrap { height: 100%; display: flex; flex-direction: column; }
+.homewrap > .scroll { flex: 1; min-height: 0; height: auto; }
+.menu.home { padding-bottom: 6px; }
+.homebar { flex: none; width: 100%; max-width: 480px; margin: 0 auto; position: relative; z-index: 11;
+  padding: 0 calc(20px + var(--sar)) calc(22px + var(--sab)) calc(40px + var(--sal)); }
+body.withbar .overlay:not(.place-splash) { bottom: var(--barh, 0px); padding-bottom: 10px; }
+body.withbar .overlay.place-splash { z-index: 12; } /* the news pages (news-card.js) still take the whole screen, bar too */
 
 /* cards */
 .overlay { background: rgba(60,46,30,.22); }
@@ -641,7 +651,8 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 /* Home on a short screen (360x640 and less): the gaps between rows shrink so Learn and Me stay in view; the buttons keep
    their size. Taller phones and tablets keep the spacing above, and the Learn / Me row still sits at the bottom. */
 @media (max-height: 760px) {
-  .menu.home { padding-top: calc(8px + var(--sat)); padding-bottom: calc(10px + var(--sab)); }
+  .menu.home { padding-top: calc(8px + var(--sat)); }
+  .homebar { padding-bottom: calc(10px + var(--sab)); }
   .home .title { margin-top: 4px; }
   .home > .gap22 { margin-top: 6px; }
   .home .shapes { margin-top: 12px; }
@@ -652,7 +663,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 }
 /* Very short (320x568, a phone on its side): the shape doodles and the title come down a little too. */
 @media (max-height: 600px) {
-  .menu.home { padding-bottom: calc(2px + var(--sab)); }
+  .homebar { padding-bottom: calc(4px + var(--sab)); }
   .home .title { font-size: 30px; }
   .home .titlerow .titlegear { margin-top: 4px; padding: 6px; }
   .home .shapechip { height: 52px; }
@@ -661,6 +672,9 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   .home > .gap26 { margin-top: 6px; }
   /* With Continue there are three big buttons: each is a little lower (still 48 px to tap), so Learn and Me stay in view. */
   .home.resume .btn-primary, .home.resume .btn-outline { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+  /* A card over home shares the screen with the bar: it reaches a little nearer the top and the bar. */
+  body.withbar .overlay:not(.place-splash) { padding-top: calc(6px + var(--sat)); padding-bottom: 4px; }
+  .homefoot { padding-top: 2px; }
 }
 
 .mockad { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: #222; color: #eee; font-size: 22px; }
@@ -1093,9 +1107,9 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .noticesub .goalbar { margin: 0; height: 6px; }
 .noticerow.fresh .noticepic { color: var(--accent); }
 .noticerow .btn { min-height: 40px; padding: 4px 14px; width: auto; }
-.home.hastickets .homefoot { padding-top: 12px; }
+.homewrap.hastickets .homefoot { padding-top: 12px; }
 .home.hastickets .evtickets { margin-top: 18px; }
-@media (max-height: 760px) { .home.hastickets .evtickets { margin-top: 12px; } .home.hastickets .homefoot { padding-top: 8px; } }
+@media (max-height: 760px) { .home.hastickets .evtickets { margin-top: 12px; } .homewrap.hastickets .homefoot { padding-top: 8px; } }
 /* The pass's level in the big show (win-show.js): what the level gave, large. */
 .passshow { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 18px 6px; min-width: 150px; font-size: 26px; }
 .passshow .passgood .gname { font-size: 17px; }
@@ -1270,3 +1284,18 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 @keyframes newsart { from { opacity: 0; transform: translateY(40px) scale(.7) rotate(-6deg); } to { opacity: 1; transform: translateY(0) scale(1) rotate(-2deg); } }
 @keyframes newsspark { from { transform: scale(.7) rotate(-10deg); opacity: .6; } to { transform: scale(1.15) rotate(12deg); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .card.place-splash, .newsart, .newsspark { animation: none; } }
+
+/* The rarity mark (rarity-mark.js; Michael, 2026-12-08): 1-4 little gems for common to epic, a gold star for legendary,
+   in the tile's top left corner (the heart is in the top right). Colour by day, then by night; the count reads without it. */
+.hasrmark { position: relative; }
+.rmark { position: absolute; top: 5px; left: 4px; display: flex; pointer-events: none; line-height: 0; }
+.passgood .rmark { top: -4px; left: -4px; }
+/* A ping set's feelings fill the top of its tile: its mark sits at the bottom left, across from the heart. */
+.shelf.pings .rmark { top: auto; bottom: 9px; left: 8px; }
+.rmark svg { overflow: visible; }
+.rmark path { stroke: var(--rm); fill: var(--rm); fill-opacity: .42; stroke-width: 1.05; stroke-linejoin: round; stroke-linecap: round; }
+.rmark.r-legendary path { fill-opacity: .7; stroke-width: 1.1; }
+.rmark.r-legendary .spark { fill: none; stroke-width: 1; }
+.r-common { --rm: #8C8374; } .r-uncommon { --rm: #4F8F45; } .r-rare { --rm: #3F76B4; } .r-epic { --rm: #8A52B4; } .r-legendary { --rm: #C98A10; }
+:root[data-theme="dark"] .r-common { --rm: #B9B0A2; } :root[data-theme="dark"] .r-uncommon { --rm: #93CF7F; }
+:root[data-theme="dark"] .r-rare { --rm: #8CBCF0; } :root[data-theme="dark"] .r-epic { --rm: #C9A0EE; } :root[data-theme="dark"] .r-legendary { --rm: #F5C84E; }
