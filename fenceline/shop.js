@@ -7,8 +7,9 @@
 // The shelves are the store and the wardrobe in one: spend points on paper, ping feelings and pencils, and tap one you
 // own to use it. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
 // The tasks and achievements have their own card (goals-ui.js goalsDialog, the Goals icon).
-// In the Play Store app only, Buy points on the Me tab opens the Buy page (points packs and Remove ads through Google
-// Play, purchases.js); it has no word of its own in the row (a fifth won't fit a small phone with large text).
+// In the Play Store app only, the points with a + at the top left of both cards, beside the × (points-chip.js; Michael,
+// 2026-12-08: "front and center"), open the Buy page (points packs and Remove ads through Google Play, purchases.js);
+// it has no word of its own in the row (a fifth won't fit a small phone with large text).
 // Everywhere else (web, iPhone, testers) it doesn't show.
 import { el, text, button, chip, sk, dialog, theme, applyTheme, onThemeChange, setPreviewPaper, myLook, nameField } from './ui.js';
 import { defaultName } from './common.js';
@@ -28,8 +29,10 @@ import { canRoll, favChoices, LOOK_WORDS } from './any-look.js';
 import { winSample, winStage } from './shop-win.js';
 import { motifPreview, tileSize, MOTIFS } from './stationery.js';
 import { pingMark, pingHolder } from './ping-art.js';
-import { REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
+import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
 import { buyPage } from './buy-page.js';
+import { pointsChip } from './points-chip.js';
+import { shortCard } from './points-short.js';
 import { tune } from './config.js';
 import { paperFxOnCard } from './paperfx.js';
 import { play } from './sound.js';
@@ -135,6 +138,7 @@ export function meDialog(onDone, tab = 'me') {
     if (heart) heart.addEventListener('click', e => { e.stopPropagation(); const on = !fav.values().some(v => store.isFav(fav.kind, v)); store.setFavs(fav.kind, fav.values(), on); stats.track('setting_changed', { setting: 'fav_' + fav.kind, on }); update(); });
     items.push({ id, g, name, inUse, node: b, price, trial, die, fav, heart, members, total, paper });
     b.addEventListener('click', () => {
+      note = '';
       const owned = !g || store.owned.includes(id);
       if (die) { selected = ''; const kind = dieKind(); stats.track('setting_changed', { setting: 'any_' + kind, on: !inUse() }); store.setAnyLook(kind, !inUse()); }
       else if (owned) { selected = ''; if (onUse && !inUse()) onUse(); } else {
@@ -225,7 +229,24 @@ export function meDialog(onDone, tab = 'me') {
   };
 
   /** Buy tab (buy-page.js): Remove ads and the five points packs as cards; a tap on one opens Play's sheet. */
-  const packShelf = () => buyPage({ price: prices(), removeAds: canRemoveAds(), busy, onBuy: fromPlay });
+  const packShelf = () => buyPage({ price: prices(), removeAds: canRemoveAds(), busy, onBuy: fromPlay, pick: pickPack });
+  // Short of points for a thing (Michael, 2026-12-08): "Buy 35 more points" opens this page with the least pack that
+  // covers it marked, and a purchase goes back to the thing, still picked, so its Buy is one tap away.
+  let pickPack = '', back = null, short = null;
+  // "Buy 35 more points": a small card with that pack (a tap opens Play; the card goes once it is paid, and the thing is
+  // still picked) and All packs, which opens this page with the pack marked.
+  const shortFor = need => {
+    const pack = packFor(need);
+    short = shortCard({ need, pack, price: prices()[pack.id], onBuy: fromPlay, onAll: () => buyFor(need) });
+  };
+  const buyFor = need => {
+    const pack = packFor(need);
+    back = { tab, selected, trialPencil };
+    pickPack = pack ? pack.id : '';
+    openTab('buy', true);
+    const card = shelfBox.querySelector('.pack.picked');
+    if (card) card.scrollIntoView({ block: 'nearest' });
+  };
 
   /** Play's sheet for a pack or Remove ads. The points arrive by themselves (purchases.js), then the card updates. */
   const fromPlay = async id => {
@@ -236,10 +257,15 @@ export function meDialog(onDone, tab = 'me') {
     const r = await buyFromPlay(id);
     stats.track('checkout_result', { item_id: id, kind, result: r });
     busy = false;
-    if (r === 'ok') selected = '';
+    if (r === 'ok' && tab === 'buy') selected = '';
+    if (short && r !== 'cancelled') { short.close(); short = null; } // Play's sheet put away: the card stays for another go
+    if (r === 'ok' && back && id !== REMOVE_ADS) { const b = back; openTab(b.tab); selected = b.selected; trialPencil = b.trialPencil; update(); return; }
     note = r === 'preview' ? 'Buying is not switched on in this test version yet.' : r === 'pending' ? 'Waiting for the payment to go through.' : r === 'error' ? 'That didn\'t work. Try again in a moment.' : '';
     if (tab === 'buy') fill(); else update();
   };
+
+  /** The smallest pack Play sells that covers [need] points (else the largest it sells), or null. */
+  const packFor = need => { const sold = POINT_PACKS.filter(p => prices()[p.id]); return sold.find(p => p.points >= need) || sold[sold.length - 1] || null; };
 
   /** What you can spend (the web has no store, so there it is simply what you earned). */
   const spendable = () => (shopOn() ? store.balance : store.points);
@@ -314,10 +340,15 @@ export function meDialog(onDone, tab = 'me') {
     return n === 1 ? 'The die always picks your one favorite.' : `The die picks from your ${n} favorites.`;
   };
 
+  // Points to spend with a + for the Buy page, at the card's top left beside the × (Play Store app only).
+  const chipBox = el('div', { class: 'ptsbox' });
+  const fillChip = () => { if (canBuyPoints) chipBox.replaceChildren(pointsChip(spendable(), () => { if (tab !== 'buy') openTab('buy'); })); };
   const fillFoot = g => {
+    fillChip();
     const kids = [];
     // On the shelves of the Play Store app, a quiet line with what you can spend.
-    if (shopOn() && (cardKind === 'shop' || tab === 'buy')) kids.push(text(`You have ${num(spendable())} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
+    // (Where points can be bought, the points with a + at the top say it instead.)
+    if (shopOn() && (cardKind === 'shop' || tab === 'buy') && !canBuyPoints) kids.push(text(`You have ${num(spendable())} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
     if (cardKind === 'me' && tab !== 'buy') { /* nothing */ } else if (tab === 'buy') {
       if (adsRemoved()) kids.push(text('No ads. Thank you!', { size: 15, color: 'inkSoft', cls: 'center' }));
       if (note) kids.push(text(note, { size: 15, color: 'inkSoft', cls: 'center' }));
@@ -346,8 +377,15 @@ export function meDialog(onDone, tab = 'me') {
         refreshTheme(); update();
       }, { size: 19, kind: 'primary' });
       buy.classList.toggle('dim', !can.ok);
-      kids.push(el('div', { class: 'gap8' }, buy));
-      if (!can.ok && can.why === 'short') kids.push(text(`${num(can.need)} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
+      // Short of points where points can be bought (Michael, 2026-12-08): instead of a faint Buy, "Buy 35 more points",
+      // which opens the Buy page on the least pack that covers it (buyFor).
+      if (!can.ok && can.why === 'short' && canBuyPoints && packFor(can.need)) {
+        kids.push(el('div', { class: 'gap8' }, button(`Buy ${num(can.need)} more points`, () => shortFor(can.need), { size: 19, kind: 'primary' })));
+        kids.push(text('Or finish a puzzle to earn them.', { size: 15, color: 'inkSoft', cls: 'center' }));
+      } else {
+        kids.push(el('div', { class: 'gap8' }, buy));
+        if (!can.ok && can.why === 'short') kids.push(text(`${num(can.need)} more points. Finish a puzzle to earn them.`, { size: 15, color: 'inkSoft', cls: 'center' }));
+      }
     } else if (favNote()) kids.push(text(favNote(), { size: 14, color: 'inkSoft', cls: 'center favnote' })); // nothing picked: no line but the favourites' (audit 3, finding 7: the shelf gets the room; tapping one of yours uses it)
     foot.replaceChildren(...kids);
   };
@@ -453,10 +491,11 @@ export function meDialog(onDone, tab = 'me') {
     const all = goals.achievements(), done = all.filter(r => r.done).length;
     const badges = button(`${done} of ${all.length} achievements`, () => { d.close(); goalsDialog(onDone); }, { size: 15, kind: 'link' });
     return [el('div', { class: 'col metab' }, tag, more, ...(!solvedAny() && month ? [month] : []), ...(leaderboardsOn() ? [lb] : []),
-    ...(canBuyPoints ? [el('div', { class: 'gap8' }, button('Buy points', () => openTab('buy'), { size: 17, kind: 'outline' }))] : []), el('div', { class: 'center megoals' }, badges))];
+    el('div', { class: 'center megoals' }, badges))];
   };
-  const openTab = k => {
+  const openTab = (k, keepBack = false) => {
     tab = k; selected = ''; note = ''; trialPencil = null;
+    if (!keepBack) { back = null; pickPack = ''; }
     // Ringed words; the Buy page counts as Me (you get there from Me).
     const on = tab === 'buy' ? 'me' : tab;
     const tabs = cardKind === 'me' ? ME_TABS : shopTabs();
@@ -473,6 +512,6 @@ export function meDialog(onDone, tab = 'me') {
   // Closing puts your own paper back.
   d = dialog(col, { onClose: () => { off(); pics.stop(); if (fv) fv.stop(); if (stage) stage.live(false); if (winBoard) winBoard.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
   const card = col.closest('.card');
-  if (card) { card.classList.add('shopcard'); card.prepend(paperFxOnCard()); } // the card wears the paper (yours, or the one being tried), living ones moving
+  if (card) { card.classList.add('shopcard'); card.prepend(paperFxOnCard()); card.append(chipBox); if (canBuyPoints) card.classList.add('withpts'); } // the card wears the paper (yours, or the one being tried), living ones moving
   return d;
 }

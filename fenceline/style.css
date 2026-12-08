@@ -1324,3 +1324,19 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .r-common { --rm: #8C8374; } .r-uncommon { --rm: #4F8F45; } .r-rare { --rm: #3F76B4; } .r-epic { --rm: #8A52B4; } .r-legendary { --rm: #C98A10; }
 :root[data-theme="dark"] .r-common { --rm: #B9B0A2; } :root[data-theme="dark"] .r-uncommon { --rm: #93CF7F; }
 :root[data-theme="dark"] .r-rare { --rm: #8CBCF0; } :root[data-theme="dark"] .r-epic { --rm: #C9A0EE; } :root[data-theme="dark"] .r-legendary { --rm: #F5C84E; }
+
+/* Points to spend with a + for the Buy page (points-chip.js): top left of the Shop and Me cards, beside the ×. */
+.ptsbox { position: absolute; top: 10px; left: 14px; z-index: 3; }
+.card.paper.withpts .card-inner { padding-top: 52px; }
+.ptschip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 8px; min-height: 44px; background: none; border: 0; font: inherit; color: var(--ink); cursor: pointer; }
+.ptschip:active > .sk-bg { opacity: .63; }
+.ptschip:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
+.ptscoin, .ptscoin .coinpile { display: inline-flex; height: 24px; width: auto; }
+.ptsnum { font-size: 21px; line-height: 1; }
+.ptsplus { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; font-size: 22px; line-height: 1; font-weight: bold; color: var(--onAccent); }
+/* Short of points (points-short.js): the missing points, All packs and the least pack that covers them, side by side. */
+.shortcard { gap: 14px; padding-top: 8px; }
+.shortrow { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; }
+.shortall { align-items: center; gap: 10px; }
+.shortpile .coinpile { height: 70px; width: auto; }
+.shortrow .pack { padding: 10px 8px; }

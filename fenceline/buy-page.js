@@ -43,9 +43,9 @@ export function coinPile(stacks) {
 /** The price on a shaded tag: it reads as the button. */
 const priceTag = price => sk(el('span', { class: 'packprice', text: price }), { kind: 'shaded', fill: 'accent', stroke: 'accent' });
 
-function packCard(p, k, price, onBuy) {
+export function packCard(p, k, price, onBuy, picked) {
   const best = p.id === bestValue().id, pct = extraPercent(p);
-  const b = el('button', { type: 'button', class: 'pack' + (best ? ' best' : ''), 'aria-label': `${num(p.points)} points, ${price}${pct ? `, ${pct}% extra` : ''}${best ? ', best value' : ''}` },
+  const b = el('button', { type: 'button', class: 'pack' + (best ? ' best' : '') + (picked ? ' picked' : ''), 'aria-label': `${num(p.points)} points, ${price}${pct ? `, ${pct}% extra` : ''}${best ? ', best value' : ''}` },
     ...(best ? [el('span', { class: 'packflag', text: 'Best value' })] : []),
     el('span', { class: 'packpic' }, coinPile(PILES[k] || PILES[PILES.length - 1])),
     el('span', { class: 'packwords' },
@@ -53,7 +53,8 @@ function packCard(p, k, price, onBuy) {
       el('span', { class: 'packextra', text: pct ? `+${pct}% extra` : '' })),
     priceTag(price));
   b.addEventListener('click', () => onBuy(p.id));
-  return sk(b, best ? { stroke: 'accent', fill: 'accentTint', width: 2.6, seed: 900 + k } : { stroke: 'inkSoft', fill: 'card', width: 1.8, seed: 900 + k });
+  // The pack that covers what a Shop thing is short of: on yellow, a thicker line (shop.js "Buy 35 more points").
+  return sk(b, picked ? { stroke: 'accent', fill: 'pop', width: 3.4, seed: 900 + k } : best ? { stroke: 'accent', fill: 'accentTint', width: 2.6, seed: 900 + k } : { stroke: 'inkSoft', fill: 'card', width: 1.8, seed: 900 + k });
 }
 
 /** Remove ads: a wide ticket with an ad crossed out. */
@@ -70,11 +71,11 @@ function adsCard(price, onBuy) {
 
 /**
  * The shelf. [price]: Play's prices by product id (a pack Play doesn't know is left out), [removeAds]: offer it,
- * [busy]: Play's sheet is open, [onBuy](id): a card was tapped.
+ * [busy]: Play's sheet is open, [onBuy](id): a card was tapped, [pick]: the pack to mark (the least that covers a need).
  */
-export function buyPage({ price, removeAds, busy, onBuy }) {
+export function buyPage({ price, removeAds, busy, onBuy, pick = '' }) {
   const packs = POINT_PACKS.map((p, k) => [p, k]).filter(([p]) => price[p.id]);
   return el('div', { class: 'buypage' + (busy ? ' dim' : '') },
-    el('div', { class: 'packs' }, ...packs.map(([p, k]) => packCard(p, k, price[p.id], onBuy))),
+    el('div', { class: 'packs' }, ...packs.map(([p, k]) => packCard(p, k, price[p.id], onBuy, p.id === pick))),
     ...(removeAds && price[REMOVE_ADS] ? [adsCard(price[REMOVE_ADS], onBuy)] : []));
 }
