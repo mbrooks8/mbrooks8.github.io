@@ -55,7 +55,8 @@ export const PACKS_2028D = [
         live: [{ g: 'plume', n: 46000, size: 13, vx: -8, vy: 22, sway: 26, spin: 0.9, flip: 1.2, cols: { day: ['#F4EAD0', '#B89A6A'], night: ['#F4EAD0', '#B89A6A'] } },
           { g: 'eyes', n: 150000, size: 12, vx: 0, vy: 0, sway: 1, a: 0.85, cols: { day: ['#FBF2B8', '#C9B466'], night: ['#FBF2B8', '#C9B466'] } }] },
     ],
-    pencils: [{ n: 358, name: 'Night watch', day: '#5A4E86', night: '#B8ACE6', rarity: 'epic', accent: '#FBF2B8', accentDay: '#E6CE5E', line: { base: 'line', g: 'eyes', every: 3.6, size: 1.15, side: 'on', grow: true } }],
+    // (No pencil: Night watch, 358, was dropped before it went on sale, Michael 2026-12-08. Its number is never reused.)
+    pencils: [],
     wins: [
       { slot: 'trace', id: 'plumes', name: 'Soft feathers', rarity: 'rare', sound: 'ribbon', g: 'plume', every: 2, size: 2.3, cols: ['#F4EAD0', '#DDB07E', '#FFFFFF', '#C9B8E6'], line: ['#5A4E86', '#B8ACE6'] },
       { slot: 'fill', id: 'owleyes', name: 'Owl eyes', rarity: 'rare', sound: 'nightsky', g: 'eyes', wash: 0.1, size: 0.4, each: 0.7 },

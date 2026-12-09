@@ -84,6 +84,44 @@ function finishFlight(sw, f, t) {
   if (sw.on.has(f.e)) { f.st = 'sit'; f.nextHop = t + 2000 + sw.rng() * 4000; } else takeOff(sw, f, t, f.e);
 }
 
+// ---- bats and their caves ----
+/**
+ * A 0 fenced round is a cave (board-critters.js cavesOf hands their middles in as sw.caves): now and then while you
+ * draw a bat comes out of one, flits along a few of your pieces close by, and goes into another cave (the same one
+ * when there is only one), growing as it comes out and shrinking as it goes in.
+ */
+const OUT_MS = [2500, 3500], MAX_OUT = 2;
+function tour(sw, t) {
+  const C = sw.caves, U = sw.g.edgeLength;
+  const from = sw.pick(C), others = C.filter(c => c !== from), to = others.length ? sw.pick(others) : from, route = [];
+  let [x, y] = from;
+  for (let i = 0, n = 2 + Math.floor(sw.rng() * 2); i < n; i++) {
+    const near = sw.near(x, y, 2.6);
+    if (!near.length) break;
+    const [px, py] = sw.at(sw.pick(near), 0.2 + sw.rng() * 0.6);
+    route.push([px, py - 0.25 * U]); [x, y] = route[route.length - 1];
+  }
+  route.push(to);
+  const f = { e: -1, u: 0.5, x: from[0], y: from[1], st: 'tour', route, face: 1, hop: -Infinity, nextHop: Infinity, ph: sw.rng() * 6.283, out: true };
+  leg(sw, f, t);
+  sw.fl.push(f);
+}
+/** The next stretch of bat [f]'s tour. */
+function leg(sw, f, t) {
+  const [tx, ty] = f.route.shift(), d = Math.hypot(tx - f.x, ty - f.y) / sw.g.edgeLength;
+  f.fly = { x0: f.x, y0: f.y, x1: tx, y1: ty, t0: t, d: (0.45 + d * 0.22) * 1000, arc: Math.min(0.5, 0.12 + d * 0.1) * sw.g.edgeLength };
+  if (Math.abs(tx - f.x) > 1e-6) f.face = tx >= f.x ? 1 : -1;
+  f.last = !f.route.length;
+}
+const touring = sw => sw.fl.filter(f => f.st === 'tour').length;
+function caveTime(sw, t) {
+  const key = sw.caves ? sw.caves.map(c => c.join()).join(';') : '', more = sw.caves && sw.caves.length > (sw.caveN || 0);
+  if (key !== sw.caveKey) { sw.caveKey = key; if (more) sw.nextOut = t + 300; sw.caveN = sw.caves ? sw.caves.length : 0; } // a new cave: one comes out soon
+  if (!sw.caves || !sw.caves.length || !sw.lively(t) || t < (sw.nextOut || 0) || touring(sw) >= MAX_OUT) return;
+  sw.nextOut = t + OUT_MS[0] + sw.rng() * OUT_MS[1];
+  tour(sw, t);
+}
+
 const perch = {
   init(sw) { sw.fl = []; },
   start(sw, t) { for (let i = 0; i < 8 && sw.fl.length < fliersWanted(sw); i++) newFlier(sw, t, true); },
@@ -96,19 +134,23 @@ const perch = {
     }
     // Come in from off the board while there are fewer than the pieces want.
     sw.fl = sw.fl.filter(f => f.st !== 'gone');
-    if (sw.fl.length < fliersWanted(sw)) newFlier(sw, t, quiet);
+    if (sw.fl.length - touring(sw) < fliersWanted(sw)) newFlier(sw, t, quiet);
   },
   remove(sw, e, t) {
     for (const f of sw.fl) if (f.e === e && f.st === 'sit') takeOff(sw, f, t, e);
     // (one on its way there finds it gone when it lands, and flies on)
   },
   step(sw, t) {
+    if (sw.spec.caves) caveTime(sw, t);
     for (const f of sw.fl) {
       if (f.fly) {
         const F = f.fly, k = clamp01((t - F.t0) / F.d);
         const kx = sw.spec.fly === 'dart' ? dash(k) : ease(k), ky = sw.spec.fly === 'dart' ? kx : k;
         f.x = F.x0 + (F.x1 - F.x0) * kx; f.y = F.y0 + (F.y1 - F.y0) * ky - bump(k) * F.arc;
-        if (k >= 1) finishFlight(sw, f, t);
+        if (k >= 1) {
+          if (f.st !== 'tour') finishFlight(sw, f, t);
+          else { f.x = F.x1; f.y = F.y1; f.fly = null; f.out = false; if (f.route.length) leg(sw, f, t); else f.st = 'gone'; } // into the cave
+        }
       } else if (f.st === 'sit' && sw.lively(t) && t >= f.nextHop) {
         // Now and then a short flight to a piece close by (insects visit, bats flit; birds less often), or a hop
         // along its piece (and now and then a turn round). An owl only looks round.
@@ -126,6 +168,7 @@ const perch = {
     if (sw.fl.some(f => f.st === 'gone')) sw.fl = sw.fl.filter(f => f.st !== 'gone');
   },
   settle(sw, t) {
+    for (const f of sw.fl) if (f.st === 'tour') { f.fly = null; f.st = 'gone'; }
     for (const f of sw.fl) {
       let n = 0;
       while (f.fly && n++ < 4) finishFlight(sw, f, t);
@@ -136,6 +179,7 @@ const perch = {
   },
   next(sw, t) {
     let w = Infinity;
+    if (sw.spec.caves && sw.caves && sw.caves.length && sw.lively(t)) w = Math.max(1, (sw.nextOut || 0) - t);
     for (const f of sw.fl) {
       if (f.fly || t - f.hop < 950) return FAST;
       if (f.st === 'sit' && sw.lively(t)) w = Math.min(w, f.nextHop - t);
@@ -160,7 +204,9 @@ const perch = {
           P.paint(sw.spec.g, f.x, f.y + Math.sin(beat * 30 + f.ph) * 0.012 * U, s, Math.atan2(dy, Math.abs(dx) + 1e-6) * 0.3 * f.face, 1, f.face < 0);
         } else if (how === 'flit') { // a bat: a jinking, fluttery line
           const w = (Math.sin(k * Math.PI * 4 + f.ph) * 0.6 + Math.sin(k * Math.PI * 7) * 0.4) * 0.3 * U * fade;
-          P.paint(sw.spec.g, f.x + nx * w, f.y + ny * w, s * 1.05, 0, 1, f.face < 0, 0.45 + 0.55 * Math.abs(Math.cos(beat * 16 + f.ph)));
+          // Out of a cave it grows from nothing; into one it shrinks away.
+          const cave = f.st === 'tour' ? Math.min(f.out ? clamp01(k / 0.35) : 1, f.last ? clamp01((1 - k) / 0.35) : 1) : 1;
+          P.paint(sw.spec.g, f.x + nx * w, f.y + ny * w, s * 1.05 * cave, 0, cave, f.face < 0, 0.45 + 0.55 * Math.abs(Math.cos(beat * 16 + f.ph)));
         } else {
           // A small bird bounds: a burst of beats, wings folded for a moment (it dips), then beats again. Calm ones
           // (owls) beat slowly and glide.
@@ -183,6 +229,12 @@ const perch = {
 
 // ---- walk ----
 const walkersWanted = sw => (sw.on.size ? Math.min(sw.spec.n || 3, 6, sw.on.size) : 0);
+/** Can a walker go along piece [e]? Snowballs (flat) only roll on pieces that lie flat, never up a fence. */
+const walkable = (sw, e) => !sw.spec.flat || sw.flat(e);
+const walkOn = sw => sw.pieces().filter(e => walkable(sw, e));
+/** A snowball (grows) gets bigger the further it rolls, from [GROW[0]] to [GROW[1]] of its size over GROW[2] edge lengths; past GROW[3] it crumbles and starts small again. */
+const GROW = [0.55, 1.5, 6, 9];
+const growth = w => GROW[0] + (GROW[1] - GROW[0]) * Math.min(1, (w.rolled || 0) / GROW[2]);
 function newWalker(sw, e, t) {
   const w = { e, u: 0.2 + sw.rng() * 0.6, dir: sw.rng() < 0.5 ? 1 : -1, sp: (sw.spec.speed || 0.5) * (0.85 + sw.rng() * 0.3), jump: null, born: t, went: sw.rng() * 10, trail: [] };
   sw.wk.push(w);
@@ -207,15 +259,16 @@ function pours(sw, w, t) {
 }
 const walk = {
   init(sw) { sw.wk = []; },
-  start(sw, t) { const l = sw.pieces(); while (sw.wk.length < walkersWanted(sw)) newWalker(sw, sw.pick(l), -Infinity); for (const w of sw.wk) w.born = t - 1000; },
+  start(sw, t) { const l = walkOn(sw); while (l.length && sw.wk.length < walkersWanted(sw)) newWalker(sw, sw.pick(l), -Infinity); for (const w of sw.wk) w.born = t - 1000; },
   add(sw, e, t, quiet) {
+    if (!walkable(sw, e)) return;
     for (const w of sw.wk) if (w.e < 0) { const [x, y] = sw.mid(e); w.jump = { x0: x, y0: y - sw.g.edgeLength, t0: t }; w.e = e; w.u = 0.5; }
-    if (sw.wk.length < walkersWanted(sw)) newWalker(sw, quiet ? sw.pick(sw.pieces()) : e, quiet ? -Infinity : t);
+    if (sw.wk.length < walkersWanted(sw)) newWalker(sw, quiet ? sw.pick(walkOn(sw)) : e, quiet ? -Infinity : t);
   },
   remove(sw, e, t) {
     for (const w of sw.wk) {
       if (w.e !== e) continue;
-      const [x, y] = sw.at(e, w.u), n = sw.nearest(x, y);
+      const [x, y] = sw.at(e, w.u), n = sw.nearest(x, y, sw.spec.flat ? new Set(sw.pieces().filter(f => !walkable(sw, f))) : null);
       if (n < 0) { w.e = -1; w.jump = null; continue; } // waits off the board for a piece
       w.jump = { x0: x, y0: y, t0: t }; w.e = n; w.u = 0.5; w.trail = [];
     }
@@ -229,11 +282,25 @@ const walk = {
       w.went += d / sw.g.edgeLength;
       w.u += w.dir * d / L;
       if (w.u > 1 || w.u < 0) {
-        const [a, b] = sw.ends(w.e), v = w.u > 1 ? b : a, next = sw.joined(w.e, v);
+        const [a, b] = sw.ends(w.e), v = w.u > 1 ? b : a, next = sw.joined(w.e, v).filter(f => walkable(sw, f));
         if (next.length) {
           const n = sw.pick(next), [na] = sw.ends(n), atA = na === v;
           w.e = n; w.u = atA ? 0 : 1; w.dir = atA ? 1 : -1;
         } else { w.dir = -w.dir; w.u = clamp01(w.u); }
+      }
+      if (sw.spec.roll) {
+        // A roller turns by how far it went over its own radius, the way it goes across the screen, so it never
+        // spins back the other way when it turns round.
+        const [a, b] = sw.ends(w.e), across = Math.sign((sw.g.vx[b] - sw.g.vx[a]) * w.dir) || 1, r = sizeOf(sw) * 0.5 * (sw.spec.grows ? growth(w) : 1);
+        w.rot = (w.rot || 0) + across * d / r;
+      }
+      if (sw.spec.grows) {
+        w.rolled = (w.rolled || 0) + d / sw.g.edgeLength;
+        if (w.rolled > GROW[3]) { // too big: it crumbles into bits and a small one rolls on
+          const [x, y] = sw.at(w.e, w.u), s = sizeOf(sw) / sw.g.edgeLength * GROW[1];
+          for (let i = 0; i < 4; i++) sw.drop(sw.spec.g, x + (i - 1.5) * s * 0.25 * sw.g.edgeLength, y - s * 0.4 * sw.g.edgeLength, s * 0.35, t);
+          w.rolled = 0;
+        }
       }
       if (sw.spec.turn) {
         // Ants and the like turn round a corner over a moment, not in one jump.
@@ -273,8 +340,8 @@ const walk = {
       const rock = S.sail ? Math.sin(t / 650 + w.went * 0.7 + w.sp * 9) * 0.13 : S.float ? Math.sin(t / 1300 + ph) * 0.08 : S.waddle ? Math.sin(w.went * 30) * 0.14 : 0;
       const gait = S.sail ? (Math.sin(t / 480 + ph) + 1) * 0.025 * U : S.float ? (Math.sin(t / 900 + ph) + 1) * 0.05 * U : S.hop ? Math.abs(Math.sin(w.went * 7)) * 0.14 * U
         : S.roll || S.glide ? 0 : S.waddle ? Math.abs(Math.sin(w.went * 30)) * 0.03 * U : Math.abs(Math.sin(w.went * 22)) * 0.02 * U;
-      const lift = S.turn ? 0 : s * U * (S.sail ? 0.3 : S.float ? 0.7 : 0.42);
-      const turn = S.roll ? w.went / (s * 0.5) * (flip ? -1 : 1) : S.turn ? (w.ang != null ? w.ang : Math.atan2(dy, dx) + (flip ? Math.PI : 0)) : 0;
+      const big = S.grows ? growth(w) : 1, lift = S.turn ? 0 : s * big * U * (S.sail ? 0.3 : S.float ? 0.7 : 0.42);
+      const turn = S.roll ? (w.rot != null ? w.rot : 0) : S.turn ? (w.ang != null ? w.ang : Math.atan2(dy, dx) + (flip ? Math.PI : 0)) : 0;
       const tx = x, ty = y - lift - gait;
       if (S.follow) for (let i = 1; i <= (S.followers || 3); i++) {
         const p = w.trail[Math.min(w.trail.length - 1, i * 5 + (i === (S.followers || 3) ? 2 : 0))];
@@ -282,7 +349,7 @@ const walk = {
       }
       // A teapot tips forward while it pours.
       const tip = S.pour && w.pour != null ? bump(clamp01((P.t - w.pour) / POUR_MS)) ** 0.6 * 0.5 * (flip ? -1 : 1) : 0;
-      P.paint(S.g, tx, ty, s * grow, turn + rock + tip, 1, flip && !S.turn);
+      P.paint(S.g, tx, ty, s * grow * big, turn + rock + tip, 1, flip && !S.turn);
       if (S.carry) P.paint(S.carry, tx + (flip ? -1 : 1) * s * U * 0.25, ty - s * U * 0.45, s * 0.45 * grow, 0, 1, false);
     }
   },

@@ -58,7 +58,12 @@ function act(sw, h, i, t, from = 0) {
   if (!ACT[m] || t - h.act[i] < ACT[m]) return;
   h.act[i] = t - from; h.fell[i] = 0; sw.actEnd = Math.max(sw.actEnd, h.act[i] + ACT[m]);
 }
-const every = sw => (sw.on.size > 60 ? 3 : 2); // a hanger on every second piece (every third on a big board)
+/**
+ * Hangers hang on about one piece in six (one in nine on a big board; Michael, 2026-12-08: about a third of what there
+ * were), picked by a hash of the piece so they spread over the board instead of lining up.
+ */
+const every = sw => (sw.on.size > 60 ? 9 : 6);
+export const hung = (sw, e) => { let x = Math.imul(e + 1, 0x9E3779B1); x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); x ^= x >>> 13; return (x >>> 0) % every(sw) === 0; };
 const hang = {
   init(sw) { sw.hg = new Map(); sw.moving = new Set(); sw.wisps = []; sw.popTill = -Infinity; sw.acc = 0; sw.actEnd = -Infinity; sw.nextAct = -Infinity; },
   start(sw, t) { for (const e of sw.on) hangersOf(sw, e); sw.nextAct = t + 2000 + sw.rng() * 2000; },
@@ -75,7 +80,7 @@ const hang = {
         const dir = f === e ? (i % 2 ? 1 : -1) * 0.4 : Math.sign(px - mx) || (i % 2 ? 1 : -1);
         q.v[i] += dir * KICK * (1 - d / KICK_R);
         sw.moving.add(f);
-        if (d < 0.8 && f !== e && f % every(sw) === 0) act(sw, q, i, t, sw.spec.mode === 'drip' ? SWELL * 0.6 : 0); // shaken: it drips, drops or lets go
+        if (d < 0.8 && f !== e && hung(sw, f)) act(sw, q, i, t, sw.spec.mode === 'drip' ? SWELL * 0.6 : 0); // shaken: it drips, drops or lets go
         if (sw.spec.extra === 'steam' && f !== e && d < 1 && t - q.kicked > 1500 && sw.wisps.length < 6) { q.kicked = t; sw.wisps.push({ x: px, y: py, t0: t }); }
       }
     }
@@ -88,6 +93,9 @@ const hang = {
     sw.hg.delete(e); sw.moving.delete(e);
   },
   step(sw, t, dt) {
+    // A yo-yo (gyro) hangs the way the phone is tipped: true down, as the board's own tilt (sw.tilt, radians) says.
+    const down = sw.spec.gyro ? sw.tilt || 0 : 0;
+    if (sw.spec.gyro && Math.abs(down - (sw.lastTilt || 0)) > 0.002) { sw.lastTilt = down; for (const e of sw.on) if (hung(sw, e)) sw.moving.add(e); }
     sw.acc = Math.min(0.25, sw.acc + dt);
     while (sw.acc >= H) {
       sw.acc -= H;
@@ -96,10 +104,10 @@ const hang = {
         if (!h) { sw.moving.delete(e); continue; }
         let still = true;
         for (let i = 0; i < h.a.length; i++) {
-          h.v[i] += (-h.a[i] * K - h.v[i] * DAMP) * H; h.a[i] = Math.max(-1, Math.min(1, h.a[i] + h.v[i] * H));
-          if (Math.abs(h.a[i]) > 0.004 || Math.abs(h.v[i]) > 0.02) still = false;
+          h.v[i] += (-(h.a[i] - down) * K - h.v[i] * DAMP) * H; h.a[i] = Math.max(down - 1, Math.min(down + 1, h.a[i] + h.v[i] * H));
+          if (Math.abs(h.a[i] - down) > 0.004 || Math.abs(h.v[i]) > 0.02) still = false;
         }
-        if (still) { h.a.fill(0); h.v.fill(0); sw.moving.delete(e); }
+        if (still) { h.a.fill(down); h.v.fill(0); sw.moving.delete(e); }
       }
     }
     if (sw.wisps.length) sw.wisps = sw.wisps.filter(w => t - w.t0 < 2000);
@@ -107,13 +115,13 @@ const hang = {
     if (!ACT[m]) return;
     if (sw.lively(t) && t >= sw.nextAct) { // now and then one of them, on its own
       sw.nextAct = t + 2200 + sw.rng() * 2800;
-      const list = sw.pieces().filter(e => e % every(sw) === 0), e = list.length ? sw.pick(list) : -1;
+      const list = sw.pieces().filter(e => hung(sw, e)), e = list.length ? sw.pick(list) : -1;
       if (e >= 0) { const h = hangersOf(sw, e); act(sw, h, Math.floor(sw.rng() * h.a.length), t); }
     }
     if (m === 'drip' && t < sw.actEnd) for (const [e, h] of sw.hg) for (let i = 0; i < h.a.length; i++) {
       if (h.fell[i] || !(t - h.act[i] >= SWELL)) continue;
       h.fell[i] = 1; // the swollen drop lets go and falls; a new one grows in its place
-      if (e % every(sw)) continue;
+      if (!hung(sw, e)) continue;
       const s = stampSize(sw.spec.line) * (sw.spec.scale || 1), [x, y] = pos(sw, e, i, h.a.length, h, s);
       sw.drop(sw.spec.g, x, y + s * sw.g.edgeLength * 0.15, s, t, 0);
     }
@@ -129,9 +137,9 @@ const hang = {
   },
   draw(sw, P) {
     const s = stampSize(sw.spec.line) * (sw.spec.scale || 1), U = sw.g.edgeLength;
-    const ev = every(sw), m = sw.spec.mode, thread = m === 'yoyo' || m === 'spider';
+    const m = sw.spec.mode, thread = m === 'yoyo' || m === 'spider';
     for (const e of sw.on) {
-      if (!P.seen(e) || e % ev) continue;
+      if (!P.seen(e) || !hung(sw, e)) continue;
       const h = sw.hg.get(e);
       if (!h) continue;
       const n = h.a.length, g = h.born > -Infinity ? pop((P.t - h.born) / 300) : 1;

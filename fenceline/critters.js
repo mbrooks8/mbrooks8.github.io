@@ -55,6 +55,23 @@ export const stampSize = line => 0.12 * ((line && line.size) || 1.5) * 1.7;
 /** A spec's engine: its own, or a flier that roams (roam), a kite (kite), a drifter that only rises (dir 'rise') or one that falls like a leaf or a raindrop (flutter), critters-fly.js. */
 const engineOf = S => (S.roam ? FLY.roam : S.kite ? FLY.kite : S.dir === 'rise' ? FLY.rise : S.flutter ? FLY.fall : MOVE[S.eng] || STAY[S.eng]);
 
+/**
+ * The 0s that are fenced round, for bats (critters-move.js caves): every corner dot of the 0 has a fence piece at it
+ * ([marks][e] === [LINE]), none of them on the 0's own sides, so the 0 sits in a ring of fences like a cave mouth.
+ * Their middles, in board units.
+ */
+export function cavesOf(g, clues, marks, LINE) {
+  const out = [];
+  if (!clues) return out;
+  for (let c = 0; c < g.cellCount; c++) {
+    if (clues[c] !== 0) continue;
+    const own = new Set(g.cellEdges[c]);
+    if ([...own].some(e => marks[e] === LINE)) continue;
+    if (g.cellVertices[c].every(v => g.vertexEdges[v].some(e => !own.has(e) && marks[e] === LINE))) out.push([g.cellCenterX[c], g.cellCenterY[c]]);
+  }
+  return out;
+}
+
 export class Swarm {
   /**
    * [spec]: the look's creature spec (event-critters.js), [g]: the board's grid (vx, vy, edgeVertices, edgeLength and

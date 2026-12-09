@@ -4,10 +4,11 @@
 // moves, so nothing new goes over the network. critNext says when they next need a frame (afterFrame, board-draw.js):
 // 0 while something flies, falls or swings, a steady pace while walkers walk, later for an idle hop, never at rest.
 import { Edge } from './core.js';
-import { Swarm, hashText } from './critters.js';
+import { Swarm, hashText, cavesOf } from './critters.js';
 import { painter } from './critters-draw.js';
 import { critterSpec, critterFill } from './event-critters.js';
 import { blend } from './sketch.js';
+import { watchTilt, tiltNow } from './tilt.js';
 
 /** The board's own seed for its creatures: from its numbers, so a replay of the same board gives the same picture. */
 const seeds = new WeakMap();
@@ -53,6 +54,10 @@ export class BoardCritters {
       let sw = this.swarms.get(fx);
       if (!sw) { sw = new Swarm(critterSpec(fx), g, (hashText(fx) ^ boardSeed(gm)) >>> 0, { cap }); this.swarms.set(fx, sw); }
       sw.cap = cap;
+      // A yo-yo hangs the way the phone is tipped: a tip asks for a frame, and the swarm gets the tilt each one.
+      if (sw.spec.gyro) { if (!this.stopTilt) this.stopTilt = watchTilt(() => { if (this.swarms) this.invalidate(); }); sw.tilt = tiltNow(); }
+      // Bats (caves) come out of 0s you have fenced round, and go into another one.
+      if (sw.spec.caves) sw.caves = cavesOf(g, gm.puzzle && gm.puzzle.clues, gm.marks, Edge.LINE);
       sw.sync(edges, t, still);
     }
     return true;

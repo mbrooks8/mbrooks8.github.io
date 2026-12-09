@@ -119,7 +119,7 @@ export const PACKS_2027D = [
     pencils: [
       { n: 328, name: 'Pine garland', day: '#2E7A5A', night: '#8CDCB6', rarity: 'epic', accent: '#C8485A', accentDay: '#B03A4C', line: { base: 'line', g: 'pine', every: 3.2, size: 1.3, side: 'top', grow: true } },
       { n: 329, name: 'Snowballs', day: '#6E8EB8', night: '#C6DCF7', rarity: 'epic', accent: '#FFFFFF', accentDay: '#EEF4FB', line: { base: 'dots', g: 'ball', every: 2.4, size: 1.15, side: 'on', grow: true } },
-      { n: 330, name: 'Sled tracks', day: '#7A5E4E', night: '#D6BCAC', rarity: 'rare', accent: '#C8485A', accentDay: '#B03A4C', line: { base: 'double', g: 'sled', every: 6, size: 1.5, side: 'top' } },
+      // (Sled tracks, 330, was dropped before it went on sale, Michael 2026-12-08. Its number is never reused.)
       { n: 331, name: 'Scarf fringe', day: '#B83A56', night: '#F78CA6', rarity: 'rare', accent: '#FBE0E6', accentDay: '#F2B6C4', gift: 20, line: { base: 'band', g: 'fringe', every: 3, size: 1.2, side: 'hang' } },
     ],
     wins: [

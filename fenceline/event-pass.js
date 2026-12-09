@@ -86,7 +86,10 @@ export function passExtras(p, taken, drawn) {
       out.pencils.push({ ...c, n: PASS_PENCIL_BASE + (c.n - 300) * 3 + v, name: `${c.name} in ${word(hue + d)}`, colourOf: c.n, colour: word(hue + d), day: turned(c.day, d), night: turnedNight(c.night, d), gift: 'pass' });
     });
   }
-  const b = (p.papers || []).find(x => x.rarity !== 'legendary' && !x.gift);
+  // A month whose only paper is its legendary (Picnic, Bicycles since 2026-12-08) still gets colours of it: plain epic
+  // papers in its tiles, not living ones.
+  const lp = (p.papers || []).find(x => !x.gift), b = (p.papers || []).find(x => x.rarity !== 'legendary' && !x.gift)
+    || (lp && { ...lp, rarity: 'epic', live: undefined, anim: 'drift' });
   if (b) {
     const used = new Set([word(b.hue)]);
     TURNS.forEach((deg, v) => {

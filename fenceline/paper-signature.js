@@ -41,6 +41,11 @@ export const SIGNATURE = {
   // little ghosts on a line
   'ev-ghostparade': (s, f) => garland(s) + at([16, 48, 80], (x, k) => { const y = k === 1 ? 4 : 8; return p(`M${x - 4} ${y + 10} L${x - 4} ${y + 3} Q${x} ${y - 2} ${x + 4} ${y + 3} L${x + 4} ${y + 10} L${x + 2} ${y + 8.5} L${x} ${y + 10} L${x - 2} ${y + 8.5} Z`, s, f) + c(x - 1.5, y + 4.5, 0.6, s, s) + c(x + 1.5, y + 4.5, 0.6, s, s); }),
   // a string of stars with snow between
+  // a checked blanket's edge with ants marching along it
+  'ev-picnicblanket': (s, f) => p('M0 3 L96 3 M0 8 L96 8', s) + at([6, 18, 30, 42, 54, 66, 78, 90], x => p(`M${x - 3} 3 L${x + 3} 3 L${x + 3} 8 L${x - 3} 8 Z`, s, f)) +
+    at([20, 28, 36, 70], x => c(x - 1.6, 14, 1.2, s, s) + c(x + 0.4, 14, 1, s, s) + c(x + 2.4, 13.6, 1.2, s, s)),
+  // a winding lane with flowers by it
+  'ev-bikeride': (s, f) => p('M0 14 Q24 8 48 14 T96 14', s + '" stroke-dasharray="3 2') + at([[14, 6], [44, 5], [74, 7]], ([x, y]) => at([0, 72, 144, 216, 288], a => c((x + Math.cos(a * Math.PI / 180) * 2.2).toFixed(1), (y + Math.sin(a * Math.PI / 180) * 2.2).toFixed(1), 1.4, s, f)) + c(x, y, 0.9, s, s)),
   'ev-starrysnow': (s, f) => garland(s) + at([16, 48, 80], (x, k) => star(x, k === 1 ? 9 : 13, 4, s, f)) + at([32, 64], x => p(`M${x - 2} 14 L${x + 2} 14 M${x} 12 L${x} 16`, s)),
   // a heavy cloud and long rain
   'ev-downpour': (s, f) => p('M0 3 Q12 9 24 4 Q36 10 48 4 Q60 10 72 4 Q84 9 96 3 L96 0 L0 0 Z', s, f) + at([6, 18, 30, 42, 54, 66, 78, 90], (x, k) => p(`M${x} ${9 + (k % 2) * 2} L${x - 2} ${16 + (k % 2) * 2}`, s)),

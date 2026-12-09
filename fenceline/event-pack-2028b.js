@@ -47,10 +47,12 @@ export const PACKS_2028B = [
       basket: ['FM5 9 L19 9 L17.4 19 L6.6 19 Z', 'LM6 12.4 L18 12.4 M6.4 15.6 L17.6 15.6 M10 9 L10.4 19 M14 9 L13.6 19', 'F' + C(9, 6.4, 2.2), 'F' + C(14.6, 6, 2.4)],
     },
     stickers: [['bike', 'Bicycle', 'uncommon'], ['bell', 'Bike bell', 'common'], ['helmet', 'Helmet', 'common', 10]],
-    papers: [{ id: 'bikeride', name: 'Bike ride', rarity: 'epic', hue: 88, sat: 0.42, tile: ['bike', 'flower', 'wheel', 'sign', 'basket', 'bell'], anim: 'drift' }],
+    // Bike ride is the legendary since Freewheel was dropped (Michael, 2026-12-08): flowers blow across it.
+    papers: [{ id: 'bikeride', name: 'Bike ride', rarity: 'legendary', hue: 88, sat: 0.42, tile: ['bike', 'flower', 'wheel', 'sign', 'basket', 'bell'],
+      live: [{ g: 'flower', n: 26000, size: 9, vx: 22, vy: 16, sway: 20, spin: 1.1, flip: 1.3, cols: { day: ['#F7C6D4', '#C2417A'], night: ['#D9708E', '#FFC6D8'] } }] }],
     pencils: [
       { n: 341, name: 'Bike chain', day: '#5A6672', night: '#C2CCD6', rarity: 'epic', accent: '#E6ECF2', accentDay: '#A6B2BE', line: { base: 'thin', g: 'link', every: 2, size: 1.1, side: 'on', grow: true } },
-      { n: 342, name: 'Freewheel', day: '#C8452E', night: '#FF9680', rarity: 'legendary', accent: '#FFE2D8', accentDay: '#F2B6A6', line: { base: 'line', g: 'wheel', every: 3.6, size: 1.25, side: 'hang', move: 'swing', period: 1400 } },
+      // (Freewheel, 342, was dropped before it went on sale, Michael 2026-12-08; the paper Bike ride is the legendary now. Its number is never reused.)
     ],
     wins: [
       { slot: 'trace', id: 'tyretrack', name: 'Tyre track', rarity: 'rare', sound: 'train', g: 'wheel', every: 2, size: 2.2, cols: ['#F2B6A6', '#BFDCEE', '#DCEBC0', '#FFFFFF'], line: ['#5A6672', '#C2CCD6'] },

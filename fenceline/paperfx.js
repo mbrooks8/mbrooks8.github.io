@@ -369,7 +369,7 @@ const space = {
 /**
  * An event's living paper (event-packs.js EV_LIVE): layers of the event's own little drawings drifting over the page.
  * A layer: { g (the drawing), n (one per this many square px), size, vx, vy (px a second), sway, spin, flip (wing beats
- * or tumbling; flipX: across, a butterfly seen from above), bob (px: rises and dips, butterflies), inch (pulls a second: an inchworm), flock (that many in a V),
+ * or tumbling; flipX: across, a butterfly seen from above), bob (px: rises and dips, butterflies), inch (pulls a second: an inchworm), flock (that many in a V; file: in single file, ants),
  * a (how strong), cols: { day: [fill, edge], night } }.
  */
 function drift(motif, layers) {
@@ -392,7 +392,7 @@ function drift(motif, layers) {
           const y0 = mod(p.y * (h + M) + (l.vy || 0) * p.v * t, h + M) - M / 2 + bob, s = l.size * p.s;
           for (let i = 0; i < n; i++) {
             // A flock flies in a V behind its leader: each row a little further back and out to either side.
-            const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1, back = row * s * 2.2, out = row * s * 1.7 * side;
+            const row = l.file ? i : Math.ceil(i / 2), side = i % 2 ? 1 : -1, back = row * s * 2.2, out = l.file ? 0 : row * s * 1.7 * side;
             const x = x0 - hx * back - hy * out, y = y0 - hy * back + hx * out;
             ctx.globalAlpha = (l.a || 0.9) * quiet(x, y, s);
             ctx.setTransform(ctx._k, 0, 0, ctx._k, x * ctx._k, y * ctx._k);

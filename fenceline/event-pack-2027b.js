@@ -54,10 +54,12 @@ export const PACKS_2027B = [
       crumb: ['D' + C(12, 12, 2)],
     },
     stickers: [['basket', 'Picnic basket', 'uncommon'], ['sandwich', 'Sandwich', 'common'], ['melon', 'Watermelon', 'common', 10]],
-    papers: [{ id: 'picnicblanket', name: 'Picnic blanket', rarity: 'epic', hue: 4, sat: 0.6, tile: ['check', 'cherry', 'sandwich', 'check', 'lemonade', 'melon'], anim: 'drift' }],
+    // Picnic blanket is the legendary since Ant trail went to epic (Michael, 2026-12-08): ants march across it.
+    papers: [{ id: 'picnicblanket', name: 'Picnic blanket', rarity: 'legendary', hue: 4, sat: 0.6, tile: ['check', 'cherry', 'sandwich', 'check', 'lemonade', 'melon'],
+      live: [{ g: 'ant', n: 60000, size: 7, vx: 14, vy: 0, flock: 4, file: true, a: 0.8, cols: { day: ['#5A4A42', '#2E2420'], night: ['#D8C8BC', '#3A2E28'] } }] }],
     pencils: [
       { n: 309, name: 'Tablecloth', day: '#C8453C', night: '#F59A90', rarity: 'epic', accent: '#FFF6EE', accentDay: '#FBE3D8', line: { base: 'band', g: 'check', every: 2.2, size: 0.9, side: 'on', grow: true } },
-      { n: 310, name: 'Ant trail', day: '#5A4A42', night: '#D8C8BC', rarity: 'legendary', accent: '#3A2E28', accentDay: '#2E2420', line: { base: 'dots', g: 'ant', every: 3, size: 1.2, side: 'on', move: 'slide', period: 2400 } },
+      { n: 310, name: 'Ant trail', day: '#5A4A42', night: '#D8C8BC', rarity: 'epic', accent: '#3A2E28', accentDay: '#2E2420', line: { base: 'dots', g: 'ant', every: 3, size: 1.2, side: 'on' } },
     ],
     wins: [
       { slot: 'show', id: 'cherries', name: 'Cherry toss', rarity: 'rare', sound: 'confetti', gs: ['cherry', 'sandwich'], cols: ['#D9483F', '#F2857A', '#F2B63A', '#FFF6EE'], count: 0.2, spread: 900, size: 2.2, spin: 'turn', ms: 5200, still: 1500 },
