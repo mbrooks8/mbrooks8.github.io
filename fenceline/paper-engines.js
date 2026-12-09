@@ -2,7 +2,8 @@
 // fences are (board.js fenceSegments), stepped by the clock and drawn on the paper's layer (paper-answer.js runs them).
 // - settle: things fall and rest on top of the fences, a few piled up; taking a piece away makes them slide and fall
 //   off (onto a fence lower down, if one is in the way). 'rain': drops run along a fence and drip off its end.
-// - visit: a few creatures come to rest on the fences and scatter when a fence lands close.
+// - visit: a few creatures come to rest on the fences and scatter when a fence lands close (they speed up and slow
+//   down; fliers beat their wings, glide in and tip along their arc).
 // - glow: the newest piece glows for a few seconds and the page's lights gather to it, then drift apart; on a living
 //   paper shooting stars burst into sparks where they meet a fence.
 // - ground: each new piece gets one answer for about two seconds (a ring, a pop of drawings, honey cells); then nothing.
@@ -161,7 +162,7 @@ function visit(spec, live, seed) {
     if (far) list = list.filter(s => Math.hypot((s[0] + s[2]) / 2 - far[0], (s[1] + s[3]) / 2 - far[1]) > Math.max(110, 2.6 * E.len));
     if (c.mode === 'out' && !list.length) return;
     if (c.mode === 'out') { const s = list[Math.floor(E.rnd() * list.length)]; [c.x, c.y] = edgeOf(...at(s, 0.5)); }
-    c.from = [c.x, c.y]; c.sp = sp || (fly ? 90 : 50);
+    c.from = [c.x, c.y]; c.sp = sp || (fly ? 90 : 50); c.k = 0;
     if (list.length) { const s = list[Math.floor(E.rnd() * list.length)]; c.e = s[4]; c.u = E.rnd() < 0.5 ? 0.2 : 0.8; c.mode = 'walk'; c.off = null; }
     else { c.e = -1; c.off = edgeOf(c.x, c.y); c.mode = 'walk'; }
   };
@@ -178,12 +179,13 @@ function visit(spec, live, seed) {
       if (c.mode === 'rest') { if (live && t > c.wait) go(c); else { const p = spot(c); if (p) [c.x, c.y] = p; else go(c); } continue; }
       const p = c.off || spot(c);
       if (!p) { go(c); continue; }
-      const dx = p[0] - c.x, dy = p[1] - c.y, d = Math.hypot(dx, dy), s = c.sp * dt;
-      if (Math.abs(dx) > 1) c.face = dx < 0 ? -1 : 1;
-      if (d <= s) {
-        c.x = p[0]; c.y = p[1];
-        if (c.off) { c.mode = 'out'; c.off = null; c.wait = t + 3; } else { c.mode = 'rest'; c.wait = t + 4 + 5 * E.rnd(); }
-      } else { c.x += dx / d * s; c.y += dy / d * s; }
+      // It speeds up as it sets off and slows down to land (or to stop), instead of going at one speed and stopping dead.
+      const all = Math.hypot(p[0] - c.from[0], p[1] - c.from[1]);
+      if (Math.abs(p[0] - c.from[0]) > 1) c.face = p[0] < c.from[0] ? -1 : 1;
+      c.k = Math.min(1, c.k + c.sp * dt / Math.max(8, all));
+      const q = c.k * c.k * (3 - 2 * c.k);
+      c.x = c.from[0] + (p[0] - c.from[0]) * q; c.y = c.from[1] + (p[1] - c.from[1]) * q;
+      if (c.k >= 1) { if (c.off) { c.mode = 'out'; c.off = null; c.wait = t + 3; } else { c.mode = 'rest'; c.wait = t + 4 + 5 * E.rnd(); } }
     }
   };
   E.busy = () => live || E.cr.some(c => c.mode === 'walk');
@@ -192,12 +194,14 @@ function visit(spec, live, seed) {
     for (const c of E.cr) {
       if (c.mode === 'out') continue;
       const p = c.off || spot(c) || [c.x, c.y], left = Math.hypot(p[0] - c.x, p[1] - c.y), all = c.from ? Math.hypot(p[0] - c.from[0], p[1] - c.from[1]) || 1 : 1;
-      const prog = c.mode === 'rest' ? 1 : c01(1 - left / all), lift = fly && c.mode === 'walk' ? Math.sin(Math.PI * prog) * Math.min(50, all * 0.3) : 0;
+      const prog = c.mode === 'rest' ? 1 : c01(c.k), flying = fly && c.mode === 'walk', lift = flying ? Math.sin(Math.PI * prog) * Math.min(50, all * 0.3) : 0;
       const bob = c.mode === 'walk' ? (fly ? 0 : Math.abs(Math.sin(t * 9 + c.ph)) * 2) : live ? Math.sin(t * 2 + c.ph) * 0.8 : 0;
-      const x = c.x, y = c.y - lift - bob - 0.15 * S, flap = fly && c.mode === 'walk' ? 0.55 + 0.45 * Math.abs(Math.cos(t * 12 + c.ph)) : 1;
+      // A flier beats its wings climbing away, glides in the last stretch, and tips its nose up, then down, along its arc.
+      const x = c.x, y = c.y - lift - bob - 0.15 * S, flap = flying ? (prog < 0.75 ? 0.55 + 0.45 * Math.abs(Math.cos(t * 12 + c.ph)) : 0.85) : 1;
+      const tilt = flying && all > 20 ? -Math.cos(Math.PI * prog) * 0.3 * c.face : 0;
       // Resting on its fence it shows; walking over the open board it is faint.
       const a = Math.max(quiet(x, y, S / 2), 0.95 * c01(1 - (left - 6) / 24) * (lift > 8 ? 0 : 1));
-      put(ctx, look.img(c.g), x, y, S, a, 0, c.face, flap);
+      put(ctx, look.img(c.g), x, y, S, a, tilt, c.face, flap);
     }
   };
   E.still = () => { const list = [...E.segs.values()].filter(s => segLen(s) > 10); E.cr.forEach((c, i) => { const s = list[Math.floor(i * list.length / E.cr.length)]; if (!s) return; c.e = s[4]; c.u = 0.2 + 0.6 * (i % 2); c.mode = 'rest'; [c.x, c.y] = at(s, c.u); }); };

@@ -2,7 +2,8 @@
 // roam (paper planes and gliding birds: they fly forward in sweeping arcs from one point of the fence to the next, roll
 // or lean into their turns, swerve from a piece put down close by, and come in low to land on a piece when the board
 // goes quiet) and rise (steam, hearts: they lift off the fence and fade as they rise, a few at a
-// time, and stop coming when the board goes quiet). A spec picks one with roam: true (a perch spec) or dir: 'rise'
+// time, and stop coming when the board goes quiet), fall (leaves fall like leaves, raindrops straight) and kite (kites
+// fly up on their strings when a piece is put down close by). A spec picks one with roam: true (a perch spec) or dir: 'rise'
 // (a drift spec), so still pictures, colours and the fliers' share of the board treat them as before.
 // Pure: no DOM. Positions in board units; [spec] fields are in event-critters.js.
 import { NEAR, clamp01 } from './critters.js';
@@ -212,11 +213,13 @@ const rise = {
 // ---- fall ----
 /** A falling leaf: how fast it drops (edge lengths a second, at the middle of a swing), and its swing (ms a radian). */
 const DROP = 0.65, SWING = 420;
+/** A raindrop (spec rain) falls straight at this speed (edge lengths a second), and splashes onto a piece (ms). */
+const RAIN = 2.6, SPLASH_MS = 260;
 const fallersWanted = sw => (sw.on.size ? Math.min(sw.spec.n || 5, 8, Math.max(1, Math.ceil(sw.on.size / 3))) : 0);
 /** Pieces a leaf can rest on: the ones lying flat (all of them when none does). */
 const restOn = sw => { const l = sw.pieces().filter(e => sw.flat(e)); return l.length ? l : sw.pieces(); };
 const leafY = (sw, e, u) => sw.at(e, u)[1] - sizeOf(sw) * 0.35;
-function rest(sw, h, e, u, t) { h.st = 'sit'; h.e = e; h.u = u; [h.x] = sw.at(e, u); h.y = leafY(sw, e, u); h.nx = t + 4000 + sw.rng() * 7000; h.tg = -1; }
+function rest(sw, h, e, u, t) { h.st = 'sit'; h.e = e; h.u = u; [h.x] = sw.at(e, u); h.y = leafY(sw, e, u); h.nx = t + 4000 + sw.rng() * 7000; h.tg = -1; h.hit = t; }
 /** A piece below leaf [h] to come down on: close under it, not straight off to the side. */
 function below(sw, h) {
   const U = sw.g.edgeLength;
@@ -252,8 +255,13 @@ const fall = {
       // Close to where it lands the swing calms, so it settles down onto the fence instead of hitting it.
       const calm = Math.max(0.25, Math.min(1, (gy - h.y) / (0.8 * U))), w = t / SWING + h.ph;
       h.vx *= 1 - Math.min(1, dt * 1.2);
-      h.x += (h.vx + Math.cos(w) * 0.42 * U * calm + Math.max(-0.5, Math.min(0.5, (gx - h.x) / U)) * 0.7 * U) * dt;
-      h.y += DROP * U * (0.25 + 0.95 * Math.abs(Math.cos(w))) * (0.45 + 0.55 * calm) * dt;
+      if (sw.spec.rain) { // a raindrop: straight down, fast, a little slant from the wind
+        h.x += (h.vx * 0.3 + 0.12 * U + Math.max(-0.3, Math.min(0.3, (gx - h.x) / U)) * 0.5 * U) * dt;
+        h.y += RAIN * U * dt;
+      } else {
+        h.x += (h.vx + Math.cos(w) * 0.42 * U * calm + Math.max(-0.5, Math.min(0.5, (gx - h.x) / U)) * 0.7 * U) * dt;
+        h.y += DROP * U * (0.25 + 0.95 * Math.abs(Math.cos(w))) * (0.45 + 0.55 * calm) * dt;
+      }
       if (h.y >= gy) {
         if (Math.abs(h.x - gx) < 0.45 * U) { const [a, b] = sw.ends(h.tg), ax = sw.g.vx[a], bx = sw.g.vx[b]; rest(sw, h, h.tg, bx !== ax ? clamp01((h.x - ax) / (bx - ax)) : h.tu, t); continue; }
         below(sw, h); // it drifted past: on down to the next one
@@ -270,12 +278,18 @@ const fall = {
   },
   next(sw, t) {
     let w = Infinity;
-    for (const h of sw.dr) { if (h.st !== 'sit') return FAST; if (sw.lively(t)) w = Math.min(w, h.nx - t); }
+    for (const h of sw.dr) { if (h.st !== 'sit' || t - h.hit < SPLASH_MS) return FAST; if (sw.lively(t)) w = Math.min(w, h.nx - t); }
     return Math.max(0, w);
   },
   draw(sw, P) {
     const U = sw.g.edgeLength, s = Math.min(sizeOf(sw) / U, 0.3);
     for (const h of sw.dr) {
+      if (sw.spec.rain) { // falling it is drawn long and straight; landing, it flattens for a moment and beads up
+        if (h.st !== 'sit') { P.paint(sw.spec.g, h.x, h.y, s, -0.05, 0.9, false, 1.35, 0.85); continue; }
+        const k = (P.t - h.hit) / SPLASH_MS, sq = k >= 0 && k < 1 ? Math.sin(Math.PI * k) : 0;
+        P.paint(sw.spec.g, h.x, h.y + sq * s * U * 0.15, s, 0, 1, false, 1 - 0.4 * sq, 1 + 0.35 * sq);
+        continue;
+      }
       if (h.st === 'sit') { P.paint(sw.spec.g, h.x, h.y, s, h.turn, 1); continue; }
       // It leans into each swing, the way a leaf tips as it slides through the air.
       const gy = h.tg >= 0 ? leafY(sw, h.tg, h.tu) : Infinity, calm = Math.max(0.25, Math.min(1, (gy - h.y) / (0.8 * U)));
@@ -284,4 +298,78 @@ const fall = {
   },
 };
 
-export const FLY = { roam, rise, fall };
+// ---- kite ----
+/**
+ * A kite on a string tied to a point of a piece: it lies on the line, and when a piece is put down close by (or now and
+ * then while the board is busy) the wind takes it up about [KITE_UP] edge lengths over its piece, where it swoops slowly
+ * to and fro for [KITE_MS], then settles back down. A spring pulls it to where the wind wants it ([PULL] per second
+ * squared, damped by [KDAMP]; harder when it comes down, so it settles without a bounce).
+ */
+const KITE_UP = 1.5, KITE_MS = 6500, PULL = 7, KDAMP = 3.2, KDAMP_DOWN = 5.4;
+const kitesWanted = sw => (sw.on.size ? Math.min(sw.spec.n || 2, 4, Math.max(1, Math.ceil(sw.on.size / 4))) : 0);
+function tie(sw, k, e) { k.e = e; k.u = 0.3 + sw.rng() * 0.4; }
+/** Where kite [k] wants to be at [t]: lying on its piece, or up in the wind over it. */
+function kiteAim(sw, k, t) {
+  const U = sw.g.edgeLength, [ax, ay] = sw.at(k.e, k.u);
+  if (t >= k.until) return [ax, ay - sizeOf(sw) * 0.42];
+  const w = t / 1000 + k.ph, gust = Math.sin(w * 0.9) * 0.6 + Math.sin(w * 2.3 + 1) * 0.25; // slow swoops
+  return [ax + (0.35 + gust * 0.55) * U * k.side, ay - (KITE_UP + 0.25 * Math.sin(w * 1.3)) * U];
+}
+function newKite(sw, e, t) {
+  const k = { e: -1, u: 0.5, x: 0, y: 0, vx: 0, vy: 0, until: -Infinity, ph: sw.rng() * 6.283, side: sw.rng() < 0.5 ? -1 : 1, still: true };
+  tie(sw, k, e); [k.x, k.y] = kiteAim(sw, k, t);
+  sw.kt.push(k);
+  return k;
+}
+const lift = (k, t) => { k.until = t + KITE_MS; k.still = false; };
+const kite = {
+  init(sw) { sw.kt = []; sw.nextLift = -Infinity; },
+  start(sw, t) { const l = sw.pieces(); while (sw.kt.length < kitesWanted(sw) && l.length) newKite(sw, sw.pick(l), t); sw.nextLift = t + 1500; },
+  add(sw, e, t, quiet) {
+    const U = sw.g.edgeLength, [mx, my] = sw.mid(e);
+    if (sw.kt.length < kitesWanted(sw)) newKite(sw, quiet ? sw.pick(sw.pieces()) : e, t);
+    if (!quiet) for (const k of sw.kt) { const [ax, ay] = sw.at(k.e, k.u); if (Math.hypot(ax - mx, ay - my) < NEAR * 1.6 * U) lift(k, t); } // a gust
+  },
+  remove(sw, e, t) {
+    for (const k of sw.kt) {
+      if (k.e !== e) continue;
+      const n = sw.nearest(k.x, k.y);
+      if (n < 0) k.e = -1; else { tie(sw, k, n); k.still = false; if (t < k.until) k.until = Math.max(k.until, t + 2000); }
+    }
+    sw.kt = sw.kt.filter(k => k.e >= 0);
+  },
+  step(sw, t, dt) {
+    if (sw.lively(t) && t >= sw.nextLift && sw.kt.length) {
+      sw.nextLift = t + 5000 + sw.rng() * 4000;
+      const down = sw.kt.filter(k => t >= k.until);
+      if (down.length) lift(sw.pick(down), t);
+    }
+    const U = sw.g.edgeLength;
+    for (const k of sw.kt) {
+      if (k.still) continue;
+      const up = t < k.until, damp = up ? KDAMP : KDAMP_DOWN;
+      for (let left = dt; left > 1e-6; left -= 1 / 60) { // small steps, so any frame rate agrees
+        const h = Math.min(1 / 60, left), [gx, gy] = kiteAim(sw, k, t);
+        k.vx += ((gx - k.x) * PULL - k.vx * damp) * h; k.vy += ((gy - k.y) * PULL - k.vy * damp) * h;
+        k.x += k.vx * h; k.y += k.vy * h;
+      }
+      if (!up) { const [gx, gy] = kiteAim(sw, k, t); if (Math.hypot(gx - k.x, gy - k.y) < 0.01 * U && Math.hypot(k.vx, k.vy) < 0.05 * U) { k.x = gx; k.y = gy; k.vx = k.vy = 0; k.still = true; } }
+    }
+  },
+  settle(sw, t) { for (const k of sw.kt) { k.until = -Infinity; [k.x, k.y] = kiteAim(sw, k, t); k.vx = k.vy = 0; k.still = true; } },
+  next(sw, t) {
+    if (sw.kt.some(k => !k.still)) return FAST;
+    return sw.lively(t) && sw.kt.length ? Math.max(1, sw.nextLift - t) : Infinity;
+  },
+  draw(sw, P) {
+    const U = sw.g.edgeLength, s = sizeOf(sw) / U;
+    for (const k of sw.kt) {
+      const [ax, ay] = sw.at(k.e, k.u), high = ay - k.y > 0.3 * s * U;
+      // The string from its piece to the kite's bottom; the kite leans the way the wind is taking it.
+      if (high) P.line(ax, ay, k.x, k.y + s * U * 0.3);
+      P.paint(sw.spec.g, k.x, k.y, s, high ? Math.max(-0.5, Math.min(0.5, k.vx / U * 0.35 + (k.x - ax) / U * 0.2)) : 0, 1);
+    }
+  },
+};
+
+export const FLY = { roam, rise, fall, kite };

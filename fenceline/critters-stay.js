@@ -1,7 +1,7 @@
 // Board creatures that stay on their piece (critters.js has the Swarm they live in). They are the line's own stamps,
 // drawn by the engine instead of stamped still (linefx-events.js leaves them out on the board):
 // hang (they hang under pieces and swing as damped pendulums, kicked by a new piece close by; or sway over the line,
-// wobble on it, or drop on a thread and climb back), grow (each piece's stamps grow through three stages with the
+// wobble on it; raindrops swell and drip, a yo-yo drops and winds back, a spider lets itself down and climbs back), grow (each piece's stamps grow through three stages with the
 // piece's age, and fall when a grown piece is taken away) and spark (a new piece sends a wave along every joined
 // piece in turn, and the stamps brighten as it passes; the line keeps its still stamps, only the bright ones are drawn).
 // Pure: no DOM. Positions in board units; [spec] fields are in event-critters.js.
@@ -30,12 +30,38 @@ function spot(sw, e, i, n, side, size, w = 0.12 * sw.g.edgeLength) {
 // ---- hang ----
 function hangersOf(sw, e) {
   let h = sw.hg.get(e);
-  if (!h) { const n = stampsPer(sw.spec.line); h = { a: new Float64Array(n), v: new Float64Array(n), born: -Infinity, kicked: -Infinity }; sw.hg.set(e, h); }
+  if (!h) {
+    const n = stampsPer(sw.spec.line);
+    h = { a: new Float64Array(n), v: new Float64Array(n), act: new Float64Array(n).fill(-Infinity), fell: new Uint8Array(n), born: -Infinity, kicked: -Infinity };
+    sw.hg.set(e, h);
+  }
   return h;
 }
+/**
+ * Hangers that do something of their own (ms): a raindrop (drip) swells, falls and a new one grows; a yo-yo drops on
+ * its string and winds back up; a spider lets itself down, waits, and climbs back. A piece put down right beside one
+ * starts it (a shake), and so does the board's idle time now and then.
+ */
+const ACT = { drip: 1500, yoyo: 1250, spider: 5400 };
+const SWELL = 900;
+/** How far below its usual place hanger [i] has gone on its thread (edge lengths), [age] ms into its act. */
+function reach(mode, age) {
+  if (!(age >= 0 && age < ACT[mode])) return 0;
+  // (Not far: a number sits half a gap under its line, and they must never hide one for long.)
+  if (mode === 'yoyo') return age < 450 ? 0.32 * (1 - (1 - age / 450) ** 2) : age < 600 ? 0.32 : 0.32 * (1 - smooth((age - 600) / 650));
+  return age < 1200 ? 0.2 * (1 - (1 - age / 1200) ** 3) : age < 2800 ? 0.2 : 0.2 * (1 - smooth((age - 2800) / 2600));
+}
+const smooth = x => { const u = clamp01(x); return u * u * (3 - 2 * u); };
+/** Starts hanger [i]'s act at [t] (not while one is going on). */
+function act(sw, h, i, t, from = 0) {
+  const m = sw.spec.mode;
+  if (!ACT[m] || t - h.act[i] < ACT[m]) return;
+  h.act[i] = t - from; h.fell[i] = 0; sw.actEnd = Math.max(sw.actEnd, h.act[i] + ACT[m]);
+}
+const every = sw => (sw.on.size > 60 ? 3 : 2); // a hanger on every second piece (every third on a big board)
 const hang = {
-  init(sw) { sw.hg = new Map(); sw.moving = new Set(); sw.wisps = []; sw.popTill = -Infinity; sw.acc = 0; },
-  start(sw) { for (const e of sw.on) hangersOf(sw, e); },
+  init(sw) { sw.hg = new Map(); sw.moving = new Set(); sw.wisps = []; sw.popTill = -Infinity; sw.acc = 0; sw.actEnd = -Infinity; sw.nextAct = -Infinity; },
+  start(sw, t) { for (const e of sw.on) hangersOf(sw, e); sw.nextAct = t + 2000 + sw.rng() * 2000; },
   add(sw, e, t, quiet) {
     const h = hangersOf(sw, e);
     if (quiet) return;
@@ -49,6 +75,7 @@ const hang = {
         const dir = f === e ? (i % 2 ? 1 : -1) * 0.4 : Math.sign(px - mx) || (i % 2 ? 1 : -1);
         q.v[i] += dir * KICK * (1 - d / KICK_R);
         sw.moving.add(f);
+        if (d < 0.8 && f !== e && f % every(sw) === 0) act(sw, q, i, t, sw.spec.mode === 'drip' ? SWELL * 0.6 : 0); // shaken: it drips, drops or lets go
         if (sw.spec.extra === 'steam' && f !== e && d < 1 && t - q.kicked > 1500 && sw.wisps.length < 6) { q.kicked = t; sw.wisps.push({ x: px, y: py, t0: t }); }
       }
     }
@@ -76,22 +103,50 @@ const hang = {
       }
     }
     if (sw.wisps.length) sw.wisps = sw.wisps.filter(w => t - w.t0 < 2000);
+    const m = sw.spec.mode;
+    if (!ACT[m]) return;
+    if (sw.lively(t) && t >= sw.nextAct) { // now and then one of them, on its own
+      sw.nextAct = t + 2200 + sw.rng() * 2800;
+      const list = sw.pieces().filter(e => e % every(sw) === 0), e = list.length ? sw.pick(list) : -1;
+      if (e >= 0) { const h = hangersOf(sw, e); act(sw, h, Math.floor(sw.rng() * h.a.length), t); }
+    }
+    if (m === 'drip' && t < sw.actEnd) for (const [e, h] of sw.hg) for (let i = 0; i < h.a.length; i++) {
+      if (h.fell[i] || !(t - h.act[i] >= SWELL)) continue;
+      h.fell[i] = 1; // the swollen drop lets go and falls; a new one grows in its place
+      if (e % every(sw)) continue;
+      const s = stampSize(sw.spec.line) * (sw.spec.scale || 1), [x, y] = pos(sw, e, i, h.a.length, h, s);
+      sw.drop(sw.spec.g, x, y + s * sw.g.edgeLength * 0.15, s, t, 0);
+    }
   },
-  settle(sw) { for (const e of sw.moving) { const h = sw.hg.get(e); if (h) { h.a.fill(0); h.v.fill(0); } } sw.moving.clear(); sw.wisps = []; sw.popTill = -Infinity; sw.acc = 0; },
-  next(sw, t) { return sw.moving.size || sw.wisps.length || t < sw.popTill ? FAST : Infinity; },
+  settle(sw) {
+    for (const e of sw.moving) { const h = sw.hg.get(e); if (h) { h.a.fill(0); h.v.fill(0); } }
+    for (const h of sw.hg.values()) h.act.fill(-Infinity);
+    sw.moving.clear(); sw.wisps = []; sw.popTill = -Infinity; sw.acc = 0; sw.actEnd = -Infinity;
+  },
+  next(sw, t) {
+    if (sw.moving.size || sw.wisps.length || t < sw.popTill || t < sw.actEnd) return FAST;
+    return ACT[sw.spec.mode] && sw.lively(t) ? Math.max(1, sw.nextAct - t) : Infinity;
+  },
   draw(sw, P) {
     const s = stampSize(sw.spec.line) * (sw.spec.scale || 1), U = sw.g.edgeLength;
-    const every = sw.on.size > 60 ? 3 : 2; // a hanger on every second piece (every third on a big board)
+    const ev = every(sw), m = sw.spec.mode, thread = m === 'yoyo' || m === 'spider';
     for (const e of sw.on) {
-      if (!P.seen(e) || e % every) continue;
+      if (!P.seen(e) || e % ev) continue;
       const h = sw.hg.get(e);
       if (!h) continue;
       const n = h.a.length, g = h.born > -Infinity ? pop((P.t - h.born) / 300) : 1;
       if (g <= 0) continue;
       for (let i = 0; i < n; i++) {
-        const [x, y, rot] = pos(sw, e, i, n, h, s);
-        if (sw.spec.mode === 'drop') { const [px, py] = sw.at(e, (i + 0.5) / n); P.line(px, py, x, y - s * U * 0.4); }
-        P.paint(sw.spec.g, x, y, s * g, rot);
+        const [x, y, rot] = pos(sw, e, i, n, h, s), age = P.t - h.act[i];
+        if (thread) { const [px, py] = sw.at(e, (i + 0.5) / n); P.line(px, py, x, y - s * U * 0.4); }
+        if (m === 'drip' && age >= 0 && age < ACT.drip) {
+          // It swells and stretches as it gets heavy; once it has gone, a new one grows from nothing.
+          const k = age < SWELL ? smooth(age / SWELL) : 0, grown = age < SWELL ? 1 : pop((age - SWELL) / (ACT.drip - SWELL));
+          P.paint(sw.spec.g, x, y + k * s * U * 0.12, s * g * (1 + 0.18 * k) * grown, rot, 1, false, 1 + 0.3 * k);
+          continue;
+        }
+        // A yo-yo spins as its string runs out and back.
+        P.paint(sw.spec.g, x, y, s * g, rot + (m === 'yoyo' ? reach(m, age) * 20 : 0));
       }
     }
     for (const w of sw.wisps) P.wisp(w.x, w.y - s * U * 0.3, (P.t - w.t0) / 2000, U);
@@ -102,7 +157,7 @@ function pos(sw, e, i, n, h, s) {
   const U = sw.g.edgeLength, [px, py] = sw.at(e, (i + 0.5) / n), a = h.a[i], mode = sw.spec.mode || 'swing';
   if (mode === 'wobble') { const [x, y, turn] = spot(sw, e, i, n, sw.spec.line.side, s); return [x, y, turn + a * 1.6]; }
   if (mode === 'sway') { const r = s * U * 0.55; return [px + Math.sin(a) * r, py - Math.cos(a) * r, a]; }
-  const r = s * U * 0.55 + (mode === 'drop' ? Math.min(0.5, Math.abs(a) * 2 + Math.abs(h.v[i]) * 0.25) * U * 0.5 : 0);
+  const r = s * U * (mode === 'yoyo' || mode === 'spider' ? 0.88 : 0.55) + reach(mode, sw.t - h.act[i]) * U;
   return [px - Math.sin(a) * r, py + Math.cos(a) * r, a];
 }
 

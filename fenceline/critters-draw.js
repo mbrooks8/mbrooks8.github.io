@@ -38,11 +38,11 @@ export function painter(ctx, { ox, oy, k, U, dpr, t, lw, fill, edge, accent, see
   const d = dpr, base = () => { ctx.setTransform(d, 0, 0, d, 0, 0); ctx.globalAlpha = 1; };
   return {
     t, k, lw, seen,
-    /** Glyph [g] centred on (x, y), [size] edge lengths across, turned [rot], mirrored ([flip]), squashed upright by [sy]. */
-    paint(g, x, y, size, rot = 0, alpha = 1, flip = false, sy = 1) {
+    /** Glyph [g] centred on (x, y), [size] edge lengths across, turned [rot], mirrored ([flip]), squashed upright by [sy] (across by [sx]). */
+    paint(g, x, y, size, rot = 0, alpha = 1, flip = false, sy = 1, sx = 1) {
       const px = size * U * k;
       if (px < 1.5 || alpha <= 0.01) return;
-      const s = sprite(g, px * d, fill, edge, d), w = px * PAD, c = Math.cos(rot), n = Math.sin(rot), f = flip ? -1 : 1;
+      const s = sprite(g, px * d, fill, edge, d), w = px * PAD, c = Math.cos(rot), n = Math.sin(rot), f = flip ? -sx : sx;
       ctx.globalAlpha = Math.min(1, alpha);
       ctx.setTransform(d * c * f, d * n * f, -d * n * sy, d * c * sy, d * (ox + x * k), d * (oy + y * k));
       ctx.drawImage(s.c, -w / 2, -w / 2, w, w);
@@ -110,8 +110,8 @@ export function stillPose(ctx, S, P, fill, edge) {
       glyph(S.g, gx, gy, s, (side === 'hang' || side === 'top' ? 0 : ang + (sd > 0 ? Math.PI : 0)) + a);
       continue;
     }
-    const r = s * 0.55 * (mode === 'drop' ? 1.6 : 1), up = mode === 'sway' ? -1 : 1;
-    if (mode === 'drop') { ctx.save(); ctx.strokeStyle = edge; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(0.8, P.w * 0.15); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + r - s * 0.4); ctx.stroke(); ctx.restore(); }
+    const thread = mode === 'yoyo' || mode === 'spider', r = s * 0.55 * (thread ? 1.6 : 1), up = mode === 'sway' ? -1 : 1;
+    if (thread) { ctx.save(); ctx.strokeStyle = edge; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(0.8, P.w * 0.15); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + r - s * 0.4); ctx.stroke(); ctx.restore(); }
     glyph(S.g, x - Math.sin(a) * r * up, y + Math.cos(a) * r * up, s, a);
   }
 }

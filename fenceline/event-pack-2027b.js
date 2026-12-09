@@ -26,8 +26,8 @@ export const PACKS_2027B = [
     papers: [
       { id: 'allotment', name: 'Allotment', rarity: 'epic', hue: 104, sat: 0.45, tile: ['pot', 'carrot', 'can', 'seeds', 'radish', 'trowel'], anim: 'rise' },
       { id: 'growinggarden', name: 'Growing garden', rarity: 'legendary', hue: 84, sat: 0.36, tile: ['pot', 'leaf', 'worm', 'leaf', 'seeds', 'pot'],
-        live: [{ g: 'leaf', n: 30000, size: 10, vx: 14, vy: -22, sway: 20, spin: 1.2, cols: { day: ['#BFE0A0', '#5E9A46'], night: ['#6FA35A', '#C6ECAE'] } },
-          { g: 'worm', n: 110000, size: 15, vx: 9, vy: 0, sway: 3, cols: { day: ['#F2B7A8', '#B56A5A'], night: ['#C98A7C', '#F2C6BA'] } }] },
+        live: [{ g: 'leaf', n: 30000, size: 10, vx: 12, vy: 22, sway: 20, spin: 1.2, flip: 1.3, cols: { day: ['#BFE0A0', '#5E9A46'], night: ['#6FA35A', '#C6ECAE'] } },
+          { g: 'worm', n: 110000, size: 15, vx: 9, vy: 0, inch: 0.8, cols: { day: ['#F2B7A8', '#B56A5A'], night: ['#C98A7C', '#F2C6BA'] } }] },
     ],
     pencils: [{ n: 308, name: 'Twig', day: '#6E4B2E', night: '#CFA982', rarity: 'epic', accent: '#B9E08C', accentDay: '#7FB84E', line: { base: 'line', g: 'twig', every: 3.6, size: 1.5, side: 'alt', grow: true } }],
     wins: [

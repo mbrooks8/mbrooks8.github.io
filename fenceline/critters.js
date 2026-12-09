@@ -4,7 +4,7 @@
 // Pure: no DOM, no clock of its own and no Math.random. The board hands it the pieces drawn in its look and the time
 // each frame (sync), it sees what was added and taken away and moves its creatures; the same moves at the same times
 // give the same picture (replays), from the board's own seed. Everything is in board units (an edge is g.edgeLength),
-// so pan and zoom never touch it. How each kind moves is an engine: critters-move.js (perch, walk, drift) and
+// so pan and zoom never touch it. How each kind moves is an engine: critters-move.js (perch, walk), critters-fly.js (roam, rise, fall, kite) and
 // critters-stay.js (hang, grow, spark); how they are drawn: critters-draw.js; which pencil has which: event-critters.js.
 import { MOVE } from './critters-move.js';
 import { STAY } from './critters-stay.js';
@@ -52,8 +52,8 @@ export const stampsPer = line => Math.max(1, Math.round(1 / (0.12 * ((line && li
 /** How big a line's stamp is, in edge lengths (linefx-events.js: w * size * 1.7). */
 export const stampSize = line => 0.12 * ((line && line.size) || 1.5) * 1.7;
 
-/** A spec's engine: its own, or a flier that roams (roam), a drifter that only rises (dir 'rise') or one that falls like a leaf (flutter), critters-fly.js. */
-const engineOf = S => (S.roam ? FLY.roam : S.dir === 'rise' ? FLY.rise : S.flutter ? FLY.fall : MOVE[S.eng] || STAY[S.eng]);
+/** A spec's engine: its own, or a flier that roams (roam), a kite (kite), a drifter that only rises (dir 'rise') or one that falls like a leaf or a raindrop (flutter), critters-fly.js. */
+const engineOf = S => (S.roam ? FLY.roam : S.kite ? FLY.kite : S.dir === 'rise' ? FLY.rise : S.flutter ? FLY.fall : MOVE[S.eng] || STAY[S.eng]);
 
 export class Swarm {
   /**

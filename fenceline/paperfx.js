@@ -368,8 +368,9 @@ const space = {
 /** The legendary papers that come alive, by motif (stationery.js MOTIFS). */
 /**
  * An event's living paper (event-packs.js EV_LIVE): layers of the event's own little drawings drifting over the page.
- * A layer: { g (the drawing), n (one per this many square px), size, vx, vy (px a second), sway, spin, flip, a (how
- * strong), cols: { day: [fill, edge], night } }.
+ * A layer: { g (the drawing), n (one per this many square px), size, vx, vy (px a second), sway, spin, flip (wing beats
+ * or tumbling; flipX: across, a butterfly seen from above), bob (px: rises and dips, butterflies), inch (pulls a second: an inchworm), flock (that many in a V),
+ * a (how strong), cols: { day: [fill, edge], night } }.
  */
 function drift(motif, layers) {
   return {
@@ -381,14 +382,25 @@ function drift(motif, layers) {
       layers.forEach((l, k) => {
         const [fill, edge] = l.cols[night ? 'night' : 'day'], M = l.size * 2 + 24;
         const img = sprite(`ev${motif}${k}${night ? 'n' : 'd'}`, 48, c => drawGlyph(c, l.g, 42, fill, edge, 1.5));
+        const n = l.flock || 1, head = Math.atan2(l.vy || 0, l.vx || 1), hx = Math.cos(head), hy = Math.sin(head);
         for (const p of lists[k]) {
-          const x = mod(p.x * (w + M) + (l.vx || 0) * p.v * t + (l.sway || 0) * Math.sin(0.6 * p.v * t + p.ph), w + M) - M / 2;
-          const y = mod(p.y * (h + M) + (l.vy || 0) * p.v * t, h + M) - M / 2, s = l.size * p.s;
-          ctx.globalAlpha = (l.a || 0.9) * quiet(x, y, s);
-          ctx.setTransform(ctx._k, 0, 0, ctx._k, x * ctx._k, y * ctx._k);
-          if (l.spin) ctx.rotate(l.spin * p.spin * t + p.ph); else if (l.sway) ctx.rotate(0.25 * Math.sin(0.6 * p.v * t + p.ph));
-          if (l.flip) ctx.scale(1, 0.3 + 0.7 * Math.abs(Math.cos(l.flip * t + p.ph)));
-          ctx.drawImage(img, -s, -s, 2 * s, 2 * s);
+          // An inchworm (inch, steps a second) goes in pulls: still, then a stretch forward; its x is the pulls added up.
+          const th = l.inch ? TAU * l.inch * p.v * t + p.ph : 0, go = l.inch ? p.v * t - Math.sin(th) / (TAU * l.inch) : p.v * t;
+          const x0 = mod(p.x * (w + M) + (l.vx || 0) * go + (l.sway || 0) * Math.sin(0.6 * p.v * t + p.ph), w + M) - M / 2;
+          // A butterfly (bob) never flies straight: it rises and dips on two slow waves at once.
+          const bob = l.bob ? l.bob * (Math.sin(1.1 * p.v * t + p.ph * 1.7) + 0.5 * Math.sin(2.9 * p.v * t + p.ph)) : 0;
+          const y0 = mod(p.y * (h + M) + (l.vy || 0) * p.v * t, h + M) - M / 2 + bob, s = l.size * p.s;
+          for (let i = 0; i < n; i++) {
+            // A flock flies in a V behind its leader: each row a little further back and out to either side.
+            const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1, back = row * s * 2.2, out = row * s * 1.7 * side;
+            const x = x0 - hx * back - hy * out, y = y0 - hy * back + hx * out;
+            ctx.globalAlpha = (l.a || 0.9) * quiet(x, y, s);
+            ctx.setTransform(ctx._k, 0, 0, ctx._k, x * ctx._k, y * ctx._k);
+            if (l.spin) ctx.rotate(l.spin * p.spin * t + p.ph); else if (l.sway) ctx.rotate(0.25 * Math.sin(0.6 * p.v * t + p.ph));
+            if (l.flip) { const f = 0.3 + 0.7 * Math.abs(Math.cos(l.flip * t + p.ph + i * 0.7)); if (l.flipX) ctx.scale(f, 1); else ctx.scale(1, f); }
+            if (l.inch) ctx.scale(0.85 + 0.15 * (1 - Math.cos(th)), 1);
+            ctx.drawImage(img, -s, -s, 2 * s, 2 * s);
+          }
         }
       });
       ctx.setTransform(ctx._k, 0, 0, ctx._k, 0, 0);

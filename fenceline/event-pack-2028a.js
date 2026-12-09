@@ -109,8 +109,8 @@ export const PACKS_2028A = [
     stickers: [['fly', 'Butterfly', 'rare'], ['duck', 'Duck', 'uncommon'], ['lamb', 'Lamb', 'uncommon'], ['bug', 'Ladybird', 'common'], ['clover', 'Clover', 'common'], ['crocus', 'Crocus', 'common', 5], ['rainbow', 'Rainbow', 'common', 12]],
     papers: [
       { id: 'meadowwings', name: 'Meadow wings', rarity: 'legendary', hue: 70, sat: 0.4, tile: ['clover', 'seedhead', 'crocus', 'clover', 'bug', 'seedhead'],
-        live: [{ g: 'fly', n: 38000, size: 13, vx: 20, vy: -10, sway: 26, flip: 3, cols: { day: ['#E2C8F7', '#8A5EB8'], night: ['#9A76C6', '#E8D2FA'] } },
-          { g: 'fly', n: 52000, size: 10, vx: -16, vy: -6, sway: 22, flip: 3.4, cols: { day: ['#FBD08A', '#C4821E'], night: ['#D99A3A', '#FCE2B0'] } }] },
+        live: [{ g: 'fly', n: 38000, size: 13, vx: 20, vy: -10, sway: 26, bob: 14, flip: 3, flipX: true, cols: { day: ['#E2C8F7', '#8A5EB8'], night: ['#9A76C6', '#E8D2FA'] } },
+          { g: 'fly', n: 52000, size: 10, vx: -16, vy: -6, sway: 22, bob: 11, flip: 3.4, flipX: true, cols: { day: ['#FBD08A', '#C4821E'], night: ['#D99A3A', '#FCE2B0'] } }] },
       { id: 'duckpond', name: 'Duck pond', rarity: 'epic', hue: 178, sat: 0.42, tile: ['duck', 'duckling', 'wing', 'duckling', 'clover', 'duck'], anim: 'swim' },
       { id: 'crocuses', name: 'Crocuses', rarity: 'rare', hue: 276, sat: 0.4, tile: ['crocus', 'bug', 'crocus', 'clover', 'crocus', 'fly'] },
       { id: 'dandelionclock', name: 'Dandelion clock', rarity: 'uncommon', hue: 58, sat: 0.4, tile: ['seedhead', 'wing', 'seedhead', 'wheat', 'seedhead', 'wing'] },

@@ -1,7 +1,8 @@
-// Board creatures that travel (critters.js has the Swarm they live in): perch (fliers land on pieces, hop now and then,
-// and fly off in an arc to another piece when one is put down close or theirs is taken away), walk (walkers follow
-// joined pieces and turn round at an open end; they hop to the nearest piece when theirs goes) and drift (light things
-// rest on pieces, lift off now and then, are blown away from a new piece close by, and settle on another).
+// Board creatures that travel (critters.js has the Swarm they live in): perch (fliers land on pieces, hop along them
+// now and then, take short flights to pieces close by, and fly off in an arc to another piece when one is put down
+// close or theirs is taken away; birds bound, bees weave, butterflies bob, dragonflies dart, bats flit) and walk
+// (walkers follow joined pieces, turn corners smoothly and turn round at an open end; they hop to the nearest piece
+// when theirs goes). Light things that drift (rise, fall, kites) are in critters-fly.js.
 // Pure: no DOM. Positions in board units; [spec] fields are in event-critters.js.
 import { NEAR, ease, bump, clamp01 } from './critters.js';
 
@@ -38,10 +39,20 @@ function landingFor(sw, f, not, fromX, fromY) {
   return best;
 }
 
+/** A dragonfly's flight: a quick dash most of the way, a moment still in the air, then a dash onto its seat. */
+const dash = k => (k < 0.4 ? 0.7 * smooth(k / 0.4) : k < 0.6 ? 0.7 : 0.7 + 0.3 * smooth((k - 0.6) / 0.4));
+const smooth = x => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 function flyTo(sw, f, e, t) {
   const u = 0.3 + sw.rng() * 0.4, [tx, ty] = seat(sw, e, u), d = Math.hypot(tx - f.x, ty - f.y) / sw.g.edgeLength;
-  f.fly = { x0: f.x, y0: f.y, x1: tx, y1: ty, t0: t, d: (0.55 + d * 0.16) * 1000, arc: Math.min(1.4, 0.3 + d * 0.22) * sw.g.edgeLength };
+  const how = sw.spec.fly || 'flap', quick = how === 'dart' ? 0.7 : how === 'flutter' ? 1.35 : 1;
+  f.fly = { x0: f.x, y0: f.y, x1: tx, y1: ty, t0: t, d: (0.55 + d * 0.16) * 1000 * quick, arc: Math.min(1.4, 0.3 + d * 0.22) * sw.g.edgeLength * (how === 'dart' ? 0.35 : 1) };
   f.face = tx >= f.x ? 1 : -1; f.e = e; f.u = u; f.st = 'fly';
+}
+/** A piece a short flight away (0.8 to 3.2 edge lengths), not one another flier has; -1 when there is none. */
+function nearPiece(sw, f) {
+  const taken = new Set(sw.fl.filter(o => o !== f && o.st !== 'gone').map(o => o.e)), U = sw.g.edgeLength;
+  const list = sw.near(f.x, f.y, 3.2).filter(e => !taken.has(e) && e !== f.e && Math.hypot(sw.mid(e)[0] - f.x, sw.mid(e)[1] - f.y) > 0.8 * U);
+  return list.length ? sw.pick(list) : -1;
 }
 /** Flier [f] takes off from where it is, for another piece (or off the board when there is none). */
 function takeOff(sw, f, t, not = -1, fx = null, fy = null) {
@@ -95,11 +106,19 @@ const perch = {
     for (const f of sw.fl) {
       if (f.fly) {
         const F = f.fly, k = clamp01((t - F.t0) / F.d);
-        f.x = F.x0 + (F.x1 - F.x0) * ease(k); f.y = F.y0 + (F.y1 - F.y0) * k - bump(k) * F.arc;
+        const kx = sw.spec.fly === 'dart' ? dash(k) : ease(k), ky = sw.spec.fly === 'dart' ? kx : k;
+        f.x = F.x0 + (F.x1 - F.x0) * kx; f.y = F.y0 + (F.y1 - F.y0) * ky - bump(k) * F.arc;
         if (k >= 1) finishFlight(sw, f, t);
       } else if (f.st === 'sit' && sw.lively(t) && t >= f.nextHop) {
-        // A hop along its piece (and now and then a turn round), or a peck.
-        f.nextHop = t + 2500 + sw.rng() * 4000; f.hop = t;
+        // Now and then a short flight to a piece close by (insects visit, bats flit; birds less often), or a hop
+        // along its piece (and now and then a turn round). An owl only looks round.
+        const S = sw.spec, how = S.fly || 'flap', roams = S.under ? 1 : how === 'hover' || how === 'flutter' || how === 'dart' ? 0.4 : S.calm ? 0 : 0.15;
+        f.nextHop = t + 2500 + sw.rng() * 4000;
+        const to = sw.rng() < roams ? nearPiece(sw, f) : -1;
+        if (to >= 0) { flyTo(sw, f, to, t); continue; }
+        if (S.calm || S.under) { f.face = -f.face; continue; }
+        f.hop = t; f.hx = f.x; f.hy = f.y;
+        if (how === 'flutter') continue; // a butterfly fans its wings where it is
         if (sw.rng() < 0.6) { f.u = Math.min(0.8, Math.max(0.2, f.u + (sw.rng() - 0.5) * 0.4)); if (sw.rng() < 0.5) f.face = -f.face; }
         [f.x, f.y] = seat(sw, f.e, f.u);
       }
@@ -118,22 +137,45 @@ const perch = {
   next(sw, t) {
     let w = Infinity;
     for (const f of sw.fl) {
-      if (f.fly || t - f.hop < 300) return FAST;
+      if (f.fly || t - f.hop < 950) return FAST;
       if (f.st === 'sit' && sw.lively(t)) w = Math.min(w, f.nextHop - t);
     }
     return w;
   },
   draw(sw, P) {
-    const s = sizeOf(sw) / sw.g.edgeLength, how = sw.spec.fly || 'flap';
+    const s = sizeOf(sw) / sw.g.edgeLength, how = sw.spec.fly || 'flap', U = sw.g.edgeLength;
     for (const f of sw.fl) {
       if (f.fly) {
-        const F = f.fly, beat = (P.t - F.t0) / 1000;
-        if (how === 'glide') P.paint(sw.spec.g, f.x, f.y, s, Math.atan2(F.y1 - F.y0, Math.abs(F.x1 - F.x0) + 1e-6) * 0.5 * f.face, 1, f.face < 0);
-        else if (how === 'hover') P.paint(sw.spec.g, f.x, f.y + Math.sin(beat * 18 + f.ph) * 0.03 * sw.g.edgeLength, s, Math.sin(beat * 9) * 0.15, 1, f.face < 0);
-        else P.paint(sw.spec.g, f.x, f.y, s * 1.05, 0, 1, f.face < 0, 0.55 + 0.45 * Math.abs(Math.cos(beat * 14 + f.ph)));
+        const F = f.fly, ms = P.t - F.t0, beat = ms / 1000, k = clamp01(ms / F.d), dx = F.x1 - F.x0, dy = F.y1 - F.y0, L = Math.hypot(dx, dy) || 1;
+        // Across the flight line (unit), for paths that weave.
+        const nx = -dy / L, ny = dx / L, fade = bump(k);
+        if (how === 'glide') P.paint(sw.spec.g, f.x, f.y, s, Math.atan2(dy, Math.abs(dx) + 1e-6) * 0.5 * f.face, 1, f.face < 0);
+        else if (how === 'hover') { // a bee: a wobbly, weaving line, wings a blur
+          const w = Math.sin(k * Math.PI * 3 + f.ph) * 0.22 * U * fade;
+          P.paint(sw.spec.g, f.x + nx * w, f.y + ny * w + Math.sin(beat * 18 + f.ph) * 0.03 * U, s, Math.sin(beat * 9) * 0.15, 1, f.face < 0);
+        } else if (how === 'flutter') { // a butterfly: bobbing up and down, never straight, wings opening and closing
+          const bob = (Math.sin(beat * 7 + f.ph) * 0.6 + Math.sin(beat * 11.3 + f.ph * 2) * 0.4) * 0.22 * U * fade;
+          P.paint(sw.spec.g, f.x, f.y + bob, s, Math.sin(beat * 3 + f.ph) * 0.2, 1, f.face < 0, 1, 0.25 + 0.75 * Math.abs(Math.cos(beat * 13 + f.ph)));
+        } else if (how === 'dart') { // a dragonfly: still in the air, then a quick dash (the flight's own easing does the dash)
+          P.paint(sw.spec.g, f.x, f.y + Math.sin(beat * 30 + f.ph) * 0.012 * U, s, Math.atan2(dy, Math.abs(dx) + 1e-6) * 0.3 * f.face, 1, f.face < 0);
+        } else if (how === 'flit') { // a bat: a jinking, fluttery line
+          const w = (Math.sin(k * Math.PI * 4 + f.ph) * 0.6 + Math.sin(k * Math.PI * 7) * 0.4) * 0.3 * U * fade;
+          P.paint(sw.spec.g, f.x + nx * w, f.y + ny * w, s * 1.05, 0, 1, f.face < 0, 0.45 + 0.55 * Math.abs(Math.cos(beat * 16 + f.ph)));
+        } else {
+          // A small bird bounds: a burst of beats, wings folded for a moment (it dips), then beats again. Calm ones
+          // (owls) beat slowly and glide.
+          const cyc = sw.spec.calm ? 0.9 : 0.42, q = (beat / cyc + f.ph) % 1, beating = q < 0.6;
+          const sy = beating ? 0.55 + 0.45 * Math.abs(Math.cos(q / 0.6 * Math.PI * (sw.spec.calm ? 2 : 3))) : 0.8;
+          const dip = (beating ? -Math.sin(q / 0.6 * Math.PI) : Math.sin((q - 0.6) / 0.4 * Math.PI)) * 0.04 * U * fade;
+          P.paint(sw.spec.g, f.x, f.y + dip, s * 1.05, Math.atan2(dy, Math.abs(dx) + 1e-6) * 0.25 * f.face, 1, f.face < 0, sy);
+        }
       } else {
-        const hop = bump((P.t - f.hop) / 250) * 0.12 * sw.g.edgeLength;
-        P.paint(sw.spec.g, f.x, f.y - (sw.spec.under ? -hop * 0.3 : hop), s, 0, 1, f.face < 0);
+        // A hop slides it along its piece in a little arc; a butterfly at rest opens and closes its wings now and then.
+        const fan = how === 'flutter', hk = (P.t - f.hop) / 250, hop = fan ? 0 : bump(hk) * 0.12 * U;
+        let x = f.x, y = f.y;
+        if (hk < 1 && f.hx != null && !fan) { const e2 = ease(hk); x = f.hx + (f.x - f.hx) * e2; y = f.hy + (f.y - f.hy) * e2; }
+        const fk = (P.t - f.hop) / 900, wings = fan && fk >= 0 && fk < 1 ? 0.3 + 0.7 * Math.abs(Math.cos(fk * Math.PI * 2)) : 1;
+        P.paint(sw.spec.g, x, y - (sw.spec.under ? 0 : hop), s, 0, 1, f.face < 0, 1, wings);
       }
     }
   },
@@ -153,7 +195,7 @@ function pours(sw, w, t) {
     const k = Math.floor((t - w.pour - 500) / 260);
     if (k >= (w.dropped || 0) && k < 4) {
       w.dropped = k + 1;
-      const U = sw.g.edgeLength, [a, b] = sw.ends(w.e), fwd = (sw.g.vx[b] - sw.g.vx[a]) * w.dir >= 0 ? 1 : -1, [x, y] = sw.at(w.e, w.u), s = sizeOf(sw);
+      const [a, b] = sw.ends(w.e), fwd = (sw.g.vx[b] - sw.g.vx[a]) * w.dir >= 0 ? 1 : -1, [x, y] = sw.at(w.e, w.u), s = sizeOf(sw);
       sw.drop(sw.spec.pour, x + fwd * s * 0.5, y - s * 0.3, 0.1, t);
     }
     return true;
@@ -193,6 +235,15 @@ const walk = {
           w.e = n; w.u = atA ? 0 : 1; w.dir = atA ? 1 : -1;
         } else { w.dir = -w.dir; w.u = clamp01(w.u); }
       }
+      if (sw.spec.turn) {
+        // Ants and the like turn round a corner over a moment, not in one jump.
+        // (The same angle draw() used to take at once: along the piece, never upside down.)
+        const [a, b] = sw.ends(w.e), dx = (sw.g.vx[b] - sw.g.vx[a]) * w.dir, dy = (sw.g.vy[b] - sw.g.vy[a]) * w.dir;
+        const want = Math.atan2(dy, dx) + (dx < -1e-6 || (Math.abs(dx) < 1e-6 && dy > 0) ? Math.PI : 0);
+        if (w.ang == null) w.ang = want;
+        const d = Math.atan2(Math.sin(want - w.ang), Math.cos(want - w.ang)), max = 9 * dt;
+        w.ang += Math.max(-max, Math.min(max, d));
+      }
       if (sw.spec.follow) {
         // Where the leader has been, for the little ones behind it.
         const [x, y] = sw.at(w.e, w.u), last = w.trail[0];
@@ -215,15 +266,19 @@ const walk = {
       const grow = clamp01((P.t - w.born) / 300);
       if (w.jump) { const k = clamp01((P.t - w.jump.t0) / 500); x = w.jump.x0 + (x - w.jump.x0) * k; y = w.jump.y0 + (y - w.jump.y0) * k - bump(k) * 0.5 * U; }
       const flip = dx < -1e-6 || (Math.abs(dx) < 1e-6 && dy > 0);
-      // A boat (sail) rides the line like a little wave: it bobs and rocks slowly, by the clock, not by its steps.
-      const rock = S.sail ? Math.sin(P.t / 650 + w.went * 0.7 + w.sp * 9) * 0.13 : 0;
-      const gait = S.sail ? (Math.sin(P.t / 480 + w.sp * 7) + 1) * 0.025 * U : S.hop ? Math.abs(Math.sin(w.went * 7)) * 0.14 * U : Math.abs(Math.sin(w.went * 22)) * 0.02 * U;
-      const lift = S.turn ? 0 : s * U * (S.sail ? 0.3 : 0.42);
-      const turn = S.roll ? w.went / (s * 0.5) * (flip ? -1 : 1) : S.turn ? Math.atan2(dy, dx) + (flip ? Math.PI : 0) : 0;
+      // A boat (sail) rides the line like a little wave: it bobs and rocks slowly, by the clock, not by its steps. A
+      // planet (float) hangs a little above the line and bobs slower still; wheels, sleds, trains and snails (roll,
+      // glide) run smooth with no step at all; a duck (waddle) rocks side to side with each step.
+      const t = P.t, ph = w.sp * 7;
+      const rock = S.sail ? Math.sin(t / 650 + w.went * 0.7 + w.sp * 9) * 0.13 : S.float ? Math.sin(t / 1300 + ph) * 0.08 : S.waddle ? Math.sin(w.went * 30) * 0.14 : 0;
+      const gait = S.sail ? (Math.sin(t / 480 + ph) + 1) * 0.025 * U : S.float ? (Math.sin(t / 900 + ph) + 1) * 0.05 * U : S.hop ? Math.abs(Math.sin(w.went * 7)) * 0.14 * U
+        : S.roll || S.glide ? 0 : S.waddle ? Math.abs(Math.sin(w.went * 30)) * 0.03 * U : Math.abs(Math.sin(w.went * 22)) * 0.02 * U;
+      const lift = S.turn ? 0 : s * U * (S.sail ? 0.3 : S.float ? 0.7 : 0.42);
+      const turn = S.roll ? w.went / (s * 0.5) * (flip ? -1 : 1) : S.turn ? (w.ang != null ? w.ang : Math.atan2(dy, dx) + (flip ? Math.PI : 0)) : 0;
       const tx = x, ty = y - lift - gait;
       if (S.follow) for (let i = 1; i <= (S.followers || 3); i++) {
         const p = w.trail[Math.min(w.trail.length - 1, i * 5 + (i === (S.followers || 3) ? 2 : 0))];
-        if (p) P.paint(S.follow, p[0], p[1] - s * U * 0.3 - Math.abs(Math.sin(w.went * 9 + i)) * 0.04 * U, s * 0.62 * grow, 0, 1, flip);
+        if (p) P.paint(S.follow, p[0], p[1] - s * U * 0.3 - Math.abs(Math.sin(w.went * 36 + i)) * 0.03 * U, s * 0.62 * grow, S.waddle ? Math.sin(w.went * 36 + i * 1.7) * 0.16 : 0, 1, flip);
       }
       // A teapot tips forward while it pours.
       const tip = S.pour && w.pour != null ? bump(clamp01((P.t - w.pour) / POUR_MS)) ** 0.6 * 0.5 * (flip ? -1 : 1) : 0;
@@ -233,70 +288,4 @@ const walk = {
   },
 };
 
-// ---- drift ----
-const driftersWanted = sw => (sw.on.size ? Math.min(sw.spec.n || 5, 8, Math.max(1, Math.ceil(sw.on.size / 3))) : 0);
-function sitOn(sw, h, e) { h.e = e; h.u = 0.25 + sw.rng() * 0.5; const [x, y] = sw.at(e, h.u); h.x = x; h.y = y - sizeOf(sw) * 0.4; }
-function lift(sw, h, t, push = 0) {
-  const U = sw.g.edgeLength, rise = sw.spec.dir === 'down' ? 0.25 : sw.spec.dir === 'roll' ? -0.2 : -0.55;
-  h.st = 'float'; h.t0 = t; h.vx = (push + (sw.rng() - 0.5) * 0.4) * U; h.vy = rise * (0.8 + sw.rng() * 0.4) * U;
-}
-function settleOn(sw, h, t) {
-  const e = sw.nearest(h.x + (sw.rng() - 0.5) * 3 * sw.g.edgeLength, h.y + (sw.rng() - 0.5) * 3 * sw.g.edgeLength);
-  if (e < 0) { h.st = 'gone'; return; }
-  h.st = 'land'; h.fx = h.x; h.fy = h.y; h.t0 = t; h.e = e; h.u = 0.25 + sw.rng() * 0.5;
-}
-const drift = {
-  init(sw) { sw.dr = []; },
-  start(sw, t) {
-    const l = sw.pieces();
-    while (sw.dr.length < driftersWanted(sw)) { const h = { st: 'sit', nx: t + 2000 + sw.rng() * 6000, ph: sw.rng() * 6.283, turn: (sw.rng() - 0.5) * 0.6 }; sitOn(sw, h, sw.pick(l)); sw.dr.push(h); }
-  },
-  add(sw, e, t, quiet) {
-    const U = sw.g.edgeLength, [mx, my] = sw.mid(e);
-    if (!quiet) for (const h of sw.dr) if (h.st === 'sit' && Math.hypot(h.x - mx, h.y - my) < NEAR * 1.1 * U) lift(sw, h, t, (h.x >= mx ? 1 : -1) * 1.6);
-    sw.dr = sw.dr.filter(h => h.st !== 'gone');
-    if (sw.dr.length < driftersWanted(sw)) {
-      const h = { st: 'sit', nx: t + 3000 + sw.rng() * 5000, ph: sw.rng() * 6.283, turn: (sw.rng() - 0.5) * 0.6 };
-      if (quiet) sitOn(sw, h, sw.pick(sw.pieces())); else { [h.x, h.y] = [mx + (sw.rng() - 0.5) * U, my - 1.6 * U]; settleOn(sw, h, t); }
-      sw.dr.push(h);
-    }
-  },
-  remove(sw, e, t) { for (const h of sw.dr) if (h.st === 'sit' && h.e === e) lift(sw, h, t); },
-  step(sw, t, dt) {
-    const U = sw.g.edgeLength;
-    for (const h of sw.dr) {
-      if (h.st === 'sit') { if (sw.lively(t) && t >= h.nx) lift(sw, h, t); continue; }
-      if (h.st === 'float') {
-        h.vx *= 1 - Math.min(1, dt * 0.9);
-        h.x += (h.vx + Math.sin(t / 330 + h.ph) * 0.25 * U) * dt; h.y += h.vy * dt;
-        if (t - h.t0 > 1100) settleOn(sw, h, t); // shorter drift
-      } else if (h.st === 'land') {
-        const [x, y] = sw.at(h.e, h.u), k = ease((t - h.t0) / 1100);
-        h.x = h.fx + (x - h.fx) * k; h.y = h.fy + (y - sizeOf(sw) * 0.4 - h.fy) * k - bump(k) * 0.25 * U;
-        if (k >= 1) { if (sw.on.has(h.e)) { h.st = 'sit'; h.nx = t + 3000 + sw.rng() * 6000; } else lift(sw, h, t); }
-      }
-    }
-    if (sw.dr.some(h => h.st === 'gone')) sw.dr = sw.dr.filter(h => h.st !== 'gone');
-  },
-  settle(sw) {
-    for (const h of sw.dr) if (h.st !== 'sit') {
-      const e = h.st === 'land' && sw.on.has(h.e) ? h.e : sw.nearest(h.x, h.y);
-      if (e < 0) h.st = 'gone'; else { sitOn(sw, h, e); h.st = 'sit'; }
-    }
-    sw.dr = sw.dr.filter(h => h.st !== 'gone');
-  },
-  next(sw, t) {
-    let w = Infinity;
-    for (const h of sw.dr) { if (h.st !== 'sit') return FAST; if (sw.lively(t)) w = Math.min(w, h.nx - t); }
-    return w;
-  },
-  draw(sw, P) {
-    const s = Math.min(sizeOf(sw) / sw.g.edgeLength, 0.3); // never bigger than a third of a side
-    for (const h of sw.dr) {
-      const up = h.st !== 'sit';
-      P.paint(sw.spec.g, h.x, h.y, s * (up ? 1.1 : 1), h.turn + (up ? Math.sin(P.t / 250 + h.ph) * 0.35 : 0), up ? 0.92 : 1);
-    }
-  },
-};
-
-export const MOVE = { perch, walk, drift };
+export const MOVE = { perch, walk };

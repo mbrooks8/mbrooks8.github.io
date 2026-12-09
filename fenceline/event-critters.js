@@ -1,12 +1,16 @@
 // Which board creatures each event pencil puts on the board (critters.js, docs/event-packs.md Board creatures): a spec
 // per pencil number, 300 to 390 (the paid pass pencils 364 to 387 too). A pass colour copy (500 to 799, `colourOf` the
 // source's number) has its source's creatures in its own colours. Engines and fields:
-//   perch: g (the flier), n (how many, at most 8 a board), fly 'flap' | 'glide' | 'hover', under (hangs under the line)
-//   walk:  g, n, speed (edge lengths a second), turn (faces along the line), roll (rolls), hop (bounces), carry (a glyph
-//          it holds up), follow + followers (little ones in a row behind it)
-//   drift: g, n, dir 'up' (floats up, the default) | 'down' | 'roll'
+//   perch: g (the flier), n (how many, at most 8 a board), fly 'flap' (bounding birds) | 'glide' | 'hover' (a weaving
+//          bee) | 'flutter' (a bobbing butterfly) | 'dart' (a dragonfly) | 'flit' (a bat), under (hangs under the line),
+//          calm (an owl: no hops, it looks round), roam / flock / soar (critters-fly.js)
+//   walk:  g, n, speed (edge lengths a second), turn (faces along the line), roll (rolls), hop (bounces), glide (runs
+//          smooth), float (hangs over the line), waddle, sail, pour, carry (a glyph it holds up), follow + followers
+//          (little ones in a row behind it)
+//   drift: g, n, dir 'up' (floats up, the default) | 'down' | 'rise', flutter (falls like a leaf; rain: falls straight),
+//          kite (flies on a string), keep
 //   hang:  the line's own glyph hangs and swings; mode 'swing' (under) | 'sway' (over) | 'wobble' (on the line) |
-//          'drop' (on a thread), extra 'steam'
+//          'drip' (drops swell and fall) | 'yoyo' | 'spider' (on a thread), extra 'steam'
 //   grow:  the line's own stamps grow: gs (small, bud, full glyphs; default the line's), at (ms to bud, to full), drop
 //   spark: the line keeps its stamps, a wave brightens them
 // Every spec has keep: the line still stamps its own drawing (hang, grow and walkers or fliers that are the stamp
@@ -35,9 +39,9 @@ export const CRITTERS = {
   300: hang({ extra: 'steam' }), // Teabag: they swing, and one lets off steam
   301: spark(), // Lace
   302: drift('hearts_heart', { n: 5, dir: 'rise', keep: true }), // Floating hearts
-  303: drift('kites_kite', { n: 2, keep: true, size: 0.58 }), // Kite string: kites lift off the bows
+  303: drift('kites_kite', { n: 2, keep: true, size: 0.58, kite: true }), // Kite string: kites fly up on their strings
   304: grow({ gs: ['spring27_sprout', 'spring27_sprout', 'spring27_tulip'], drop: 'spring27_petal' }), // Sprout
-  305: hang({ mode: 'drop' }), // Raindrops
+  305: hang({ mode: 'drip' }), // Raindrops: a drop swells and drips off, and a new one forms
   306: grow({ gs: ['spring27_leaf', 'spring27_tulip', 'spring27_tulip'], drop: 'spring27_petal' }), // Tulip row
   307: drift('spring27_blossom', { n: 6, dir: 'down', flutter: true }), // Cherry branch
   308: perch('critter_wren', { keep: true, n: 3 }), // Twig: a wren
@@ -56,13 +60,13 @@ export const CRITTERS = {
   321: grow({ at: [3000, 9000] }), // Bramble: berries ripen
   322: drift('autumn27_maple', { n: 6, dir: 'down', flutter: true }), // Leaf pile
   323: grow({ gs: ['autumn27_shroom', 'autumn27_shroom', 'autumn27_shroom'] }), // Mushroom ring
-  324: hang({ mode: 'drop', g: 'critter_spider', keep: true, scale: 0.8 }), // Cobweb: a spider on its thread
+  324: hang({ mode: 'spider', g: 'critter_spider', keep: true, scale: 0.8 }), // Cobweb: a spider lets itself down on its thread and climbs back
   325: spark(), // Cable knit
   326: hang(), // Loose buttons
   327: spark(), // Curling ribbon
   328: spark(), // Pine garland
-  329: drift('winter27_ball', { n: 5, dir: 'roll' }), // Snowballs
-  330: walk('winter27_sled', { n: 2, speed: 0.6 }), // Sled tracks
+  329: walk('winter27_ball', { n: 4, roll: true, speed: 0.35, size: 0.4 }), // Snowballs: they roll along
+  330: walk('winter27_sled', { n: 2, speed: 0.6, glide: true }), // Sled tracks
   331: hang(), // Scarf fringe
   332: hang({ mode: 'wobble' }), // Cinnamon stick: marshmallows bob
   333: drift('cocoa_steam', { n: 6, dir: 'rise', puff: 'steam', keep: true }), // Rising steam
@@ -71,14 +75,14 @@ export const CRITTERS = {
   336: grow(), // Clover chain
   337: walk('spring28_bug', { n: 4, turn: true, speed: 0.4, size: 0.44 }), // Ladybird walk
   338: grow({ gs: ['spring28_crocus', 'spring28_crocus', 'spring28_crocus'] }), // Crocus bed
-  339: walk('spring28_duck', { n: 1, speed: 0.35, follow: 'spring28_duckling', followers: 3 }), // Duck line
+  339: walk('spring28_duck', { n: 1, speed: 0.35, follow: 'spring28_duckling', followers: 3, waddle: true }), // Duck line
   340: perch('birds_robin', { keep: true, n: 3 }), // Sheet music: songbirds
   341: spark(), // Bike chain
   342: walk('bikes_wheel', { n: 2, roll: true, speed: 0.7 }), // Freewheel
   343: grow(), // Melting scoop
   344: grow(), // Sunflower row
   345: grow(), // Pea vine
-  346: perch('summer28_dragonfly', { fly: 'hover', n: 3 }), // Dragonfly dash
+  346: perch('summer28_dragonfly', { fly: 'dart', n: 3 }), // Dragonfly dash
   347: hang({ mode: 'wobble' }), // Lemon slices
   348: hang({ mode: 'wobble' }), // Mooring rope
   349: spark(), // Beacon
@@ -90,8 +94,8 @@ export const CRITTERS = {
   355: spark(), // Tartan
   356: grow(), // Fairy ring
   357: spark(), // Glow caps
-  358: perch('owls_owl', { keep: true, n: 2, size: 0.54 }), // Night watch
-  359: walk('toys_train', { n: 1, speed: 0.6, size: 0.58 }), // Train track
+  358: perch('owls_owl', { keep: true, n: 2, size: 0.54, calm: true }), // Night watch: owls look round, and flap slowly
+  359: walk('toys_train', { n: 1, speed: 0.6, size: 0.58, glide: true }), // Train track
   360: spark(), // Polar lights
   361: hang(), // Bauble string
   362: walk('winter28_deer', { n: 2, speed: 0.4, hop: true }), // Hoof prints
@@ -102,24 +106,24 @@ export const CRITTERS = {
   367: grow({ gs: ['garden_seeds', 'garden_leaf', 'garden_leaf'] }), // Seedling
   368: hang(), // Cherry stems
   369: grow(), // Clover
-  370: walk('stars_saturn', { n: 2, speed: 0.45 }), // Orbit
+  370: walk('stars_saturn', { n: 2, speed: 0.45, float: true }), // Orbit: planets float along over the line
   371: perch('critter_chickadee', { keep: true, n: 2 }), // Pine trail: a chickadee
   372: walk('school_pencil', { n: 2, turn: true, speed: 0.5 }), // Sharpened
-  373: perch('ghosts_bat', { under: true, n: 4, size: 0.46 }), // Bat flight
+  373: perch('ghosts_bat', { under: true, fly: 'flit', n: 4, size: 0.46 }), // Bat flight: they flit from piece to piece
   374: walk('sweater_yarn', { n: 2, roll: true, speed: 0.4 }), // Yarn
   375: spark(), // Tinsel
   376: walk('owls_mouse', { keep: true, n: 2, speed: 0.6, carry: 'cocoa_cookie', size: 0.46 }), // Cookie crumbs: a mouse
   377: walk('crafts_crane', { n: 3, speed: 0.3, sail: true }), // Paper boat (sold first as Fold line): it sails
-  378: drift('rain_drop', { n: 6, dir: 'down', size: 0.4 }), // Drizzle
+  378: drift('rain_drop', { n: 6, dir: 'down', flutter: true, rain: true, size: 0.4 }), // Drizzle: drops fall straight, bead on the line, drip on
   379: drift('birds_feather', { n: 5, dir: 'down', flutter: true }), // Feather
-  380: perch('critter_butterfly', { keep: true, fly: 'hover', n: 3, size: 0.46 }), // Handlebar flowers: butterflies
+  380: perch('critter_butterfly', { keep: true, fly: 'flutter', n: 3, size: 0.46 }), // Handlebar flowers: butterflies
   381: hang({ mode: 'wobble' }), // Sprinkle line
   382: perch('lights_gull', { fly: 'glide', roam: true, soar: true, view: 'front', n: 2 }), // Gull flight
   383: grow(), // Berry string
   384: drift('orchard_blossom', { n: 6, dir: 'down', flutter: true }), // Blossom
-  385: walk('shrooms_snail', { n: 3, speed: 0.15 }), // Snail trail
+  385: walk('shrooms_snail', { n: 3, speed: 0.15, glide: true }), // Snail trail
   386: spark(), // Twinkle
-  387: hang({ mode: 'drop' }), // Yo-yo
+  387: hang({ mode: 'yoyo' }), // Yo-yo: one drops and winds back up
   388: spark(), // Parcel string
   389: walk('wrap26_ginger', { n: 3, hop: true, speed: 0.5 }), // Gingerbread men
   390: hang(), // Mistletoe sprig

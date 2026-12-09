@@ -307,7 +307,9 @@ const part = (p, k) => ((p.seed * (k * 2 + 1)) % 997) / 997;
  */
 const MOVE = {
   snow: (p, age, env) => [paperAt(p, age)[0], p.y + p.vy * age * Math.max(0.6, env.h / 420)], // snow never speeds up
-  leaves: (p, age, env) => [p.x + Math.sin(age / 700 + p.flip) * p.w * 2.4, p.y + p.vy * age * Math.max(0.7, env.h / 300)],
+  // A leaf swings like a pendulum as it falls: quickest through the bottom of each swing, nearly still at either end.
+  leaves: (p, age, env) => [p.x + Math.sin(age / 700 + p.flip) * p.w * 2.4,
+    p.y + p.vy * Math.max(0.7, env.h / 300) * (age + 245 * (Math.sin(2 * (age / 700 + p.flip)) - Math.sin(2 * p.flip)))],
   bubbles: (p, age, env) => [p.x + Math.sin(age / 500 + p.flip) * p.w * 0.9, env.h + p.w * 2 - age * env.h / (4200 + part(p, 1) * 2600)],
   balloons: (p, age, env) => [p.x + Math.sin(age / 900 + p.flip) * p.w, env.h + p.w * 2.5 - age * (env.h + p.w * 8) / (3600 + part(p, 1) * 1600)],
   planes: (p, age, env) => {
