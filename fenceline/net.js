@@ -45,6 +45,10 @@ const STALE_MS = 30000;
 /** Signalling-server trouble: never shown mid-game; the link quietly reconnects. */
 const SIGNAL_ERRORS = new Set(['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** What a phone that lost its own connection says, host or player, until it is back (Michael, 2026-12-09, audit 4 m4). */
+export const OFFLINE_NOTE = 'No connection right now. Trying again…';
+/** The browser itself says this phone has no network (a phone with Wi-Fi but no internet still says online). */
+const browserOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
 
 export const cleanCode = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/[o]/g, '0').replace(/[il]/g, '1').slice(0, 4);
@@ -72,15 +76,36 @@ export class Link {
       this.hiddenAt = 0; this.stepped = false;
       this.wake(away);
     };
-    this.onOnline = () => this.wake(0);
+    this.onOnline = () => { this.cutOff(false); this.wake(0); };
+    // This phone lost its own network: everyone else is still in the room, so say so and wait (never "X left").
+    this.onOffline = () => this.cutOff(true);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVis);
-    if (typeof window !== 'undefined') window.addEventListener('online', this.onOnline);
+    if (typeof window !== 'undefined') { window.addEventListener('online', this.onOnline); window.addEventListener('offline', this.onOffline); }
     this.onPageHide = (e) => { if (!e.persisted) { this.leaving = true; this.close(); } };
     if (typeof window !== 'undefined') window.addEventListener('pagehide', this.onPageHide);
     roomOpen(this, true);
   }
 
   get code() { return this.room ? this.room.roomId.toUpperCase() : ''; }
+
+  /** Shows (or takes away) the no-connection note while this phone itself is cut off, in a room it has a seat in. */
+  cutOff(on) {
+    if (on === !!this.offline || this.closed) return;
+    this.offline = on;
+    if (!on) { this.emit('onStatus', ''); return; }
+    const r = this.room;
+    if (r && (r.me >= 0 || r.isHost) && r.playerCount > 1) this.emit('onStatus', OFFLINE_NOTE);
+  }
+
+  /**
+   * Is this phone itself cut off: no network, or no way to reach the signalling service? Then a lost host says
+   * nothing about the others, and this phone must not take over hosting: alone, it would split the room, and nobody
+   * could find it anyway (a new host takes its id through that same service).
+   */
+  async cutOffNow() {
+    if (browserOffline()) return true;
+    return !(await this.ensurePeer().catch(() => false));
+  }
 
   emit(name, ...args) { const f = this.ui && this.ui[name]; if (f) return f.call(this.ui, ...args); }
 
@@ -298,12 +323,21 @@ export class Link {
     if ((room.me < 0 && !watching) || !room.roomId) { room.disconnected('host'); return; }
     if (watching) closed = false;
     this.recovering = true;
-    const shout = setTimeout(() => { if (this.recovering) this.emit('onStatus', 'Reconnecting…'); }, 3000);
+    const shout = setTimeout(() => { if (this.recovering && !this.offline) this.emit('onStatus', 'Reconnecting…'); }, 3000);
     let since = Date.now();
     try {
       while (!this.closed && !room.isHost && !this.hostConn) {
         if (!visible()) { await untilVisible(); since = Date.now(); continue; }
-        await this.ensurePeer();
+        if (await this.cutOffNow()) {
+          // Our own connection went, not the host: keep our seat, never host alone, and try again until we are back.
+          // Then the usual grace starts over, so a host that really left meanwhile is still found or replaced.
+          if (watching || room.me >= 0) this.cutOff(true);
+          closed = false;
+          await sleep(1500);
+          since = Date.now();
+          continue;
+        }
+        if (this.offline) this.cutOff(false);
         const term = room.term;
         let missing = false;
         const got = await this.dialNewest(room.roomId, term, term + 3, closed ? HOST_CLOSED_MS : 4000, (g) => this.switchHost(g), (t) => { if (t === term) missing = true; });
@@ -508,7 +542,7 @@ export class Link {
     clearTimeout(this.findTimer);
     clearInterval(this.healTimer);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVis);
-    if (typeof window !== 'undefined') { window.removeEventListener('online', this.onOnline); window.removeEventListener('pagehide', this.onPageHide); }
+    if (typeof window !== 'undefined') { window.removeEventListener('online', this.onOnline); window.removeEventListener('offline', this.onOffline); window.removeEventListener('pagehide', this.onPageHide); }
     const conns = [...this.conns.values()], hostPeer = this.hostPeer;
     this.conns.clear();
     try { if (this.hostConn) this.hostConn.close(); } catch (_) {}

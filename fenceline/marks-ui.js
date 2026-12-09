@@ -43,6 +43,10 @@ export const kindWords = k => `${sizeWord(k)} ${diffWord(k.difficulty)}`;
 const spoken = (k, m) => `${k.shape.label} ${kindWords(k)}: ${m.stars} of ${STARS} stars, ${num(m.n)}${m.to ? ' of ' + num(m.to) : ''} solved`;
 const still = (shape) => { const c = shapeChip(shape, false, () => {}); c.tabIndex = -1; c.setAttribute('aria-hidden', 'true'); return c; };
 
+/** Your stars out of all of them: one star (an outline until the first is earned) and "7 / 144" (audit 4 s10:
+ *  three gold stars beside "0 of 144" read as three earned). */
+const total = (sum, size) => [el('span', { class: 'mstars', 'aria-hidden': 'true' }, star(sum.stars > 0, size)), el('span', { class: 'n', text: `${num(sum.stars)} / ${num(sum.of)}` })];
+
 /** The Marks scrap for the Me tab (a button: a tap opens the card). */
 export function marksScrap(st = goals.state()) {
   const sum = summary(st);
@@ -51,7 +55,7 @@ export function marksScrap(st = goals.state()) {
     el('div', { class: 'markend' }, stars(r.mark.stars, 16), el('span', { class: 'marknum', text: `${num(r.mark.n)} / ${num(r.mark.to)} solved` }))));
   const b = el('button', { type: 'button', class: 'scrap wide marksscrap', 'aria-label': `Marks: ${sum.stars} of ${sum.of} stars` },
     el('div', { class: 'tape', 'aria-hidden': 'true' }), el('div', { class: 'scrapword', text: 'Marks' }),
-    el('div', { class: 'marktotal' }, stars(STARS, 20), el('span', { class: 'n', text: `${num(sum.stars)} of ${num(sum.of)}` })), ...rows);
+    el('div', { class: 'marktotal' }, total(sum, 20)), ...rows);
   b.addEventListener('click', () => marksDialog());
   return b;
 }
@@ -76,7 +80,7 @@ export function marksDialog(shape = store.lastShape && !store.lastShape.outline 
       el('span', { class: 'marknum', 'aria-hidden': 'true', text: `${g.n} / ${g.of} boards` }));
   });
   const top = el('div', { class: 'scrap wide marktop' }, el('div', { class: 'tape', 'aria-hidden': 'true' }),
-    el('div', { class: 'marktotal', 'aria-label': `${sum.stars} of ${sum.of} stars` }, stars(STARS, 22), el('span', { class: 'n', text: `${num(sum.stars)} of ${num(sum.of)}` })),
+    el('div', { class: 'marktotal', 'aria-label': `${sum.stars} of ${sum.of} stars` }, total(sum, 22)),
     el('div', { class: 'markgifts' }, ...gifts));
   const picks = el('div', { class: 'row markshapes' }), grid = el('div', { class: 'markgrid' });
   const fill = () => {

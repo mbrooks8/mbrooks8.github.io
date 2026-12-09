@@ -1,6 +1,7 @@
 // The Shop's row of shade dots under the try-on fence (Michael, 2026-12-05: pencils come in shades). One dot per colour
 // of the pencil on show: a pattern's own colour and its shades, or the plain pencils' colours for the Plain tile. A ring
 // marks the one in use and a tick the ones that are yours, so it reads without colour; under the dots is only the name.
+// The dots are one row that slides sideways, yours first, fading out at the right edge (audit 4 s7, Michael 2026-12-09).
 // (A dot's label starts with "Shade:", so it is never mistaken for its tile, which starts with the name.)
 // A long press on one of yours hearts it for the Any pencil die (a small heart then sits on the dot).
 // A month's pencil or paper and its pass colours ("Library in green") use the same row: a dot for each colour that is yours (Michael, 2026-12-07).
@@ -21,7 +22,9 @@ export function shadeRow(members, owned, state, on, as = null) {
   // [as]: { colour(m), name(m) } for dots that are not pencils (a paper's colours, all of them the player's own).
   const shadeName = as ? as.name : pencilName, colour = as ? as.colour : n => pencilColor(n, theme.night);
   const shown = state.trying != null ? state.trying : state.inUse;
-  const dots = members.map((n, k) => {
+  // Yours first, then the rest, each in the pencil's own order (audit 4 s7).
+  const order = [...members.filter(n => mine.includes(n)), ...members.filter(n => !mine.includes(n))];
+  const dots = order.map((n, k) => {
     const have = mine.includes(n), use = n === state.inUse, trying = n === state.trying, g = as ? null : pencilGood(n);
     const fav = have && state.favs && on.isFav(n);
     const b = el('button', { type: 'button', class: 'shadedot' + (use ? ' on' : '') + (trying ? ' trying' : '') + (fav ? ' fav' : ''), 'aria-pressed': use || trying ? 'true' : 'false',
@@ -37,5 +40,20 @@ export function shadeRow(members, owned, state, on, as = null) {
     b.addEventListener('click', () => { if (held) { held = false; return; } on.pick(n); });
     return b;
   });
-  return el('div', { class: 'shaderow' }, el('div', { class: 'shadedots' }, ...dots), el('div', { class: 'shadename', text: shown == null ? '' : shadeName(shown) }));
+  const row = el('div', { class: 'shadedots' }, ...dots);
+  // Centred when every dot fits; faded at the right edge while more are off to that side.
+  const edge = () => {
+    const over = row.scrollWidth - row.clientWidth;
+    row.classList.toggle('fits', over <= 1);
+    row.classList.toggle('more', over > 1 && row.scrollLeft < over - 1);
+  };
+  row.addEventListener('scroll', edge, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(edge).observe(row);
+  // The dot in use (or being tried) slides into view when it is past the edge.
+  requestAnimationFrame(() => {
+    const on = row.querySelector('.shadedot.trying') || row.querySelector('.shadedot.on');
+    if (on && on.offsetLeft + on.offsetWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    edge();
+  });
+  return el('div', { class: 'shaderow' }, row, el('div', { class: 'shadename', text: shown == null ? '' : shadeName(shown) }));
 }

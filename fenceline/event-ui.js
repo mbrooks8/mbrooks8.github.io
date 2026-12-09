@@ -21,7 +21,7 @@ import { store } from './store.js';
 import * as events from './events.js';
 import * as stats from './stats.js';
 import { sceneSvg } from './event-art.js';
-import { markIcon, markPoints } from './event-bits.js';
+import { markIcon, markPoints, coinPoints } from './event-bits.js';
 import { goodById } from './cosmetics.js';
 import { WIN_SLOTS } from './wins.js';
 import { stickerNode } from './stickers.js';
@@ -31,6 +31,8 @@ import { tryOn, kindWord } from './event-tryon.js';
 import { tradeCard } from './event-trade.js';
 import { collectButton, group } from './goals-ui.js';
 import { signal } from './testing.js';
+import { pointsChip } from './points-chip.js';
+import { buyOn } from './purchases.js';
 
 const num = n => n.toLocaleString('en-US');
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,7 +58,7 @@ function pop(from, mark, pts) {
 }
 
 /** What a thing costs, drawn: the event's mark and a number, or a bare number for regular points. */
-const priceNode = (ev, t) => (t.pay === 'points' ? el('span', { text: num(t.cost) }) : markPoints(ev.mark, t.cost, { size: 14 }));
+const priceNode = (ev, t) => (t.pay === 'points' ? coinPoints(t.cost) : markPoints(ev.mark, t.cost, { size: 14 }));
 const priceWords = (ev, t) => (t.pay === 'points' ? `${num(t.cost)} points` : `${num(t.cost)} ${ev.name} points`);
 
 /** Wears what was just bought, as the Shop does. */
@@ -193,8 +195,9 @@ export function eventDialog(id, onDone, tab = 'things') {
       buy.classList.toggle('dim', !can.ok);
       kids.push(el('div', { class: 'gap8' }, buy));
     }
-    // The one thing here that takes regular points: what there is to spend, as on the Shop's shelves.
-    if (events.thingsOf(ev).some(x => x.pay === 'points' && !x.owned)) kids.push(text(`You have ${num(store.balance)} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
+    // The one thing here that takes regular points: what there is to spend, as on the Shop's shelves (where points can be
+    // bought, the coin chip at the card's top left says it instead: audit 4 s9, Michael's pick 2026-12-09).
+    if (!buyOn() && events.thingsOf(ev).some(x => x.pay === 'points' && !x.owned)) kids.push(text(`You have ${num(store.balance)} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
     foot.replaceChildren(...kids);
   };
   const fillTasks = () => {
@@ -202,8 +205,15 @@ export function eventDialog(id, onDone, tab = 'things') {
     shelfBox.replaceChildren(el('div', { class: 'col evtasks' }, ...(ev.gifts.length ? [giftBar(ev, fill)] : []), ...rows.map(r => taskRow(ev, r, fill))));
     foot.replaceChildren();
   };
+  // Points to spend with a + for the Buy page, at the card's top left as on the Shop and Me cards (Play Store app only).
+  const chipBox = el('div', { class: 'ptsbox' });
+  const fillChip = () => {
+    if (!buyOn()) return;
+    chipBox.replaceChildren(pointsChip(store.balance, () => import('./shop.js').then(m => m.meDialog(fill, 'buy'))));
+  };
   function fill() {
     dress();
+    fillChip();
     // The scene, or in its place the try-on of the thing picked (kept while it stays picked, so it plays on).
     const t = selected && tab === 'things' ? events.thingsOf(ev).find(x => x.id === selected) : null;
     if (tried && (!t || tried.id !== t.id)) { tried.stop(); tried = null; }
@@ -215,7 +225,10 @@ export function eventDialog(id, onDone, tab = 'things') {
   }
   const d = dialog(col, { onClose: () => { if (tried) tried.stop(); setPreviewPaper(''); setPreviewPencil(null); if (onDone) onDone(); } });
   const card = col.closest('.card');
-  if (card) card.classList.add('shopcard', 'eventcard');
+  if (card) {
+    card.classList.add('shopcard', 'eventcard');
+    if (buyOn()) { card.append(chipBox); card.classList.add('withpts'); }
+  }
   fill();
   return d;
 }

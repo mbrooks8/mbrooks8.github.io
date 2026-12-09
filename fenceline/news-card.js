@@ -17,7 +17,7 @@ import { store } from './store.js';
 import { newsOn } from './news.js';
 import * as events from './events.js';
 import * as stats from './stats.js';
-import { markPoints, markIcon } from './event-bits.js';
+import { markPoints, markIcon, coinPoints } from './event-bits.js';
 import { goodById } from './cosmetics.js';
 import { eventDialog, sceneNode } from './event-ui.js';
 import { picture } from './event-pics.js';
@@ -57,7 +57,7 @@ function tile(pic, under, owned, seed) {
   return sk(el('span', { class: 'newsthing' + (owned ? ' owned' : '') }, el('span', { class: 'newspic' }, pic),
     owned ? el('span', { class: 'newstick' }, icon('check', 16)) : el('span', { class: 'newscount' }, under)), { kind: 'none', seed });
 }
-/** A box of tiles under a coloured strip with one small icon in it (no words: the bag is the shelf, the star its tasks' gifts). */
+/** A box of tiles under a coloured strip with one small icon in it (no words: the bag is the shelf, the tick its tasks' gifts). */
 const tileBox = (ic, tiles, cls = '') => el('div', { class: 'newsbox ' + cls }, el('div', { class: 'newsboxhead' }, icon(ic, 20)), el('div', { class: 'newstiles' }, ...tiles));
 
 /** One page for line [n]: { body, art } ([art]: the picture that breaks out over the page's top, or null). */
@@ -72,11 +72,11 @@ function pageBody(n, openEvent) {
   const left = events.daysLeft(ev);
   const ribbon = el('div', { class: 'newsribbon' + (kind === 'ends' ? ' soon' : '') },
     ...(kind === 'over' ? [markPoints(ev.mark, events.wallet(ev.id), { size: 26 }), icon('bag', 26)] : [icon('clock', 26)]), el('span', { class: 'newsdays', text: daysWords(left) }));
-  const shelf = events.thingsOf(ev).slice(0, THINGS_MAX).map((t, i) => tile(picture(t.good), t.pay === 'points' ? el('span', { text: String(t.cost) }) : markPoints(ev.mark, t.cost, { size: 13 }), t.owned, 7 + i));
-  const gifts = events.giftsOf(ev).map((g, i) => tile(g.good ? picture(goodById(g.good)) : el('span', { class: 'newsgiftpts', text: String(g.points) }),
-    el('span', {}, icon('star', 13), String(g.at)), g.got, 21 + i));
+  const shelf = events.thingsOf(ev).slice(0, THINGS_MAX).map((t, i) => tile(picture(t.good), t.pay === 'points' ? coinPoints(t.cost, 13) : markPoints(ev.mark, t.cost, { size: 13 }), t.owned, 7 + i));
+  const gifts = events.giftsOf(ev).map((g, i) => tile(g.good ? picture(goodById(g.good)) : el('span', { class: 'newsgiftpts', text: g.points.toLocaleString('en-US') }),
+    el('span', { 'aria-label': `after ${g.at} tasks` }, icon('check', 13), String(g.at)), g.got, 21 + i));
   const go = button('Open', openEvent, { size: 26, kind: 'primary', aria: `Open ${ev.name}` });
-  const mid = el('div', { class: 'newsmid col' }, tileBox('bag', shelf), ...(gifts.length ? [tileBox('star', gifts, 'gifts')] : [])); // scrolls on a small phone; Open stays
+  const mid = el('div', { class: 'newsmid col' }, tileBox('bag', shelf), ...(gifts.length ? [tileBox('check', gifts, 'gifts')] : [])); // scrolls on a small phone; Open stays
   const body = el('div', { class: 'newspage col' }, ribbon, mid, el('div', { class: 'newsgo' }, go));
   body.dataset.event = ev.id;
   const art = el('div', { class: 'newsart', 'aria-hidden': 'true' }, sceneNode(ev), ...[0, 1, 2, 3].map(k => el('span', { class: 'newsspark s' + k }, markIcon(ev.mark, 18 + (k % 2) * 6))));

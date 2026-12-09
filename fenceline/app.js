@@ -77,24 +77,35 @@ export function showMenu() {
   // A tap on the bar swaps cards. The card going away asks for home to be drawn again (its onDone): only the bar is,
   // at once (Goals' count), and the rest of home, hidden under the cards, once the last card is closed. Drawing all of
   // home behind the new card made every swap wait (speed, 2026-12-08).
-  let swapping = false, owed = false;
+  // The open card's icon is ringed in the accent colour, like a pick (audit 4 s8), until the last card closes.
+  let swapping = false, owed = false, openTab = null;
   const tab = (name, open) => timedCard(name, () => {
     const top = topDialog(); if (top && !top.cancelable) return; // a card that must be answered first stays
     swapping = true;
     try { closeAllDialogs(); } finally { swapping = false; }
-    if (owed) barNow();
+    openTab = name;
+    barNow();
     open();
   });
-  const allClosed = () => { if (owed && col.isConnected) build(); };
+  const allClosed = () => {
+    if (swapping) return;
+    const was = openTab; openTab = null;
+    if (owed && col.isConnected) build(); else if (was && col.isConnected) barNow();
+  };
   onDialogsClosed.add(allClosed);
   let showAll = false; // "more" sizes open
   let nextRandom = null; // with a die picked: the board Start drawing opens (rolled each time home is drawn, and warmed up)
   const build = () => { if (swapping) { owed = true; return; } owed = false; buildNow(); };
+  const ringOpen = (name, b) => {
+    if (openTab !== name) return b;
+    b.classList.add('open'); b.setAttribute('aria-current', 'page');
+    return sk(b, { kind: 'ring', stroke: 'accent' });
+  };
   const barNow = () => foot.replaceChildren(
-    iconButton('book', 'Learn', tab('learn', () => learnDialog())),
-    iconButton('me', 'Me', tab('me', () => meDialog(build))),
-    goalsButton(build, tab),
-    iconButton('bag', 'Shop', tab('shop', () => shopDialog(build))));
+    ringOpen('learn', iconButton('book', 'Learn', tab('learn', () => learnDialog()))),
+    ringOpen('me', iconButton('me', 'Me', tab('me', () => meDialog(build)))),
+    ringOpen('goals', goalsButton(build, tab)),
+    ringOpen('shop', iconButton('bag', 'Shop', tab('shop', () => shopDialog(build)))));
   const buildNow = () => {
     const kids = [];
     // Settings is a small gear beside the name (the home row keeps room for more).

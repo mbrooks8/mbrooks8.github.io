@@ -56,7 +56,7 @@ function onHold(b, fn) {
 }
 
 export function settingsDialog(onDone) {
-  const col = el('div', { class: 'col', style: 'gap:0' });
+  const col = el('div', { class: 'col settings', style: 'gap:0' });
   let d;
   // [flip]: the tick shows the opposite of the saved setting ("Fade finished numbers" is ticked while plainNumbers is off).
   // [get]/[put]: a switch kept somewhere else than store (crash reports: the app keeps it).
@@ -67,36 +67,40 @@ export function settingsDialog(onDone) {
     t.addEventListener('click', () => { stats.track('setting_changed', { setting: key, on: get() === flip }); put(!get()); if (key === 'sound') { applyVolumes(); unlockSound(); adSound(store.sound); } build(); });
     return t;
   };
+  // Taped scraps as on Me, with no headings (Michael's tick, audit 4 r5): the board, sound, friends, the reminder, the
+  // look; the rest (stats, privacy, codes) as quiet lines at the foot. A scrap with nothing in it is left out.
+  const scrap = (...kids) => (kids.length ? [el('div', { class: 'scrap setscrap' }, el('div', { class: 'tape', 'aria-hidden': 'true' }), ...kids)] : []);
   const build = () => {
     col.replaceChildren(
-      toggle('Show mistakes', 'showErrors'),
-      toggle('Cross out spare gaps', 'autoCross'),
-      toggle('Timer', 'showTimer'),
-      toggle('Sound', 'sound'),
-      ...(store.sound ? [volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')] : []),
-      ...(canVibrate() ? [toggle('Vibrate', 'haptics')] : []),
-      ...(canKeepAwake() ? [toggle('Keep screen on', 'keepAwake')] : []),
+      ...scrap(
+        toggle('Show mistakes', 'showErrors'),
+        toggle('Cross out spare gaps', 'autoCross'),
+        toggle('Timer', 'showTimer'),
+        toggle('Fade finished numbers', 'plainNumbers', true),
+        toggle('No hints', 'noHints'),
+        ...(canKeepAwake() ? [toggle('Keep screen on', 'keepAwake')] : [])),
+      ...scrap(
+        toggle('Sound', 'sound'),
+        ...(store.sound ? [volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')] : []),
+        ...(canVibrate() ? [toggle('Vibrate', 'haptics')] : [])),
+      ...scrap(
+        // Off: asks to be friends are quietly not shown, and people you play with get no Add for you (friends.js).
+        toggle('Friend requests', 'friendAsks'),
+        // Off: friends who tap your name see your paper and pencil but no numbers (friend-card.js).
+        toggle('Show my numbers to friends', 'shareStats'),
+        // Off: friends who are on see only that you are here, not what you are playing (playing-now.js).
+        toggle('Show friends what I’m playing', 'sharePlaying'),
+        // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
+        // Holding it shows this phone's Messaging token, for the Firebase console's "Send test message" (Michael, 2026-12-01).
+        ...(canGetPush() ? [onHold(toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites), pushTokenDialog)] : [])),
+      // Android app: the opt-in daily reminder and its time (remind-ui.js, daily-remind.js).
+      ...scrap(...remindRows(toggle, () => build())),
+      ...scrap(el('div', { class: 'picks around' }, ...[['system', 'Auto'], ['day', 'Day'], ['night', 'Night']].map(([k, label]) =>
+        pick(label, store.theme === k, () => { stats.track('setting_changed', { setting: 'theme', value: k }); store.theme = k; applyTheme(); onThemeChange.forEach(f => f()); build(); })))),
       // Android app built with Firebase only: errors and usage stats go to the developer, with nothing personal in them.
       ...(crashOn() ? [toggle('Send crash reports and stats', 'crash', false, crashEnabled, setCrashEnabled)] : []),
       // The web build with a Firebase web config (firebase-web.js): the same switch for its stats, page speed and errors.
       ...(webStatsOn() ? [toggle('Send crash reports and stats', 'webStats', false, webStatsEnabled, setWebStatsEnabled)] : []),
-      // Off: asks to be friends are quietly not shown, and people you play with get no Add for you (friends.js).
-      toggle('Friend requests', 'friendAsks'),
-      // Off: friends who tap your name see your paper and pencil but no numbers (friend-card.js).
-      toggle('Show my numbers to friends', 'shareStats'),
-      // Off: friends who are on see only that you are here, not what you are playing (playing-now.js).
-      toggle('Show friends what I’m playing', 'sharePlaying'),
-      // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
-      // Holding it shows this phone's Messaging token, for the Firebase console's "Send test message" (Michael, 2026-12-01).
-      ...(canGetPush() ? [onHold(toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites), pushTokenDialog)] : []),
-      // Android app: the opt-in daily reminder and its time (remind-ui.js, daily-remind.js).
-      ...remindRows(toggle, () => build()),
-      el('hr', { class: 'divider' }),
-      toggle('No hints', 'noHints'),
-      toggle('Fade finished numbers', 'plainNumbers', true),
-      el('hr', { class: 'divider' }),
-      el('div', { class: 'picks around gap16' }, ...[['system', 'Auto'], ['day', 'Day'], ['night', 'Night']].map(([k, label]) =>
-        pick(label, store.theme === k, () => { stats.track('setting_changed', { setting: 'theme', value: k }); store.theme = k; applyTheme(); onThemeChange.forEach(f => f()); build(); }))),
       // EU/UK players can change their ad consent (wherever there are ads; Google says when it's needed).
       ...(privacyChoicesNeeded() ? [el('div', { class: 'gap12 center' }, button('Privacy choices', () => { d.close(); privacyChoices(); }, { size: 17, kind: 'link' }))] : []),
       // Play Store app only, once Play sells it: opens the store's Buy tab.

@@ -74,10 +74,26 @@ export function createPlay(ctx) {
   // "X left, Y hosts now" stays readable while people reconnect right after it.
   let hostNote = '', hostNoteAt = -1e9, statusNote = '';
   const leftTimers = new Map(), toldLeft = new Set();
+  // Guests: someone we were told had left (the old host) shows in the room's list as away, then as here again: "… is back!".
+  const seenAway = new Set();
+  const backAgain = r => {
+    for (const p of toldLeft) {
+      if (r.away[p] || !r.here.includes(p)) { seenAway.add(p); continue; }
+      if (!seenAway.has(p) || !ctx.game || ctx.mode !== 'mp') continue;
+      toldLeft.delete(p); seenAway.delete(p);
+      laterNote(`${nameOf(p)} is back!`); play('join');
+    }
+  };
   let wokeAt = -1e9;
   const onWake = () => { if (document.visibilityState !== 'hidden') wokeAt = performance.now(); };
   document.addEventListener('visibilitychange', onWake);
   const moveNote = t => { hostNote = t; hostNoteAt = performance.now(); setNote(t); };
+  /** The hint a teammate's phone gave for [edge], as this board finds it (null when it finds another). */
+  const teamHint = edge => {
+    const g = ctx.game;
+    if (!g || g.isSolved()) return null;
+    try { const h = g.findHint(); return h && !h.isFix && h.edge === edge && h.reason ? h : null; } catch { return null; }
+  };
   const laterNote = t => setNote(performance.now() - hostNoteAt < 6000 ? `${hostNote} ${t}` : t);
   const isHost = () => !!(room && room.isHost);
   const nameOf = p => (room && p === room.me) ? 'You' : (room && room.names[p]) || 'Friend';
@@ -142,7 +158,16 @@ export function createPlay(ctx) {
   const hostSeat = r => (r.isHost ? r.me : r.hostSeat);
   const solvedHere = () => !!(ctx.game && ctx.game.isSolved());
   // A racer can tap the players row to see how everyone is doing.
-  playersText.addEventListener('click', () => { if (mpMode === Mode.VERSUS && room && finished.size && ctx.game && !resultsD && !winPlaying) showResults(); });
+  playersText.addEventListener('click', () => {
+    if (mpMode === Mode.VERSUS && room && finished.size && ctx.game && !resultsD && !winPlaying) showResults();
+    else if (room && playersText.classList.contains('many')) setNote(allNames(room)); // the letters' names (audit 4, rm1)
+  });
+  /** "Hana, Bo, Cy, Dee, Eli and Fay are playing." with who is away. */
+  const allNames = r => {
+    const names = shownPlayers(r).map(p => (p === r.me ? 'you' : nameOf(p)) + (r.away[p] ? ' (away)' : ''));
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+    return `${list[0].toUpperCase()}${list.slice(1)} are playing.`;
+  };
   const dotLine = (p, label) => el('span', { class: 'pl' }, pencilSwatch(room ? (room.pencils[p] || 0) : 0, theme.night, styleOf(p)), label);
 
   /** Co-op is played on the host's paper (the host's own when we host); versus and solo use your own. */
@@ -154,6 +179,7 @@ export function createPlay(ctx) {
       applyPaper();
       if (!r.isHost && r.me >= 0) { if (lobbyStatus === 'Asking to join…') lobbyStatus = ''; stopWaiting(); }
       tie.lobby(r, nearby ? '' : r.roomId);
+      if (!r.isHost) backAgain(r); // (the host hears it in onJoined)
       fillLobby(); updatePlayers();
     },
     onMessage(r, msg) {
@@ -165,7 +191,8 @@ export function createPlay(ctx) {
           // Rejoining the round we were already in: keep our board (and versus time).
           const same = ctx.game && ctx.mode === 'mp' && round === msg.round && ctx.game.puzzle.encode(true) === p.encode(true);
           round = msg.round;
-          startRound(p, same);
+          // The new host starting the round again after the last one left: we never left, so no "You're back in!" (audit 4, m3).
+          startRound(p, same, performance.now() - hostNoteAt < 30000 ? '' : undefined);
         } break;
         case 'PING': {
           if (!(pingIn[msg.player] ||= new PingLimiter(0.7)).allow(performance.now())) break;
@@ -205,9 +232,16 @@ export function createPlay(ctx) {
           if (msg.t === 'STATE' && performance.now() - lastLocalEdit < 1500) return;
           // Where a friend last drew: a small mark in their pencil, so a big board shows where everyone is working.
           if (msg.t === 'MARK' && coop && !msg.hint && msg.player !== r.me) board.showFriend(msg.player, msg.edge, colorOf(msg.player), styleOf(msg.player), nameOf(msg.player));
+          // A hint someone's friends voted for: our board is the asker's, so the same hint (and its reason) is found here
+          // too, read before the mark goes on. If the boards differ just now, the plain note says whose it was.
+          const seen = msg.t === 'MARK' && msg.hint && coop ? teamHint(msg.edge) : null;
           if (coop && coop.apply(msg)) {
-            // A hint someone's friends voted for: everyone sees where it went.
-            if (msg.t === 'MARK' && msg.hint) { board.showHint(msg.edge, -1, -1); play('hint'); setNote(`${nameOf(msg.player)}'s hint, for everyone.`); }
+            // Everyone sees where it went, and why (audit 4, m2).
+            if (msg.t === 'MARK' && msg.hint) {
+              if (seen) board.showHint(seen.edge, seen.focusCell, seen.focusVertex, seen.shut); else board.showHint(msg.edge, -1, -1);
+              play('hint');
+              setNote(seen ? `${nameOf(msg.player)}'s hint: ${seen.reason}` : `${nameOf(msg.player)}'s hint, for everyone.`);
+            }
             else if (msg.t === 'MARK') play('friend');
             board.invalidate(); refresh();
           }
@@ -237,7 +271,8 @@ export function createPlay(ctx) {
       // (And if this phone was the one asleep, the others are just finding it again.)
       clearTimeout(leftTimers.get(player));
       const later = () => leftTimers.set(player, setTimeout(() => {
-        if (document.visibilityState === 'hidden' || performance.now() - wokeAt < 10000) { later(); return; }
+        // This phone being cut off (Link.offline) says so itself: the others haven't left.
+        if (document.visibilityState === 'hidden' || performance.now() - wokeAt < 10000 || (link && link.offline)) { later(); return; }
         leftTimers.delete(player);
         if (ctx.game && room && room.away[player]) { setNote(`${nameOf(player)} dropped out. They can join again.`); toldLeft.add(player); play('leave'); }
       }, 10000));
@@ -256,13 +291,15 @@ export function createPlay(ctx) {
     },
     onHostMoving(r, from, to) {
       // A host that only stepped down (its app went off screen) has not left.
-      const msg = from === r.me ? `${r.names[to] || 'A friend'} is hosting now.` : `${r.stepped === from ? '' : `${r.names[from] || 'The host'} left. `}${r.names[to] || 'A friend'} is hosting now…`;
+      const msg = from === r.me ? `${r.names[to] || 'A friend'} is hosting now.` : `${r.stepped === from ? '' : `${r.names[from] || 'The host'} left. `}${r.names[to] || 'A friend'} is hosting now.`;
+      if (from !== r.me && r.stepped !== from) toldLeft.add(from); // so their return says "… is back!" (audit 4, m3)
       if (ctx.game && ctx.mode === 'mp') moveNote(msg); else { lobbyStatus = msg; fillLobby(); }
       updatePlayers();
     },
     onBecameHost(r, from) {
       loadSetup(r.setup);
       const msg = `${r.stepped === from ? '' : `${r.names[from] || 'The host'} left. `}You're hosting now.`;
+      if (r.stepped !== from) toldLeft.add(from);
       if (ctx.game && ctx.mode === 'mp') moveNote(msg); else lobbyStatus = msg;
       prepareNextPuzzle();
       if (rematch.started) tickSoon(); // carry on with the countdown the last host left
@@ -734,13 +771,19 @@ export function createPlay(ctx) {
       setFx();
     }
     const shown = shownPlayers(r);
+    // Past four players, each is their pencil and first letter (You stays You), so the row stays one line and the
+    // board doesn't move; a tap on the row says every name (audit 4, rm1). Away players are faded then.
     const many = shown.length > 4;
     playersText.replaceChildren(...shown.map(p => {
-      const label = star(p) + nameOf(p).slice(0, many ? 8 : 12) + (r.away[p] ? ' (away)' : '');
+      const name = nameOf(p), short = many && p !== r.me ? [...name.trim()][0] || '?' : name.slice(0, 12);
+      const label = star(p) + short + (r.away[p] && !many ? ' (away)' : '');
       const f = finished.get(p);
-      return dotLine(p, mpMode === Mode.VERSUS ? `${label} ${f && f[2] > 0 ? ordinal(f[2]) : `${pct(p)}%`}` : label);
+      const line = dotLine(p, mpMode === Mode.VERSUS ? `${label} ${f && f[2] > 0 ? ordinal(f[2]) : `${pct(p)}%`}` : label);
+      if (many) { line.setAttribute('aria-label', name + (r.away[p] ? ', away' : '')); line.classList.toggle('away', !!r.away[p]); }
+      return line;
     }));
-    playersText.classList.toggle('tap', mpMode === Mode.VERSUS && finished.size > 0);
+    playersText.classList.toggle('many', many);
+    playersText.classList.toggle('tap', many || (mpMode === Mode.VERSUS && finished.size > 0));
   };
 
   let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0;

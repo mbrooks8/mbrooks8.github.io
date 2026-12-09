@@ -14,7 +14,7 @@ import { el, text, button } from './ui.js';
 import { icon } from './icons.js';
 import { openGame } from './app.js';
 import * as stats from './stats.js';
-import { FIRST_DAY, monthPage, monthFrom, seedOfDay } from './daily-days.js';
+import { FIRST_DAY, monthPage, monthFrom, seedOfDay, rowTimes } from './daily-days.js';
 
 const WEEK = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const monthName = month => { const [y, m] = month.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); };
@@ -36,7 +36,8 @@ export function calendar(close, onPick = () => {}) {
   const now = today(), first = FIRST_DAY.slice(0, 7), last = now.slice(0, 7);
   let month = last, picked = now;
   const days = store.dailyDays, times = store.dailyTimes;
-  const timeOf = day => (days.has(day) && times.has(day) ? formatTime(times.get(day) * 1000) : '');
+  const rows = rowTimes(store.history); // History's own times, so a day and its game's row say the same (r4)
+  const timeOf = day => (!days.has(day) ? '' : rows.has(day) ? formatTime(rows.get(day)) : times.has(day) ? formatTime(times.get(day) * 1000) : '');
   const box = el('div', { class: 'cal' });
   const arrow = (dir, label) => {
     const to = monthFrom(month, dir), ok = to >= first && to <= last;

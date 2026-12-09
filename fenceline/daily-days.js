@@ -118,6 +118,20 @@ export function timesWith(saved, history) {
   return saved;
 }
 
+/**
+ * Each daily's first finish in History, in ms: a Map of 'YYYY-MM-DD' -> ms. The calendar shows these where History
+ * still has the game, so its time is written exactly as the game's row writes it (saved times are whole seconds, at
+ * least 1, so a daily under a second would read 0:01 beside a row that says 0:00; audit 4, r4).
+ */
+export function rowTimes(history) {
+  const out = new Map();
+  for (let i = history.length - 1; i >= 0; i--) {
+    const w = dayOfWin(history[i]);
+    if (w && !out.has(w.day) && history[i].ms >= 0) out.set(w.day, history[i].ms);
+  }
+  return out;
+}
+
 /** Two saved copies of the times as one (cloud.js): every day either phone has, the quicker time where both do. */
 export function mergeTimes(a, b) {
   const out = readTimes(a);

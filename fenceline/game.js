@@ -1,5 +1,6 @@
 // The game screen: one puzzle (free play, daily, lessons, a shared code, or play together).
 // Layout, timer, autosave, hints, the ⋯ menu, lessons and the win card. Play together is in play.js.
+import { placeFloatNote } from './note-place.js';
 import { isApp } from './native.js';
 import { crashKeys, breadcrumb, report } from './crash.js';
 import { Edge, Shape, Boards, dailySeed, PuzzleCode, Tutorial, Game } from './core.js';
@@ -102,7 +103,7 @@ export function showGame(opts) {
   // Just back, the timer and ⋯ (a small line above the timer only in lessons).
   const top = el('div', { class: 'topbar' }, back, el('div', { class: 'topmid' }, title, timerText), menuBtn);
   const appLink = el('div', { class: 'applink', hidden: true });
-  // In a game the note is a yellow sticky note taped over the top of the board, so it is seen at once (Michael,
+  // In a game the note is a yellow sticky note over the board (note-place.js says where), so it is seen at once (Michael,
   // 2026-12-08: "make the in game notification popup more noticeable"); lessons keep a plain one by the board.
   const note = sk(el('div', { class: 'note', hidden: true }), { stroke: 'inkSoft', width: 1.6 });
   const noteText = el('span');
@@ -133,7 +134,8 @@ export function showGame(opts) {
     noteAct.hidden = !noteAct.childElementCount;
     const float = mode !== 'tutorial';
     if (float !== note.classList.contains('float')) sk(note, float ? { fill: 'pop', stroke: 'ink', width: 2 } : { stroke: 'inkSoft', width: 1.6 });
-    note.classList.toggle('float', float); note.classList.toggle('byboard', !float); note.hidden = !s; placeNote();
+    note.classList.toggle('float', float); note.classList.toggle('byboard', !float); note.hidden = !s;
+    if (float) placeFloat(); else placeNote();
     if (fresh && float) dropIn();
   };
   /** Lessons: the words sit just above the board, where the eyes already are. */
@@ -146,7 +148,6 @@ export function showGame(opts) {
     const y = c.top - r.top + top - note.offsetHeight - 26;
     note.style.top = Math.max(c.top - r.top, y) + 'px';
   }));
-  window.addEventListener('resize', placeNote);
   const canvas = el('canvas', { class: 'board', 'aria-label': 'Puzzle board' });
   const loading = el('div', { class: 'loading' }, ...sharpening());
   const boardFrame = el('div', { class: 'boardframe' }, canvas, loading);
@@ -262,6 +263,18 @@ export function showGame(opts) {
   const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, tintNote, undoBtn, redoBtn, pingBtn, sketchBtn, penBtn);
   const playersText = el('div', { class: 'players', hidden: true });
   const root = el('div', { class: 'game' }, top, playersText, appLink, note, boardFrame, bar);
+  // A vote or knock card coming or going, or the names row changing, moves a floating note out of their way.
+  const noteWatch = new MutationObserver(() => placeFloat());
+  noteWatch.observe(root, { attributes: true, attributeFilter: ['class'] });
+  noteWatch.observe(playersText, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+  /** Games: above the bottom buttons or at the top under the names, clear of what the note is about (note-place.js). */
+  const placeFloat = () => {
+    if (disposed || note.hidden || !note.classList.contains('float') || !root.isConnected) return;
+    note.dataset.at = placeFloatNote({ root, note, canvas, bar, board,
+      above: () => [top, playersText, ...root.querySelectorAll('.votecard, .knocks')] });
+  };
+  const replace = () => { placeNote(); placeFloat(); };
+  window.addEventListener('resize', replace);
 
   const board = new BoardView(canvas);
   board.sounds = true;
@@ -478,11 +491,14 @@ export function showGame(opts) {
     if (i === 0 && goal) showGoal([0, 1, 2].some(n => store.lessonDone(n)) ? null : skipTutorial);
   };
 
-  /** Skip Tutorial: straight to a 5x5 Easy with the two taps in one note. The lessons stay under Learn. */
+  /** Skip Tutorial: straight to a 5x5 Easy with the two taps in one note. The lessons stay under Learn. The lesson's
+   *  saved board goes, so home never offers Continue lesson, and home's picks become that 5x5 Easy (audit 4 s1). */
   let skipped = false, stepNote = ''; // one note for the next board to open with
   const skipTutorial = () => {
     stats.track('tutorial_skip', {});
     store.tutorialStep = 0;
+    store.clearSlot('lesson');
+    store.lastShape = Shape.SQUARE; store.lastSize = '5x5'; store.lastDifficulty = 'EASY';
     skipped = true;
     newPuzzle(5, 5, 'EASY', null, Shape.SQUARE);
   };
@@ -838,10 +854,12 @@ export function showGame(opts) {
     const boardPts = !alreadyDone && mode !== 'tutorial' ? recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat) : 0;
     const clean = mode !== 'tutorial' ? cleanFor(g, boardPts) : 0; // played clean: a bonus on top (docs/scoring.md)
     if (clean) store.addPoints(clean);
-    // The same points go into the month's and the season's event (events.js); the streak's are the daily's own.
-    eventGot = !alreadyDone && mode !== 'tutorial' ? goalsSafe(() => events.earn(boardPts + clean), []) : [];
     const streak = streakUp ? streakPoints(store.dailyStreak) : null; // the streak bonus (streak.js), after recordWin
     if (streak) store.addPoints(streak.bonus + streak.gift);
+    // The same points go into the month's and the season's event (events.js), the streak's too, so the card's
+    // numbers match (audit 4, r2).
+    const streakPts = streak ? streak.bonus + streak.gift : 0;
+    eventGot = !alreadyDone && mode !== 'tutorial' ? goalsSafe(() => events.earn(boardPts + clean + streakPts), []) : [];
     if (streakUp) dailySolved(); // the daily reminder: today's goes, and the hour they play is noted (daily-remind.js)
     const earned = boardPts + clean + (streak ? streak.bonus + streak.gift : 0);
     if (!alreadyDone && mode !== 'tutorial') store.markPaid(code);
@@ -1008,11 +1026,21 @@ export function showGame(opts) {
         if (up) { stepNote = up.note || ''; newPuzzle(up.w, up.h, 'EASY', null, Shape.SQUARE); return; }
         newPuzzle(b ? b.w : p.width, b ? b.h : p.height, p.difficulty || 'EASY', null, b ? b.shape : p.shape);
       }, { size: 21, kind: 'primary' })));
+    } else if (mode === 'daily') {
+      // The daily ends with a way on too (audit 4 s4): a board with home's picks, as Start drawing would give.
+      kids.push(el('div', { class: 'gap12' }, button('Next puzzle', async () => {
+        d.close();
+        await ads.betweenPuzzles();
+        if (disposed) return;
+        const b = soloBoard(null), [w, h] = store.lastSize.split('x').map(Number);
+        stats.track('play_again', { from: 'daily_card', ...stats.boardParams(g.puzzle) });
+        newPuzzle(b ? b.w : w, b ? b.h : h, store.lastDifficulty, null, b ? b.shape : store.lastShape);
+      }, { size: 21, kind: 'primary' })));
     }
     // Today's daily: Share sends the result (time, hints, streak, Clean; never the answer: share-daily.js) instead of a challenge.
     if (mode === 'daily' && isTodaysDaily(g.puzzle) && !repeat) { links.push(button('Share', () => shareDaily(g), { size: 17, kind: 'link' })); }
     else if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle)) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
-    links.push(button('Menu', () => { d.close(); leaveGame(); }, { size: 17, kind: 'link' }));
+    links.push(button('Home', () => { d.close(); leaveGame(); }, { size: 17, kind: 'link' })); // not "Menu": that is the ⋯ button's name (audit 4 r3)
     kids.push(el('div', { class: 'links' }, ...links));
     const unshrink = () => { root.classList.remove('won'); root.style.removeProperty('--wonPad'); root.style.removeProperty('--wonSide'); };
     d = dialog(el('div', { class: 'col wincard', style: 'gap:6px' }, ...kids), { place: 'bottom', closeX: false, onClose: unshrink });
@@ -1065,7 +1093,7 @@ export function showGame(opts) {
     window.removeEventListener('pagehide', save);
     // Everything that still points at this screen from outside it, or the board's pictures (about 9 MB on a
     // phone) stay in memory for every puzzle opened (tests/memory.test.mjs).
-    window.removeEventListener('resize', placeNote);
+    window.removeEventListener('resize', replace); noteWatch.disconnect();
     stopBattery();
     onThemeChange.delete(onTheme);
     mp.dispose();

@@ -56,6 +56,18 @@ export class BoardDraw {
     const a = g.edgeVertices[2 * e], b = g.edgeVertices[2 * e + 1];
     return [(this.sx(g, a) + this.sx(g, b)) / 2, (this.sy(g, a) + this.sy(g, b)) / 2];
   }
+  /** Where the hint and the circled mistakes are drawn, as [x, y] on the canvas, with the ring's reach [r]: a note keeps clear of them (note-place.js). */
+  highlightSpots() {
+    const gm = this.game; if (!gm) return { spots: [], r: 0 };
+    const g = gm.grid, spots = [];
+    if (this.hintOn) {
+      if (this.hintEdge >= 0) spots.push(this.edgeMid(g, this.hintEdge));
+      if (this.hintCell >= 0) spots.push([this.cx(g, this.hintCell), this.cy(g, this.hintCell)]);
+      if (this.hintVertex >= 0) spots.push([this.sx(g, this.hintVertex), this.sy(g, this.hintVertex)]);
+    }
+    if (this.flashOn) for (const e of this.flashEdges) spots.push(this.edgeMid(g, e));
+    return { spots, r: g.edgeLength * this.scale * 0.7 };
+  }
 
   /**
    * What to draw for the part of the board inside the css-pixel box [x0, y0, x1, y1] (default: the screen):
