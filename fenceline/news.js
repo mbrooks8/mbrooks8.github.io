@@ -2,7 +2,8 @@
 // of [day, words] ([["2026-12-04", "Hexagon boards got new tricks"]]), and lines the events write by themselves:
 // "Gift wrap has started, and it runs until December 31." for a fortnight after an event's first day, "Gift wrap ends
 // in 2 days, so there is still time to finish its tasks." in its last three days, and in the week after it, while some
-// of its points are left, "Gift wrap is over, and you can spend your stars until January 7." Every line is a full
+// of its points are left, "Gift wrap is over, and you can spend your stars until January 7.", and for a week from the
+// day a season's next tasks open, "Winter has new tasks for you this month." Every line is a full
 // sentence (Michael, 2026-12-07); his own get a full stop when they have none. Pure: no screens. A line shows from
 // its day for 60 days, 8 lines at most, newest first. Each is also shown once on home's news card (news-card.js).
 import { today, daysBetween } from './store.js';
@@ -34,6 +35,10 @@ export function newsOn(day = today()) {
   } catch (e) { /* a typo in the console never breaks home */ }
   for (const ev of events.open(day)) {
     if (daysBetween(ev.from, day) <= STARTED_DAYS) out.push({ id: 'start:' + ev.id, words: `${ev.name} has started, and it runs until ${dateWords(ev.to)}.`, day: ev.from, event: ev.id });
+    // A season's next tasks opened (events.js taskOpens): a line for a week from that day.
+    if (events.isRunning(ev, day)) for (const d of [...new Set(Object.values(events.taskOpens(ev)))]) {
+      if (d > ev.from && d <= day && daysBetween(d, day) < 7) out.push({ id: `tasks:${ev.id}:${d}`, words: `${ev.name} has new tasks for you this month.`, day: d, event: ev.id });
+    }
     const left = events.daysLeft(ev, day);
     if (events.isRunning(ev, day)) {
       if (left <= ENDS_DAYS) out.push({ id: 'ends:' + ev.id, words: `${ev.name} ${endsWords(left)}`, day: plusDays(ev.to, 1 - ENDS_DAYS), event: ev.id });

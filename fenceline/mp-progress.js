@@ -15,19 +15,21 @@ import { winCollect } from './win-collect.js';
 
 /** One per game screen. buzz(ms): the phone's buzz when a show slams. */
 export function createMpProgress({ buzz = null } = {}) {
-  let got = [], pass = null; // got: [{ id, name, mark, n }] summed over the round; pass: { id, was, now }
+  let got = [], pass = null, passes = []; // got: [{ id, name, mark, n }] summed over the round; pass: { id, was, now }
   let evLine = null, passRow = null, passDrawn = '', markRow = null, ach = null, collect = null, started = false;
   let todo = null; // the goals rows are made when the card first asks for them: their bars start to grow at once
   const p = {
     /** A new round: nothing moved yet. */
-    reset() { got = []; pass = null; evLine = null; passRow = null; passDrawn = ''; markRow = null; ach = null; collect = null; started = false; todo = null; },
+    reset() { got = []; pass = null; passes = []; evLine = null; passRow = null; passDrawn = ''; markRow = null; ach = null; collect = null; started = false; todo = null; },
     /** events.earn's answer for points this round just paid (the board, first place, the video): they add up. */
     earned(list) {
       for (const g of list || []) {
         const have = got.find(x => x.id === g.id);
-        if (have) have.n += g.n; else got.push({ id: g.id, name: g.name, mark: g.mark, n: g.n });
-        if (g.pass) pass = { id: g.id, was: pass && pass.id === g.id ? pass.was : g.pass.was, now: g.pass.now };
+        if (have) have.n += g.n; else if (g.n > 0) got.push({ id: g.id, name: g.name, mark: g.mark, n: g.n });
+        if (g.pass) { const was = passes.find(x => x.id === g.id); if (was) Object.assign(was.pass, { now: g.pass.now }); else passes.push({ id: g.id, late: !!g.late, pass: { ...g.pass } }); }
       }
+      const show = events.passToShow(passes); // the month in its week after the end while its pass isn't done, else the running one
+      pass = show ? { id: show.id, was: show.pass.was, now: show.pass.now } : null;
       evLine = null;
     },
     /** What the win did for goals: mark (marks.landed), paid / near (the achievements finished, and the closest one moved), tasks (goals.newlyDone). */

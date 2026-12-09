@@ -1,7 +1,11 @@
 // Home's event tickets, the letter beside the gear, and the Noticeboard it opens (Michael's pick of home design,
 // 2026-12-05/06: picture tickets and a letter).
 // - eventTickets(): one small taped picture per open event above home's icon row: the event's scene with its name, a
-//   bar of how many of its things are the player's, and the days left. A tap opens the event's page.
+//   bar of how many of its things are the player's, and the days left. A tap opens the event's page. A count on its
+//   corner says how much waits to be collected there (Michael, 2026-12-09: event rewards are collected only on the
+//   event's page). In the last three days its days are ringed in red pencil; in the week to spend, while its points can
+//   still buy something, they take the bar's place with a bag. The first look at home after an event starts, its ticket
+//   drops into place and its tape lands (Michael's picks, 2026-12-07).
 // - letterButton(): a letter with a count, only while the Noticeboard has something on it.
 // - noticeboardDialog(): one card with three groups, each left out when empty: Happening now (the open events), For
 //   you (things that wait for a tap: event tasks and gifts, friend requests; Goals keeps its own count on the icon row) and News (lines Michael
@@ -18,8 +22,8 @@ import * as stats from './stats.js';
 import { friends } from './friends-net.js';
 import { shownName } from './friends.js';
 import { sceneSvg } from './event-art.js';
-import { markIcon } from './event-bits.js';
-import { eventDialog } from './event-ui.js';
+import { markIcon, markPoints } from './event-bits.js';
+import { eventDialog, daysNode, firstLook } from './event-ui.js';
 import { meDialog } from './shop.js';
 import { signal } from './testing.js';
 
@@ -36,7 +40,8 @@ function forYou(day = today()) {
   const rows = [];
   for (const ev of events.open(day)) {
     const n = events.readyCount(ev, day);
-    if (n) rows.push({ key: 'event:' + ev.id, pic: () => markIcon(ev.mark, 24), words: ev.name, sub: String(n), act: 'Collect', open: redraw => eventDialog(ev.id, redraw, 'tasks') });
+    const where = events.readyParts(ev, day).tasks ? 'tasks' : 'pass'; // the page opens on the word where things wait
+    if (n) rows.push({ key: 'event:' + ev.id, pic: () => markIcon(ev.mark, 24), words: ev.name, sub: String(n), act: 'Collect', open: redraw => eventDialog(ev.id, redraw, where) });
   }
   let asks = [];
   try { asks = friends.lists().asks; } catch (e) { asks = []; }
@@ -64,18 +69,35 @@ export function letterButton(rebuild) {
 
 const thingsBar = ev => { const [own, all] = events.thingsCount(ev); return { own, all, bar: el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * own / Math.max(1, all)) + '%' } })) }; };
 
+/** In an event's week to spend: its points, while they can still buy one of its things the player hasn't got (else 0). */
+function spendable(ev) {
+  if (events.isRunning(ev)) return 0;
+  const have = events.wallet(ev.id);
+  return events.thingsOf(ev).some(t => !t.owned && t.pay === 'event' && t.cost <= have) ? have : 0;
+}
+
 /** Home's tickets, one per open event (null when there is none). */
 export function eventTickets(rebuild) {
-  const list = events.open();
+  // Running events, and one in its week to spend only while it still has something for the player (points that buy a
+  // thing, or rewards to collect): then three tickets share the row, since the next month or season has already begun.
+  const list = events.open().filter(ev => events.isRunning(ev) || spendable(ev) || events.readyCount(ev)).slice(0, 3);
   if (!list.length) return null;
-  return el('div', { class: 'evtickets' + (list.length === 1 ? ' one' : '') }, ...list.slice(0, 2).map(ev => {
-    const { own, all, bar } = thingsBar(ev), left = events.daysLeft(ev);
+  return el('div', { class: 'evtickets' + (list.length === 1 ? ' one' : list.length === 3 ? ' three' : '') }, ...list.map(ev => {
+    const { own, all, bar } = thingsBar(ev), left = events.daysLeft(ev), ready = events.readyCount(ev), spend = spendable(ev);
     const pic = el('span', { class: 'evscenebox' });
     pic.innerHTML = sceneSvg(ev.look, ev.name, theme.night);
-    const b = el('button', { type: 'button', class: 'evticket scrap', 'aria-label': `${ev.name}, ${daysWords(left)} left, ${own} of ${all} things` },
-      el('span', { class: 'tape', 'aria-hidden': 'true' }), pic, bar, el('span', { class: 'evticketrow' }, el('span', { class: 'evticketthings', text: `${own} of ${all} things` }), el('span', { class: 'evticketdays', text: daysWords(left) })));
+    // In the week to spend the points left take the bar's place (the days under them have the bag).
+    const mid = spend ? [el('span', { class: 'evticketspend' }, markPoints(ev.mark, spend, { size: 15 }))]
+      : [bar, el('span', { class: 'evticketthings', text: `${own} of ${all} things` })];
+    const words = [`${ev.name}, ${daysWords(left)} left`, spend ? `${spend} points to spend` : `${own} of ${all} things`, ready ? `${ready} to collect` : ''].filter(Boolean).join(', ');
+    const b = el('button', { type: 'button', class: 'evticket scrap', 'aria-label': words },
+      el('span', { class: 'tape', 'aria-hidden': 'true' }), pic, mid[0],
+      el('span', { class: 'evticketrow' }, ...(spend ? [] : [mid[1]]), daysNode(ev, 'evticketdays')));
+    if (ready) b.append(el('span', { class: 'mecount', 'aria-hidden': 'true', text: ready > 9 ? '9+' : String(ready) }));
+    // A new event's first look at home: its ticket drops in and its tape lands, once.
+    if (firstLook('ticketSeen', ev.id) && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) b.classList.add('arrive');
     b.dataset.event = ev.id;
-    b.addEventListener('click', () => { stats.track('event_ticket', { event: ev.id }); eventDialog(ev.id, rebuild); });
+    b.addEventListener('click', () => { stats.track('event_ticket', { event: ev.id }); eventDialog(ev.id, rebuild, ready && !events.readyParts(ev).tasks ? 'pass' : ready ? 'tasks' : 'things'); });
     return b;
   }));
 }

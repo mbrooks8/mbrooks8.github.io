@@ -954,7 +954,7 @@ export function showGame(opts) {
     const giftNode = giftWords(streak) ? el('div', { class: 'streakgift' }, icon('flame', 22, 'var(--hint)'), el('span', { text: giftWords(streak) })) : null;
     if (giftNode) kids.push(giftNode);
     // What moved, one row each (Michael's pick, 2026-12-05): the month's pass, then this board's mark.
-    const passGot = eventGot.find(x => x.pass && events.eventById(x.id));
+    const passGot = events.passToShow(eventGot); // a month in its week after the end shows its pass until it is done
     let passRow = passGot ? winPass(events.eventById(passGot.id), passGot.pass.was, passGot.pass.now, { buzz: ms => board.buzz(ms) }) : null;
     if (earned > 0) {
       // One short line: "+19 points · clean +4 · streak +1" (audit 3).
@@ -980,7 +980,7 @@ export function showGame(opts) {
               ptsText.textContent = gain > own ? `${pts(earned + gain)} · video +${gain}` : `${pts(earned + own)} · doubled`;
               const more = goalsSafe(() => events.earn(gain), []);
               if (evLine && more.length) evLine.replaceWith(eventPoints(more.map(m => ({ ...m, n: m.n + ((eventGot.find(x => x.id === m.id) || {}).n || 0) }))));
-              const mp = more.find(m => m.pass); // the pass row again, with the doubled points in its gain
+              const mp = passGot ? more.find(m => m.id === passGot.id && m.pass) : null; // the pass row again, with the doubled points in its gain
               if (mp && passRow && passRow.isConnected) { const next = winPass(events.eventById(mp.id), passGot ? passGot.pass.was : mp.pass.was, mp.pass.now); passRow.replaceWith(next); passRow = next; }
               dbl.remove();
             } else if (offer.again) dbl.disabled = false;

@@ -90,7 +90,7 @@ function pageBody(n, openEvent) {
  */
 export function newsCardOnHome(rebuild, onHome = () => true) {
   if (!NEWS_CARD || !store.seenIntro || topDialog() || document.querySelector('.welcomenote')) return 0;
-  const fresh = freshNews();
+  const fresh = freshNews().filter(n => !n.id.startsWith('tasks:')); // a season's new tasks are a quiet line: Noticeboard only, no page
   if (!fresh.length) return 0;
   const ids = fresh.map(n => n.id);
   markShown(ids);

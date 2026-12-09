@@ -60,7 +60,7 @@ export function setScreen(name, node, dispose) {
  * you there (finished tasks and achievements to collect, goals.js). Me and Shop sit beside it.
  */
 function goalsButton(rebuild, tab) {
-  const n = goals.readyCount() + events.open().reduce((k, ev) => k + events.readyCount(ev), 0); // event tasks and gifts wait on the Goals card too
+  const n = goals.readyCount(); // event tasks, gifts and pass levels wait on the event's own page and its ticket (Michael, 2026-12-09)
   const b = iconButton('star', 'Goals', tab('goals', () => goalsDialog(rebuild)), { aria: n ? `Goals, ${n} to collect` : 'Goals' });
   if (n) b.prepend(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) }));
   return b;
@@ -296,6 +296,7 @@ function boot() {
   applyTheme();
   // Tester builds start every launch with at least 10,000 points to spend, so all the cosmetics can be tried.
   if (testBuild()) store.topUpForTesting();
+  try { events.sweep(); } catch (e) { /* an event never stops a start */ } // events that closed while away give what they still held
   // iOS: stop page-level pinch zoom; the board has its own.
   document.addEventListener('gesturestart', e => e.preventDefault());
   const params = new URLSearchParams(location.search);

@@ -5,15 +5,21 @@
 //   they are gone with the event. Regular points buy a season's, 3 for one (event_buy_rate), as many as the player likes;
 //   a month's stars never (they come with the month's pass, which is what is sold: Michael, 2026-12-07).
 // - An event's things are bought with its points; its one legendary is bought with regular points.
-// - Event tasks count only while the event runs. Collecting some of them earns its gifts, which are free.
+// - Event tasks count only while the event runs. Collecting some of them earns its gifts, which are free. A season's
+//   tasks open a month at a time (Michael's pick, 2026-12-07): a third with each calendar month the season touches, and a
+//   task counts only from the day it opens.
+// - Nothing is given by itself (Michael, 2026-12-09): finished tasks, gifts and the pass's reached levels wait on the
+//   event's page until the player collects them there. Whatever is still waiting when the event closes for good is
+//   given then, so nothing earned is lost (its event points excepted: they would be gone with it).
 // - After its last day an event stays open a week (event_cooldown_days): nothing more is earned or counted, but its
-//   points can still be spent and its tasks and gifts collected.
+//   points can still be spent and its tasks and gifts collected, and a month's pass still fills (Michael's pick,
+//   2026-12-07: a late start can still finish it).
 // - Which events there are comes from event-list.js, changed or added to by Remote Config's `events` (a JSON list of
 //   the same objects; { "id": ..., "off": true } takes one away). A thing, task or gift this version doesn't know is
 //   left out, so a newer list never breaks an older app.
 // - Events are part of the store, so the Android app only (store.js shopOn), like everything else that is bought.
 // - Saved as one JSON entry `fenceline.events` ({ ev: { id: { e earned, x spent, c counts, s lists, got tasks collected,
-//   gifts taken, p pg pb the month's pass, pa pd its paid row } } }); cloud.js joins two phones' copies with mergeEvents (nothing earned or collected is lost).
+//   gifts taken, b the counts a season's task opened on, p pg pb the month's pass, pa pd its paid row } } }); cloud.js joins two phones' copies with mergeEvents (nothing earned or collected is lost).
 import { store, today, daysBetween, shopOn } from './store.js';
 import { tune, RARITIES } from './config.js';
 import { goodById } from './cosmetics.js';
@@ -137,10 +143,11 @@ const nums = v => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, n]
 const lists = v => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, a]) => Array.isArray(a)).map(([k, a]) => [k, a.filter(x => typeof x === 'string')])) : {});
 const strs = v => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string'))] : []);
 const amount = n => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
-// p, pg, pb: the month's pass (regular points earned in the month, levels whose free reward was given, payouts after the last level).
-// pa, pd: the pass's paid row (1 once the pass is owned, which nothing does yet; levels whose paid reward was given).
+// p, pg, pb: the month's pass (regular points earned in the month, levels whose free reward was collected, payouts after the
+// last level collected). pa, pd: the pass's paid row (1 once the pass is owned; levels whose paid reward was collected).
+// b: for a season's task that opened after the season's first day, the count it opened on (it counts from there).
 const cleanOne = o => ({ e: amount(o && o.e), x: amount(o && o.x), c: nums(o && o.c), s: lists(o && o.s), got: strs(o && o.got), gifts: strs(o && o.gifts),
-  p: amount(o && o.p), pg: strs(o && o.pg), pb: amount(o && o.pb), pa: o && o.pa ? 1 : 0, pd: strs(o && o.pd) });
+  b: nums(o && o.b), p: amount(o && o.p), pg: strs(o && o.pg), pb: amount(o && o.pb), pa: o && o.pa ? 1 : 0, pd: strs(o && o.pd) });
 /** A save in the right shape, whatever [o] was (a damaged save must never break a win). */
 export function repair(o) {
   const ev = {};
@@ -158,15 +165,29 @@ const listeners = new Set();
 /** Calls [fn] whenever an event's points, tasks or gifts change. */
 export function onEvents(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function save(st) {
-  // An event over and closed long ago is forgotten (its things stay owned; they are in the store's own list).
+  // An event over and closed is forgotten (its things stay owned; they are in the store's own list). What still waited
+  // to be collected is given first: its things and regular points (its own points would be gone with it).
   const day = today();
-  for (const id of Object.keys(st.ev)) { const ev = eventById(id); if (ev && !isOpen(ev, day) && ev.to < day) delete st.ev[id]; }
+  for (const id of Object.keys(st.ev)) { const ev = eventById(id); if (ev && !isOpen(ev, day) && ev.to < day) { closeOut(ev, st.ev[id]); delete st.ev[id]; } }
   mem = st;
   try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage blocked: kept in memory */ }
   store.touch();
   for (const fn of [...listeners]) { try { fn(); } catch (e) { console.error(e); } }
 }
 const of = (st, id) => st.ev[id] || (st.ev[id] = cleanOne(null));
+/** Gives what event [ev] still held for the player as it closes for good: ready gifts, and the pass's ready things and regular points. */
+function closeOut(ev, p) {
+  try {
+    for (const g of giftsOf(ev, p)) if (g.ready) { p.gifts.push(String(g.at)); if (g.good) store.grant(g.good); else store.addPoints(g.points); }
+    for (const r of passReady(ev, p)) give(p, r, true);
+  } catch (e) { /* closing never breaks a save */ }
+}
+/** Forgets events that closed while the app was away, giving what they still held: run once at start. */
+export function sweep() {
+  if (!eventsOn()) return;
+  const st = load(), day = today();
+  if (Object.keys(st.ev).some(id => { const ev = eventById(id); return ev && !isOpen(ev, day) && ev.to < day; })) save(st);
+}
 /** This player's progress in event [id]: { e, x, c, s, got, gifts }. */
 export const progressOf = id => cleanOne(load().ev[id]);
 /** Event points to spend in event [id]. */
@@ -180,64 +201,90 @@ export const wallet = id => { const p = progressOf(id); return Math.max(0, p.e -
 export function earn(n, day = today()) {
   n = amount(n);
   const now = running(day);
-  if (!n || !now.length) return [];
+  // A month in its week after the end: its pass still fills (its own points and tasks don't).
+  const late = eventsOn() ? calendar().filter(e => e.kind === 'month' && e.pass && isOpen(e, day) && !isRunning(e, day)) : [];
+  if (!n || (!now.length && !late.length)) return [];
   const st = load(), out = [];
   for (const ev of now) {
     const p = of(st, ev.id), row = { id: ev.id, name: ev.name, mark: ev.mark, n };
     p.e += n;
-    if (ev.pass) { const was = p.p; p.p += n; row.pass = { was, now: p.p, got: settle(ev, p) }; }
+    if (ev.pass) { const was = p.p; p.p += n; row.pass = { was, now: p.p }; }
     out.push(row);
+  }
+  for (const ev of late) {
+    const p = of(st, ev.id), was = p.p;
+    p.p += n;
+    out.push({ id: ev.id, name: ev.name, mark: ev.mark, n: 0, late: true, pass: { was, now: p.p } });
   }
   save(st);
   return out;
 }
+/** Of what a win put into the events (earn), the one whose pass the win card shows: a month still in its week after the
+ *  end while its pass isn't finished, else the running month's. */
+export function passToShow(rows) {
+  const list = (rows || []).filter(r => r.pass && eventById(r.id));
+  return list.find(r => r.late && !levelAt(r.pass.was).full) || list.find(r => !r.late) || null;
+}
 
 // ---- the month's pass (pass.js has the levels) ----
+// Reaching a level makes its reward ready; the player collects it on the event's Pass page (Michael, 2026-12-09).
 /**
- * Gives every free reward whose level is reached and not given yet, the paid row's too once the pass is owned, and the
- * payouts after the last level. Returns the rewards given.
+ * What waits to be collected on event [ev]'s pass: [{ at, row: 'free' | 'paid' | 'after', reward }], level order. A
+ * level collected before its thing was put on the row (December 2026's pass things came on the 6th) is ready again
+ * for the thing alone. 'after': the payouts past the last level, { at: 0, n, reward: { points } }.
  */
-function settle(ev, p) {
-  if (!ev.pass) return [];
+export function passReady(ev, p = progressOf(ev.id)) {
+  if (!ev || !ev.pass) return [];
   const at = levelAt(p.p), out = [];
-  for (const [row, given] of [[ev.pass.free, p.pg], ...(p.pa ? [[ev.pass.paid, p.pd]] : [])]) for (const r of row) {
+  for (const [rowName, row, given] of [['free', ev.pass.free, p.pg], ...(p.pa ? [['paid', ev.pass.paid, p.pd]] : [])]) for (const r of row) {
     if (r.at > at.reached) continue;
-    // A level given before its thing was put on the row (December 2026's pass things came on the 6th): the thing comes now.
-    const late = given.includes(String(r.at));
-    if (late && !(r.good && !store.owned.includes(r.good))) continue;
-    if (!late) given.push(String(r.at));
-    if (r.good) store.grant(r.good); else if (r.ev) p.e += r.ev; else store.addPoints(r.points);
-    out.push(r);
+    if (given.includes(String(r.at)) && !(r.good && !store.owned.includes(r.good))) continue;
+    out.push({ at: r.at, row: rowName, reward: r });
   }
-  if (at.extra > p.pb) { store.addPoints((at.extra - p.pb) * tune('pass_after_points')); p.pb = at.extra; }
+  out.sort((a, b) => a.at - b.at || (a.row === 'free' ? -1 : 1));
+  if (at.extra > p.pb) out.push({ at: 0, row: 'after', n: at.extra - p.pb, reward: { points: (at.extra - p.pb) * tune('pass_after_points') } });
   return out;
 }
-/** Is the paid row of event [id]'s pass this player's? (Nobody's yet: nothing calls givePass.) */
+/** Gives one ready reward [r] (passReady's shape) into [p]. [closing]: the event is going, so its own points are not paid. */
+function give(p, r, closing = false) {
+  if (r.row === 'after') { store.addPoints(r.reward.points); p.pb += r.n; return; }
+  const given = r.row === 'paid' ? p.pd : p.pg;
+  const again = given.includes(String(r.at));
+  if (!again) given.push(String(r.at));
+  const x = r.reward;
+  if (x.good) store.grant(x.good); else if (again) return; else if (x.ev) { if (!closing) p.e += x.ev; } else store.addPoints(x.points);
+}
+/**
+ * Collects what is ready on event [id]'s pass: the rewards of level [at] (both rows; 0: the payouts past the last level),
+ * or every ready one when [at] is null. Returns what was given (passReady's shape).
+ */
+export function collectPass(id, at = null, day = today()) {
+  const ev = eventById(id);
+  if (!ev || !ev.pass || !eventsOn() || !isOpen(ev, day)) return [];
+  const st = load(), p = of(st, id);
+  const got = passReady(ev, p).filter(r => at == null || r.at === at);
+  for (const r of got) give(p, r);
+  if (got.length) save(st);
+  return got;
+}
+/** Is the paid row of event [id]'s pass this player's? */
 export const hasPass = id => !!progressOf(id).pa;
 /**
- * THE HOOK FOR A PURCHASE (Michael, 2026-12-06: the paid things are in, and do nothing until he hooks them up): makes
- * the paid row of event [id]'s pass this player's and gives every paid reward of the levels already reached. Nothing
- * in the game calls this yet; a purchase that has gone through is the only thing that ever should. Returns the rewards given.
+ * THE HOOK FOR A PURCHASE (pass-buy.js): makes the paid row of event [id]'s pass this player's. The paid rewards of the
+ * levels already reached are ready at once, to be collected like the free ones. A purchase that has gone through is the
+ * only thing that ever should call this. Returns those ready paid rewards (passReady's shape).
  */
 export function givePass(id, day = today()) {
   const ev = eventById(id);
   if (!ev || !ev.pass || !ev.pass.paid.length || !eventsOn() || !isOpen(ev, day)) return [];
   const st = load(), p = of(st, id);
+  if (p.pa) return [];
   p.pa = 1;
-  const got = settle(ev, p);
   save(st);
-  return got;
+  return passReady(ev, p).filter(r => r.row === 'paid');
 }
-/** The pass points of event [id] (regular points earned while it ran). */
+/** The pass points of event [id] (regular points earned while it ran, and in the week after). */
 export const passPoints = id => progressOf(id).p;
-/** Catches up a pass whose rewards changed (a newer list) or came from another phone's points: called when its page opens. */
-export function settlePass(id, day = today()) {
-  const ev = eventById(id);
-  if (!ev || !ev.pass || !eventsOn() || !isOpen(ev, day)) return [];
-  const st = load(), p = of(st, id), before = JSON.stringify(p), got = settle(ev, p);
-  if (JSON.stringify(p) !== before) save(st);
-  return got;
-}
 
 // ---- things ----
 /** What a thing costs and how it is paid: { id, good, cost, pay: 'event' | 'points', owned }. A legendary takes regular points. */
@@ -299,27 +346,55 @@ export function trade(id, n, day = today()) {
 // ---- tasks and gifts ----
 const taskReward = ev => tune('event_task_' + ev.kind);
 const countOf = (p, name) => (name.startsWith('#') ? (p.s[name.slice(1)] || []).length : p.c[name] || 0);
-/** The event's tasks: [{ task, n, target, reward, done, got }]. */
-export function tasksOf(ev, p = progressOf(ev.id)) {
-  return ev.tasks.map(task => { const n = Math.min(countOf(p, task.count), task.target); return { task, n, target: task.target, reward: taskReward(ev), done: n >= task.target, got: p.got.includes(task.id) }; });
+const pad = n => String(n).padStart(2, '0');
+/**
+ * The day each of event [ev]'s tasks opens, by task id. A month's are all open from its first day. A season's open a
+ * share at a time, one share for each calendar month it touches (three at most: 7, 7 and 6 of 20), on its first day
+ * and then on the 1st of each next month (Michael's pick, 2026-12-07); a season inside one month opens them all at once.
+ */
+export function taskOpens(ev) {
+  const out = {};
+  const [y, m] = ev.from.split('-').map(Number), [y2, m2] = ev.to.split('-').map(Number);
+  const months = (y2 - y) * 12 + (m2 - m) + 1, parts = ev.kind === 'season' ? Math.max(1, Math.min(3, months)) : 1;
+  const per = Math.ceil(ev.tasks.length / parts);
+  ev.tasks.forEach((t, i) => {
+    const k = Math.min(parts - 1, Math.floor(i / per));
+    if (!k) { out[t.id] = ev.from; return; }
+    const d = new Date(y, m - 1 + k, 1);
+    out[t.id] = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`;
+  });
+  return out;
+}
+/** The event's tasks: [{ task, n, target, reward, done, got, open, opens }] (open: counting since [opens]; a task not open yet counts nothing). */
+export function tasksOf(ev, p = progressOf(ev.id), day = today()) {
+  const opens = taskOpens(ev);
+  return ev.tasks.map(task => {
+    const from = opens[task.id], open = from <= day, now = countOf(p, task.count);
+    const base = from <= ev.from ? 0 : task.id in p.b ? p.b[task.id] : now;
+    const n = open ? Math.max(0, Math.min(now - base, task.target)) : 0;
+    return { task, n, target: task.target, reward: taskReward(ev), done: open && n >= task.target, got: p.got.includes(task.id), open, opens: from };
+  });
 }
 /** The event's gifts: [{ at, good, points, ready, got }] (ready: enough tasks collected, not taken yet). */
 export function giftsOf(ev, p = progressOf(ev.id)) {
   const n = ev.tasks.filter(t => p.got.includes(t.id)).length;
   return ev.gifts.map(g => ({ ...g, got: p.gifts.includes(String(g.at)), ready: n >= g.at && !p.gifts.includes(String(g.at)) }));
 }
-/** How many of the event's things wait for a tap: finished tasks and gifts to collect. */
-export function readyCount(ev, day = today()) {
-  if (!isOpen(ev, day)) return 0;
+/** What waits for a tap on the event's page: { tasks: finished tasks and gifts, pass: levels of the pass with something ready }. */
+export function readyParts(ev, day = today()) {
+  if (!isOpen(ev, day)) return { tasks: 0, pass: 0 };
   const p = progressOf(ev.id);
-  return tasksOf(ev, p).filter(r => r.done && !r.got).length + giftsOf(ev, p).filter(g => g.ready).length;
+  return { tasks: tasksOf(ev, p, day).filter(r => r.done && !r.got).length + giftsOf(ev, p).filter(g => g.ready).length,
+    pass: new Set(passReady(ev, p).map(r => r.at)).size };
 }
+/** How many of the event's things wait for a tap: finished tasks, gifts and pass levels to collect. */
+export function readyCount(ev, day = today()) { const r = readyParts(ev, day); return r.tasks + r.pass; }
 /** Collects a finished task: its event points go into the event. Returns the points (0: nothing). */
 export function collectTask(id, taskId, day = today()) {
   const ev = eventById(id);
   if (!ev || !eventsOn() || !isOpen(ev, day)) return 0;
   const st = load(), p = of(st, id);
-  const r = tasksOf(ev, p).find(x => x.task.id === taskId);
+  const r = tasksOf(ev, p, day).find(x => x.task.id === taskId);
   if (!r || !r.done || r.got) return 0;
   p.got.push(taskId); p.e += r.reward;
   save(st);
@@ -352,6 +427,9 @@ export function won(info, day = today()) {
   const board = !info.repeat && !!shape && counts({ shape, w, h });
   for (const ev of now) {
     const p = of(st, ev.id), add = (k, n = 1) => { p.c[k] = (p.c[k] || 0) + n; };
+    // A season's task that has opened since the last win starts counting from here (taskOpens).
+    const opens = taskOpens(ev);
+    for (const t of ev.tasks) if (opens[t.id] > ev.from && opens[t.id] <= day && !(t.id in p.b)) p.b[t.id] = countOf(p, t.count);
     if (mp) add('friends');
     if (!board) continue;
     const tiling = shape.tiling || shape;
@@ -375,8 +453,9 @@ function isBig(shape, w, h) {
 
 // ---- cloud save ----
 const maxNums = (a, b) => { const o = { ...nums(a) }; for (const [k, v] of Object.entries(nums(b))) o[k] = Math.max(o[k] || 0, v); return o; };
+const minNums = (a, b) => { a = nums(a); b = nums(b); const o = { ...b }; for (const [k, v] of Object.entries(a)) o[k] = k in o ? Math.min(o[k], v) : v; return o; };
 const joinLists = (a, b) => { a = lists(a); b = lists(b); const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = [...new Set([...(a[k] || []), ...(b[k] || [])])]; return o; };
-/** Two saved copies (JSON text) as one: points and counts keep the higher, collected tasks and gifts are joined. */
+/** Two saved copies (JSON text) as one: points and counts keep the higher, collected tasks and gifts are joined, a task's opening count keeps the lower. */
 export function mergeEvents(textA, textB) {
   let a, b;
   try { a = JSON.parse(textA); } catch (e) { a = null; }
@@ -386,7 +465,7 @@ export function mergeEvents(textA, textB) {
   for (const id of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
     const x = ra[id] || cleanOne(null), y = rb[id] || cleanOne(null);
     ev[id] = { e: Math.max(x.e, y.e), x: Math.max(x.x, y.x), c: maxNums(x.c, y.c), s: joinLists(x.s, y.s), got: strs([...x.got, ...y.got]), gifts: strs([...x.gifts, ...y.gifts]),
-      p: Math.max(x.p, y.p), pg: strs([...x.pg, ...y.pg]), pb: Math.max(x.pb, y.pb), pa: Math.max(x.pa, y.pa), pd: strs([...x.pd, ...y.pd]) };
+      b: minNums(x.b, y.b), p: Math.max(x.p, y.p), pg: strs([...x.pg, ...y.pg]), pb: Math.max(x.pb, y.pb), pa: Math.max(x.pa, y.pa), pd: strs([...x.pd, ...y.pd]) };
   }
   return JSON.stringify({ ev });
 }

@@ -26,7 +26,8 @@ export function markPoints(mark, n, { size = 16, sign = false } = {}) {
 
 /** The win card's line for what a win paid into each running event ([{ name, mark, n }], events.js earn): "☆ +4  ✳ +4". Null for none. */
 export function eventPoints(list) {
-  if (!list || !list.length) return null;
+  list = (list || []).filter(g => g.n > 0); // a month in its week after the end fills its pass only, with no points of its own
+  if (!list.length) return null;
   const line = el('span', { class: 'eventpts', role: 'img', 'aria-label': list.map(g => `${num(g.n)} ${g.name} point${g.n === 1 ? '' : 's'}`).join(', ') });
   for (const g of list) line.append(markPoints(g.mark, g.n, { sign: true }));
   return line;

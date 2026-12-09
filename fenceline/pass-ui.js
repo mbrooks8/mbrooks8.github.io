@@ -1,13 +1,17 @@
 // The monthly pass on screen (Michael, 2026-12-05; pass.js has the levels, events.js the points and rewards):
 // - passTab(): the Pass word of the month's event page: the level being filled with its bar and numbers, then every
-//   level that has a reward, ticked once reached. The paid row shows beside it in dashed boxes, each with a small lock,
+//   level that has a reward. A reached level's rewards wait in its row with a Collect (Collect all for every one), and
+//   are ticked once collected (Michael, 2026-12-09: nothing is given by itself). The page opens at the first row with
+//   something to collect; a tap on a thing tries it on at the top of the page, a locked one too. The paid row shows beside it in dashed boxes, each with a small lock,
 //   under a Pass button. While Play has no price for the pass (pass-buy.js passPrice: Michael has not made the
 //   product yet, a tester's build, the month is over) the button is a lock and the word, and a tap only wobbles the
-//   lock. With a price it shows the price, and a tap opens Play's sheet; a finished purchase makes the row yours.
+//   lock. With a price it shows the price, and a tap opens Play's sheet; a finished purchase makes the row yours, and
+//   its locks drop off one after another down to the level reached.
 //   `pass_paid` 0 hides the row and the button.
 // - winPass(): the win card's row: the level, a bar whose darker part is where you were and whose lighter end is this
 //   win's gain, and the next reward in a dashed box; when the win reaches a level the bar fills, the big show plays
 //   over the board (the reward large, a "Level N" stamp) and the row starts the next level (Michael's pick of win card, 2026-12-05).
+//   While the pass is for sale, a level whose paid thing isn't the player's shows that thing greyed with its lock beside.
 // No explaining sentences: numbers, bars and pictures.
 import { barFill } from './bar-grow.js';
 import { el } from './ui.js';
@@ -24,6 +28,8 @@ import { picture } from './event-pics.js';
 import { passPrice, buyPass } from './pass-buy.js';
 import { fx } from './fx-pace.js';
 import { winBar } from './win-ach.js';
+import { collectButton } from './goals-ui.js';
+import * as stats from './stats.js';
 
 const num = n => n.toLocaleString('en-US');
 const pct = x => Math.round(100 * Math.max(0, Math.min(1, x))) + '%';
@@ -43,25 +49,104 @@ function rewardNode(ev, r, named = true) {
 /** What waits after the last level: the same regular points every time. */
 const after = () => ({ points: tune('pass_after_points') });
 
-/** The Pass word's page for month event [ev]. */
-export function passTab(ev) {
-  events.settlePass(ev.id);
+
+const SEEN = 'fenceline.passSeen';
+/** The level the player last saw reached on event [id]'s Pass page (0: never). */
+function seenLevel(id) { try { const o = JSON.parse(localStorage.getItem(SEEN) || '{}'); return Number(o && o[id]) || 0; } catch (e) { return 0; } }
+function markSeen(id, level) {
+  try { const o = JSON.parse(localStorage.getItem(SEEN) || '{}') || {}; o[id] = level; localStorage.setItem(SEEN, JSON.stringify(o)); } catch (e) { /* storage blocked */ }
+}
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** What collecting [got] (events.collectPass) looks like: things on the big show's scrap, points as a little pop. */
+export function showCollected(ev, got, from) {
+  const things = got.filter(r => r.reward.good), pts = got.filter(r => !r.reward.good);
+  if (things.length) {
+    const body = el('div', { class: 'passshow', role: 'img', 'aria-label': things.map(r => rewardWords(ev, r.reward)).join(', ') },
+      el('div', { class: 'passshowgot' }, ...things.slice(-3).map(r => rewardNode(ev, r.reward))));
+    const card = from && from.closest('.card');
+    if (card) winShow.over(() => (card.isConnected ? winShow.showSpot(card, '.evhead') : null));
+    winShow.push({ body, stamp: null, into: from && from.isConnected ? from : null, sound: 'buy' });
+  } else play('collect');
+  if (!pts.length || calm() || !from || !from.isConnected) return;
+  const evPts = pts.reduce((n, r) => n + (r.reward.ev || 0), 0), regular = pts.reduce((n, r) => n + (r.reward.points || 0), 0);
+  const b = from.getBoundingClientRect();
+  const s = el('div', { class: 'goalpop', 'aria-hidden': 'true' }, ...(evPts ? [markPoints(ev.mark, evPts, { size: 22, sign: true })] : []), ...(regular ? [el('span', { text: `+${num(regular)}` })] : []));
+  s.style.left = Math.round(b.left + b.width / 2) + 'px';
+  s.style.top = Math.round(b.top) + 'px';
+  document.body.append(s);
+  s.addEventListener('animationend', () => s.remove());
+}
+
+/**
+ * The Pass word's page for month event [ev]. Nothing is given by itself (Michael, 2026-12-09): a reached level's
+ * rewards wait in its row with a Collect, and Collect all takes every one. [onTry](goodId): a tap on a thing, the
+ * paid row's locked ones too, tries it on at the top of the page (Michael's pick, 2026-12-07); [trying]: the one on.
+ * [redraw]: draws the page again after a collect or a purchase ([how]: 'unlock' after one). [unlocking]: the paid
+ * row has just become the player's, so its locks drop one after another down to the level reached.
+ * The page's `focusRow` is the row to bring into view as it opens: the first with something not collected, else the level being filled.
+ */
+export function passTab(ev, { onTry = null, trying = '', redraw = null, unlocking = false } = {}) {
   const pts = events.passPoints(ev.id), at = levelAt(pts);
   const head = el('div', { class: 'passhead', role: 'img', 'aria-label': `Level ${at.level}, ${num(at.into)} of ${num(at.need)}` },
     el('span', { class: 'passlevel', text: `Level ${at.level}` }), el('span', { class: 'passnums', text: `${num(at.into)} / ${num(at.need)} points` }));
   const bar = el('div', { class: 'goalbar passbar' }, barFill(`pass:${ev.id}:${at.level}`, at.into / at.need));
   const rows = rowsOf(ev, pts), paid = rows.some(r => r.paid), mine = paid && events.hasPass(ev.id);
+  const ready = events.passReady(ev), readyAt = new Set(ready.map(r => r.at));
+  const was = seenLevel(ev.id);
+  markSeen(ev.id, at.reached);
+  const again = () => { if (redraw) redraw(); };
+  const collect = (level, from) => {
+    const got = events.collectPass(ev.id, level);
+    if (!got.length) return;
+    stats.track('pass_collect', { event: ev.id, count: got.length });
+    showCollected(ev, got, from);
+    again();
+  };
+  let fresh = 0, unlock = 0;
   const list = rows.map(r => {
     const lock = (x, cls) => (x && cls === 'paid' && !mine ? el('span', { class: 'passlock' }, icon('lock', 14, 'var(--inkSoft)', 1.8)) : '');
-    const cell = (x, cls) => el('div', { class: 'passcell ' + cls + (cls === 'paid' && mine ? ' mine' : '') + (x ? '' : ' none') }, x ? rewardNode(ev, x) : '', lock(x, cls));
-    const row = el('div', { class: 'passrow' + (r.got ? ' got' : '') + (r.at === at.level && !at.full ? ' now' : ''), role: 'img',
-      'aria-label': `Level ${r.at}: ${r.free ? rewardWords(ev, r.free) + (r.got ? ', yours' : '') : ''}${r.free && r.paid ? '; ' : ''}${r.paid ? rewardWords(ev, r.paid) + (mine ? (r.got ? ', yours' : '') : ', locked') : ''}` },
-      el('span', { class: 'passat', text: String(r.at) }), cell(r.free, 'free'),
-      r.got && r.free ? el('span', { class: 'passtick' }, icon('check', 16, 'var(--done)', 2.4)) : el('span', { class: 'passtick' }));
+    const has = (x, cls) => (cls === 'free' ? ev.pass.free : ev.pass.paid).find(q => q.at === r.at) && ready.some(q => q.at === r.at && q.row === cls);
+    const cell = (x, cls) => {
+      const c = el(x && x.good && onTry ? 'button' : 'div', { class: 'passcell ' + cls + (cls === 'paid' && mine ? ' mine' : '') + (x ? '' : ' none') + (x && has(x, cls) ? ' ready' : '') + (x && x.good && x.good === trying ? ' trying' : '') },
+        x ? rewardNode(ev, x) : '', lock(x, cls));
+      if (c.tagName === 'BUTTON') {
+        c.type = 'button';
+        c.setAttribute('aria-label', `${rewardWords(ev, x)}, try on${cls === 'paid' && !mine ? ', locked' : ''}`);
+        c.setAttribute('aria-pressed', x.good === trying ? 'true' : 'false');
+        c.addEventListener('click', () => onTry(x.good === trying ? '' : x.good));
+      }
+      // The paid row just bought: its locks fall off one after another, down to the level reached.
+      if (unlocking && cls === 'paid' && x && r.got && !calm()) {
+        const fall = el('span', { class: 'passlock falling', 'aria-hidden': 'true' }, icon('lock', 14, 'var(--inkSoft)', 1.8));
+        fall.style.animationDelay = (unlock++ * 0.22).toFixed(2) + 's';
+        c.append(fall);
+      }
+      return c;
+    };
+    let side;
+    if (readyAt.has(r.at)) {
+      side = collectButton('Collect', () => collect(r.at, side), 15, 'passcollect');
+      side.setAttribute('aria-label', `Collect level ${r.at}`);
+      if (r.at > was && was > 0 && !calm()) { side.classList.add('fresh'); side.style.animationDelay = (fresh++ * 0.25).toFixed(2) + 's'; }
+    } else side = r.got && (r.free || mine) ? el('span', { class: 'passtick' }, icon('check', 16, 'var(--done)', 2.4)) : el('span', { class: 'passtick' });
+    const row = el('div', { class: 'passrow' + (r.got ? ' got' : '') + (readyAt.has(r.at) ? ' ready' : '') + (r.at === at.level && !at.full ? ' now' : '') },
+      el('span', { class: 'passat', 'aria-label': `Level ${r.at}`, text: String(r.at) }), cell(r.free, 'free'), side);
     if (paid) row.append(cell(r.paid, 'paid'));
     row.dataset.level = String(r.at);
     return row;
   });
+  // Past the last level: what its payouts have put by, to collect like a level.
+  const afterReady = ready.find(r => r.row === 'after');
+  if (afterReady) {
+    const side = collectButton('Collect', () => collect(0, side), 15, 'passcollect');
+    side.setAttribute('aria-label', `Collect ${num(afterReady.reward.points)} points`);
+    const row = el('div', { class: 'passrow ready after' }, el('span', { class: 'passat', text: `${at.reached}+` }),
+      el('div', { class: 'passcell free' }, el('span', { class: 'passpts', text: `+${num(afterReady.reward.points)}` })), side);
+    if (paid) row.append(el('div', { class: 'passcell paid none' }));
+    row.dataset.level = '0';
+    list.push(row);
+  }
   // The paid row's own button. No price from Play: a lock and the word, and a tap only wobbles the lock.
   // With a price: the word and the price, and a tap opens Play's sheet (one tap, as on the Buy page).
   let buy = '';
@@ -71,14 +156,25 @@ export function passTab(ev) {
     buy.addEventListener('click', async () => {
       buy.disabled = true;
       await buyPass();
-      if (box.isConnected) box.replaceWith(passTab(ev)); // yours now, or as it was
+      if (!box.isConnected) return;
+      if (events.hasPass(ev.id)) { if (redraw) redraw('unlock'); else box.replaceWith(passTab(ev, { onTry, trying, unlocking: true })); } // yours now: the locks drop
+      else buy.disabled = false;
     });
   } else if (paid && !mine) {
     buy = el('button', { class: 'passbuy', type: 'button', 'aria-label': 'Pass, locked' }, icon('lock', 18, 'currentColor', 2), el('span', { text: 'Pass' }));
     buy.addEventListener('click', () => { buy.classList.remove('nudge'); void buy.offsetWidth; buy.classList.add('nudge'); });
   }
-  const box = el('div', { class: 'col passpage' + (paid ? ' two' : '') }, head, bar, paid ? el('div', { class: 'passtop' }, el('span'), el('span'), el('span'), buy) : '', ...list);
+  // Collect all: every reached level at once, while two or more wait.
+  const levels = new Set(ready.map(r => r.at)).size;
+  let all = '';
+  if (levels > 1) {
+    all = collectButton(`Collect all · ${levels}`, () => collect(null, all), 16, 'passcollectall');
+    all.setAttribute('aria-label', `Collect all, ${levels} levels`);
+    if (unlocking && !calm()) all.classList.add('glow');
+  }
+  const box = el('div', { class: 'col passpage' + (paid ? ' two' : '') }, head, bar, all ? el('div', { class: 'passall' }, all) : '', paid ? el('div', { class: 'passtop' }, el('span'), el('span'), el('span'), buy) : '', ...list);
   box.dataset.level = String(at.level);
+  box.focusRow = list.find(n => n.classList.contains('ready')) || list.find(n => n.classList.contains('now')) || null;
   return box;
 }
 
@@ -119,9 +215,14 @@ export function winPass(ev, was, now, { buzz = null } = {}) {
       if (!up) { play('buy'); flip(); return; } // a payout after the last level: the bar just starts again
       // The big show over the board (win-show.js, shared with achievements and marks; Michael, 2026-12-05: "i like this,
       // lets do this"): what the levels gave, large, and a "Level N" stamp slams on; then it drops back into the row.
+      // The rewards wait on the event's Pass page to be collected (Michael, 2026-12-09): the show is what is ready there.
       const got = ev.pass.free.filter(r => r.at > a.reached && r.at <= b.reached);
+      // A level whose paid thing the player doesn't own, while the pass is for sale: that thing peeks in beside, greyed,
+      // with its lock (Michael's pick, 2026-12-07). No words, no button.
+      const peek = passPrice(ev) && !events.hasPass(ev.id) ? ev.pass.paid.filter(r => r.good && r.at > a.reached && r.at <= b.reached).slice(-1) : [];
       const body = el('div', { class: 'passshow', role: 'img', 'aria-label': [`Pass level ${b.reached}`, ...got.map(r => rewardWords(ev, r))].join(', ') },
-        el('div', { class: 'passshowgot' }, ...(got.length ? got.slice(-3).map(r => rewardNode(ev, r)) : [markIcon(ev.mark, 40)])),
+        el('div', { class: 'passshowgot' }, ...(got.length ? got.slice(-3).map(r => rewardNode(ev, r)) : [markIcon(ev.mark, 40)]),
+          ...peek.map(r => el('span', { class: 'passpeek', 'aria-hidden': 'true' }, rewardNode(ev, r, false), el('span', { class: 'passlock' }, icon('lock', 16, 'var(--inkSoft)', 1.8))))),
         el('span', { class: 'winachname', text: `Pass level ${b.reached}` })); // what it is: a "+100" alone said nothing (Michael, 2026-12-09)
       winShow.push({ body, stamp: `Level ${b.reached}`, into: box, buzz, onEnd: flip });
     };

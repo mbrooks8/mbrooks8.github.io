@@ -1,5 +1,6 @@
 // An event's own page (Michael, 2026-12-05: no Now tab in the Shop; each event has a page like other games' season
-// menus), and the events' scraps on the Goals card. events.js has the rules.
+// menus). events.js has the rules. Everything an event gives is collected here (Michael, 2026-12-09: event tasks left
+// the Goals card, and pass levels are no longer given by themselves).
 // - On top the event's scene with its name lettered in (event-art.js), then its points with their mark and the days left.
 // - The page opens on the player's own paper and pencil; only a tap on one of the event's papers or pencils on the shelf
 //   puts that one on the whole page, like the Shop's try-on, and the player's look comes back when it closes
@@ -10,7 +11,11 @@
 //   little fence, a win animation plays, a paper's creatures move, with its name and what it is under it
 //   (event-tryon.js; Michael, 2026-12-07); Buy is its own button under the shelf, and a look never spends or wears
 //   anything), Tasks (the gifts along a bar, then every
-//   task with its bar, its pay and a Collect when done) and, for a month with a pass, Pass (pass-ui.js).
+//   task with its bar, its pay and a Collect when done; a season's tasks not open yet are blank rows with the day they
+//   open) and, for a month with a pass, Pass (pass-ui.js: its things try on here the same way). Each word has a count of
+//   what waits there.
+// - The first time an event's page is opened its scene draws itself in; in its last three days the days are ringed in
+//   red pencil (Michael's picks, 2026-12-07). A gift taken plays the big show with the gift on its scrap.
 // - No explaining sentences: marks, numbers and bars say it (Michael, 2026-12-05).
 import { barFill } from './bar-grow.js';
 import { el, text, button, chip, dialog, sk, theme, setPreviewPaper, setPreviewPencil } from './ui.js';
@@ -29,7 +34,8 @@ import { picture, pencilOf } from './event-pics.js';
 import { passTab } from './pass-ui.js';
 import { tryOn, kindWord } from './event-tryon.js';
 import { tradeCard } from './event-trade.js';
-import { collectButton, group } from './goals-ui.js';
+import { collectButton } from './goals-ui.js';
+import * as winShow from './win-show.js';
 import { signal } from './testing.js';
 import { pointsChip } from './points-chip.js';
 import { buyOn } from './purchases.js';
@@ -38,10 +44,34 @@ const num = n => n.toLocaleString('en-US');
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const daysWords = n => `${n} day${n === 1 ? '' : 's'}`;
 
-/** The scene as an element ([small]: the cut for a ticket). */
-export function sceneNode(ev, small = false) {
-  const n = el('div', { class: 'evscenebox' + (small ? ' small' : '') });
+/** The scene as an element ([small]: the cut for a ticket; [drawIn]: it draws itself in, left to right). */
+export function sceneNode(ev, small = false, drawIn = false) {
+  const n = el('div', { class: 'evscenebox' + (small ? ' small' : '') + (drawIn && !calm() ? ' drawin' : '') });
   n.innerHTML = sceneSvg(ev.look, ev.name, theme.night, { small });
+  return n;
+}
+/** Is this the first time [key] is seen for event [id]? (Marks it seen.) */
+export function firstLook(key, id) {
+  const k = 'fenceline.' + key;
+  try {
+    const l = JSON.parse(localStorage.getItem(k) || '[]');
+    const list = Array.isArray(l) ? l.filter(x => typeof x === 'string') : [];
+    if (list.includes(id)) return false;
+    localStorage.setItem(k, JSON.stringify([id, ...list].slice(0, 24)));
+    return true;
+  } catch (e) { return false; }
+}
+/** The days left in words, ringed in red pencil in an event's last three days (drawn in once; [ring]: draw it). */
+export function daysNode(ev, cls, { ring = true } = {}) {
+  const running = events.isRunning(ev), left = events.daysLeft(ev);
+  const n = el('span', { class: cls + (running && left <= 3 && ring ? ' ending' : ''), 'aria-label': running ? `${daysWords(left)} left` : `Over: ${daysWords(left)} left to spend` },
+    running ? '' : icon('bag', 16), daysWords(left));
+  if (running && left <= 3 && ring) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'evring'); svg.setAttribute('viewBox', '0 0 100 40'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<path pathLength="100" d="M18 6 C 46 -2, 94 4, 96 19 C 98 34, 52 39, 26 36 C 4 33, 0 17, 12 9 C 18 5, 26 4, 32 5"/>';
+    n.append(svg);
+  }
   return n;
 }
 
@@ -72,8 +102,14 @@ function wear(good) {
   if (WIN_SLOTS.some(w => w[0] === k)) store.setWin(k, id.slice(k.length + 1));
 }
 
-/** One task row: words and bar, then its pay, a Collect, or a tick. */
+const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** A day as "Jan 1". */
+const dayShort = d => { const [, m, dd] = d.split('-').map(Number); return `${SHORT[m - 1]} ${dd}`; };
+
+/** One task row: words and bar, then its pay, a Collect, or a tick. A task not open yet is a blank row with its day. */
 function taskRow(ev, r, redraw) {
+  if (!r.open) return el('div', { class: 'goalrow evlater', 'aria-label': `More tasks on ${dayShort(r.opens)}` }, el('div', { class: 'goalwords' }, el('span', { class: 'evlaterbar', 'aria-hidden': 'true' }), el('div', { class: 'goalbar' })),
+    el('span', { class: 'goalpts evlaterday' }, icon('clock', 16, 'var(--inkSoft)', 1.8), dayShort(r.opens)));
   const bar = el('div', { class: 'goalbar' }, barFill(`ev:${ev.id}:${r.task.id}`, r.n / r.target));
   const words = r.target > 1 && !r.done ? `${r.task.words} · ${num(r.n)}/${num(r.target)}` : r.task.words;
   const left = el('div', { class: 'goalwords' + (r.got ? ' got' : '') }, el('span', { text: words }), bar);
@@ -87,8 +123,8 @@ function taskRow(ev, r, redraw) {
   } else right = el('span', { class: 'goalpts', 'aria-label': `${r.reward} ${ev.name} points` }, markPoints(ev.mark, r.reward, { size: 15, sign: true }));
   return el('div', { class: 'goalrow' }, left, right);
 }
-/** Tasks in the order a player wants them: ready to collect, then nearest done, then collected. */
-const byNeed = rows => rows.slice().sort((a, b) => (a.got - b.got) || (b.done - a.done) || (b.n / b.target - a.n / a.target));
+/** Tasks in the order a player wants them: ready to collect, then nearest done, then collected, then those not open yet (soonest first). */
+const byNeed = rows => rows.slice().sort((a, b) => (b.open - a.open) || (a.opens < b.opens ? -1 : a.opens > b.opens ? 1 : 0) || (a.got - b.got) || (b.done - a.done) || (b.n / b.target - a.n / a.target));
 
 /** The gifts along one bar: how many tasks are collected, and each gift where it is earned. A ready one is tapped to take it. */
 function giftBar(ev, redraw) {
@@ -102,7 +138,16 @@ function giftBar(ev, redraw) {
       pic, g.got ? el('span', { class: 'evgifttick' }, icon('check', 14, 'var(--done)', 2.6)) : el('span', { class: 'evgiftat', text: String(g.at) }));
     b.style.left = (100 * g.at / Math.max(1, total)) + '%';
     b.disabled = !g.ready;
-    b.addEventListener('click', () => { if (events.takeGift(ev.id, g.at)) { play('buy'); redraw(); } });
+    b.addEventListener('click', () => {
+      const took = events.takeGift(ev.id, g.at);
+      if (!took) return;
+      // The gift on the big show's scrap, a stamp with the tasks it took (Michael's pick, 2026-12-07); then the page again.
+      const card = b.closest('.card');
+      if (card) winShow.over(() => (card.isConnected ? winShow.showSpot(card, '.evhead') : null));
+      const big = took.good ? (took.good.startsWith('sticker-') ? stickerNode(took.good.slice(8), theme.accent, 64, theme.night) : el('span', { class: 'passgood' }, picture(goodById(took.good)), el('span', { class: 'gname', text: goodById(took.good).name }))) : el('span', { class: 'passpts', text: `+${num(took.points)}` });
+      winShow.push({ body: el('div', { class: 'passshow', role: 'img', 'aria-label': took.good ? goodById(took.good).name : `${num(took.points)} points` }, el('div', { class: 'passshowgot' }, big)), stamp: `${g.at} tasks`, sound: 'buy', into: null });
+      redraw();
+    });
     bar.append(b);
   }
   return el('div', { class: 'evgifts' }, el('span', { class: 'evgiftn', text: `${n} of ${total} tasks` }), bar);
@@ -117,7 +162,9 @@ export function eventDialog(id, onDone, tab = 'things') {
   if (!ev || !events.eventsOn() || !events.isOpen(ev)) return null;
   if (tab === 'pass' && !ev.pass) tab = 'things';
   if (tab === 'things' && !ev.things.length) tab = 'tasks'; else if (tab === 'tasks' && !ev.tasks.length) tab = 'things';
-  let selected = '', tried = null; // tried: the try-on on show, { id, node, stop }
+  let selected = '', tried = null; // tried: the try-on on show, { id, node, stop }; selected: a good id picked on Things or Pass
+  let passFirst = true, passHow = ''; // the Pass word: bring its first row to collect into view once; 'unlock' just after the pass is bought
+  const drawIn = firstLook('sceneSeen', ev.id); // the first time this event's page opens, its scene draws itself in
   const sceneBox = el('div', {});
   const head = el('div', { class: 'evhead' });
   const tabs = el('div', { class: 'subtabs evtabs' });
@@ -127,11 +174,13 @@ export function eventDialog(id, onDone, tab = 'things') {
   col.dataset.event = ev.id;
   stats.track('event_opened', { event: ev.id, tab });
 
-  /** The player's own look ('' / null), or the paper or pencil picked on the shelf. */
+  /** The good picked on the shelf or the pass, or null. */
+  const pickedGood = () => (selected && (tab === 'things' || tab === 'pass') ? goodById(selected) : null);
+  /** The player's own look ('' / null), or the paper or pencil picked on the shelf or the pass. */
   const dress = () => {
-    const t = selected && tab === 'things' ? events.thingsOf(ev).find(x => x.id === selected) : null;
-    setPreviewPaper(t && t.good.kind === 'background' ? t.id.slice(3) : '');
-    setPreviewPencil(t && t.good.kind === 'pencil' ? pencilOf(t.id) : null);
+    const g = pickedGood();
+    setPreviewPaper(g && g.kind === 'background' ? g.id.slice(3) : '');
+    setPreviewPencil(g && g.kind === 'pencil' ? pencilOf(g.id) : null);
   };
   /** The event's points; while regular points can buy more (a season's, never a month's), a button with a ringed + that opens the card for it. */
   const wallet = () => {
@@ -143,20 +192,22 @@ export function eventDialog(id, onDone, tab = 'things') {
   };
   /** The card that buys event points with regular points; [need]: what the thing being tried on still lacks. */
   const trade = need => tradeCard(ev, { need, onDone: fill });
+  let ringDrawn = false; // the red ring draws itself in once; redraws show it drawn
   const fillHead = () => {
-    const running = events.isRunning(ev), left = events.daysLeft(ev);
-    head.replaceChildren(
-      wallet(),
-      el('span', { class: 'evdays', 'aria-label': running ? `${daysWords(left)} left` : `Over: ${daysWords(left)} left to spend` }, running ? '' : icon('bag', 16), daysWords(left)));
+    const days = daysNode(ev, 'evdays');
+    if (ringDrawn) days.classList.add('drawn');
+    if (days.classList.contains('ending')) ringDrawn = true;
+    head.replaceChildren(wallet(), days);
   };
   const fillTabs = () => {
     const list = [...(ev.things.length ? [['things', 'Things']] : []), ...(ev.tasks.length ? [['tasks', 'Tasks']] : []), ...(ev.pass ? [['pass', 'Pass']] : [])];
-    const ready = events.readyCount(ev);
+    const ready = events.readyParts(ev);
     tabs.hidden = list.length < 2;
     tabs.replaceChildren(...list.map(([k, word]) => {
-      const c = chip(word, tab === k, () => { if (tab === k) return; tab = k; selected = ''; fill(); }, { size: 18 });
+      const c = chip(word, tab === k, () => { if (tab === k) return; tab = k; selected = ''; passFirst = true; fill(); }, { size: 18 });
       c.setAttribute('aria-pressed', tab === k ? 'true' : 'false');
-      if (k === 'tasks' && ready) { c.setAttribute('aria-label', `Tasks, ${ready} to collect`); c.append(el('span', { class: 'mecount', 'aria-hidden': 'true', text: ready > 9 ? '9+' : String(ready) })); }
+      const n = k === 'tasks' ? ready.tasks : k === 'pass' ? ready.pass : 0;
+      if (n) { c.setAttribute('aria-label', `${word}, ${n} to collect`); c.append(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) })); }
       return c;
     }));
   };
@@ -205,6 +256,16 @@ export function eventDialog(id, onDone, tab = 'things') {
     shelfBox.replaceChildren(el('div', { class: 'col evtasks' }, ...(ev.gifts.length ? [giftBar(ev, fill)] : []), ...rows.map(r => taskRow(ev, r, fill))));
     foot.replaceChildren();
   };
+  const fillPass = () => {
+    const scroller = col.closest('.card');
+    const keep = scroller ? scroller.scrollTop : 0;
+    const how = passHow; passHow = '';
+    const page = passTab(ev, { trying: selected, onTry: id => { selected = id; fill(); }, redraw: w => { passHow = w || ''; fill(); }, unlocking: how === 'unlock' });
+    shelfBox.replaceChildren(page);
+    foot.replaceChildren();
+    // Opening the word: its first row with something to collect comes into view, a little above the middle (Michael, 2026-12-09).
+    if (passFirst && page.focusRow) { passFirst = false; requestAnimationFrame(() => { if (page.isConnected && page.focusRow) page.focusRow.scrollIntoView({ block: 'center' }); }); } else if (scroller) scroller.scrollTop = keep;
+  };
   // Points to spend with a + for the Buy page, at the card's top left as on the Shop and Me cards (Play Store app only).
   const chipBox = el('div', { class: 'ptsbox' });
   const fillChip = () => {
@@ -215,12 +276,13 @@ export function eventDialog(id, onDone, tab = 'things') {
     dress();
     fillChip();
     // The scene, or in its place the try-on of the thing picked (kept while it stays picked, so it plays on).
-    const t = selected && tab === 'things' ? events.thingsOf(ev).find(x => x.id === selected) : null;
-    if (tried && (!t || tried.id !== t.id)) { tried.stop(); tried = null; }
-    if (t && !tried) tried = { id: t.id, ...tryOn(t.good) };
-    sceneBox.replaceChildren(tried ? tried.node : sceneNode(ev));
+    const g = pickedGood();
+    if (tried && (!g || tried.id !== g.id)) { tried.stop(); tried = null; }
+    if (g && !tried) tried = { id: g.id, ...tryOn(g) };
+    sceneBox.replaceChildren(tried ? tried.node : sceneNode(ev, false, drawIn && !sceneBox.dataset.drawn));
+    sceneBox.dataset.drawn = '1';
     fillHead(); fillTabs();
-    if (tab === 'pass') { shelfBox.replaceChildren(passTab(ev)); foot.replaceChildren(); fillHead(); } else if (tab === 'tasks') fillTasks(); else fillThings();
+    if (tab === 'pass') fillPass(); else if (tab === 'tasks') fillTasks(); else fillThings();
     signal('event-page');
   }
   const d = dialog(col, { onClose: () => { if (tried) tried.stop(); setPreviewPaper(''); setPreviewPencil(null); if (onDone) onDone(); } });
@@ -231,21 +293,4 @@ export function eventDialog(id, onDone, tab = 'things') {
   }
   fill();
   return d;
-}
-
-/**
- * The Goals card's scraps for the open events, one each (Michael's pick, 2026-12-05): the event's mark and name (a tap
- * opens its page), how many tasks are collected, and its three nearest tasks. [redraw] runs after a Collect.
- */
-export function eventScraps(redraw) {
-  return events.open().filter(ev => ev.tasks.length).map(ev => {
-    const p = events.progressOf(ev.id), all = events.tasksOf(ev, p);
-    const rows = byNeed(all).filter(r => !r.got).slice(0, 3);
-    const open = el('button', { type: 'button', class: 'evscrapname', 'aria-label': `${ev.name}, open` }, markIcon(ev.mark, 18), el('span', { text: ev.name }), icon('arrow', 16, 'var(--inkSoft)'));
-    open.addEventListener('click', () => eventDialog(ev.id, redraw, 'tasks'));
-    const g = group('', rows.map(r => taskRow(ev, r, redraw)), { cls: 'evscrap', side: el('i', { text: `${all.filter(r => r.got).length} of ${all.length} tasks` }) });
-    g.dataset.event = ev.id;
-    g.querySelector('.goalhead > span').replaceWith(open);
-    return g;
-  });
 }
