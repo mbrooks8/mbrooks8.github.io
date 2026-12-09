@@ -28,12 +28,25 @@ let where = null;
 
 /**
  * Where the scrap goes: [fn] returns the part of the screen it may use ({ left, top, right, bottom }), asked again for
- * each scrap. It is centred across that part; down it sits as low as it can (Michael, 2026-12-08: the scrap sat too
- * high): its middle at [at] (the win card's top edge, so it rests half on the board and half on the card's tape),
- * yet its bottom stays above [keep] (the card's first row, the one it drops back into), and all of it on screen.
- * Without [at] it is the middle of the part; without one at all, the upper half of the screen.
+ * each scrap. It is centred across that part; down it sits low (Michael, 2026-12-08 and again 2026-12-09: the scrap sat
+ * too high, over the card's title). With [clear] (the bottom of the card's title line) it sits on the card, never
+ * above that line: in the middle between [clear] and [keep] (the card's first progress row, the one it drops back
+ * into) when it fits there, else just under the title. Without [clear], its middle is at [at] and its bottom above
+ * [keep]. Always all of it on screen. Without [at] it is the middle of the part; without one at all, the upper half of
+ * the screen.
  */
 export function over(fn) { where = fn; }
+
+/**
+ * The usual part for over() when the scrap goes on a card: the card's width, under its title ([title]: a selector in
+ * [card], or a function that returns the title's element), and its first progress row as [keep].
+ */
+export function showSpot(card, title) {
+  const c = card.getBoundingClientRect();
+  const t = typeof title === 'function' ? title() : card.querySelector(title);
+  const row = card.querySelector('.winmark, .winrow');
+  return { left: c.left, right: c.right, top: c.top, bottom: c.bottom, clear: t ? t.getBoundingClientRect().bottom : c.top + 60, keep: row ? row.getBoundingClientRect().top : c.bottom - 60 };
+}
 
 /**
  * Queues one scrap. [body]: the scrap's own content (a node). [stamp]: the word that slams onto its corner ('Done'),
@@ -96,8 +109,11 @@ function place(spot, scrap) {
   if (!r) r = { left: 0, right: innerWidth, top: 0, bottom: innerHeight * 0.55 };
   const w = scrap.offsetWidth, h = scrap.offsetHeight;
   let y = r.at != null ? r.at : (r.top + r.bottom) / 2;
-  if (r.keep != null) y = Math.min(y, r.keep - h / 2 - 8);
-  y = Math.max(y, r.top + h / 2 + 14);
+  if (r.clear != null) y = r.keep != null && r.keep - r.clear >= h + 88 ? (r.clear + r.keep) / 2 : r.clear + h / 2 + 44; // room for the stamp, which stands up off its corner
+  else {
+    if (r.keep != null) y = Math.min(y, r.keep - h / 2 - 8);
+    y = Math.max(y, r.top + h / 2 + 14);
+  }
   const x = Math.min(Math.max((r.left + r.right) / 2, w / 2 + 12), innerWidth - w / 2 - 12);
   y = Math.min(Math.max(y, h / 2 + 30), innerHeight - h / 2 - 12);
   spot.style.left = Math.round(x) + 'px';

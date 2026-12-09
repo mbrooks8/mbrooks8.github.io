@@ -94,6 +94,18 @@ export class BoardInput {
     this.invalidate();
   }
 
+  /**
+   * True while the board must not follow the fingers: the win's zoom out is running, or a finger that was already
+   * on the board when the loop closed is still down (Michael, 2026-12-09: "we should zoom out even if I was scrolling").
+   */
+  viewHeld() {
+    if (this.zoomStart) return true;
+    const h = this.heldFingers;
+    if (!h || !h.size) return false;
+    for (const id of this.pointers.keys()) if (h.has(id)) return true;
+    return false;
+  }
+
   zoomAt(fx, fy, factor) {
     const ns = Math.max(this.fitScale, Math.min(this.fitScale * 4, this.scale * factor));
     const k = ns / this.scale;
@@ -226,7 +238,6 @@ export class BoardInput {
 
     c.addEventListener('pointerdown', e => {
       if (!this.game) return;
-      this.zoomStart = 0; // the player takes the board back from the win's zoom out
       e.preventDefault();
       try { c.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
       const [x, y] = pos(e);
@@ -239,7 +250,7 @@ export class BoardInput {
         cancelLong();
         longTimer = setTimeout(() => {
           longTimer = 0;
-          if (!moved && !multi) { longFired = true; this.tapEdge(downX, downY, true); }
+          if (!moved && !multi && !this.viewHeld()) { longFired = true; this.tapEdge(downX, downY, true); }
         }, 450);
       } else if (this.pointers.size === 2) {
         multi = true; cancelLong(); endDraw();
@@ -250,6 +261,10 @@ export class BoardInput {
       if (!this.pointers.has(e.pointerId)) return;
       const [x, y] = pos(e);
       this.pointers.set(e.pointerId, [x, y]);
+      if (this.viewHeld()) { // the win's zoom out, or a finger that was down when the loop closed: the board stays put
+        if (multi && this.pointers.size >= 2) [lastX, lastY, pinchDist] = mid(); else { lastX = x; lastY = y; }
+        return;
+      }
       if (multi && this.pointers.size >= 2) {
         const [mx, my, dist] = mid();
         this.offX += mx - lastX; this.offY += my - lastY;
@@ -273,6 +288,7 @@ export class BoardInput {
     const up = e => {
       if (!this.pointers.has(e.pointerId)) return;
       this.pointers.delete(e.pointerId);
+      const wasHeld = !!this.heldFingers && this.heldFingers.delete(e.pointerId); // down before the win: never a tap after it
       if (this.pointers.size > 0) {
         if (this.pointers.size === 1) { const p = [...this.pointers.values()][0]; lastX = p[0]; lastY = p[1]; }
         return;
@@ -281,7 +297,7 @@ export class BoardInput {
       this.stopMoving();
       const drew = drawing && moved;
       endDraw();
-      if (e.type === 'pointercancel' || multi || moved || longFired || drew) return;
+      if (e.type === 'pointercancel' || multi || moved || longFired || drew || wasHeld) return;
       // Every tap is just a tap: two quick taps toggle a gap twice and never change the zoom (Michael 2026-11-30).
       // Pinching out is how to see the whole board.
       const [x, y] = pos(e);
@@ -292,7 +308,7 @@ export class BoardInput {
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('wheel', e => {
       e.preventDefault();
-      this.zoomStart = 0;
+      if (this.zoomStart) return; // the win's zoom out runs to the end
       const [x, y] = pos(e);
       this.moved(); // stops by itself once the wheel is still
       if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) this.zoomAt(x, y, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));

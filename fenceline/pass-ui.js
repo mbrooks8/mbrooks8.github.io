@@ -121,7 +121,8 @@ export function winPass(ev, was, now, { buzz = null } = {}) {
       // lets do this"): what the levels gave, large, and a "Level N" stamp slams on; then it drops back into the row.
       const got = ev.pass.free.filter(r => r.at > a.reached && r.at <= b.reached);
       const body = el('div', { class: 'passshow', role: 'img', 'aria-label': [`Pass level ${b.reached}`, ...got.map(r => rewardWords(ev, r))].join(', ') },
-        ...(got.length ? got.slice(-3).map(r => rewardNode(ev, r)) : [markIcon(ev.mark, 40)]));
+        el('div', { class: 'passshowgot' }, ...(got.length ? got.slice(-3).map(r => rewardNode(ev, r)) : [markIcon(ev.mark, 40)])),
+        el('span', { class: 'winachname', text: `Pass level ${b.reached}` })); // what it is: a "+100" alone said nothing (Michael, 2026-12-09)
       winShow.push({ body, stamp: `Level ${b.reached}`, into: box, buzz, onEnd: flip });
     };
     gain.addEventListener('transitionend', go, { once: true });

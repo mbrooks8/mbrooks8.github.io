@@ -7,6 +7,7 @@ import { pause } from './testing.js';
 import { PLAIN_WIN } from './wins.js';
 import { traceTimeAt } from './winfx-trace.js';
 import { fillMoves, fillLive } from './winfx-fill.js';
+import { showMs, STILL_SHOW_MS } from './winfx-show.js';
 
 /** Zoomed in when the loop closes? The board first eases back out to show it all, for this long. */
 export const ZOOM_OUT_MS = 650;
@@ -25,9 +26,10 @@ export class BoardCelebrate {
    * the Show is one still picture for a moment.
    * [endAfter] (ms, for a video): everything is over that long after the loop closed; the Show fades out just before.
    * [show] false (a board solved before, which pays nothing): the Trace and Fill only, and the card comes as the Trace ends.
-   * Returns how long the win card should wait in ms.
+   * [whole] (Play together, whose results card covers the board; Michael, 2026-12-09): the card waits for the whole
+   * win, the Show too. Returns how long the win card should wait in ms.
    */
-  playSolved({ celebrate = true, endAfter = 0, show = true } = {}) {
+  playSolved({ celebrate = true, endAfter = 0, show = true, whole = false } = {}) {
     const calm = this.clock == null && reducedMotion();
     const look = this.winLook || PLAIN_WIN;
     const zoomMs = this.zoomOutToFit(calm);
@@ -49,6 +51,7 @@ export class BoardCelebrate {
       if (zoomMs) setTimeout(() => playWin(ms, opts), zoomMs); else playWin(ms, opts);
     }
     this.invalidate();
+    if (whole && this.showStart) return zoomMs + this.traceMs + (calm ? STILL_SHOW_MS : showMs(look.show)) + 300;
     return zoomMs + this.traceMs + (this.showStart && !calm ? CARD_WAIT_MS : celebrate && !show ? 250 : 900);
   }
 
@@ -87,6 +90,10 @@ export class BoardCelebrate {
    */
   zoomOutToFit(calm) {
     this.zoomStart = 0;
+    // Fingers already on the board (a drag or pinch when the loop closed) no longer move it until they lift, so the
+    // zoom out always happens and the whole win is in view (Michael, 2026-12-09). board-input.js reads this.
+    this.heldFingers = new Set(this.pointers ? this.pointers.keys() : []);
+    if (this.moving) this.stopMoving(); // real frames, not a slid picture of the zoomed-in board
     const g = this.game && this.game.grid;
     if (!g || !this.w) return 0;
     const fitted = this.scale <= this.fitScale * 1.001 && Math.abs(this.offX - this.fitOffX) < 0.5 && Math.abs(this.offY - this.fitOffY) < 0.5;

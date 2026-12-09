@@ -769,7 +769,9 @@ export function showGame(opts) {
     const code = PuzzleCode.of(g.puzzle);
     // A board solved before pays nothing, so it gets the Trace and Fill but no Show, and its card comes at once.
     const again = (mode === 'free' || mode === 'daily') && !!code && store.isPaid(code);
-    const showMs = alreadyDone ? 0 : Math.max(1300, Math.min(5000 + ZOOM_OUT_MS, board.playSolved({ show: !again })));
+    // Play together's results card covers the board, so it waits for the whole win, the Show too (Michael, 2026-12-09).
+    const whole = mode === 'mp';
+    const showMs = alreadyDone ? 0 : Math.max(1300, Math.min((whole ? 12000 : 5000) + ZOOM_OUT_MS, board.playSolved({ show: !again, whole })));
     const daily = mode === 'daily' && isTodaysDaily(g.puzzle); // a daily finished after midnight is just a puzzle
     const kind = daily ? 'daily' : mode !== 'mp' ? '' : mp.mpMode === Mode.COOP ? 'coop' : 'versus';
     const tl = !alreadyDone && mode !== 'tutorial' && code ? keepRecording(g) : '';
@@ -797,16 +799,17 @@ export function showGame(opts) {
       const repeat = !alreadyDone && store.isPaid(code); // same board paid for before: nothing again
       const board0 = alreadyDone || repeat ? 0 : mpPoints(g);
       if (!alreadyDone) board.buzz(40);
+      const wait = run => winWait(showMs, board, boardFrame, () => { if (!disposed) run(); }); // (returns a stop) // a tap brings the results sooner
       if (mp.mpMode === Mode.COOP) {
         // Co-op points wait for everyone's credit; play.js calls pay once they are in.
         const pay = n => { if (alreadyDone) return []; store.addPoints(n); const ev = goalsSafe(() => events.earn(n), []); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: playedClean(g) }); return ev; }; // returns what went into each event
-        mp.mpSolved(g, showMs, board0, tlEntry, repeat, { pay, goalsBefore: mpGoalsBefore, mark: mpMark, tasks: mpTasks });
+        mp.mpSolved(g, showMs, board0, tlEntry, repeat, { wait, pay, goalsBefore: mpGoalsBefore, mark: mpMark, tasks: mpTasks });
         return;
       }
       const clean = cleanFor(g, board0);
       let evGot = [];
       if (!alreadyDone) { store.addPoints(board0 + clean); evGot = goalsSafe(() => events.earn(board0 + clean), []); if (board0 > 0) store.markPaid(code); statEnd(g, { points: board0 + clean, repeat, clean: clean > 0 }); }
-      mp.mpSolved(g, showMs, board0, tlEntry, repeat, { clean, goalsBefore: mpGoalsBefore, mark: mpMark, tasks: mpTasks, events: evGot });
+      mp.mpSolved(g, showMs, board0, tlEntry, repeat, { wait, clean, goalsBefore: mpGoalsBefore, mark: mpMark, tasks: mpTasks, events: evGot });
       return;
     }
     if (!alreadyDone && mode !== 'tutorial') ads.noteWin();
@@ -1019,14 +1022,13 @@ export function showGame(opts) {
     if (st && stCard) stCard.append(st);
     // The Clean stamp lands on the card's top right corner, as in Play together (Michael, 2026-12-04); the sticker moves left for it.
     if (clean) stampClean(ms => board.buzz(ms), stCard);
-    // The big show goes over the board, low (win-show.js): half on the win card's top edge, clear of its first row;
-    // sideways, low beside the card.
+    // The big show (win-show.js) goes low: on the win card under its cheer, so it never hides the loop or the cheer
+    // (Michael, 2026-12-09), between the cheer and the card's progress rows when there is room; sideways, low beside the card.
     winShow.over(() => {
       const c = stCard && stCard.isConnected ? stCard.getBoundingClientRect() : null, t = top.getBoundingClientRect().bottom;
       if (!c) return null;
       if (wide()) return { left: 0, right: c.left, top: t, bottom: innerHeight, at: t + (innerHeight - t) * 0.7 };
-      const row = stCard.querySelector('.winrow');
-      return { left: 0, right: innerWidth, top: t, bottom: c.top, at: c.top, keep: row ? row.getBoundingClientRect().top : c.top + 90 };
+      return winShow.showSpot(stCard, '.cheer');
     });
     if (ach) ach.start();
     // A gift day (7, 14, 30 days): the streak gets the big show too, the flame and its days on the scrap (win-show.js).

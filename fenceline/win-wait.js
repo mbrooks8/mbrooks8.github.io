@@ -5,15 +5,18 @@ import { pause, signal } from './testing.js';
 
 /**
  * Runs [run] after [ms], or at the first tap on [area] (the board's frame) before then. The tap is the card's alone:
- * it draws nothing and does not end the Show.
+ * it draws nothing and does not end the Show. Returns a function that calls the wait off (a room's next round).
  */
 export function winWait(ms, board, area, run) {
   let done = false;
-  const go = () => {
-    if (done) return;
+  const stop = () => {
     done = true;
     clearTimeout(timer);
     area.removeEventListener('pointerdown', tap, true);
+  };
+  const go = () => {
+    if (done) return;
+    stop();
     run();
   };
   const tap = e => {
@@ -25,4 +28,5 @@ export function winWait(ms, board, area, run) {
   };
   const timer = setTimeout(go, pause(ms));
   if (ms > 0) area.addEventListener('pointerdown', tap, true);
+  return stop;
 }

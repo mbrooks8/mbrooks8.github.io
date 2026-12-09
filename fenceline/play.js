@@ -38,7 +38,7 @@ import { stampClean } from './clean.js';
 import { stampPlace } from './place-stamp.js';
 import { payDone } from './win-ach.js';
 import * as winShow from './win-show.js';
-import { pause } from './testing.js';
+import { pause, signal } from './testing.js';
 import { createFriendTie } from './friends-room.js';
 import { friendsView } from './friends-ui.js';
 import { friends } from './friends-net.js';
@@ -142,7 +142,7 @@ export function createPlay(ctx) {
   const hostSeat = r => (r.isHost ? r.me : r.hostSeat);
   const solvedHere = () => !!(ctx.game && ctx.game.isSolved());
   // A racer can tap the players row to see how everyone is doing.
-  playersText.addEventListener('click', () => { if (mpMode === Mode.VERSUS && room && finished.size && ctx.game && !resultsD) showResults(); });
+  playersText.addEventListener('click', () => { if (mpMode === Mode.VERSUS && room && finished.size && ctx.game && !resultsD && !winPlaying) showResults(); });
   const dotLine = (p, label) => el('span', { class: 'pl' }, pencilSwatch(room ? (room.pencils[p] || 0) : 0, theme.night, styleOf(p)), label);
 
   /** Co-op is played on the host's paper (the host's own when we host); versus and solo use your own. */
@@ -184,7 +184,7 @@ export function createPlay(ctx) {
           progress.set(msg.player, 1);
           watch.done(msg.player);
           updatePlayers();
-          if (solvedHere()) { if (!resultsD) showResults(); else fillResults(); } else {
+          if (solvedHere()) { if (!resultsD && !winPlaying) showResults(); else fillResults(); } else {
             // Still racing: nothing covers the board. A kind little "well played", and keep going.
             if (fresh && msg.place === 1) play('done');
             if (fresh && msg.place > 0) setNote(msg.place === 1 ? `${nameOf(msg.player)} finished first! Keep going.` : `${nameOf(msg.player)} came ${ordinal(msg.place)}.`);
@@ -630,6 +630,7 @@ export function createPlay(ctx) {
     ctx.root.classList.remove('inlobby');
     if (bdCard) bdCard.close();
     if (resultsD) { resultsD.close(); resultsD = null; resultsCol = null; }
+    endWinWait();
     if (!keep) { pickingMap = false; if (mapD) mapD.close(); }
     // Back in the same round with our board: we still know it is the room's (coop-board.js), even as a guest.
     const sameBoard = !!(keep && coop && coop.game === ctx.game), knewBoard = sameBoard && coop.known;
@@ -743,6 +744,9 @@ export function createPlay(ctx) {
   };
 
   let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0;
+  /** The win playing before the results card (mpSolved): its round, and how to call its wait off. */
+  let winRound = 0, winPlaying = false, stopWin = null;
+  const endWinWait = () => { winRound++; winPlaying = false; if (stopWin) stopWin(); stopWin = null; };
   const mpProgress = createMpProgress({ buzz: ms => board.buzz(ms) }); // what the round moved: event points, pass, mark, achievement, tasks (mp-progress.js)
   const mpDouble = createMpDouble(() => fillResults(), ev => mpProgress.earned(ev)); // the 2x video on the results card (mp-double.js)
   let mpGoalsBefore = null, mpGoals = null; // the goals before this win counted, and its mark and finished tasks: the results card's rows
@@ -795,6 +799,14 @@ export function createPlay(ctx) {
     mpTl = tl;
     mpGoalsBefore = extra.goalsBefore || null; mpGoals = { mark: extra.mark || null, tasks: extra.tasks || [] };
     mpProgress.earned(extra.events);
+    // The results card covers the board, so it waits for the whole win (or a tap on the board); a DONE from the
+    // host meanwhile only updates the numbers (Michael, 2026-12-09).
+    const myWin = ++winRound;
+    winPlaying = true;
+    const after = run => {
+      const go = () => { if (ctx.disposed || myWin !== winRound) return; winPlaying = false; stopWin = null; run(); };
+      if (extra.wait) stopWin = extra.wait(go); else setTimeout(go, pause(showMs));
+    };
     const r = room;
     scores.send(g); // our taps, credit and % right, for everyone's results card
     tie.solved(r);
@@ -809,11 +821,32 @@ export function createPlay(ctx) {
         if (d && d.place === 1) payWinner(); // we're the host, so we know at once
       }
       updatePlayers(); checkSoon();
-      setTimeout(() => { if (ctx.disposed) return; if (!resultsD) showResults(); else fillResults(); }, pause(showMs));
+      after(() => { if (!resultsD) showResults(); else fillResults(); });
     } else {
       if (r) stats.track('room_finished', { mode: 'coop', players: stats.playersBucket(r.here.length) });
-      setTimeout(() => { if (!ctx.disposed) showResults(); }, pause(showMs));
+      after(showResults);
     }
+  };
+
+  /**
+   * A tap on the board round the results card hides the card to see the finished board; the next tap anywhere brings
+   * it back (Michael, 2026-12-09). Only once our loop is closed: racing on, the card has Keep drawing.
+   */
+  const peekBoard = overlay => {
+    if (!overlay) return;
+    const back = e => {
+      document.removeEventListener('pointerdown', back, true);
+      if (!overlay.isConnected) return;
+      e.stopPropagation(); e.preventDefault(); // the tap is the card's alone
+      overlay.classList.remove('peeking');
+      signal('results-back');
+    };
+    overlay.addEventListener('click', e => {
+      if (e.target !== overlay || !solvedHere() || overlay.classList.contains('peeking')) return;
+      overlay.classList.add('peeking');
+      signal('results-peek');
+      document.addEventListener('pointerdown', back, true);
+    });
   };
 
   const showResults = () => {
@@ -821,10 +854,15 @@ export function createPlay(ctx) {
     if (resultsD) resultsD.close();
     resultsCol = el('div', { class: 'col' });
     resultsD = dialog(resultsCol, { cancelable: false });
+    peekBoard(resultsCol.closest('.overlay'));
     fillResults();
     const me = room ? room.me : -1;
     // The Clean stamp (clean.js), on the results card's corner, clear of the names.
     if (ctx.game && ctx.game.isSolved() && (mpClean || (mpMode === Mode.COOP && scores.cleanOf(me) && !mpRepeat))) stampClean(null, resultsCol.closest('.card'));
+    // The big show (achievements, the pass, marks) sits on this card under its title, never over it (Michael, 2026-12-09:
+    // the results card fills a phone, so above it there is no room and the scrap hid "Solved together!").
+    const card = resultsCol.closest('.card');
+    winShow.over(() => card && card.isConnected && resultsCol ? winShow.showSpot(card, () => resultsCol.firstElementChild) : null);
     // What the win moved, as on the solo win card (mp-progress.js): achievements it finished are paid now, and their
     // show plays above the card (win-ach.js) once the row's bar has filled.
     if (mpGoalsBefore) {
@@ -833,8 +871,6 @@ export function createPlay(ctx) {
       try {
         const moved = goals.achMoved(before);
         mpProgress.goals({ ...mpGoals, paid: payDone(moved), near: moved.near });
-        const card = resultsCol.closest('.card');
-        winShow.over(() => { if (!card || !card.isConnected) return null; const c = card.getBoundingClientRect(); return { left: 0, right: innerWidth, top: 0, bottom: c.top, at: c.top, keep: c.top + 90 }; });
         fillResults();
         mpProgress.shown();
       } catch (e) { /* goals never stop the results */ }
@@ -912,6 +948,8 @@ export function createPlay(ctx) {
     get coop() { return coop; },
     get mpMode() { return mpMode; },
     get countingDown() { return countingDown; },
+    /** The win is still playing before the results card (tests check the card waits for it). */
+    get winPlaying() { return winPlaying; },
     /** A Next game countdown is running (tests check that Change board stopped it). */
     get soonRunning() { return rematch.started || !!soonTimer; },
     ask: votes.ask, askNewMap, canNewMap,

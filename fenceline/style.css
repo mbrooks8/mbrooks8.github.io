@@ -109,6 +109,8 @@ a { color: var(--accent); }
   animation: fade .14s ease-out;
 }
 .overlay.closing { opacity: 0; transition: opacity .14s; pointer-events: none; }
+.overlay.peeking { opacity: 0; transition: opacity .2s; }
+.overlay.peeking, .overlay.peeking * { pointer-events: none !important; } /* Play together's results card, hidden to see the board (play.js peekBoard) */
 @keyframes fade { from { opacity: 0; } }
 .card { width: 100%; max-width: 460px; max-height: 100%; display: flex; }
 .card-inner { overflow-y: auto; padding: 18px 20px; width: 100%; -webkit-overflow-scrolling: touch; }
@@ -1134,7 +1136,8 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .home.hastickets .evtickets { margin-top: 18px; }
 @media (max-height: 760px) { .home.hastickets .evtickets { margin-top: 12px; } .homewrap.hastickets .homefoot { padding-top: 8px; } }
 /* The pass's level in the big show (win-show.js): what the level gave, large. */
-.passshow { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 18px 6px; min-width: 150px; font-size: 26px; }
+.passshow { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 18px 6px; min-width: 150px; font-size: 26px; }
+.passshowgot { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .passshow .passgood .gname { font-size: 17px; }
 .passshow .evpts { font-size: 26px; }
 
