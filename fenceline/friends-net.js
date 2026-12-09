@@ -5,10 +5,15 @@
 // An invite ('inv') is a hi with a room code. When either phone is closed nothing gets through: asks and
 // Yeses wait on the phone and are tried again every friends_poll_s while the app is open. An invite to a friend
 // who isn't on goes to their phone as a push instead, when they gave us a push address (invite-push.js).
+// Every room tells everyone the friend key, so a stranger could hold that id while the app is closed and block calls
+// (security audit x5). So a phone with a key pair also holds a second id, its door ("fenceline-v1-fd-<door>",
+// friends-seal.js doorOf), which only proven friends learn (locked in the hi). A friend whose door we know is dialled
+// there; the key's id stays for first contact, asks, and friends on older versions. When the key's id is held by
+// someone else while the door's is free, friendsBusy() says so and the Friends card tells the player.
 import { loadPeerJS } from './net.js';
 import { tryPeer } from './openrooms.js';
 import { createFriends, shownName } from './friends.js';
-import { readHi as readHiFor, writeHi as writeHiFor, callNumber } from './friends-seal.js';
+import { readHi as readHiFor, writeHi as writeHiFor, callNumber, doorOf, ensurePair } from './friends-seal.js';
 import { statsForFriends } from './me-stats.js';
 import { sendPushInvite, startInvitePush } from './invite-push.js';
 import { store } from './store.js';
@@ -20,8 +25,13 @@ import { playingNow, watchTicketFor } from './playing-now.js';
 import { watchId } from './room-watch.js';
 import { soloAnswer, addSoloWatcher } from './solo-watch.js';
 import { madeKeys, madeOut, madeHeard } from './made-net.js';
+import { pause } from './testing.js';
 
 const PREFIX = 'fenceline-v1-f-';
+/** A phone's door, known only to its proven friends (docs/friends.md). */
+const DOOR_PREFIX = 'fenceline-v1-fd-';
+/** The key's id has been taken this long while the door's was free: someone else holds it (a last visit lets go sooner). */
+export const BUSY_MS = 20000;
 /** How long one dial may take (a phone that isn't on is reported missing in about 5 s). */
 export const DIAL_MS = 6000;
 /** While the Friends card is open, friends are checked this often. */
@@ -55,7 +65,14 @@ export const onFriendsChange = fn => { listeners.change.add(fn); return () => li
 const emit = (set, ...args) => { for (const f of [...set]) { try { f(...args); } catch (_) { /* a card went away */ } } };
 friends.onChange(() => emit(listeners.change));
 
-let peer = null, starting = null, pollTimer = 0, lookTimer = 0, looking = 0, started = false;
+let peer = null, doorPeer = null, starting = null, pollTimer = 0, lookTimer = 0, looking = 0, started = false;
+let keyTriedAt = -Infinity, doorTriedAt = -Infinity, busySince = 0, busy = false;
+/** What the Friends card says while friendsBusy(). */
+export const BUSY_NOTE = 'Friend requests can’t reach you right now, maybe because the game is open somewhere else.';
+/** True while someone else holds this phone's friend key id, so asks from new people can't reach it (friends still can, at the door). */
+export const friendsBusy = () => busy;
+/** Where to dial phone [k]: their door once a locked hi told us it, else their friend key's id. */
+export const addressOf = k => { const dr = friends.doorOf(k); return dr ? DOOR_PREFIX + dr : PREFIX + k; };
 const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
 
 /** A hi as it came from another phone (friends-seal.js readHi, with this phone's book): { m, proven } or null. */
@@ -73,39 +90,70 @@ export function heard(m, proven = false) {
   return what;
 }
 
-/** Holds our own id so friends can reach us. Resolves with the peer, or null (offline, or the id is busy in another tab). */
+/** Answers calls on [p] (the key's id or the door's: both the same). */
+function serve(p) {
+  p.on('connection', conn => {
+    let watcher = false; // this line now carries my solo board to a friend (solo-watch.js); nothing more is read from it
+    conn.on('data', async d => {
+      if (watcher) return;
+      const got = await readHi(d).catch(() => null);
+      if (!got) { try { conn.close(); } catch (_) { /* gone */ } return; }
+      const { m, proven } = got;
+      heard(m, proven);
+      // A friend (proven, never anyone else) asks to watch my game: a ticket for my room, if I show friends what I play.
+      const wt = proven && m.wq && friends.isFriend(m.k) && store.sharePlaying ? await watchTicketFor(m.wq).catch(() => null) : null;
+      // Made puzzles a friend sent, or their "solved it" (made-net.js): the answer says what was taken.
+      const mk = proven && friends.isFriend(m.k) ? madeHeard(m.k, m) : null;
+      // Not in a room: my solo board, down this same line, for a friend whose phone can show one (ws).
+      const wv = proven && m.wq && m.ws === 1 && !wt && friends.isFriend(m.k) && store.sharePlaying ? soloAnswer() : '';
+      const more = { ...(wt ? { wt } : {}), ...(mk ? { mk } : {}), ...(wv ? { wv: wv === 'ok' ? 1 : wv } : {}) };
+      try { conn.send(await writeHi(m.k, { re: m.nd, ...(Object.keys(more).length ? { more } : {}) })); } catch (_) { /* gone */ }
+      if (wv === 'ok' && addSoloWatcher(conn)) { watcher = true; return; }
+      setTimeout(() => { try { conn.close(); } catch (_) { /* gone */ } }, 3000); // the caller hangs up first
+    });
+    conn.on('error', () => {});
+  });
+  p.on('disconnected', () => { if (!p.destroyed && visible()) { try { p.reconnect(); } catch (_) { /* try later */ } } });
+  p.on('error', () => {});
+}
+
+/** The door's id, held next to the key's (a phone without a key pair has none). Resolves with the peer or null. */
+async function openDoor(Peer) {
+  if (doorPeer && !doorPeer.destroyed) return doorPeer;
+  doorTriedAt = Date.now();
+  await ensurePair(friends).catch(() => null);
+  if (!friends.pair) return null;
+  const p = await tryPeer(Peer, DOOR_PREFIX + await doorOf(friends.pair.priv)).catch(() => null);
+  if (!p) return null;
+  if (!visible() || !started) { try { p.destroy(); } catch (_) { /* gone */ } return null; }
+  serve(p);
+  doorPeer = p;
+  return p;
+}
+
+/**
+ * Holds our own ids so friends can reach us: the key's and the door's. Resolves with a peer to dial from, or null
+ * (offline, or both ids are busy, in another tab say). The key's id taken while the door's is free counts towards friendsBusy().
+ */
 function open() {
-  if (peer && !peer.destroyed) return Promise.resolve(peer);
+  if (peer && !peer.destroyed) {
+    // The door's id didn't come last time (still held by the last visit, say): try it again now and then.
+    if ((!doorPeer || doorPeer.destroyed) && Date.now() - doorTriedAt > RETRY_MS) loadPeerJS().then(Peer => (started && visible() ? openDoor(Peer) : null)).catch(() => null);
+    return Promise.resolve(peer);
+  }
+  if (doorPeer && !doorPeer.destroyed && Date.now() - keyTriedAt < RETRY_MS / 2) return Promise.resolve(doorPeer); // (retryLater tries the key's id again)
   if (starting) return starting;
   starting = (async () => {
     const Peer = await loadPeerJS().catch(() => null);
     if (!Peer || !visible()) return null;
-    const p = await tryPeer(Peer, PREFIX + friends.key);
-    if (!p) { retryLater(); return null; }
-    if (!visible() || !started) { try { p.destroy(); } catch (_) { /* gone */ } return null; }
-    p.on('connection', conn => {
-      let watcher = false; // this line now carries my solo board to a friend (solo-watch.js); nothing more is read from it
-      conn.on('data', async d => {
-        if (watcher) return;
-        const got = await readHi(d).catch(() => null);
-        if (!got) { try { conn.close(); } catch (_) { /* gone */ } return; }
-        const { m, proven } = got;
-        heard(m, proven);
-        // A friend (proven, never anyone else) asks to watch my game: a ticket for my room, if I show friends what I play.
-        const wt = proven && m.wq && friends.isFriend(m.k) && store.sharePlaying ? await watchTicketFor(m.wq).catch(() => null) : null;
-        // Made puzzles a friend sent, or their "solved it" (made-net.js): the answer says what was taken.
-        const mk = proven && friends.isFriend(m.k) ? madeHeard(m.k, m) : null;
-        // Not in a room: my solo board, down this same line, for a friend whose phone can show one (ws).
-        const wv = proven && m.wq && m.ws === 1 && !wt && friends.isFriend(m.k) && store.sharePlaying ? soloAnswer() : '';
-        const more = { ...(wt ? { wt } : {}), ...(mk ? { mk } : {}), ...(wv ? { wv: wv === 'ok' ? 1 : wv } : {}) };
-        try { conn.send(await writeHi(m.k, { re: m.nd, ...(Object.keys(more).length ? { more } : {}) })); } catch (_) { /* gone */ }
-        if (wv === 'ok' && addSoloWatcher(conn)) { watcher = true; return; }
-        setTimeout(() => { try { conn.close(); } catch (_) { /* gone */ } }, 3000); // the caller hangs up first
-      });
-      conn.on('error', () => {});
-    });
-    p.on('disconnected', () => { if (!p.destroyed && visible()) { try { p.reconnect(); } catch (_) { /* try later */ } } });
-    p.on('error', () => {});
+    const [p, door] = await Promise.all([tryPeer(Peer, PREFIX + friends.key), openDoor(Peer)]);
+    const t = keyTriedAt = Date.now();
+    busySince = p || !door ? 0 : busySince || t;
+    const was = busy; busy = !!busySince && t - busySince >= pause(BUSY_MS);
+    if (busy !== was) emit(listeners.change);
+    if (!visible() || !started) { try { if (p) p.destroy(); } catch (_) { /* gone */ } close(); return null; }
+    if (!p) { retryLater(); return door; }
+    serve(p);
     peer = p;
     return p;
   })().finally(() => { starting = null; });
@@ -122,7 +170,8 @@ function retryLater() {
 function close() {
   clearTimeout(retryTimer); retryTimer = 0;
   try { if (peer) peer.destroy(); } catch (_) { /* gone */ }
-  peer = null;
+  try { if (doorPeer) doorPeer.destroy(); } catch (_) { /* gone */ }
+  peer = null; doorPeer = null;
 }
 
 /**
@@ -134,7 +183,7 @@ function close() {
 export async function dial(k, room = '', more = null, pick = null) {
   const p = await open();
   if (!p) return null;
-  const id = PREFIX + k;
+  const id = addressOf(k);
   return new Promise(resolve => {
     let done = false, conn = null;
     const nd = callNumber(); // a friend's answer must carry this back (an old answer kept by someone else won't)

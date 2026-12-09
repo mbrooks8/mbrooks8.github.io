@@ -14,10 +14,10 @@
 // taken for that friend, and their key is kept from the first box that opens. Pure apart from
 // crypto.subtle (browsers, the app's WebView and Node all have it).
 import { cleanSent, cleanSolved, cleanAck } from './made.js';
-import { cleanName, validKey, validHandle, validPaper, validSticker, validPub, cleanStats, cleanPlaying } from './friends.js';
+import { cleanName, validKey, validHandle, validPaper, validSticker, validPub, cleanStats, cleanPlaying, validDoor } from './friends.js';
 
 /** What only a friend may see: these fields leave the plain hi and go into the box. */
-export const PRIVATE = ['ph', 'bg', 'sk', 'st', 'pl', 'wq', 'wt', 'mz', 'ms', 'mk', 'ws', 'wv'];
+export const PRIVATE = ['ph', 'bg', 'sk', 'st', 'pl', 'wq', 'wt', 'mz', 'ms', 'mk', 'ws', 'wv', 'dr']; // dr: my door (friends-net.js), friends only
 /**
  * Watching (room-watch.js): wq = "may I watch your game?" with my watcher id; wt = the answer, { r: room code, t: ticket }.
  * A solo board (solo-watch.js): ws = 1 with wq, "I can watch a solo board too"; wv = the answer, 1 (the board follows on
@@ -63,6 +63,21 @@ async function keyFor(secret) {
 function plainPart(m, from, to) {
   return ['v1', m.t === 'inv' ? 'inv' : 'hi', from, to, cleanName(m.n), String(parseInt(m.p, 10) || 0),
     (m.f ? 'f' : '') + (m.ask ? 'a' : '') + (m.no ? 'n' : '') + (m.wait ? 'w' : ''), m.t === 'inv' ? String(m.r || '').toLowerCase() : ''].join('|');
+}
+
+const doors = new Map();
+/**
+ * This phone's door (friends.js validDoor): worked out from its private key, so it is the same on every copy of the
+ * player's save, and nobody can work it out from the friend key. Only proven friends are told it (writeHi).
+ */
+export async function doorOf(priv) {
+  if (!doors.has(priv)) {
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('fenceline-door-v1|' + priv)));
+    const abc = 'abcdefghijklmnopqrstuvwxyz234567';
+    let s = ''; for (let i = 0; i < 20; i++) s += abc[h[i] & 31];
+    doors.set(priv, s);
+  }
+  return doors.get(priv);
 }
 
 /** A short random number for one call. */
@@ -113,6 +128,7 @@ function takePrivate(m, out) {
   if (validAsk(m.wq)) out.wq = m.wq;
   if (validTicketFor(m.wt)) out.wt = { r: m.wt.r, t: m.wt.t };
   if (m.ws === 1) out.ws = 1;
+  if (validDoor(m.dr)) out.dr = m.dr;
   if (m.wv === 1 || m.wv === 'full') out.wv = m.wv;
   // Made puzzles between friends (made.js): puzzles sent, "solved it", and what was taken.
   for (const [f, clean] of [['mz', cleanSent], ['ms', cleanSolved], ['mk', cleanAck]]) { const v = m[f] === undefined ? [] : clean(m[f]); if (v.length) out[f] = v; }
@@ -170,5 +186,8 @@ export async function writeHi(book, k, { room = '', nd, re, more = null, now = D
   const hi = book.hiFor(k);
   const msg = room ? { ...hi, t: 'inv', r: room } : hi;
   const secret = book.secret(k);
-  return JSON.stringify(secret ? await sealHi(secret, k, more ? { ...msg, ...more } : msg, { nd, re, now }) : msg);
+  if (!secret) return JSON.stringify(msg);
+  // A friend learns my door, only ever locked (older phones ignore it).
+  const dr = book.isFriend(k) && book.pair ? { dr: await doorOf(book.pair.priv) } : {};
+  return JSON.stringify(await sealHi(secret, k, { ...msg, ...dr, ...(more || {}) }, { nd, re, now }));
 }

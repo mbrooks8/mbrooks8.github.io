@@ -1,12 +1,15 @@
 // A saved picture of the whole board, as it looks fully zoomed out. While fingers pinch out, the picture of the
 // last frame shrinks and leaves bare paper round it: this fills that in, so a pinch never stops to draw it all.
 // Kept up to date like the board's own saved picture (board-layers.js): drawn whole once, then a small patch for
-// each gap that changes, a moment after it changes and never while the board moves.
+// each gap that changes, a moment after the changes stop (at most about once a second while they don't) and never
+// while the board moves.
 
 /** More changed gaps than this at once: draw the whole-board picture again. */
 const MAX_PATCHES = 60;
 /** Wait this long (ms) after a change before bringing the picture up to date. */
 const LATER_MS = 250;
+/** While changes keep coming (friends drawing on a big board), bring it up to date at most this often (ms). */
+const MOST_MS = 1000;
 
 /** Methods of BoardView (mixed in by board.js). */
 export class BoardOverview {
@@ -84,7 +87,9 @@ export class BoardOverview {
 
   /** After a real frame: bring the whole-board picture up to date a moment later, when the board is still. */
   queueOverview() {
-    if (this.overviewTimer || this.manual || this.clock != null || !this.game) return;
+    if (this.manual || this.clock != null || !this.game) return;
+    // Each new change waits again, so a stream of friends' moves is one update, not one each LATER_MS (liveux u8).
+    if (this.overviewTimer) { if (performance.now() - this.overviewSince >= MOST_MS) return; clearTimeout(this.overviewTimer); } else this.overviewSince = performance.now();
     this.overviewTimer = setTimeout(() => {
       this.overviewTimer = 0;
       if (this.moving) this.queueOverview(); else this.updateOverview();

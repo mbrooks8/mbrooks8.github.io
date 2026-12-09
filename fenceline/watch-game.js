@@ -177,7 +177,7 @@ export function showWatch(opts) {
     if (waiting) { waiting = false; joinLabel(); setNote(watchingNote()); return; }
     if (racing()) { waiting = true; joinLabel(); setNote('You will ask to join when this race is over.'); return; }
     stats.track('watch_asked_to_join', {});
-    openGame({ mode: 'mp', role: 'join', code });
+    openGame({ mode: 'mp', role: 'join', code, term: room.term }); // the room's term as we know it: joining starts looking there
   };
   /** The ask that waited for the race: send it now that the race is over. */
   const askIfWaiting = () => { if (waiting && !over && !disposed && !racing()) { waiting = false; askToJoin(); } };
@@ -230,7 +230,7 @@ export function showWatch(opts) {
     link.ui = ui;
     if (window.__fenceline) window.__fenceline.watchLink = link;
     try {
-      room = await link.join(wt.r, defaultName() || 'A friend', store.pencil, store.installId, () => {}, { watch: { id: myWatchId(), ticket: wt.t } });
+      room = await link.join(wt.r, defaultName() || 'A friend', store.pencil, store.installId, () => {}, { watch: { id: myWatchId(), ticket: wt.t }, term: Number.isInteger(wt.n) && wt.n >= 0 && wt.n < 10000 ? wt.n : 0 }); // n: the room's term, from the friend's phone
     } catch (_) {
       if (!disposed && link === mine) end(`${friend}’s game can’t be watched right now.`);
       return;

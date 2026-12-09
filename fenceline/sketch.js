@@ -15,8 +15,10 @@ export const PENCILS = [
 const PLAYER_DAY = ['#B5533C', '#2F4FA0', '#B07D12', '#C467A6', '#4A4641', '#48A4D8'];
 const PLAYER_NIGHT = ['#F08A5D', '#6F93F2', '#F0CF5E', '#F2A2C8', '#E2DCD2', '#93E3F5'];
 const STYLES = ['solid', 'dashed', 'dotted'];
-/** Every line pattern, in the order players who share a pencil colour are given them. */
-export const LINE_STYLES = ['solid', 'dashed', 'dotted', 'zigzag'];
+/** Every line pattern, in the order players who share a pencil colour are given them. The last four came later (liveux
+ *  u4, 2026-12-09) so eight friends on one pencil all differ; each phone works them out itself (seatStyles), so a phone
+ *  from before only draws its own four. */
+export const LINE_STYLES = ['solid', 'dashed', 'dotted', 'zigzag', 'longdash', 'dashdot', 'double', 'ticks'];
 
 const extra = i => extraPencil(i);
 
@@ -78,7 +80,8 @@ export function pencilAccent(index, night = true) {
 
 /**
  * Line style per seat when players may share a pencil: the first with a colour keeps that pencil's own style, the next
- * ones with the same colour get the other patterns in turn (dashed, dotted, zigzag), so they stay tellable apart.
+ * ones with the same colour get the other patterns in turn (dashed, dotted, zigzag, long dash, dash-dot, double, ticks),
+ * so up to eight stay tellable apart.
  * [pencils] is indexed by seat; only [seats] are looked at. Returns an array indexed by seat.
  */
 export function seatStyles(pencils, seats) {
@@ -104,6 +107,19 @@ export function pencilSwatch(index, night, style) {
   const st = style || pencilStyle(index);
   if (st === 'dashed') line.setAttribute('stroke-dasharray', '5 4');
   if (st === 'dotted') line.setAttribute('stroke-dasharray', '2 4');
+  if (st === 'longdash') { line.setAttribute('x1', '2'); line.setAttribute('x2', '22'); line.setAttribute('stroke-dasharray', '8 4'); }
+  if (st === 'dashdot') { line.setAttribute('x1', '2'); line.setAttribute('x2', '22'); line.setAttribute('stroke-dasharray', '5 3.5 0.1 3.5'); }
+  if (st === 'double' || st === 'ticks') {
+    // Two thin lines, or one thin line with little ticks across it.
+    line.setAttribute('stroke-width', '1.8');
+    const extra = st === 'double' ? [[3, 7.2, 21, 7.2]] : [[9, 1.5, 9, 8.5], [15, 1.5, 15, 8.5]];
+    if (st === 'double') { line.setAttribute('y1', '2.8'); line.setAttribute('y2', '2.8'); }
+    for (const [x1, y1, x2, y2] of extra) {
+      const l = document.createElementNS(ns, 'line');
+      for (const [k, v] of Object.entries({ x1, y1, x2, y2, stroke: pencilColor(index, night), 'stroke-width': '1.8', 'stroke-linecap': 'round' })) l.setAttribute(k, String(v));
+      svg.appendChild(l);
+    }
+  }
   if (st === 'zigzag') {
     line.setAttribute('stroke-width', '2.4'); line.setAttribute('stroke-linejoin', 'round');
     const z = document.createElementNS(ns, 'polyline');

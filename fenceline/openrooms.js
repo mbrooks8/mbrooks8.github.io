@@ -1,14 +1,24 @@
 // The open-rooms list for online play. There is no server of our own, so the list is made of
 // the signalling server's own bookkeeping: a host who makes an "Open" room also takes one of a
-// few fixed listing ids ("fenceline-v1-open-0" .. "-23"). Anyone looking dials those ids; a free
+// few fixed listing ids ("fenceline-v1-open-0" .. "-63"). Anyone looking dials those ids; a free
 // one just doesn't answer, a taken one sends a tiny card about its room. When the host leaves,
 // closes the app or loses the network the id disappears by itself, so nothing goes stale.
 // Private rooms never take a listing id. Nothing here changes the room wire protocol.
-import { kind } from './words.js';
+// Anyone can hold listing ids (no app needed), so a script can fill or empty the list: there is no fix
+// without a server of our own (docs/security.md). It costs more with 64 places than with the old 24, and a
+// host that finds no place hears so (Listing.open false; the lobby says it quietly) instead of silently missing.
+// Phones before 2026-12-09 dial only the first OLD_SLOTS; a host tries those first, so they still see it.
+import { kind, visible } from './words.js';
 
 const PREFIX = 'fenceline-v1-open-';
 /** How many open rooms can be listed at once. */
-export const SLOTS = 24;
+export const SLOTS = 64;
+/** The places older phones dial (0 .. OLD_SLOTS - 1); a host tries them first. */
+export const OLD_SLOTS = 24;
+/** What the host's lobby says when the room found no place in the list. */
+export const UNLISTED = "Your room couldn't go on the open rooms list just now. Friends can still join with the code or the invite.";
+/** A host tries this many places at once (keeps the first it gets), so a list held by a stranger is gone through quickly. */
+const TRY_AT_ONCE = 4;
 /**
  * How long to wait for each listing id. A taken id answers in well under a second; a free one is only
  * reported missing after the signalling server's ~5 s timeout, so stop waiting for those sooner. Rooms show as they answer.
@@ -33,27 +43,34 @@ export function cleanCard(raw) {
   if (!c || typeof c !== 'object') return null;
   const code = String(c.r || '').toLowerCase();
   if (!/^[a-z0-9]{4}$/.test(code)) return null;
-  const text = (v, n) => [...String(v == null ? '' : v)].filter((ch) => { const k = ch.charCodeAt(0); return k >= 32 && k !== 127 && k !== 0x2028 && k !== 0x2029; }).join('').trim().slice(0, n);
+  const text = (v, n) => visible([...String(v == null ? '' : v)].filter((ch) => { const k = ch.charCodeAt(0); return k >= 32 && k !== 127 && k !== 0x2028 && k !== 0x2029; }).join('')).trim().slice(0, n);
   const players = Math.max(1, Math.min(99, parseInt(c.n, 10) || 1));
-  return { code, coop: c.c === 'C', board: text(c.b, 24), host: kind(text(c.h, 20), '') || 'Someone', players, playing: c.g === 1 };
+  const term = Number.isInteger(c.t) && c.t >= 0 && c.t < 10000 ? c.t : 0; // the room's hosting term (from newer hosts; joining starts looking there)
+  return { code, coop: c.c === 'C', board: text(c.b, 24), host: kind(text(c.h, 20), '') || 'Someone', players, playing: c.g === 1, term };
 }
 
-export function makeCard({ coop, board, host, players, playing, code }) {
-  return JSON.stringify({ r: code, c: coop ? 'C' : 'V', b: board, h: host, n: players, g: playing ? 1 : 0 });
+export function makeCard({ coop, board, host, players, playing, code, term = 0 }) {
+  return JSON.stringify({ r: code, c: coop ? 'C' : 'V', b: board, h: host, n: players, g: playing ? 1 : 0, t: term });
 }
 
 /** Host side: shows one room in the list for as long as this object is open. `info()` is asked fresh each time. */
 export class Listing {
   constructor(Peer, info) { this.Peer = Peer; this.info = info; this.peer = null; this.closed = false; this.slot = -1; }
 
-  /** Takes a free listing id (tries them in a random order). Resolves true when listed, false if the list is full. */
+  /**
+   * Takes a free listing id: the old places first (older phones only look there), each part in a random order,
+   * a few at a time. Resolves true when listed, false if no place could be had (full, held by others, or no service).
+   */
   async open() {
-    const order = [...Array(SLOTS).keys()].sort(() => Math.random() - 0.5);
-    for (const n of order) {
+    const order = [...shuffled(0, OLD_SLOTS), ...shuffled(OLD_SLOTS, SLOTS)];
+    for (let i = 0; i < order.length; i += TRY_AT_ONCE) {
       if (this.closed) return false;
-      const p = await tryPeer(this.Peer, slotId(n));
-      if (!p) continue;
-      if (this.closed) { try { p.destroy(); } catch (_) {} return false; }
+      const got = await Promise.all(order.slice(i, i + TRY_AT_ONCE).map((n) => tryPeer(this.Peer, slotId(n)).then((p) => [n, p])));
+      const k = got.findIndex(([, p]) => p);
+      for (const [j, [, p]] of got.entries()) if (p && (j !== k || this.closed)) try { p.destroy(); } catch (_) {}
+      if (k < 0) continue;
+      if (this.closed) return false;
+      const [n, p] = got[k];
       this.peer = p; this.slot = n;
       p.on('connection', (conn) => {
         // The card goes out as the channel opens, and again each time the finder asks (a message sent the moment a
@@ -79,6 +96,13 @@ export class Listing {
     try { if (this.peer) this.peer.destroy(); } catch (_) {}
     this.peer = null;
   }
+}
+
+/** The numbers from..to-1 in a random order. */
+function shuffled(from, to) {
+  const a = []; for (let n = from; n < to; n++) a.push(n);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
 }
 
 /** A peer with this id (undefined = any), or null when the server is out of reach or the id is taken. */

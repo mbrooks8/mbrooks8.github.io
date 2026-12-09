@@ -1263,13 +1263,24 @@ export class Game {
   record(edge, value) { this.pending.push({ edge, before: this.marks[edge], after: value }); this.put(edge, value); }
   put(edge, value) { this.marks[edge] = value; this.owner[edge] = this.localPlayer & 255; if (this.onLocalChange) this.onLocalChange(edge, value, !!this.hinted[edge]); }
 
-  /** Applies a change made by another player. It never enters this player's undo history. */
+  /**
+   * Applies a change made by another player. It never enters this player's undo history.
+   * Only values a gap can have are taken, and a hint's gap is locked, so a hint (or a change to a hinted gap)
+   * counts only when it matches the answer every phone holds: a changed phone can't lock a wrong mark (x1).
+   */
   applyRemote(edge, value, by, isHint) {
-    if (!(edge >= 0 && edge < this.grid.edgeCount)) return;
+    if (!(edge >= 0 && edge < this.grid.edgeCount) || !Game.isMark(value)) return;
+    const right = this.answerMark(edge);
+    if (this.hinted[edge] && value !== right) return;
     this.marks[edge] = value;
     this.owner[edge] = by & 255;
-    if (isHint && !this.hinted[edge]) { this.hinted[edge] = 1; this.hintsUsed++; }
+    if (isHint && value === right && !this.hinted[edge]) { this.hinted[edge] = 1; this.hintsUsed++; }
   }
+
+  /** A value a gap can have: empty, fence or X. */
+  static isMark(v) { return v === Edge.UNKNOWN || v === Edge.LINE || v === Edge.CROSS; }
+  /** The mark the answer has on a gap (what a hint there must be). */
+  answerMark(edge) { return this.solution[edge] ? Edge.LINE : Edge.CROSS; }
 
   /** Whole shared board as text (marks, owners, hints), same format as Android. */
   boardState() {
@@ -1282,9 +1293,10 @@ export class Game {
     if (text.length !== this.grid.edgeCount * 3) return;
     let n = 0;
     for (let e = 0; e < this.grid.edgeCount; e++) {
-      this.marks[e] = text.charCodeAt(3 * e) - 48;
+      const v = text.charCodeAt(3 * e) - 48;
+      this.marks[e] = Game.isMark(v) ? v : Edge.UNKNOWN; // a gap holds only empty, fence or X
       this.owner[e] = text.charCodeAt(3 * e + 1) - 48;
-      this.hinted[e] = text[3 * e + 2] === '1' ? 1 : 0;
+      this.hinted[e] = text[3 * e + 2] === '1' && this.marks[e] === this.answerMark(e) ? 1 : 0; // a hint matches the answer
       if (this.hinted[e]) n++;
     }
     this.hintsUsed = n + this.clearsUsed;
@@ -1351,7 +1363,19 @@ export class Game {
   lineCount() { let n = 0; for (const m of this.marks) if (m === Edge.LINE) n++; return n; }
 
   isSolved() {
-    const lines = Uint8Array.from(this.marks, (m) => (m === Edge.LINE ? 1 : 0));
+    // A quick no while some dot has one fence piece or three, which is almost always while people draw: one pass over
+    // the gaps, nothing made. Only a board that could be a loop gets the whole check (liveux u8: big co-op boards).
+    const g = this.grid, m = this.marks, ev = g.edgeVertices;
+    const deg = this._deg && this._deg.length === g.vertexCount ? this._deg.fill(0) : (this._deg = new Uint8Array(g.vertexCount));
+    let any = false;
+    for (let e = 0; e < m.length; e++) {
+      if (m[e] !== Edge.LINE) continue;
+      any = true;
+      if (++deg[ev[2 * e]] > 2 || ++deg[ev[2 * e + 1]] > 2) return false;
+    }
+    if (!any) return false;
+    for (let v = 0; v < deg.length; v++) if (deg[v] === 1) return false;
+    const lines = Uint8Array.from(this.marks, (x) => (x === Edge.LINE ? 1 : 0));
     return Solver.isValidSolution(this.puzzle, lines);
   }
 

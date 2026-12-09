@@ -1,5 +1,5 @@
 // The themed ping sets, drawn as pencil line art in the player's own pencil: its colour and its line style
-// (solid, dashed, dotted, zigzag), so in co-op everyone can tell whose ping it is, colour or not.
+// (solid, dashed, dotted, zigzag and four more), so in co-op everyone can tell whose ping it is, colour or not.
 // Every set draws the same feelings (cosmetics.js PING_SLOTS); the drawings are in ping-doodles.js. Feelings keeps its emoji.
 // One shared SVG filter gives every line a slight wobble and a little of the pencil's grain (light, so small faces stay clear).
 import { ART } from './ping-doodles.js';
@@ -15,7 +15,7 @@ const FILTER = '<filter id="p" x="-8%" y="-8%" width="116%" height="116%">' +
 
 // A line style as an SVG dash pattern, in the drawing's 24-unit box. Gentle on purpose (2026-12-04): short gaps, so a
 // dotted pencil's drawing still reads, yet a friend's ping on the board can be told from yours without colour.
-const DASH = { dashed: '3 1.7', dotted: '.9 1.7', zigzag: '3 1.6 .5 1.6' };
+const DASH = { dashed: '3 1.7', dotted: '.9 1.7', zigzag: '3 1.6 .5 1.6', longdash: '5 1.3', dashdot: '2.6 1.3 .3 1.3', double: '.5 .9 .5 2.2', ticks: '1.6 .8 .4 .8' };
 
 
 export const SET_FILL = { garden: '#F2A0BE', critters: '#E8A65C', sea: '#6FB4E0', kitties: '#F0B860', pond: '#7CC49A', cosmos: '#9C8AD6', woods: '#B8925A', songbirds: '#E8C25A', crabs: '#E8826A', hedgehogs: '#C49A6C', penguins: '#8FB0D0', ducklings: '#F2D060', sunflowers: '#F2C040', squirrels: '#D08A50', reindeer: '#C8A070' };

@@ -28,7 +28,7 @@ export function initialOf(name) {
   return c ? c[0].toUpperCase() : '?';
 }
 
-const DASH = { dashed: [5, 4], dotted: [1.5, 3.5] };
+const DASH = { dashed: [5, 4], dotted: [1.5, 3.5], longdash: [10, 3], dashdot: [6, 3, 1, 3], double: [1.5, 2, 1.5, 5], ticks: [3, 2, 1, 2] };
 
 /** Methods of BoardView (mixed in by board.js). */
 export class BoardFriends {

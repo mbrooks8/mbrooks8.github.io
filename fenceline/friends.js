@@ -6,7 +6,7 @@
 // is how phones find each other later. Being friends always takes both: you ask, they say Yes. A friend who removes
 // you is gone from your list too, the next time your phones meet. Pure apart from `load`/`save` (store.friendsRaw).
 import { tune } from './config.js';
-import { kind } from './words.js';
+import { kind, visible } from './words.js';
 
 /** A friend counts as here when we heard from them this recently. */
 export const HERE_MS = 50000;
@@ -20,6 +20,11 @@ const DAY = 86400000;
 
 const KEY_RE = /^[a-z0-9]{8,24}$/;
 export const validKey = k => typeof k === 'string' && KEY_RE.test(k);
+/**
+ * A friend's own door (friends-net.js): a second address only proven friends learn (locked in the hi), so someone who
+ * learned the friend key in a room can't block a friend's calls by holding the key's address (security audit x5).
+ */
+export const validDoor = v => typeof v === 'string' && /^[a-z0-9]{20}$/.test(v);
 /** A friend's sealed push address (invite-push.js; only the invite worker can open it). */
 export const validHandle = h => typeof h === 'string' && /^v1\.[A-Za-z0-9_-]{40,700}$/.test(h);
 export function newKey() {
@@ -44,7 +49,7 @@ const secretParts = v => ({ ...(validPub(v.o) ? { o: v.o } : {}), ...(v.ok && va
 /** A name from another phone: plain characters only, short. */
 export const cleanName = v => [...String(v == null ? '' : v)].filter(ch => { const c = ch.charCodeAt(0); return c >= 32 && c !== 127 && c !== 0x2028 && c !== 0x2029; }).join('').trim().slice(0, 20) || 'A friend';
 /** A friend's name as this phone keeps and shows it: never a rude word (words.js). cleanName stays as sent: the locked hi is checked against it. */
-export const shownName = v => kind(cleanName(v), 'A friend');
+export const shownName = v => kind(visible(cleanName(v)).trim() || 'A friend', 'A friend'); // no invisible or back-to-front marks (words.js)
 const cleanPencil = v => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 && n < 1000 ? n : 0; };
 /** A paper id from another phone (cosmetics.js BACKGROUNDS; one this app doesn't know shows as plain paper). */
 export const validPaper = v => typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v);
@@ -121,7 +126,7 @@ export function parse(raw) {
     if (!src || typeof src !== 'object') continue;
     for (const [k, v] of Object.entries(src)) {
       if (!validKey(k) || k === d.me || !v || typeof v !== 'object') continue;
-      d[part][k] = { n: shownName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}), ...(part === 'f' && validHandle(v.ph) ? { ph: v.ph } : {}), ...(part === 'met' ? {} : secretParts(v)) };
+      d[part][k] = { n: shownName(v.n), p: cleanPencil(v.p), at: +v.at || 0, g: Math.max(0, parseInt(v.g, 10) || 0), ...(v.sent ? { sent: 1 } : {}), ...(v.tell ? { tell: 1 } : {}), ...(v.shy ? { shy: 1 } : {}), ...(part === 'f' && validHandle(v.ph) ? { ph: v.ph } : {}), ...(part === 'f' && validDoor(v.dr) ? { dr: v.dr } : {}), ...(part === 'met' ? {} : secretParts(v)) };
       if (part === 'f') { // what a friend shares: their paper, their numbers (and when they came), or that they keep them to themselves
         const st = cleanStats(v.st);
         if (validPaper(v.bg)) d.f[k].bg = v.bg;
@@ -332,9 +337,10 @@ export function createFriends(io) {
           const f = d.f[k], next = person(hi, f);
           if (hi.f) delete next.tell; // they know
           if (hi.ph !== undefined) { if (validHandle(hi.ph)) next.ph = hi.ph; else delete next.ph; } // older phones say nothing
+          if (proven && validDoor(hi.dr)) next.dr = hi.dr; // only from inside a locked hi
           shared(next, hi, t);
           d.f[k] = next;
-          if (next.n !== f.n || next.p !== f.p || !!next.tell !== !!f.tell || next.ph !== f.ph || next.bg !== f.bg || next.sk !== f.sk || next.st !== f.st || !!next.hide !== !!f.hide) save();
+          if (next.n !== f.n || next.p !== f.p || !!next.tell !== !!f.tell || next.ph !== f.ph || next.dr !== f.dr || next.bg !== f.bg || next.sk !== f.sk || next.st !== f.st || !!next.hide !== !!f.hide) save();
           return 'here';
         }
         // Their phone answered but has no friendship or ask for me (they removed me, or took their ask back).
@@ -345,7 +351,7 @@ export function createFriends(io) {
         if (hi.f || hi.ask) { // both want it
           const o = d.out[k]; delete d.out[k];
           if (Object.keys(d.f).length >= max()) { save(); return ''; }
-          d.f[k] = shared({ ...person(hi, o), at: t, g: d.met[k] ? d.met[k].g : 0, ...(hi.f ? {} : { tell: 1 }), ...(validHandle(hi.ph) ? { ph: hi.ph } : {}) }, hi, t);
+          d.f[k] = shared({ ...person(hi, o), at: t, g: d.met[k] ? d.met[k].g : 0, ...(hi.f ? {} : { tell: 1 }), ...(validHandle(hi.ph) ? { ph: hi.ph } : {}), ...(proven && validDoor(hi.dr) ? { dr: hi.dr } : {}) }, hi, t);
           delete d.gone[k]; here.set(k, t);
           save();
           return 'friends';
@@ -388,6 +394,8 @@ export function createFriends(io) {
       for (const k of Object.keys(d.f)) if (!d.f[k].tell) { d.f[k] = { ...d.f[k], tell: 1 }; any = true; }
       if (any) save();
     },
+    /** Friend [k]'s door (validDoor), when a locked hi from them told us one ('' otherwise). */
+    doorOf: k => (d.f[k] && d.f[k].dr) || '',
     /** A friend's push address no longer works (the worker said so): forget it until they send a new one. */
     dropHandle(k) { if (d.f[k] && d.f[k].ph) { const f = { ...d.f[k] }; delete f.ph; d.f[k] = f; save(); } },
     /** Test hooks. */

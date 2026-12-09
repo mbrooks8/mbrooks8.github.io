@@ -135,11 +135,11 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   /** A room code: exactly 4 letters or digits and not a puzzle code. */
   const roomCode = () => (!PuzzleCode.find(input.value) && input.value.replace(/[^a-z0-9]/gi, '').length === 4 ? cleanCode(input.value) : '');
   const stop = new AbortController();
-  const join = (code, fromList = false) => {
+  const join = (code, fromList = false, term = 0) => {
     if (askName && rude(name.value)) { error.textContent = 'Try another name.'; return; }
     if (askName) store.playerName = name.value.trim();
     stop.abort(); d.close();
-    openGame({ mode: 'mp', role: 'join', code, ...(fromList ? { fromList: true } : {}) });
+    openGame({ mode: 'mp', role: 'join', code, ...(fromList ? { fromList: true, term } : {}) });
   };
   const go = () => {
     const puzzle = PuzzleCode.find(input.value), room = roomCode();
@@ -175,7 +175,7 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
     // Open rooms: hosts who left "Open room" on show up here (private rooms never do).
     const list = el('div', { class: 'col' });
     let scanning = false;
-    const roomButton = r => button(`${r.coop ? 'Co-op' : 'Versus'} · ${r.board} · ${r.host} (${r.players}${r.playing ? ', playing' : ''})`, () => join(r.code, true), { size: 16, kind: 'outline' });
+    const roomButton = r => button(`${r.coop ? 'Co-op' : 'Versus'} · ${r.board} · ${r.host} (${r.players}${r.playing ? ', playing' : ''})`, () => join(r.code, true, r.term), { size: 16, kind: 'outline' });
     const look = () => {
       if (scanning) return;
       scanning = true;

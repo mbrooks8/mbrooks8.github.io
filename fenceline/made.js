@@ -19,7 +19,7 @@
 //   mk  the ids of what was taken from the other phone's mz and ms, so it stops sending them
 // A phone from before these ignores them and never answers mk, so what waits for it keeps waiting (OUT_DAYS at most).
 import { Shape, Grid, Puzzle, Boards, Solver, DIFFICULTIES } from './core.js';
-import { kind } from './words.js';
+import { kind, visible } from './words.js';
 import { tune } from './config.js';
 
 export const MADE_BASE = 'https://penguinsoftware.dev/fenceline/?m=';
@@ -111,7 +111,7 @@ export function readToken(text) {
   const d = m[4] === 'E' ? 'EASY' : m[4] === 'M' ? 'MEDIUM' : 'HARD';
   const board = `${shape.code}${w}x${h}`, packed = packClues(clues);
   return { token: m[0], id: shortHash(board + ':' + packed), shape, w, h, d, clues,
-    name: kind(plain(unb64(m[6])), '') || 'A puzzle', by: kind(plain(unb64(m[7])), ''), tag: m[8] };
+    name: kind(visible(plain(unb64(m[6]))).trim(), '') || 'A puzzle', by: kind(visible(plain(unb64(m[7]))).trim(), ''), tag: m[8] };
 }
 /**
  * The puzzle to play for made puzzle [m] (readToken), with its answer worked out here, or null when it has no answer

@@ -60,5 +60,19 @@ export function rude(text) {
   return false;
 }
 
+/** Characters that draw nothing: format marks (\p{Cf}: back-to-front, zero-width) and the blank letters. */
+const INVISIBLE = /[\p{Cf}\u115F\u1160\u3164\uFFA0\u2800]/u;
+/** Accents stacked on one letter, at most (more draws tall smears over other text). */
+export const MARKS_MAX = 2;
+/** A name from another phone as it may be shown: no invisible or back-to-front marks, at most MARKS_MAX accents on a letter. */
+export function visible(s) {
+  let marks = 0;
+  return [...String(s ?? '').normalize('NFC')].filter((ch) => {
+    if (INVISIBLE.test(ch)) return false;
+    if (!/\p{M}/u.test(ch)) { marks = 0; return true; }
+    return ++marks <= MARKS_MAX;
+  }).join('');
+}
+
 /** [name], or [instead] when it holds a rude word. */
 export const kind = (name, instead = 'Friend') => (rude(name) ? instead : name);

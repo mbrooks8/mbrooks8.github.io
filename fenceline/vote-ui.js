@@ -1,5 +1,7 @@
 // The team vote (co-op: Hint, Clear mistakes; any room: New map): a small taped note at the top left of every player's screen (it floats, so the board never moves).
 // Rules are in votes.js. Whoever asked runs the count and tells the others; if they drop out, the card just closes by itself.
+// A New map vote is also counted by the host itself (audit 4 x6): the host opens the picker only on its own count, so
+// a phone that says "passed" too soon (before the vote was decided or its time was up) changes nothing.
 // The card shows the seconds left; taps on the board never close it. Its × hides it (the vote still runs).
 // It holds still while it shows (same place, same size, the same pencil lines; only the numbers change), and it
 // leaves the moment the vote is over: what happened is said by the note under the timer (Michael, 2026-12-04).
@@ -71,24 +73,26 @@ export function createVotes({ root, getRoom, nameOf, setNote, onPass }) {
     hide();
   };
 
-  /** The asker's phone: all votes in, or the time is up. */
+  /** The host counts a New map vote someone else asked for (x6). */
+  const hostRuns = () => { const r = getRoom(); return !!(box.cur && box.cur.kind === 'map' && !mine && r && r.isHost); };
+  /** The asker's phone (or the host, for a New map): all votes in, the result is certain, or the time is up. */
   const resolve = () => {
     const v = box.cur, room = getRoom();
-    if (!v || !mine || !room) return;
-    const pass = box.passes, kind = v.kind;
-    room.broadcast({ t: 'VOTEEND', player: room.me, pass });
-    const run = go; go = null;
+    if (!v || !room || !(mine || hostRuns())) return;
+    const pass = box.passes, kind = v.kind, asker = v.player;
+    if (mine) room.broadcast({ t: 'VOTEEND', player: room.me, pass });
+    const run = mine ? go : null; go = null;
     finish(pass);
-    if (pass) { if (run) run(); } else setNote(noNote(kind));
+    if (!pass) setNote(noNote(kind)); else if (run) run(); else if (onPass) onPass(kind, asker);
   };
-  const maybeFinish = () => { if (mine && box.everyoneVoted) resolve(); };
+  const maybeFinish = () => { if ((mine || hostRuns()) && (box.everyoneVoted || box.decided)) resolve(); };
 
   const startTimers = () => {
     clearTimeout(endTimer);
     endTimer = setTimeout(() => {
       if (!box.cur) return;
-      if (mine) resolve(); else finish(false); // the asker never told us: just close the card
-    }, mine ? box.cur.ms : box.cur.ms + LATE_MS);
+      if (mine || hostRuns()) resolve(); else finish(false); // the asker never told us: just close the card
+    }, mine || hostRuns() ? box.cur.ms : box.cur.ms + LATE_MS);
   };
 
   return {
@@ -104,24 +108,37 @@ export function createVotes({ root, getRoom, nameOf, setNote, onPass }) {
       room.broadcast({ t: kind === 'map' ? 'VOTE2' : 'VOTE', player: room.me, kind }); // (older phones are not asked about a new map)
       show(); startTimers(); maybeFinish();
     },
-    onMessage(msg) {
+    /** [silent]: count the vote without a card (a racer who finished, whose results card is over the board). */
+    onMessage(msg, { silent = false } = {}) {
       const room = getRoom();
       if (!room || msg.player === room.me && msg.t !== 'BALLOT') return;
       if (msg.t === 'VOTE' || msg.t === 'VOTE2') {
+        // Asked at the same moment as the open vote: the lower seat's stands on every phone (p7).
+        if (box.clashWins(msg.player)) { clearTimeout(endTimer); box.drop(); go = null; mine = false; myVote = null; hide(); }
         if (box.canAsk(msg.player, now())) return; // a vote is open or it's too soon: ignore floods
         box.open(msg.player, msg.kind, room.here, now(), voteMs());
-        myVote = null; go = null;
-        show(); startTimers();
+        myVote = null; go = null; mine = false;
+        if (!silent) show();
+        startTimers();
       } else if (msg.t === 'BALLOT') {
         if (msg.player !== room.me && box.cast(msg.for, msg.player, msg.yes)) { tally(); maybeFinish(); }
       } else if (msg.t === 'VOTEEND') {
         if (box.cur && box.cur.player === msg.player && !mine) {
           const kind = box.cur.kind;
+          if (hostRuns()) {
+            // The host's own count decides. Ended before it was decided or its time was up: the others' cards
+            // closed before they could vote, so it doesn't pass.
+            if (box.everyoneVoted || box.decided || now() >= box.cur.at + box.cur.ms - LATE_MS) resolve();
+            else { finish(false); setNote(noNote(kind)); }
+            return;
+          }
           finish(msg.pass);
           if (!msg.pass) setNote(noNote(kind)); else if (onPass) onPass(kind, msg.player);
         }
       }
     },
+    /** A new board: any vote still open here belongs to the last one (its result may never have reached this phone). */
+    newBoard() { if (!box.cur) return; clearTimeout(endTimer); box.drop(); go = null; mine = false; myVote = null; hide(); },
     dispose() { clearTimeout(endTimer); hide(); },
   };
 }

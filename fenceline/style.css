@@ -199,6 +199,13 @@ canvas.board {
 .plist.center { align-items: center; }
 .plsub { font-size: 14px; color: var(--inkSoft); margin: -4px 0 2px 24px; white-space: nowrap; }
 .plist.center .plsub { margin-left: 0; }
+.plist.short { gap: 2px; } /* co-op results past four players: one line each */
+/* The lobby past five players: one line of pencils and names, a tap shows them all (play.js). */
+.plfold { max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; padding: 4px 6px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 17px; cursor: pointer; }
+.plfoldline { display: flex; max-width: 100%; white-space: pre; }
+.plfoldnames { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.plswatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.plswatches .swatch { margin-right: 0; }
 .roomcode { text-align: center; margin: 4px 0 2px; }
 .roomcode .lbl2 { font-size: 15px; color: var(--inkSoft); }
 .roomcode .big {
@@ -587,9 +594,13 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 @media (prefers-reduced-motion: reduce) { .knockcard.popnote.dropin { animation: none; } }
 .knocks { padding-top: 6px; } /* room for the tape */
 .knocktitle { margin-bottom: 6px; overflow-wrap: anywhere; }
-@media (max-width: 520px) { /* no room beside a hint vote: the ask goes under it */
-  .voting .knocks { top: calc(200px + var(--sat)); }
-}
+/* A small screen with a vote card up: each ask is one line under the vote card (knock-ui.js sets the top). */
+.knocks.line { left: 10px; right: 10px; width: auto; padding-top: 4px; }
+.knocks.line .knockcard.popnote { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; transform: rotate(-.4deg); }
+.knocks.line .knockcard > .tape { display: none; }
+.knocks.line .knocktitle { flex: 1; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.knocks.line .voterow { flex: none; gap: 4px; }
+.knocks.line .voterow .chip { flex: none; width: auto; padding: 6px 10px; }
 @media (prefers-reduced-motion: reduce) { .votebar > span { animation: none; } }
 .racers { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .racer { background: none; border: 0; padding: 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; font-size: 14px; color: inherit; cursor: pointer; max-width: 96px; }
@@ -598,6 +609,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .players.tap { cursor: pointer; }
 .players.many { flex-wrap: nowrap; overflow: hidden; gap: 2px 10px; }
 .players.many .pl.away { opacity: .45; } /* past four players: an away one is faded (its name says so on a tap) */
+.players.many .plmore { flex: none; white-space: nowrap; color: var(--inkSoft); } /* the names that don't fit: "+3" (a tap says them all) */
 /* The watcher's screen (watch-game.js): the game's frame with no tools, a note and Ask to join under the board. */
 .watchbadge { display: inline-flex; align-items: center; gap: 5px; font-size: 15px; color: var(--accent); padding: 0 10px 0 4px; min-height: 44px; }
 .game.watching .note { cursor: default; margin-bottom: 4px; }

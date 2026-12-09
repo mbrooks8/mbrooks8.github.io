@@ -7,7 +7,7 @@ import { unpackLines, ordinal } from './race.js';
 
 /**
  * The versus results card, top part: who won, the places and times so far, and (once you are done) the friends
- * still racing to watch. o: r (room), finished (seat -> [ms, hints, place]), progress, nameOf, colorOf, dotLine,
+ * still racing to watch. o: r (room), racers (who races this board; optional), finished (seat -> [ms, hints, place]), progress, nameOf, colorOf, dotLine,
  * watch, solved (this phone is done), earned / bonus / clean / repeat (points line; bonus = the winner's share of it, clean = the clean bonus),
  * tapsOf(p) (the line under a finisher: taps and % right; '' until their taps are in).
  */
@@ -22,7 +22,7 @@ export function versusCard(o) {
   kids.push(h);
   if (o.earned) kids.push(text(`+${o.earned} point${o.earned === 1 ? '' : 's'}${o.bonus ? ` · first +${o.bonus}` : ''}${o.clean ? ` · clean +${o.clean}` : ''}`, { size: 15, color: 'inkSoft', cls: 'center' }));
   else if (o.repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
-  const players = r ? r.players : [];
+  const players = r ? r.players.filter(p => !o.racers || !o.racers.size || o.racers.has(p) || finished.has(p)) : []; // someone let in mid-race races the next board
   const pct = p => Math.floor((progress.get(p) || 0) * 100);
   const rank = p => { const f = finished.get(p); return f ? (f[2] > 0 ? f[2] : 99) : 100; };
   const order = players.slice().sort((a, b) => rank(a) - rank(b) || (progress.get(b) || 0) - (progress.get(a) || 0));

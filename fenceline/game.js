@@ -37,6 +37,7 @@ import { recordScores } from './leaderboards.js';
 import * as stats from './stats.js';
 import { winPoints, boardOf, cleanBonus } from './points.js';
 import { watchTaps, creditBoard, playedClean, noteRestart, knobs, packTaps, unpackTaps, tapHooks } from './taps.js';
+import { tableSize } from './coop-score.js';
 import * as goals from './goals.js';
 import { landed } from './marks.js';
 import { winMark } from './marks-ui.js';
@@ -384,7 +385,7 @@ export function showGame(opts) {
     pingBtn.classList.toggle('on', board.pingArmed);
     board.invalidate();
     if (mode === 'mp') mp.sendProgress(game);
-    if (game.isSolved() && !winShown) onSolved(false);
+    if (over && !winShown) onSolved(false);
   };
 
   const start = g => {
@@ -774,6 +775,10 @@ export function showGame(opts) {
     const g = game;
     if (!g) return;
     winShown = true;
+    // Co-op: a board this phone only got after its loop was closed (back by link, or let in after the solve) counts
+    // nothing here: no win, History, task or points (audit 4 p1). Its results card still comes.
+    const late = mode === 'mp' && !alreadyDone && !mp.inRound();
+    if (late) alreadyDone = true;
     bankTime();
     breadcrumb(`solved ${mode}${alreadyDone ? ' (already)' : ''}`);
     setNote(''); // the last hint's note (or a lesson's "Close the loop") doesn't stay on the finished board
@@ -803,7 +808,7 @@ export function showGame(opts) {
     if (mode === 'mp' && !alreadyDone) {
       const r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
       goalsSafe(() => {
-        const info = goalInfo(g, { mode: coop ? 'coop' : 'versus', repeat: store.isPaid(code), players: r ? r.players.length : 0,
+        const info = goalInfo(g, { mode: coop ? 'coop' : 'versus', repeat: store.isPaid(code), players: tableSize(r, g), // here or drew (p10)
           friends: r ? r.players.filter(x => x !== r.me).map(x => r.names[x]) : [],
           bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) });
         goals.won(info);
@@ -819,7 +824,7 @@ export function showGame(opts) {
       if (mp.mpMode === Mode.COOP) {
         // Co-op points wait for everyone's credit; play.js calls pay once they are in.
         const pay = n => { if (alreadyDone) return []; store.addPoints(n); const ev = goalsSafe(() => events.earn(n), []); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: playedClean(g) }); return ev; }; // returns what went into each event
-        mp.mpSolved(g, showMs, board0, tlEntry, repeat, { wait, pay, goalsBefore: mpGoalsBefore, mark: mpMark, tasks: mpTasks });
+        mp.mpSolved(g, showMs, board0, tlEntry, repeat, { wait, pay, goalsBefore: mpGoalsBefore, mark: mpMark, tasks: mpTasks, late });
         return;
       }
       const clean = cleanFor(g, board0);

@@ -32,7 +32,8 @@ export function boardCheck(text) {
 /**
  * A host without the board asks this many times; if nobody who knows the board answers (the host closed in the
  * first seconds of a round, before anyone was told they have it), a friend with anything drawn answers the second
- * ask, and after the last one the host's own board is the room's. Everyone's own moves go back on top either way.
+ * ask, and after the last one the host's own board is the room's. Only asks sent while someone is connected count
+ * (friends may still be finding the new host). Everyone's own moves go back on top either way.
  */
 export const ASKS = 4;
 /** How long a host remembers its own moves (it gets no check number back; this covers a host that was passed by). */
@@ -65,7 +66,24 @@ export class CoopBoard {
       this.room.broadcast({ t: 'MARK', player: this.room.me, edge: e, value: m.value, hint: m.hint });
       n++;
     }
+    // Brought from the other half of a split room (carryAll): every fence and X the new board lacks goes on it.
+    const carry = this.carry; this.carry = null;
+    if (carry) for (const [e, m] of carry) {
+      if (!(e >= 0 && e < this.game.grid.edgeCount) || this.game.marks[e]) continue;
+      this.game.applyRemote(e, m.value, this.room.me, false); // ours now, as the host will say (it writes the sender's seat)
+      this.room.broadcast({ t: 'MARK', player: this.room.me, edge: e, value: m.value, hint: false });
+      n++;
+    }
     return n;
+  }
+  /**
+   * This phone hosted, and now joins another host of the same room (the room had split in two, or two phones took
+   * over at once): the next whole board gets every mark of ours it lacks, not only our own latest moves.
+   */
+  carryAll() {
+    const g = this.game, carry = new Map();
+    g.marks.forEach((v, e) => { if (v) carry.set(e, { value: v }); });
+    this.carry = carry;
   }
   apply(msg) {
     if (msg.t === 'MARK') { this.mine.delete(msg.edge); this.game.applyRemote(msg.edge, msg.value, msg.player, msg.hint); return true; }
@@ -101,6 +119,7 @@ export class CoopBoard {
   /** Host who took over without the board: ask the friends for theirs (only those who know it answer). */
   askBoards() {
     if (!this.room.isHost || this.known) return;
+    if (!this.room.peerPlayer.size) return; // nobody to ask yet (they are still finding us): that is no answer
     if (++this.asks > ASKS) { this.known = true; this.syncAll(); return; } // nobody has a better one
     this.room.broadcast({ t: 'RESYNC' });
   }

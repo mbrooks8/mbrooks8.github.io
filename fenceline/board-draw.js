@@ -135,9 +135,18 @@ export class BoardDraw {
         const nx = -(by - ay) / Math.max(1, Math.hypot(bx - ax, by - ay)) * unit * 0.07, ny = (bx - ax) / Math.max(1, Math.hypot(bx - ax, by - ay)) * unit * 0.07;
         const pts = [[0, 0], [0.2, 1], [0.4, -1], [0.6, 1], [0.8, -1], [1, 0]].map(([t, s]) => [ax + (bx - ax) * t + nx * s, ay + (by - ay) * t + ny * s]);
         for (let k = 0; k + 1 < pts.length; k++) pencilLine(ctx, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], col, lineW * 0.8, e * 7919 + 3 + k, 2);
+      } else if (style === 'double' || style === 'ticks') {
+        // Two thin lines side by side, or one thin line with two little ticks across it (players 7 and 8 on one pencil).
+        const len = Math.max(1, Math.hypot(bx - ax, by - ay)), nx = -(by - ay) / len * unit, ny = (bx - ax) / len * unit;
+        if (style === 'double') for (const k of [-1, 1]) pencilLine(ctx, ax + nx * 0.045 * k, ay + ny * 0.045 * k, bx + nx * 0.045 * k, by + ny * 0.045 * k, col, lineW * 0.5, e * 7919 + 4 + k, 2);
+        else {
+          pencilLine(ctx, ax, ay, bx, by, col, lineW * 0.55, e * 7919 + 3, 2);
+          [0.33, 0.67].forEach((t, k) => { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; pencilLine(ctx, x - nx * 0.08, y - ny * 0.08, x + nx * 0.08, y + ny * 0.08, col, lineW * 0.55, e * 7919 + 5 + k, 2); });
+        }
       } else {
-        // Dashed or dotted, so players who share a colour still look different.
-        const parts = style === 'dashed' ? [[0, 0.38], [0.62, 1]] : [[0.17, 0.21], [0.48, 0.52], [0.79, 0.83]];
+        // Dashed, dotted, a long dash or dash-dot, so players who share a colour still look different.
+        const parts = style === 'dashed' ? [[0, 0.38], [0.62, 1]] : style === 'longdash' ? [[0.14, 0.86]] : style === 'dashdot' ? [[0, 0.3], [0.48, 0.52], [0.7, 1]]
+          : [[0.17, 0.21], [0.48, 0.52], [0.79, 0.83]];
         parts.forEach(([p, q], k) => pencilLine(ctx, ax + (bx - ax) * p, ay + (by - ay) * p, ax + (bx - ax) * q, ay + (by - ay) * q, col, lineW, e * 7919 + 3 + k));
       }
     }

@@ -5,7 +5,20 @@ import { native, onNative, roomOpen } from './native.js';
 import { kind } from './words.js';
 
 /** How long a guest looks for the new host before trying the next player (GameActivity used 12 s). */
-const FIND_HOST_MS = 12000;
+export const FIND_HOST_MS = 12000;
+/**
+ * A guest that loses its host first looks this long for the same host (or a newer host of the room) before hosting
+ * moves. Online a dropped phone tries its host again too; without it, a blink of seat 1 made it host alone at once and
+ * split the room for good (multiplayer audit h7).
+ */
+export const REGAIN_MS = 5000;
+/**
+ * A host that lost a player listens this long for a newer advert of its own room (that player took over hosting
+ * without us: a split) and, if one comes, joins it with everyone. Then it stops listening (the radio is busy enough).
+ */
+export const NEWER_MS = 45000;
+/** What a guest says while it looks for its host again (the same words as online, net.js). */
+export const REGAIN_NOTE = 'No connection right now. Trying again…';
 
 /**
  * Short ASCII endpoint name, e.g. "C|25x25 easy|Sam's Pixel|k3pq|0" (Bluetooth adverts have
@@ -30,11 +43,13 @@ export function hostTitle(name) {
 export class NearbyLink {
   constructor() {
     this.room = null; this.ui = {};
+    this.native = native; // the app's bridge (tests put a pretend one here)
     this.hosts = new Map(); // endpoint id -> { id, title, room, term }
     this.peers = new Set();
     this.closed = false;
     this.discovering = false;
     this.seekRoom = null; this.seekTerm = 0; this.seekTimer = 0;
+    this.newerTimer = 0; // host: listening for a newer advert of this room (NEWER_MS)
     this.myName = 'Phone';
     this.coop = false; this.board = '';
     this.offs = [
@@ -42,7 +57,7 @@ export class NearbyLink {
       onNative('nearby-lost', e => { this.hosts.delete(e.id); this.emit('onHostsChanged'); }),
       onNative('nearby-connected', e => this.connected(e.id)),
       onNative('nearby-failed', e => this.failed(e)),
-      onNative('nearby-disconnected', e => { if (this.peers.delete(e.id) && this.room) this.room.disconnected(e.id); }),
+      onNative('nearby-disconnected', e => this.lost(e.id)),
       onNative('nearby-message', e => { if (this.room && typeof e.text === 'string') this.room.received(e.id, e.text); }),
       onNative('nearby-error', e => this.emit('onError', e.text || "Couldn't reach Nearby. Are Bluetooth and Location on?")),
     ];
@@ -76,7 +91,7 @@ export class NearbyLink {
 
   /** Permissions, Play services, Bluetooth and Location: resolves when ready, throws a friendly message if not. */
   prepare() {
-    if (!native) return Promise.reject(new Error('Same-room play needs the Android app.'));
+    if (!this.native) return Promise.reject(new Error('Same-room play needs the Android app.'));
     return new Promise((resolve, reject) => {
       let done = false;
       const off = onNative('nearby-ready', e => {
@@ -84,7 +99,7 @@ export class NearbyLink {
         done = true; off();
         if (e.ok) resolve(); else reject(new Error(e.text || 'Playing together needs the Nearby devices and Location permissions.'));
       });
-      try { native.nearbyPrepare(); } catch (err) { done = true; off(); reject(new Error("Couldn't start Nearby.")); }
+      try { this.native.nearbyPrepare(); } catch (err) { done = true; off(); reject(new Error("Couldn't start Nearby.")); }
     });
   }
 
@@ -103,14 +118,14 @@ export class NearbyLink {
 
   advertise() {
     if (this.closed || !this.room) return;
-    native.nearbyAdvertise(hostName(this.coop, this.board, this.myName, this.room.roomId, this.room.term));
+    this.native.nearbyAdvertise(hostName(this.coop, this.board, this.myName, this.room.roomId, this.room.term));
   }
 
   /** Host changed Co-op / Versus or the board on the waiting page: show the new one to phones nearby. */
   retitle(coop, board) {
     if (this.coop === !!coop && this.board === board) return;
     this.coop = !!coop; this.board = board;
-    try { native.nearbyStopAdvertising(); } catch (e) { /* ignore */ }
+    try { this.native.nearbyStopAdvertising(); } catch (e) { /* ignore */ }
     this.advertise();
   }
 
@@ -121,7 +136,7 @@ export class NearbyLink {
     if (f.length >= 5) { this.coop = f[0] === 'COOP'; this.board = `${f[2]}x${f[3]} ${f[4].toLowerCase()}`; }
     this.stopSeeking();
     this.stopDiscovery();
-    try { native.nearbyStopAdvertising(); } catch (e) { /* ignore */ }
+    try { this.native.nearbyStopAdvertising(); } catch (e) { /* ignore */ }
     this.advertise();
   }
 
@@ -137,21 +152,21 @@ export class NearbyLink {
     return room;
   }
 
-  join(hostId) { if (!this.closed) native.nearbyConnect(hostId); }
+  join(hostId) { if (!this.closed) this.native.nearbyConnect(hostId); }
 
   /** Host: stop showing up for new players. (Not used while games can be joined in progress.) */
-  stopAdvertising() { try { native.nearbyStopAdvertising(); } catch (e) { /* ignore */ } }
+  stopAdvertising() { try { this.native.nearbyStopAdvertising(); } catch (e) { /* ignore */ } }
 
   startDiscovery() {
     if (this.discovering || this.closed) return;
     this.discovering = true;
-    native.nearbyDiscover();
+    this.native.nearbyDiscover();
   }
 
   stopDiscovery() {
     if (!this.discovering) return;
     this.discovering = false;
-    try { native.nearbyStopDiscovery(); } catch (e) { /* ignore */ }
+    try { this.native.nearbyStopDiscovery(); } catch (e) { /* ignore */ }
   }
 
   found(e) {
@@ -159,6 +174,9 @@ export class NearbyLink {
     const h = { id: e.id, name: e.name, title: hostTitle(e.name || ''), room: f[3] || '', term: parseInt(f[4], 10) || 0 };
     this.hosts.set(e.id, h);
     this.emit('onHostsChanged');
+    // Hosting our room while someone else hosts it on a newer term: the room split. Go to them (with everyone).
+    const r = this.room;
+    if (r && r.isHost && r.roomId && h.room === r.roomId && h.term > r.term) { this.yieldTo(h); return; }
     // Our game, hosted by whoever took over (or the old host, if only we dropped): rejoin it.
     if (this.seekRoom != null && h.room === this.seekRoom && h.term >= this.seekTerm && !this.connectedToAny) this.join(e.id);
   }
@@ -169,6 +187,62 @@ export class NearbyLink {
     if (!r) return;
     if (!r.isHost) { this.stopSeeking(); this.stopDiscovery(); this.emit('onStatus', ''); }
     r.connected(id);
+  }
+
+  /** A phone went out of reach. A guest's host may only have blinked: look for it a moment before hosting moves. */
+  lost(id) {
+    if (!this.peers.delete(id) || !this.room || this.closed) return;
+    const r = this.room;
+    if (!r.isHost && r.me >= 0 && r.roomId && this.seekRoom == null) { this.regain(id); return; }
+    r.disconnected(id);
+    if (r.isHost) this.listenForNewer();
+  }
+
+  /** Guest: our host went out of reach. Join it again (or a newer host of the room) if it turns up within REGAIN_MS. */
+  regain(id) {
+    const r = this.room;
+    this.stopSeeking();
+    this.seekRoom = r.roomId; this.seekTerm = r.term;
+    this.emit('onStatus', REGAIN_NOTE);
+    for (const h of this.hosts.values()) if (h.room === r.roomId && h.term >= r.term) { this.join(h.id); break; }
+    this.startDiscovery();
+    this.seekTimer = setTimeout(() => {
+      if (this.seekRoom == null || this.connectedToAny || this.closed) return;
+      this.seekRoom = null; this.emit('onStatus', '');
+      r.disconnected(id); // gone for real: hosting moves, as before
+    }, REGAIN_MS);
+  }
+
+  /** Host that lost a player: for NEWER_MS, look out for a newer advert of this room (found() then joins it). */
+  listenForNewer() {
+    clearTimeout(this.newerTimer);
+    this.startDiscovery();
+    this.newerTimer = setTimeout(() => { this.newerTimer = 0; const r = this.room; if (r && r.isHost) this.stopDiscovery(); }, NEWER_MS);
+  }
+
+  /**
+   * Host: someone hosts this room on a newer term (a player took over while out of reach of us). Stop hosting and join
+   * them; our players lose us, look for the room again (regain) and find that newer host too. Nobody's seat is lost:
+   * the new host gives each phone its seat back. If it can't be found after all, host again.
+   */
+  yieldTo(h) {
+    const r = this.room;
+    clearTimeout(this.newerTimer); this.newerTimer = 0;
+    try { this.native.nearbyStop(); } catch (e) { /* ignore */ } // drops our players, the advert and the search
+    this.peers.clear(); this.discovering = false;
+    for (const pp of [...r.knockIds.keys()]) r.endKnock(pp); // our own asks to join die with our hosting
+    r.isHost = false; r.term = h.term; r.waitingFor = -1;
+    r.peerPlayer.clear(); r.pending.clear();
+    this.stopSeeking();
+    this.seekRoom = r.roomId; this.seekTerm = h.term;
+    this.emit('onStatus', 'Finding the new host…');
+    this.emit('onLobby', r);
+    this.startDiscovery(); // found() joins it once it shows up again
+    this.seekTimer = setTimeout(() => {
+      if (this.seekRoom == null || this.connectedToAny || this.closed || r.isHost) return;
+      this.seekRoom = null; this.emit('onStatus', '');
+      r.stepped = r.me; r.takeOver(r.me); // ("You're hosting now.", with no one said to have left)
+    }, FIND_HOST_MS);
   }
 
   failed(e) {
@@ -197,7 +271,7 @@ export class NearbyLink {
   send(peer, text) {
     if (this.closed || this.peers.size === 0) return;
     if (peer != null && !this.peers.has(peer)) return;
-    native.nearbySend(peer == null ? '' : peer, text);
+    this.native.nearbySend(peer == null ? '' : peer, text);
   }
 
   close() {
@@ -205,8 +279,9 @@ export class NearbyLink {
     this.closed = true;
     roomOpen(this, false);
     this.stopSeeking();
+    clearTimeout(this.newerTimer);
     for (const off of this.offs) off();
-    try { native.nearbyStop(); } catch (e) { /* ignore */ }
+    try { this.native.nearbyStop(); } catch (e) { /* ignore */ }
     this.peers.clear(); this.hosts.clear();
   }
 }

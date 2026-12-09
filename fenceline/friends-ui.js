@@ -9,7 +9,7 @@ import { pencilSwatch } from './sketch.js';
 import { store, today, formatTime } from './store.js';
 import { Mode } from './room.js';
 import { openGame } from './app.js';
-import { friends, onAsked, onInvited, onFriendsChange, lookForFriends, askFriend, answerFriend, inviteFriend, startFriends } from './friends-net.js';
+import { friends, onAsked, onInvited, onFriendsChange, lookForFriends, askFriend, answerFriend, inviteFriend, startFriends, friendsBusy, BUSY_NOTE } from './friends-net.js';
 import { currentRoom } from './friends-room.js';
 import { friendCard } from './friend-card.js';
 import { shouldAskPush, answerPushAsk } from './invite-push.js';
@@ -95,6 +95,8 @@ export function friendsView(onBack) {
     // Once, on Android with a friend: may friends' invites ring this phone? (Yes asks Android's own permission.)
     if (shouldAskPush()) kids.push(el('div', { class: 'frrow' }, text('Get friends’ invites with the game closed?', { size: 15 }),
       el('div', { class: 'frbtns' }, chip('Not now', false, () => { answerPushAsk(false); fill(); }, { size: 15 }), chip('Yes', false, () => { answerPushAsk(true); fill(); }, { size: 15 }))));
+    // Someone else holds this phone's friend key id (a second tab, or a stranger): asks can't come in (friends-net.js).
+    if (friendsBusy()) kids.push(text(BUSY_NOTE, { size: 14, color: 'inkSoft', cls: 'center' }));
     for (const a of asks) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('wants to be friends', { size: 14, color: 'inkSoft' })),
       el('div', { class: 'frbtns' }, chip('Not now', false, () => answerFriend(a.k, false), { size: 15 }), chip('Yes', false, () => answerFriend(a.k, true), { size: 15 }))));
     for (const f of fs) {

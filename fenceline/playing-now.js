@@ -18,14 +18,14 @@ let watchRoom = null;
 export function setWatchRoom(fn) { watchRoom = fn; return () => { if (watchRoom === fn) watchRoom = null; }; }
 /**
  * A friend (proven, friends-net.js) asks to watch: a ticket for the room I am playing in, { r: its code, t: the
- * ticket for their id [wid] } (room-watch.js), or null when there is no room to watch.
+ * ticket for their id [wid], n: the hosting term } (room-watch.js), or null when there is no room to watch.
  */
 export async function watchTicketFor(wid) {
   let room = null;
   try { room = watchRoom ? watchRoom() : null; } catch (_) { room = null; }
   if (!watchable(room) || !room.started || !watchId(wid)) return null;
   const t = await watchTicket(room.key, room.roomId, wid);
-  return t ? { r: room.roomId, t } : null;
+  return t ? { r: room.roomId, t, n: room.term } : null; // n: the hosting term, so the watcher dials the host straight away (older phones ignore it)
 }
 
 /**
