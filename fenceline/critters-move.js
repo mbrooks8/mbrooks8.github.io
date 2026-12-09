@@ -145,6 +145,24 @@ function newWalker(sw, e, t) {
   const w = { e, u: 0.2 + sw.rng() * 0.6, dir: sw.rng() < 0.5 ? 1 : -1, sp: (sw.spec.speed || 0.5) * (0.85 + sw.rng() * 0.3), jump: null, born: t, went: sw.rng() * 10, trail: [] };
   sw.wk.push(w);
 }
+/** A teapot (pour) stops now and then, tips forward and pours a few drops (ms). */
+const POUR_MS = 1700;
+/** Is walker [w] pouring now (it stands still)? Starts a pour while the board is lively, and lets the drops go. */
+function pours(sw, w, t) {
+  if (w.pour != null && t - w.pour < POUR_MS) {
+    const k = Math.floor((t - w.pour - 500) / 260);
+    if (k >= (w.dropped || 0) && k < 4) {
+      w.dropped = k + 1;
+      const U = sw.g.edgeLength, [a, b] = sw.ends(w.e), fwd = (sw.g.vx[b] - sw.g.vx[a]) * w.dir >= 0 ? 1 : -1, [x, y] = sw.at(w.e, w.u), s = sizeOf(sw);
+      sw.drop(sw.spec.pour, x + fwd * s * 0.5, y - s * 0.3, 0.1, t);
+    }
+    return true;
+  }
+  w.pour = null;
+  if (w.nextPour == null) w.nextPour = t + 2500 + sw.rng() * 3000;
+  if (sw.lively(t) && t >= w.nextPour) { w.pour = t; w.dropped = 0; w.nextPour = t + POUR_MS + 5000 + sw.rng() * 5000; return true; }
+  return false;
+}
 const walk = {
   init(sw) { sw.wk = []; },
   start(sw, t) { const l = sw.pieces(); while (sw.wk.length < walkersWanted(sw)) newWalker(sw, sw.pick(l), -Infinity); for (const w of sw.wk) w.born = t - 1000; },
@@ -164,6 +182,7 @@ const walk = {
     for (const w of sw.wk) {
       if (w.e < 0) continue;
       if (w.jump) { if (t - w.jump.t0 >= 500) w.jump = null; else continue; }
+      if (sw.spec.pour && pours(sw, w, t)) continue;
       const L = sw.len(w.e), d = w.sp * dt * sw.g.edgeLength;
       w.went += d / sw.g.edgeLength;
       w.u += w.dir * d / L;
@@ -184,7 +203,7 @@ const walk = {
   settle(sw) { for (const w of sw.wk) w.jump = null; },
   next(sw, t) {
     let n = Infinity;
-    for (const w of sw.wk) { if (w.e < 0) continue; if (w.jump || t - w.born < 300) return FAST; n = STEADY; }
+    for (const w of sw.wk) { if (w.e < 0) continue; if (w.jump || t - w.born < 300 || w.pour != null) return FAST; n = STEADY; }
     return n;
   },
   draw(sw, P) {
@@ -196,15 +215,19 @@ const walk = {
       const grow = clamp01((P.t - w.born) / 300);
       if (w.jump) { const k = clamp01((P.t - w.jump.t0) / 500); x = w.jump.x0 + (x - w.jump.x0) * k; y = w.jump.y0 + (y - w.jump.y0) * k - bump(k) * 0.5 * U; }
       const flip = dx < -1e-6 || (Math.abs(dx) < 1e-6 && dy > 0);
-      const gait = S.hop ? Math.abs(Math.sin(w.went * 7)) * 0.14 * U : Math.abs(Math.sin(w.went * 22)) * 0.02 * U;
-      const lift = S.turn ? 0 : s * U * 0.42;
+      // A boat (sail) rides the line like a little wave: it bobs and rocks slowly, by the clock, not by its steps.
+      const rock = S.sail ? Math.sin(P.t / 650 + w.went * 0.7 + w.sp * 9) * 0.13 : 0;
+      const gait = S.sail ? (Math.sin(P.t / 480 + w.sp * 7) + 1) * 0.025 * U : S.hop ? Math.abs(Math.sin(w.went * 7)) * 0.14 * U : Math.abs(Math.sin(w.went * 22)) * 0.02 * U;
+      const lift = S.turn ? 0 : s * U * (S.sail ? 0.3 : 0.42);
       const turn = S.roll ? w.went / (s * 0.5) * (flip ? -1 : 1) : S.turn ? Math.atan2(dy, dx) + (flip ? Math.PI : 0) : 0;
       const tx = x, ty = y - lift - gait;
       if (S.follow) for (let i = 1; i <= (S.followers || 3); i++) {
         const p = w.trail[Math.min(w.trail.length - 1, i * 5 + (i === (S.followers || 3) ? 2 : 0))];
         if (p) P.paint(S.follow, p[0], p[1] - s * U * 0.3 - Math.abs(Math.sin(w.went * 9 + i)) * 0.04 * U, s * 0.62 * grow, 0, 1, flip);
       }
-      P.paint(S.g, tx, ty, s * grow, turn, 1, flip && !S.turn);
+      // A teapot tips forward while it pours.
+      const tip = S.pour && w.pour != null ? bump(clamp01((P.t - w.pour) / POUR_MS)) ** 0.6 * 0.5 * (flip ? -1 : 1) : 0;
+      P.paint(S.g, tx, ty, s * grow, turn + rock + tip, 1, flip && !S.turn);
       if (S.carry) P.paint(S.carry, tx + (flip ? -1 : 1) * s * U * 0.25, ty - s * U * 0.45, s * 0.45 * grow, 0, 1, false);
     }
   },

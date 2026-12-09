@@ -177,7 +177,7 @@ export const RETIRED = { 'pings-treats': 75, 'pings-sky': 30, 'pings-space': 180
 export const retiredRefund = s => [...new Set(String(s || '').split(','))].reduce((n, id) => n + (RETIRED[id] || 0), 0);
 
 /** Pencils: the number is what Play together sends (see room.js EXTRA_PENCIL_BASE). */
-const pencilGoodOf = (p, n) => ({ id: 'pencil-' + p.name.toLowerCase().replace(/ /g, '-'), pencil: n, name: p.name, rarity: p.rarity, ...(p.earned ? { earned: p.earned } : {}) });
+const pencilGoodOf = (p, n) => ({ id: 'pencil-' + (p.key || p.name).toLowerCase().replace(/ /g, '-'), pencil: n, name: p.name, rarity: p.rarity, ...(p.earned ? { earned: p.earned } : {}) });
 /** (The events' pencils come after the Shop's, with numbers of their own: event-packs.js.) */
 export const PENCIL_GOODS = priced([...EXTRA_PENCILS.map((p, i) => pencilGoodOf(p, EXTRA_PENCIL_BASE + i)), ...EV_PENCILS.map(p => pencilGoodOf(p, p.n))]);
 

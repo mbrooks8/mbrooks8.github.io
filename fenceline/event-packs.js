@@ -76,10 +76,10 @@ for (const p0 of [...PACKS, ...EXTRAS]) {
     shelve('bg-' + b.id, b.gift);
   }
   for (const c of p.pencils || []) {
-    const fx = 'ev-' + slug(c.name);
-    EV_PENCILS.push({ n: c.n, name: c.name, day: c.day, night: c.night, style: 'solid', fx, rarity: c.rarity, ...(c.accent ? { accent: c.accent } : {}), ...(c.accentDay ? { accentDay: c.accentDay } : {}), ...(c.colourOf ? { colourOf: c.colourOf, colour: c.colour } : {}), ...from });
+    const fx = 'ev-' + slug(c.key || c.name); // (a pencil renamed later keeps its first name as key: ids never change)
+    EV_PENCILS.push({ n: c.n, name: c.name, ...(c.key ? { key: c.key } : {}), day: c.day, night: c.night, style: 'solid', fx, rarity: c.rarity, ...(c.accent ? { accent: c.accent } : {}), ...(c.accentDay ? { accentDay: c.accentDay } : {}), ...(c.colourOf ? { colourOf: c.colourOf, colour: c.colour } : {}), ...from });
     EV_LINES[fx] = { ...c.line, ...(c.line.g ? { g: G(c.line.g) } : {}) };
-    shelve('pencil-' + slug(c.name), c.gift);
+    shelve('pencil-' + slug(c.key || c.name), c.gift);
   }
   for (const w of p.wins || []) {
     const { slot, id, name, rarity, gift, ...spec } = w;

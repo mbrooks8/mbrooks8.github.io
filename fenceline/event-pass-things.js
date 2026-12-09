@@ -7,7 +7,7 @@
 // (The free row's own cosmetics are event-pass.js; these are each marked 'paid' where a gift's tasks would be.)
 // A row: pencil [number, name, colour, drawing], show [id, name, drawings], paper [id, name, hue, drawings].
 const ROWS = {
-  tea: { pencil: [364, 'Bookmark', '#7A3E5E', 'page'], show: ['teaparty', 'Tea party', ['teacup', 'teapot']], paper: ['readinglist', 'Reading list', 18, ['book', 'page', 'teacup', 'book', 'teabag', 'page']] },
+  tea: { pencil: [364, 'Teapot', '#7A3E5E', 'drop', 'Bookmark'], show: ['teaparty', 'Tea party', ['teacup', 'teapot']], paper: ['readinglist', 'Reading list', 18, ['book', 'page', 'teacup', 'book', 'teabag', 'page']] },
   hearts: { pencil: [365, 'Rose stem', '#3E7A52', 'rose'], show: ['rosepetals', 'Roses and hearts', ['rose', 'heart']], paper: ['valentine', 'Valentine', 330, ['heart', 'key', 'rose', 'heart', 'stamp', 'scallop']] },
   kites: { pencil: [366, 'Windsock', '#D2603A', 'windsock'], show: ['pinwheels', 'Pinwheels', ['pinwheel', 'bow']], paper: ['kitefestival', 'Kite festival', 186, ['kite', 'cloud', 'pinwheel', 'bow', 'windsock', 'swirl']] },
   garden: { pencil: [367, 'Seedling', '#4E8A2E', 'leaf'], show: ['harvest', 'Harvest', ['carrot', 'radish']], paper: ['seedpackets', 'Seed packets', 60, ['seeds', 'leaf', 'trowel', 'seeds', 'worm', 'twig']] },
@@ -20,7 +20,7 @@ const ROWS = {
   sweater: { pencil: [374, 'Yarn', '#C2703E', 'yarn'], show: ['oddsocks', 'Odd socks', ['sock', 'beanie']], paper: ['woolshop', 'Wool shop', 210, ['yarn', 'needles', 'sock', 'button', 'beanie', 'mug']] },
   wrap27: { pencil: [375, 'Tinsel', '#2E8A6A', 'curl'], show: ['jinglebells', 'Jingle bells', ['bell', 'bow']], paper: ['ribbonsandbows', 'Ribbons and bows', 350, ['bow', 'curl', 'box', 'bow', 'scissors', 'roll']] },
   cocoa: { pencil: [376, 'Cookie crumbs', '#A86A2E', 'cookie'], show: ['cookieshower', 'Cookie shower', ['cookie', 'mallow']], paper: ['cookiejar', 'Cookie jar', 36, ['cookie', 'bean', 'cup', 'whisk', 'mallow', 'stick']] },
-  crafts: { pencil: [377, 'Fold line', '#2E9A96', 'fold'], show: ['paperboats', 'Paper boats', ['pboat', 'fan']], paper: ['scrapbook', 'Scrapbook', 184, ['snip', 'glue', 'crane', 'chain', 'snowcut', 'fold']] },
+  crafts: { pencil: [377, 'Paper boat', '#2E9A96', 'fold', 'Fold line'], show: ['paperboats', 'Paper boats', ['pboat', 'fan']], paper: ['scrapbook', 'Scrapbook', 184, ['snip', 'glue', 'crane', 'chain', 'snowcut', 'fold']] },
   rain: { pencil: [378, 'Drizzle', '#2E86B8', 'drop'], show: ['leapfrogs', 'Leap frogs', ['frog', 'drop']], paper: ['puddlepath', 'Puddle path', 190, ['puddle', 'lboat', 'drop', 'brolly', 'ripple', 'frog']] },
   birds: { pencil: [379, 'Feather', '#B8563A', 'feather'], show: ['nestboxes', 'Nest boxes', ['house', 'egg']], paper: ['birdbath', 'Bird bath', 150, ['bath', 'robin', 'note', 'egg', 'leaf', 'feather']] },
   bikes: { pencil: [380, 'Handlebar flowers', '#B84A8A', 'flower'], show: ['ringring', 'Ring ring', ['bell', 'flower']], paper: ['cyclepath', 'Cycle path', 30, ['wheel', 'sign', 'bell', 'flower', 'helmet', 'link']] },
@@ -41,9 +41,9 @@ const lift = (c, k) => '#' + [1, 3, 5].map(i => hex(parseInt(c.slice(i, i + 2), 
 export function passThings(key) {
   const r = ROWS[key];
   if (!r) return null;
-  const [n, name, day, g] = r.pencil;
+  const [n, name, day, g, was] = r.pencil; // (key: the name it was first sold under, which its id keeps)
   return {
-    pencils: [{ n, name, day, night: lift(day, 0.5), rarity: 'epic', gift: 'paid', line: { base: 'line', g, every: 3.4, size: 1.35, side: 'alt', grow: true } }],
+    pencils: [{ n, name, ...(was ? { key: was } : {}), day, night: lift(day, 0.5), rarity: 'epic', gift: 'paid', line: { base: 'line', g, every: 3.4, size: 1.35, side: 'alt', grow: true } }],
     wins: [{ slot: 'show', id: r.show[0], name: r.show[1], rarity: 'rare', gift: 'paid', sound: 'confetti', gs: r.show[2], cols: [day, lift(day, 0.35), lift(day, 0.65), '#FFF6EE'], count: 0.2, spread: 900, size: 2.2, spin: 'turn', ms: 5200, still: 1500 }],
     papers: [{ id: r.paper[0], name: r.paper[1], rarity: 'epic', gift: 'paid', hue: r.paper[2], sat: 0.45, tile: r.paper[3], anim: 'drift' }],
   };

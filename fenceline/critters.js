@@ -8,6 +8,7 @@
 // critters-stay.js (hang, grow, spark); how they are drawn: critters-draw.js; which pencil has which: event-critters.js.
 import { MOVE } from './critters-move.js';
 import { STAY } from './critters-stay.js';
+import { FLY } from './critters-fly.js';
 
 /** After this long (ms) with no piece put down or taken away, creatures stop their idle moves and the board rests. */
 export const IDLE_MS = 12000;
@@ -51,7 +52,8 @@ export const stampsPer = line => Math.max(1, Math.round(1 / (0.12 * ((line && li
 /** How big a line's stamp is, in edge lengths (linefx-events.js: w * size * 1.7). */
 export const stampSize = line => 0.12 * ((line && line.size) || 1.5) * 1.7;
 
-const engineOf = name => MOVE[name] || STAY[name];
+/** A spec's engine: its own, or a flier that roams (roam), a drifter that only rises (dir 'rise') or one that falls like a leaf (flutter), critters-fly.js. */
+const engineOf = S => (S.roam ? FLY.roam : S.dir === 'rise' ? FLY.rise : S.flutter ? FLY.fall : MOVE[S.eng] || STAY[S.eng]);
 
 export class Swarm {
   /**
@@ -60,7 +62,7 @@ export class Swarm {
    */
   constructor(spec, g, seed, { cap = 8 } = {}) {
     this.spec = spec; this.g = g; this.seed = seed; this.cap = cap;
-    this.eng = engineOf(spec.eng);
+    this.eng = engineOf(spec);
     if (!this.eng) throw new Error('no creature engine ' + spec.eng);
     this.reset();
   }

@@ -34,27 +34,27 @@ const spark = (o = {}) => ({ eng: 'spark', keep: true, ...o });
 export const CRITTERS = {
   300: hang({ extra: 'steam' }), // Teabag: they swing, and one lets off steam
   301: spark(), // Lace
-  302: drift('hearts_heart', { n: 6 }), // Floating hearts
+  302: drift('hearts_heart', { n: 5, dir: 'rise', keep: true }), // Floating hearts
   303: drift('kites_kite', { n: 2, keep: true, size: 0.58 }), // Kite string: kites lift off the bows
   304: grow({ gs: ['spring27_sprout', 'spring27_sprout', 'spring27_tulip'], drop: 'spring27_petal' }), // Sprout
   305: hang({ mode: 'drop' }), // Raindrops
   306: grow({ gs: ['spring27_leaf', 'spring27_tulip', 'spring27_tulip'], drop: 'spring27_petal' }), // Tulip row
-  307: drift('spring27_blossom', { n: 6, dir: 'down' }), // Cherry branch
+  307: drift('spring27_blossom', { n: 6, dir: 'down', flutter: true }), // Cherry branch
   308: perch('critter_wren', { keep: true, n: 3 }), // Twig: a wren
   309: spark(), // Tablecloth
   310: walk('picnic_ant', { n: 5, turn: true, speed: 0.55, carry: 'picnic_crumb', size: 0.44 }), // Ant trail
   311: perch('bees_bee', { keep: true, fly: 'hover', n: 3, size: 0.44 }), // Honey drip: bees
   312: spark(), // Wave crest
   313: hang(), // Shell string
-  314: walk('summer27_boat', { n: 3, speed: 0.35 }), // Sailboats
+  314: walk('summer27_boat', { n: 3, speed: 0.35, sail: true }), // Sailboats
   315: hang({ mode: 'wobble' }), // Starfish
   316: spark(), // Constellation
   317: hang({ mode: 'wobble' }), // Rope
   318: hang({ mode: 'wobble' }), // Paperclip chain
-  319: perch('school_plane', { fly: 'glide', n: 2 }), // Paper plane
+  319: perch('school_plane', { fly: 'glide', roam: true, view: 'top', nose: -0.35, n: 2, size: 0.6 }), // Paper plane
   320: walk('autumn27_hog', { keep: true, n: 2, speed: 0.4, carry: 'autumn27_acorn' }), // Acorn row
   321: grow({ at: [3000, 9000] }), // Bramble: berries ripen
-  322: drift('autumn27_maple', { n: 6, dir: 'down' }), // Leaf pile
+  322: drift('autumn27_maple', { n: 6, dir: 'down', flutter: true }), // Leaf pile
   323: grow({ gs: ['autumn27_shroom', 'autumn27_shroom', 'autumn27_shroom'] }), // Mushroom ring
   324: hang({ mode: 'drop', g: 'critter_spider', keep: true, scale: 0.8 }), // Cobweb: a spider on its thread
   325: spark(), // Cable knit
@@ -65,7 +65,7 @@ export const CRITTERS = {
   330: walk('winter27_sled', { n: 2, speed: 0.6 }), // Sled tracks
   331: hang(), // Scarf fringe
   332: hang({ mode: 'wobble' }), // Cinnamon stick: marshmallows bob
-  333: drift('cocoa_steam', { n: 6 }), // Rising steam
+  333: drift('cocoa_steam', { n: 6, dir: 'rise', puff: 'steam', keep: true }), // Rising steam
   334: spark(), // Paper chain
   335: walk('rain_boot', { n: 2, hop: true, speed: 0.45 }), // Puddle hop
   336: grow(), // Clover chain
@@ -86,7 +86,7 @@ export const CRITTERS = {
   351: grow({ at: [3000, 9000] }), // Apple branch
   352: hang({ mode: 'sway' }), // Wheat ears
   353: hang(), // Chestnut string
-  354: perch('autumn28_goose', { fly: 'glide', n: 4 }), // Flying south
+  354: perch('autumn28_goose', { fly: 'glide', roam: true, flock: true, n: 5 }), // Flying south
   355: spark(), // Tartan
   356: grow(), // Fairy ring
   357: spark(), // Glow caps
@@ -96,7 +96,7 @@ export const CRITTERS = {
   361: hang(), // Bauble string
   362: walk('winter28_deer', { n: 2, speed: 0.4, hop: true }), // Hoof prints
   363: grow({ at: [4000, 12000] }), // Candle row
-  364: drift('tea_page', { n: 4 }), // Bookmark: loose pages
+  364: walk('tea_teapot', { n: 2, speed: 0.3, pour: 'tea_drop', size: 0.5 }), // Teapot (sold first as Bookmark): it strolls and pours
   365: grow({ drop: 'hearts_heart' }), // Rose stem
   366: hang(), // Windsock
   367: grow({ gs: ['garden_seeds', 'garden_leaf', 'garden_leaf'] }), // Seedling
@@ -109,14 +109,14 @@ export const CRITTERS = {
   374: walk('sweater_yarn', { n: 2, roll: true, speed: 0.4 }), // Yarn
   375: spark(), // Tinsel
   376: walk('owls_mouse', { keep: true, n: 2, speed: 0.6, carry: 'cocoa_cookie', size: 0.46 }), // Cookie crumbs: a mouse
-  377: perch('crafts_crane', { fly: 'glide', n: 3 }), // Fold line: paper cranes
+  377: walk('crafts_crane', { n: 3, speed: 0.3, sail: true }), // Paper boat (sold first as Fold line): it sails
   378: drift('rain_drop', { n: 6, dir: 'down', size: 0.4 }), // Drizzle
-  379: drift('birds_feather', { n: 5 }), // Feather
+  379: drift('birds_feather', { n: 5, dir: 'down', flutter: true }), // Feather
   380: perch('critter_butterfly', { keep: true, fly: 'hover', n: 3, size: 0.46 }), // Handlebar flowers: butterflies
   381: hang({ mode: 'wobble' }), // Sprinkle line
-  382: perch('lights_gull', { fly: 'glide', n: 3 }), // Gull flight
+  382: perch('lights_gull', { fly: 'glide', roam: true, soar: true, view: 'front', n: 2 }), // Gull flight
   383: grow(), // Berry string
-  384: drift('orchard_blossom', { n: 6, dir: 'down' }), // Blossom
+  384: drift('orchard_blossom', { n: 6, dir: 'down', flutter: true }), // Blossom
   385: walk('shrooms_snail', { n: 3, speed: 0.15 }), // Snail trail
   386: spark(), // Twinkle
   387: hang({ mode: 'drop' }), // Yo-yo
