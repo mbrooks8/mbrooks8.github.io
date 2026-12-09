@@ -63,4 +63,11 @@ export const SIGNATURE = {
   'ev-moonlitowls': (s, f) => p('M0 17 Q48 13 96 17', s) + at([24, 72], x => p(`M${x - 5} 16 Q${x - 6} 5 ${x - 4} 3 L${x - 2} 5 Q${x} 4 ${x + 2} 5 L${x + 4} 3 Q${x + 6} 5 ${x + 5} 16 Z`, s, f) + c(x - 2, 8, 1.6, s) + c(x + 2, 8, 1.6, s) + c(x - 2, 8, 0.5, s, s) + c(x + 2, 8, 0.5, s, s)),
   // ribbons of the aurora
   'ev-northernlights': (s, f) => p('M0 6 Q16 1 32 7 T64 7 T96 6 L96 11 Q80 15 64 12 T32 12 T0 11 Z', s, f) + p('M0 15 Q24 11 48 16 T96 15', s + '" stroke-dasharray="1 3'),
+  // a twig along the top, its last leaves hanging on (Fallen leaves, pile-draw.js)
+  leafpile: (s, f) => p('M0 4 Q28 8 50 4 Q74 0 96 5 M24 6 L30 11 M62 3 L66 9', s) + leaf(30, 11, 70, 7, s, f) + leaf(66, 9, 110, 7, s, f) + leaf(12, 6, 60, 6, s, f) + leaf(84, 4, 100, 6, s, f),
+  // snowflakes hung on threads from a line (Snowdrift)
+  snowdrift: (s, f) => p('M0 2 L96 2', s) + at([[14, 10], [40, 14], [66, 9], [88, 13]], ([x, y]) => p(`M${x} 2 L${x} ${y - 4} M${x} ${y - 4} L${x} ${y + 4} M${x - 3.5} ${y - 2} L${x + 3.5} ${y + 2} M${x - 3.5} ${y + 2} L${x + 3.5} ${y - 2}`, s)),
+  // jars of sprinkles on a shelf (Sprinkle jar)
+  sprinklejar: (s, f) => p('M0 18 L96 18', s) + at([14, 48, 82], (x, k) => p(`M${x - 5} 18 L${x - 5} ${8 + k % 2} Q${x} ${6 + k % 2} ${x + 5} ${8 + k % 2} L${x + 5} 18 Z`, s, f) +
+    p(`M${x - 5.5} ${6 + k % 2} L${x + 5.5} ${6 + k % 2}`, s) + at([[-2.5, 12, 30], [1.5, 14, -40], [0, 10.5, 70]], ([dx, y, a]) => p(`M${x + dx} ${y} l${(2.4 * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(2.4 * Math.sin(a * Math.PI / 180)).toFixed(1)}`, s))),
 };

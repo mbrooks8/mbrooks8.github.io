@@ -136,6 +136,22 @@ export const MOTIFS = {
     tile: [['planet', 20, 24, 1.3, 0], ['twinkle', 140, 22, 0.7, 0], ['star', 100, 110, 0.8, 12], ['rocket', 190, 120, 1, 30], ['twinkle', 34, 176, 0.8, 0], ['star', 166, 198, 0.6, -10]],
     day: ['#7270C0', '#343970'], night: ['#7270C0', '#343970'],
   },
+  // Fallen leaves, Snowdrift, Sprinkle jar: a few still things under the ones that fall and pile up (pile-draw.js).
+  leafpile: {
+    fx: true,
+    tile: [['maple', 20, 22, 1, -15], ['leaf', 150, 30, 0.8, 40], ['maple', 100, 120, 0.8, 25], ['acorn', 196, 140, 0.8, 0], ['leaf', 36, 176, 0.8, -50], ['maple', 168, 200, 0.9, 8]],
+    day: ['#B8642E', '#EEB98A'], night: ['#E6A77A', '#5E3E2A'],
+  },
+  snowdrift: {
+    fx: true,
+    tile: [['winter27_flake', 24, 22, 0.8, 0], ['winter27_sparkle', 150, 34, 0.7, 0], ['snowflake', 96, 116, 0.7, 15], ['winter27_flake', 196, 140, 0.6, 20], ['winter27_sparkle', 40, 180, 0.6, 0], ['snowflake', 164, 206, 0.8, -10]],
+    day: ['#6F8FBA', '#DCE6F2'], night: ['#AEBCD2', '#34415A'],
+  },
+  sprinklejar: {
+    fx: true,
+    tile: [['icecream_sprinkle', 22, 24, 0.9, -30], ['icecream_sprinkle', 150, 30, 0.8, 50], ['icecream_cone', 96, 112, 0.8, -8], ['icecream_sprinkle', 196, 142, 0.8, 10], ['icecream_sprinkle', 40, 182, 0.8, 70], ['icecream_scoop', 166, 204, 0.7, 6]],
+    day: ['#C2417A', '#F7D2DE'], night: ['#E8AFC2', '#5A3846'],
+  },
   snowfall: {
     fx: true,
     tile: [['snowflake', 20, 20, 0.9, 0], ['snowflake', 130, 40, 0.6, 20], ['snowflake', 80, 110, 0.8, 10], ['snowflake', 200, 100, 0.7, 0], ['snowflake', 30, 180, 0.7, 30], ['snowflake', 160, 190, 0.9, 15], ['snowflake', 110, 220, 0.5, 0]],

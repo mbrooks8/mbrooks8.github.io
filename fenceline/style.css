@@ -1402,3 +1402,11 @@ button.passcell:focus-visible { outline: 2px dashed var(--hint); outline-offset:
   .passlock.falling { display: none; }
   .evring path { animation: none; stroke-dashoffset: 0; }
 }
+/* A paper whose things pile up at the low edge (pile-draw.js: Fallen leaves, Snowdrift, Sprinkle jar): the buttons along
+   the bottom sit on a soft piece of the card's colour, so the pile goes behind them and their words stay easy to read
+   (Michael's pick, 2026-12-09). */
+body.pilepaper .bottombar.tools .tool, body.pilepaper .homebar .iconlink { background: var(--card); background: color-mix(in srgb, var(--card) 94%, transparent); border-radius: 18px; }
+body.pilepaper .bottombar.tools .tool { padding-bottom: 4px; }
+body.pilepaper .tool.dim, body.pilepaper .tool.rest { opacity: 1; }
+body.pilepaper .tool.dim > * { opacity: .4; }
+body.pilepaper .tool.rest > * { opacity: .55; }

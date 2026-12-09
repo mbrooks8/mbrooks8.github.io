@@ -153,6 +153,11 @@ export const CORNER = {
   bunny: (s, f) => place([['bunny', 22, 8, 2.4, 0], ['carrot', 68, 32, 1.3, 0]], s, f),
   bear: (s, f) => place([['bear', 20, 10, 2.3, 0], ['honey', 68, 30, 1.4, 0]], s, f),
   autumn: (s, f) => place([['maple', 10, 20, 1.6, -20], ['acorn', 44, 30, 1.4, 10], ['maple', 60, 10, 1.9, 25]], s, f),
+  // A little heap of leaves.
+  leafpile: (s, f) => place([['leaf', 4, 34, 1.3, -70], ['maple', 22, 26, 1.5, -10], ['maple', 46, 30, 1.4, 30], ['leaf', 64, 34, 1.3, 70], ['maple', 34, 8, 1.4, 5]], s, f),
+  // A snowman beside a pine; a jar of sprinkles beside a cone (the drawings are the winter and ice cream events').
+  snowdrift: (s, f) => `<path d="M3 62.5 Q30 50 54 58 Q76 50 93 62.5" stroke="${s}" fill="none"/>` + place([['winter27_snowman', 14, 6, 2.1, 0], ['winter27_pine', 58, 10, 1.9, 0]], s, f),
+  sprinklejar: (s, f) => place([['icecream_cone', 10, 10, 2.1, -8], ['icecream_sprinkle', 52, 40, 1, 30], ['icecream_sprinkle', 66, 34, 1, -40], ['icecream_scoop', 56, 4, 1.6, 0]], s, f),
   snowday: (s, f) => `<path d="M30 20 Q50 6 72 20" stroke="${s}" fill="none"/>` + place([['mitten', 14, 16, 2, -12], ['mitten', 54, 16, 2, 12]], s, f),
   letter: (s, f) => place([['envelope', 16, 16, 2.2, -6], ['postmark', 50, 34, 1.3, 0], ['stamp', 66, 6, 1.4, 8]], s, f),
   // Three gold stars in a row, the middle one biggest.

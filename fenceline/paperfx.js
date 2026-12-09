@@ -10,6 +10,8 @@
 import { EV_LIVE } from './event-packs.js';
 import { drawGlyph } from './event-canvas.js';
 import { answerFor, paintAnswer, answerStale, showPaperAnswer } from './paper-answer.js';
+import { pileFx } from './pile-draw.js';
+import { watchDown } from './tilt.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -408,7 +410,7 @@ function drift(motif, layers) {
   };
 }
 
-export const FX = { fireflies, koi, petals, snowfall, lanterns, candles, space, ...Object.fromEntries(Object.entries(EV_LIVE).map(([motif, layers]) => [motif, drift(motif, layers)])) };
+export const FX = { fireflies, koi, petals, snowfall, lanterns, candles, space, leafpile: pileFx('leaves'), snowdrift: pileFx('snow'), sprinklejar: pileFx('sprinkles'), ...Object.fromEntries(Object.entries(EV_LIVE).map(([motif, layers]) => [motif, drift(motif, layers)])) };
 export const FX_MOTIFS = Object.keys(FX);
 
 const LOW = 0.14;
@@ -436,8 +438,8 @@ export function drawFx(ctx, scene, t, { night = false, k = 1, rect = null } = {}
   ctx.save();
   ctx._k = k; ctx.setTransform(k, 0, 0, k, 0, 0);
   if (night) ctx.globalCompositeOperation = 'lighter';
-  if (scene.motif === 'koi' || scene.motif === 'petals' || scene.motif === 'space' || EV_LIVE[scene.motif]) ctx.globalCompositeOperation = 'source-over';
-  FX[scene.motif].draw(ctx, scene.list, scene.w, scene.h, t, night, quietness(rect));
+  if (scene.motif === 'koi' || scene.motif === 'petals' || scene.motif === 'space' || EV_LIVE[scene.motif] || FX[scene.motif].over) ctx.globalCompositeOperation = 'source-over';
+  FX[scene.motif].draw(ctx, scene.list, scene.w, scene.h, t, night, quietness(rect), rect);
   ctx.restore();
 }
 
@@ -509,11 +511,17 @@ export function showPaperFx(motif, night) {
   document.body.prepend(c);
   const ctx = c.getContext('2d');
   let scene = null, dpr = 1, rect = null, rectAt = 0, last = 0, raf = 0, stopped = false, cost = 0, slow = false;
+  // A paper whose things pile up (pile-draw.js) keeps a sim, carried over when the screen turns, and puts the buttons at
+  // the screen's edges on a disc of the card's colour (Michael's pick, 2026-12-09), so the pile goes behind them.
+  const tilt = FX[motif].live ? watchDown() : null;
+  document.body.classList.toggle('pilepaper', !!FX[motif].pile);
   const size = () => {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = window.innerWidth, h = window.innerHeight;
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    const old = scene;
     scene = fxScene(motif, w, h);
+    if (tilt) { scene.list = FX[motif].live(scene.list, w, h, tilt, old && old.list); c._scene = scene; }
   };
   const paint = now => {
     if (now - rectAt > 500) { rect = boardRect(); rectAt = now; c.dataset.board = rect ? 'yes' : 'no'; }
@@ -548,7 +556,7 @@ export function showPaperFx(motif, night) {
     motif, night,
     repaint() { requestAnimationFrame(() => { if (!stopped) { cardRect = null; paint(performance.now()); } }); },
     stop() {
-      stopped = true; if (raf) cancelAnimationFrame(raf); clearInterval(still);
+      stopped = true; if (raf) cancelAnimationFrame(raf); clearInterval(still); if (tilt) tilt.stop(); document.body.classList.remove('pilepaper');
       window.removeEventListener('resize', onResize);
       if (mq && mq.removeEventListener) mq.removeEventListener('change', onMotion);
       c.remove();

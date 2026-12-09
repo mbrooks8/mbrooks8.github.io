@@ -139,6 +139,17 @@ export const BACKGROUNDS = priced([
     day: { paper: '#F7F3EE', paperShade: '#ECE6DE', card: '#FCFAF6', ruling: 'rgba(120,120,160,0.10)' },
     night: { paper: '#24222B', paperShade: '#2D2A36', card: '#33303D', ruling: 'rgba(170,170,220,0.09)' } },
   { id: 'space', name: 'Deep space', rarity: 'legendary', motif: 'space', dark: true, day: SPACE, night: SPACE },
+  // Papers whose things pile up against whichever edge is down and tumble when the phone tilts (pile-draw.js; Michael,
+  // 2026-12-07, his picks 2026-12-09, each a new paper of its own).
+  { id: 'leafpile', name: 'Fallen leaves', rarity: 'legendary', motif: 'leafpile',
+    day: { paper: '#F6E8D2', paperShade: '#EEDBBE', card: '#FBF3E6', ruling: 'rgba(170,96,46,0.15)' },
+    night: { paper: '#2A1F17', paperShade: '#35271C', card: '#3B2C20', ruling: 'rgba(230,167,122,0.11)' } },
+  { id: 'snowdrift', name: 'Snowdrift', rarity: 'legendary', motif: 'snowdrift',
+    day: { paper: '#E6EDF5', paperShade: '#D8E2EE', card: '#F3F7FB', ruling: 'rgba(96,128,176,0.15)' },
+    night: { paper: '#1A2130', paperShade: '#20293B', card: '#252F42', ruling: 'rgba(160,184,224,0.11)' } },
+  { id: 'sprinklejar', name: 'Sprinkle jar', rarity: 'legendary', motif: 'sprinklejar',
+    day: { paper: '#FAF0EA', paperShade: '#F2E2D8', card: '#FDF8F4', ruling: 'rgba(194,65,122,0.12)' },
+    night: { paper: '#2B2026', paperShade: '#35272F', card: '#3B2C34', ruling: 'rgba(255,198,216,0.10)' } },
   // Mastery marks' gift (marks.js): one star on every kind of board. Never sold.
   { id: 'goldstars', name: 'Gold stars', rarity: 'rare', motif: 'goldstars', earned: 'marks_1',
     day: { paper: '#F7EFD9', paperShade: '#EEE2C2', card: '#FCF7E8', ruling: 'rgba(190,140,40,0.16)' },
