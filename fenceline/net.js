@@ -191,14 +191,32 @@ export class Link {
       // A host that just stepped down keeps its old id a moment for its goodbye: a friend dialing in then is not ours to
       // seat (taking the line, then losing it, looked like a lost host and split the room). Unanswered, they find the new host.
       if (this.closed || !this.room.isHost || p !== this.hostPeer) { try { conn.close(); } catch (_) {} return; }
-      conn.on('open', () => { if (this.closed) { try { conn.close(); } catch (_) {} return; } this.conns.set(conn.peer, conn); this.room.connected(conn.peer); });
+      conn.on('open', () => {
+        if (this.closed) { try { conn.close(); } catch (_) {} return; }
+        // A second line from a phone whose first is still open: it dialed twice (back on screen while it was looking
+        // for us) and keeps only one, and we can't tell which. The first is kept beside it (twin) until one closes.
+        const old = this.conns.get(conn.peer);
+        if (old && old !== conn && old.open) conn._flTwin = old;
+        this.conns.set(conn.peer, conn); this.room.connected(conn.peer);
+      });
       conn.on('data', (d) => {
-        if (typeof d !== 'string' || this.closed || this.conns.get(conn.peer) !== conn) return;
+        if (typeof d !== 'string' || this.closed) return;
+        const cur = this.conns.get(conn.peer);
+        if (cur !== conn) { // the phone speaks on its first line: that is the one it kept
+          if (!cur || cur._flTwin !== conn || !conn.open) return;
+          cur._flTwin = null; conn._flTwin = cur; this.conns.set(conn.peer, conn);
+        }
         if (d.startsWith(PROVE)) { giveProof(conn, this.room, d); return; }
         this.room.received(conn.peer, d);
       });
       // A line we give up on is hung up too: one that mends on its own would otherwise carry on unheard, both ways.
-      const gone = () => { if (this.conns.get(conn.peer) === conn) { this.conns.delete(conn.peer); try { conn.close(); } catch (_) {} this.room.disconnected(conn.peer); } };
+      const gone = () => {
+        if (this.conns.get(conn.peer) !== conn) return;
+        const twin = conn._flTwin; conn._flTwin = null;
+        try { conn.close(); } catch (_) {}
+        if (twin && twin.open) { this.conns.set(conn.peer, twin); return; } // it hung up its second line and plays on over the first: nobody left
+        this.conns.delete(conn.peer); this.room.disconnected(conn.peer);
+      };
       conn.on('close', gone); conn.on('error', gone);
       watchIce(conn, gone);
     });
@@ -460,8 +478,8 @@ export class Link {
     if (this.room && this.room.isHost) {
       // To everyone the room knows: players, people asking to join, watchers. Anyone can dial a host id, and a line that
       // only dialed in (or showed no good ticket to watch) hears nothing of the game.
-      if (peer == null) { for (const [id, c] of this.conns) if (this.room.knows(id)) safeSend(c, text); }
-      else { const c = this.conns.get(peer); if (c) safeSend(c, text); }
+      if (peer == null) { for (const [id, c] of this.conns) if (this.room.knows(id)) hostSend(c, text); }
+      else { const c = this.conns.get(peer); if (c) hostSend(c, text); }
     } else if (this.hostConn) safeSend(this.hostConn, text);
   }
 
@@ -513,6 +531,8 @@ function waitOpen(p, ms) {
 
 
 function safeSend(conn, text) { try { if (conn.open) conn.send(text); } catch (_) {} }
+/** Host: to a phone, on its line and on the twin it may have kept instead (a phone only listens on the one it kept). */
+function hostSend(conn, text) { safeSend(conn, text); if (conn._flTwin) safeSend(conn._flTwin, text); }
 
 function randomRoom() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
