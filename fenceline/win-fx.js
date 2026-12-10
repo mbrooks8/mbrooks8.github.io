@@ -65,3 +65,23 @@ export function streakBits(days, { grew = false, rained = false, spare = false }
   if (spare) out.push(el('span', { class: 'streakspare' + (calm() ? '' : ' lands'), 'aria-hidden': 'true' }, icon('umbrella', 16, 'var(--hint)')));
   return out;
 }
+
+const CHEERS = ['Lovely loop!', 'Neatly fenced!', 'All closed up!', 'Beautifully done!', "That's the one!"];
+/** The win card's cheer, picked by the puzzle's [seed] (the same board, the same cheer), with [save] (the timelapse's icon, or null) on its line. */
+export function cheerLine(seed, save = null) {
+  const n = seed == null ? 0n : BigInt(seed);
+  return el('div', { class: 'cheer' }, icon('sprig', 28, 'var(--done)', 1.5), el('span', { text: CHEERS[Number(((n % 5n) + 5n) % 5n)] }), ...(save ? [save] : []));
+}
+
+/**
+ * The streak's small print on today's daily (sd: store.lastDaily): rain days that kept it, one saved up, what the
+ * flame is on a first ever daily, or a kind word after it ended. Full sentences, [] when there is nothing to say.
+ */
+export function streakNotes({ rained, sd, streak, best }) {
+  const out = [];
+  if (rained) out.push(sd.rainDays > 1 ? 'You used two rain days, and your streak kept going.' : 'Yesterday was a rain day, so your streak kept going.');
+  if (sd.spareEarned) out.push('A full week! You saved a rain day for later.');
+  if (streak && streak.days === 1 && best === 1 && !sd.restartedFrom) out.push('That is day 1 of your streak. It grows each day you do the daily.');
+  if (sd.restartedFrom) out.push(`It is day 1 again, and your best is ${best} days.`);
+  return out;
+}

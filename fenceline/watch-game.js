@@ -12,9 +12,10 @@ import { BoardView } from './board.js';
 import { Game, Edge, Boards } from './core.js';
 import { Mode, CoopBoard, SEATS, parsePuzzle } from './room.js';
 import { Link } from './net.js';
-import { store } from './store.js';
+import { store, formatTime } from './store.js';
 import { defaultName, diffLabel } from './common.js';
-import { pencilColor, pencilStyle, pencilSwatch, seatStyles, pencilFx, pencilAccent } from './sketch.js';
+import { pencilColor, pencilSwatch, seatStyles, seatLooks, pencilFx, pencilAccent } from './sketch.js';
+import { boardSetup } from './board-setup.js';
 import { askToWatch, myWatchId } from './friends-net.js';
 import { readSolo } from './solo-watch.js';
 import { unpackLines, ordinal } from './race.js';
@@ -40,6 +41,7 @@ export function showWatch(opts) {
   let viewing = -1; // versus: the racer whose board is on show
   let waiting = false; // versus: Ask to join was tapped during the race, and goes once it is over
   const lines = new Map(), progress = new Map(), finished = new Map(); // versus: seat -> their fence so far (hex), share done, place
+  let won = false, clockAt = null; // co-op: the room's time so far, as the host last said it ({ ms, at }; room-clock.js), for the finish line
 
   const back = el('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Back' }, icon('back', 26));
   back.addEventListener('click', () => leaveGame());
@@ -60,16 +62,15 @@ export function showWatch(opts) {
   board.locked = true; board.showErrors = false; board.pings = [];
   if (window.__fenceline) window.__fenceline.watchBoard = board;
   let solo = null; // a friend's solo board: the line it comes down (solo-watch.js)
-  const look = () => {
-    board.palette = theme.pal; board.pencilColor = theme.accent; board.night = theme.night;
+  // The board's look and settings as on the game screen (board-setup.js: paper, Plain numbers, the phone kept awake,
+  // a paper or night-mode change picked up), with the pencils of whoever is being watched.
+  const setup = boardSetup(board, () => {
+    board.pencilFx = ''; board.pencilAccent = '#FFFFFF'; // never the watcher's own pencil
     if (solo) { const pc = opts.p || 0; board.pencilColor = pencilColor(pc, theme.night); board.pencilFx = pencilFx(pc); board.pencilAccent = pencilAccent(pc, theme.night); }
-    if (!room) return;
-    const pc = p => room.pencils[p] || 0, styles = seatStyles(room.pencils, room.players);
-    board.ownerColors = Array.from({ length: SEATS }, (_, i) => pencilColor(pc(i), theme.night));
-    board.ownerStyles = Array.from({ length: SEATS }, (_, i) => styles[i] || 'solid');
-    board.ownerFx = Array.from({ length: SEATS }, (_, i) => ((styles[i] || 'solid') === pencilStyle(pc(i)) ? pencilFx(pc(i)) : ''));
-    board.ownerAccents = Array.from({ length: SEATS }, (_, i) => pencilAccent(pc(i), theme.night));
-  };
+    if (room) Object.assign(board, seatLooks(room.pencils, room.players, theme.night, SEATS));
+    if (room) fillPlayers(); // the names' swatches follow night mode too
+  });
+  const look = setup.apply;
   const setNote = t => { note.textContent = t; note.hidden = !t; };
   const say = t => { loading.textContent = t; loading.hidden = false; };
   const nameOf = p => (room && room.names[p]) || 'Friend';
@@ -113,7 +114,7 @@ export function showWatch(opts) {
     try { p = parsePuzzle(msg.puzzle); } catch (_) { return; }
     mode = msg.mode === Mode.COOP ? Mode.COOP : Mode.VERSUS;
     if (coop) coop.detach();
-    lines.clear(); progress.clear(); finished.clear(); viewing = -1;
+    lines.clear(); progress.clear(); finished.clear(); viewing = -1; clockAt = null; won = false;
     game = new Game(p);
     coop = mode === Mode.COOP ? new CoopBoard(game, room, false) : null;
     game.onLocalChange = null; // nothing here is ever a move of ours
@@ -125,6 +126,17 @@ export function showWatch(opts) {
     if (mode === Mode.COOP) { askIfWaiting(); if (disposed) return; } // the next board is co-op: nothing to wait for
     setNote(waiting ? 'You will ask to join when this race is over.' : mode === Mode.VERSUS ? `${watchingNote()} Tap a name to see their board.` : watchingNote());
   };
+
+  /**
+   * The room closed the loop (audit 5 w10): the watcher's board plays the same Trace and Fill (the plain ones: a
+   * watcher never wears a look, and gets no Show), and the line says the room's time once the host has said it
+   * ("Hana and Bo finished the loop in 3:07!"; a host from before the room's clock says none).
+   */
+  const solvedWords = who => {
+    const ms = clockAt ? clockAt.ms + (clockAt.final ? 0 : performance.now() - clockAt.at) : -1;
+    return `${who} finished the loop${ms >= 0 ? ` in ${formatTime(ms)}` : ''}!`;
+  };
+  const playWin = () => { board.winLook = null; board.playSolved({ celebrate: false }); play('done'); };
 
   const ui = {
     onWatching(r, ok, why) {
@@ -138,9 +150,14 @@ export function showWatch(opts) {
         case 'MARK': case 'STATE': case 'CLEARED':
           if (!coop) break;
           if (msg.t === 'MARK' && !msg.hint) board.showFriend(msg.player, msg.edge, board.ownerColors[msg.player], board.ownerStyles[msg.player], nameOf(msg.player));
-          if (coop.apply(msg)) {
+          if (msg.t === 'STATE' && msg.ms != null) clockAt = { ms: msg.ms, at: performance.now(), final: false };
+          if (coop.apply(msg) || (msg.t === 'STATE' && game.isSolved())) {
             board.invalidate();
-            if (game.isSolved()) { setNote(`${namesText(shown().map(nameOf))} finished the loop!`); play('done'); }
+            if (!game.isSolved()) { won = false; break; }
+            if (msg.t === 'STATE' && clockAt) clockAt.final = msg.ms != null; // a solved board's time is the host's exactly
+            if (!won) playWin();
+            won = true;
+            setNote(solvedWords(namesText(shown().map(nameOf))));
           }
           break;
         case 'SUM': if (coop && coop.differs(msg)) coop.askFull(); break; // a move was lost on the way: the whole board again
@@ -203,7 +220,7 @@ export function showWatch(opts) {
       }
       if (!game) return;
       setMarks(m.marks);
-      if (!solved && game.isSolved()) { solved = true; setNote(`${friend} finished the loop!`); play('done'); }
+      if (!solved && game.isSolved()) { solved = true; setNote(`${friend} finished the loop!`); playWin(); }
     };
     w.listen(onData);
     const gone = () => { if (!disposed && !over) end(solved ? `${friend} finished the loop!` : 'The game is over, or the line was lost.'); };
@@ -218,7 +235,9 @@ export function showWatch(opts) {
     solo = null;
     link = null;
     board.destroy();
+    setup.stop();
   });
+  look();
 
   (async () => {
     const wt = opts.k ? await askToWatch(opts.k) : null;

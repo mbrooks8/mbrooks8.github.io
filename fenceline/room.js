@@ -7,6 +7,7 @@ import { inviteTag } from './room-pass.js';
 import { AskLimit, askKeys } from './room-asks.js';
 import { seatTag, keptTag, sameName, awaySeat } from './room-seats.js';
 import { Mode, SEATS, PENCILS, EXTRA_PENCIL_BASE, EXTRA_PENCILS, RECENT_MS, HOST_V, INV_MAX, Msg } from './room-msg.js';
+import { placeLate } from './race-finish.js';
 export { Mode, SEATS, PENCILS, EXTRA_PENCIL_BASE, EXTRA_PENCILS, RECENT_MS, HOST_V, INV_MAX, MSG_MAX, Msg } from './room-msg.js';
 
 /** The room secret: only seated players get it (in WELCOME), and a host must prove it holds it (net.js). */
@@ -102,6 +103,7 @@ export class Room {
     this.asking = false; // guest: waiting for a yes (ASKING); if hosting moves meanwhile, net.js asks the next host
     this.askAll = false; // guest: anyone playing may say yes (co-op), not only the host
     this.stepped = -1; // the seat that stopped hosting but is still playing (YIELD), until the next host is on
+    this.yieldTo = -1; // the seat it said it hands hosting to (-1: an older app, which doesn't say)
     this.hostLeft = true; // guest: the host we lost really went (it said goodbye, closed the line, or the service lost it); false when only our own line to it broke (net.js)
     // Watching (room-watch.js): friends who look on. They have no seat, so nothing above knows them.
     this.watchers = new Map(); // host: connection -> { name, id }
@@ -164,7 +166,9 @@ export class Room {
   moveHost(from, too = false) {
     const t = this.now();
     const cands = this.players.filter((p) => p !== from && !this.skipped.has(p) && (!this.away[p] || t - this.leftAt[p] <= RECENT_MS));
-    const next = cands.length ? Math.min(...cands) : this.me;
+    // A host that stepped down said who is next (it knows who had reached it; n8): everyone it told agrees on that seat.
+    const told = this.stepped === from && cands.includes(this.yieldTo) ? this.yieldTo : -1;
+    const next = told >= 0 ? told : cands.length ? Math.min(...cands) : this.me;
     if (next === this.me) this.takeOver(from, too);
     else { this.waitingFor = next; this.L('onHostMoving', from, next, too); }
   }
@@ -367,6 +371,7 @@ export class Room {
 
   placed(d) {
     if (this.dones.some((x) => x.player === d.player)) return null;
+    if (d.late) return placeLate(this, d); // said again after the room had no host, or the racer was cut off: by its time (race-finish.js)
     const out = { ...d, place: this.dones.length + 1 };
     this.dones.push(out);
     return out;
@@ -480,7 +485,7 @@ export class Room {
     // From the host every player is a real seat (it writes them itself): anything else is not from the game.
     if (('player' in msg && msg.player < 0) || ('for' in msg && msg.for < 0)) return;
     switch (msg.t) {
-      case 'YIELD': if (msg.player === this.hostSeat) this.stepped = msg.player; return;
+      case 'YIELD': if (msg.player === this.hostSeat) { this.stepped = msg.player; this.yieldTo = msg.to ?? -1; } return;
       case 'WATCHING': if (this.watch) { this.watchingOk = msg.ok; this.L('onWatching', msg.ok, msg.why); } return;
       case 'WATCHERS': this.watchNames = msg.names; this.L('onWatchers'); return;
       case 'WATCH': return;
@@ -532,7 +537,7 @@ export class Room {
         return;
       }
       case 'DONE':
-        if (msg.place > 0 && !this.dones.some((d) => d.player === msg.player)) this.dones.push(msg);
+        if (msg.place > 0) this.dones = [...this.dones.filter((d) => d.player !== msg.player), msg].sort((a, b) => a.place - b.place); // (a place can change: a late finish, race-finish.js)
         this.L('onMessage', msg);
         return;
       case 'LEFT': this.away[msg.player] = true; this.leftAt[msg.player] = this.seenAt[msg.player] = this.now(); this.L('onPlayerLeft', msg.player); return;
@@ -588,10 +593,10 @@ export class Room {
     this._send(null, text);
   }
 
-  /** [lines]: our solved fence (race.js packLines), for the host to check (guests only). */
-  finish(ms, hints, lines = '') {
-    if (!this.isHost) { this.broadcast({ t: 'DONE', player: this.me, ms, hints, place: 0, lines }); return null; }
-    const d = this.placed({ t: 'DONE', player: this.me, ms, hints, place: 0 });
+  /** [lines]: our solved fence (race.js packLines), for the host to check (guests only). [late]: said again, with our own time (race-finish.js). */
+  finish(ms, hints, lines = '', late = false) {
+    if (!this.isHost) { this.broadcast({ t: 'DONE', player: this.me, ms, hints, place: 0, lines, late }); return null; }
+    const d = this.placed({ t: 'DONE', player: this.me, ms, hints, place: 0, late });
     if (!d) return null;
     this.broadcast(d);
     return d;

@@ -12,6 +12,7 @@ import { drawGlyph } from './event-canvas.js';
 import { answerFor, paintAnswer, answerStale, showPaperAnswer } from './paper-answer.js';
 import { pileFx } from './pile-draw.js';
 import { watchDown } from './tilt.js';
+import { winIsBusy } from './win-pace.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -534,12 +535,13 @@ export function showPaperFx(motif, night) {
   const frame = now => {
     raf = 0;
     if (stopped) return;
-    if (now - last >= (slow ? SLOW_GAP_MS : GAP_MS)) {
+    const win = winIsBusy(); // a win is playing on the board: every other frame, so the win gets the time (win-pace.js)
+    if (now - last >= (slow || win ? SLOW_GAP_MS : GAP_MS)) {
       last = now;
       const t0 = performance.now(); paint(now);
       cost = cost ? cost * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0;
       if (slow ? cost < FAST_MS : cost > SLOW_MS) slow = !slow;
-      c.dataset.rate = slow ? '30' : '60';
+      c.dataset.rate = slow || win ? '30' : '60';
     }
     if (!reduced()) raf = requestAnimationFrame(frame);
   };

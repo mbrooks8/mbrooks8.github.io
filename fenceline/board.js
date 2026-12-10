@@ -9,6 +9,8 @@ import { BoardLayers } from './board-layers.js';
 import { BoardOverview } from './board-overview.js';
 import { BoardFriends } from './board-friends.js';
 import { BoardCritters } from './board-critters.js';
+import { BoardWin } from './board-win.js';
+import { winBusy } from './win-pace.js';
 import { PingLimiter } from './pings.js';
 
 /** A board whose frames take this long (ms) slides a picture while it moves; REST_MS without a move draws it for real. */
@@ -115,11 +117,12 @@ export class BoardView {
     if (this.top) this.top.remove();
     if (this.onShown) document.removeEventListener('visibilitychange', this.onShown);
     cancelAnimationFrame(this.tickFrame); clearTimeout(this.fxTimer); this.tickFrame = this.fxTimer = 0;
-    this.top = this.onShown = this.overNow = null; this.ro.disconnect(); clearTimeout(this.restTimer); clearTimeout(this.overviewTimer); this.game = null; this.snap = this.snapCanvas = null; this.layer = this.overview = null; }
+    this.top = this.onShown = this.overNow = this.winPics = this.winHeld = null; this.ro.disconnect(); clearTimeout(this.restTimer); clearTimeout(this.overviewTimer); this.game = null; this.snap = this.snapCanvas = null; this.layer = this.overview = null; }
 
   resize() {
     const r = this.canvas.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
+    this.holdWin(); // mid-Show the board keeps its picture and shows it at the new size (board-win.js)
     this.dpr = Math.min(3, window.devicePixelRatio || 1);
     const oldW = this.w, oldH = this.h;
     // Still showing the whole board? Then fit again. Zoomed or moved by the player? Keep their view
@@ -226,6 +229,11 @@ export class BoardView {
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       try {
+        // A slow board easing out before its win: pictures slide and shrink into place (snapForZoom).
+        if (this.zoomSnap) {
+          if (this.snap && this.overviewReady() && this.stepZoomOut()) { this.drawZoomSnap(); winBusy(); this.invalidate(); return; }
+          this.zoomSnap = false; this.snap = null; // there: one real frame
+        }
         if (this.moving && this.snap && !this.snapTooFar()) this.drawSnap();
         else { this.drawTimed(); if (this.moving && this.snap) this.takeSnap(); }
       } catch (e) { console.error(e); if (this.onError) this.onError(e); }
@@ -246,6 +254,19 @@ export class BoardView {
     this.drawnAt = { offX: this.offX, offY: this.offY, scale: this.scale };
     // A slow board keeps a picture of itself fully zoomed out, for pinching out (board-overview.js).
     if (!this.moving && this.lastFullMs >= SLOW_DRAW_MS) this.queueOverview();
+  }
+
+  /**
+   * Before the win's zoom out (board-celebrate.js): a board that is slow to draw eases out as pictures (the whole-board
+   * picture, with the last frame fading out over it: drawZoomSnap, board-overview.js), and is drawn for real once it
+   * is there. One real frame first, so the last piece is in the pictures.
+   */
+  snapForZoom() {
+    this.zoomSnap = false;
+    if (this.manual || this.clock != null || this.lastFullMs < SLOW_DRAW_MS || !this.canvas.width) return;
+    if (this.frame) { cancelAnimationFrame(this.frame); this.frame = 0; }
+    this.drawTimed(); this.takeSnap(); this.updateOverview();
+    this.zoomSnap = !!this.snap && this.overviewReady();
   }
 
   // ---- moving the board ----
@@ -319,7 +340,7 @@ export class BoardView {
 }
 
 // The rest of BoardView lives in other files (and its creatures in board-critters.js), so drawing, input, the win animation and co-op marks can change separately.
-for (const part of [BoardDraw, BoardLayers, BoardOverview, BoardInput, BoardCelebrate, BoardFriends, BoardCritters]) {
+for (const part of [BoardDraw, BoardLayers, BoardOverview, BoardInput, BoardCelebrate, BoardFriends, BoardCritters, BoardWin]) {
   for (const k of Object.getOwnPropertyNames(part.prototype)) {
     if (k !== 'constructor') Object.defineProperty(BoardView.prototype, k, Object.getOwnPropertyDescriptor(part.prototype, k));
   }

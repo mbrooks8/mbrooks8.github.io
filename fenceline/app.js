@@ -9,7 +9,7 @@ import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.
 import { report, crashKeys, breadcrumb } from './crash.js';
 import { webScreen } from './firebase-web.js';
 import { appReady, timedCard } from './stats.js';
-import { Shape, PuzzleCode, Game, Boards, Edge } from './core.js';
+import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime, SLOTS, today } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
@@ -38,6 +38,7 @@ import { hello } from './hello.js';
 import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
+import { askPutAway } from './put-away.js';
 
 const app = document.getElementById('app');
 
@@ -164,7 +165,7 @@ export function showMenu() {
       cont.querySelector('.lbl').append(el('span', { class: 'what', text: `${label} · ${formatTime(last.game.elapsedMs)}` }));
       kids.push(el('div', { class: 'gap26' }, cont));
     }
-    kids.push(el('div', { class: last ? 'gap14' : 'gap26' }, button('Start drawing', () => askPutAway(startNew) || startNew(),
+    kids.push(el('div', { class: last ? 'gap14' : 'gap26' }, button('Start drawing', () => askPutAway(startNew, () => openGame({ mode: 'continue', slot: 'free' })) || startNew(),
       { size: 23, kind: last ? 'outline' : 'primary' })));
     kids.push(el('div', { class: 'gap14' }, button('Play together', timedCard('play_together', () => playTogetherDialog()), { size: 23, kind: 'outline', icon: 'people' })));
     if (isIOS && !standalone) {
@@ -198,29 +199,6 @@ export function showMenu() {
   requestAnimationFrame(() => requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) newsCardOnHome(build, () => !!(screen && screen.name === 'menu' && app.contains(col))); }));
 }
 
-/**
- * Start drawing with a free puzzle under Continue that has the player's own fences on it: one card asks first
- * ("Start a new puzzle? Your 7×7 and its 23 fences will be gone."). Returns false (and shows nothing) when there is nothing worth asking about.
- * × or back just closes the card and leaves home as it was. The daily and lessons have their own slots, so never ask.
- */
-function askPutAway(startNew) {
-  const s = store.slot('free');
-  let g = null;
-  try { g = s && Game.load(s.game); } catch (e) { g = null; }
-  if (!g || g.isSolved()) return false;
-  let n = 0;
-  for (let e = 0; e < g.marks.length; e++) if (g.marks[e] === Edge.LINE && !g.hinted[e]) n++;
-  if (!n) return false;
-  const p = g.puzzle;
-  let d;
-  d = dialog(el('div', { class: 'col putaway' },
-    text('Start a new puzzle?', { size: 24, bold: true }),
-    text(`Your ${Boards.label(p.shape, p.width, p.height)} and its ${n} ${n === 1 ? 'fence piece' : 'fences'} will be gone.`, { size: 16, color: 'inkSoft' }),
-    el('div', { class: 'gap14' }, button('Start a new one', () => { d.close(); startNew(); }, { size: 20, kind: 'primary' })),
-    button('Keep going with it', () => { d.close(); openGame({ mode: 'continue', slot: 'free' }); }, { size: 18 })));
-  return true;
-}
-
 /** With a die picked on home: the next solo board ({ shape, w, h }, never [prev] again), about the picked size. Else null. */
 export function soloBoard(prev) {
   if (!store.randomTiling && !store.randomOutline) return null;
@@ -228,6 +206,14 @@ export function soloBoard(prev) {
   return rollBoard({ base, tiling: store.randomTiling, outline: store.randomOutline, cells: cellsOf(base, w, h), prev: prev || lastRolled });
 }
 let lastRolled = null; // the last random solo board, so Start drawing doesn't repeat it either
+/**
+ * The solo board that comes after puzzle [p] (⋯ New puzzle, the win card's Next puzzle): { w, h, d, shape, rolled }.
+ * With a die picked on home a different board each time (rolled), else one like [p]; no [p] (after the daily): home's picks.
+ */
+export function nextSoloBoard(p) {
+  const b = soloBoard(p ? p.shape : null), [w, h] = p ? [p.width, p.height] : store.lastSize.split('x').map(Number);
+  return { w: b ? b.w : w, h: b ? b.h : h, d: p ? p.difficulty || 'EASY' : store.lastDifficulty, shape: b ? b.shape : p ? p.shape : store.lastShape, rolled: !!b };
+}
 
 // ---- game screen ----
 

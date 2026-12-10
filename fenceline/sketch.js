@@ -95,6 +95,22 @@ export function seatStyles(pencils, seats) {
   return out;
 }
 
+/**
+ * How each seat's lines look on a shared board: { ownerColors, ownerStyles, ownerFx, ownerAccents }, each indexed by
+ * seat ([n] seats), ready to put on a BoardView. Friends who share a pencil: only the first keeps its special look,
+ * the others get a line pattern (seatStyles) so they stay tellable apart.
+ */
+export function seatLooks(pencils, seats, night, n) {
+  const pc = i => (pencils && pencils[i]) || 0, styles = seatStyles(pencils || [], seats || []);
+  const each = f => Array.from({ length: n }, (_, i) => f(i));
+  return {
+    ownerColors: each(i => pencilColor(pc(i), night)),
+    ownerStyles: each(i => styles[i] || 'solid'),
+    ownerFx: each(i => ((styles[i] || 'solid') === pencilStyle(pc(i)) ? pencilFx(pc(i)) : '')),
+    ownerAccents: each(i => pencilAccent(pc(i), night)),
+  };
+}
+
 /** A small swatch of a player's line (colour and style), for name lists. [style] overrides the pencil's own. */
 export function pencilSwatch(index, night, style) {
   const ns = 'http://www.w3.org/2000/svg';

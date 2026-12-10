@@ -3,6 +3,9 @@
 // player still here has sent theirs, or after WAIT_MS (a phone that never answers is left out of the shares).
 // Each player's numbers are taken once a round (the first that come), and the card freezes when this phone is paid,
 // so what it shows is what was paid (audit 4 p4). The host sends the round's numbers to anyone who comes back (resend).
+// A payment still waiting when the round or the screen ends is paid at once with the numbers that are in (clear).
+// Numbers that come after that (a friend who was cut off at the finish) fill in only that friend's own line: nobody
+// else's line or points change (audit 5 n7).
 import { coopPoints, cleanBonus, carryBonus } from './points.js';
 import { counts, isClean, helped, knobs, tapsLine } from './taps.js';
 import { el } from './ui.js';
@@ -20,13 +23,18 @@ export function tableSize(room, game) {
 /** opts: room() (the room now), onChange() (redraw the results card). */
 export function createScores({ room, onChange }) {
   const got = new Map(); // player -> { taps, right, wrong, credit, pct, helper, noClean }
-  let timer = 0, pending = null, paid = null;
+  const late = new Map(); // numbers that came after this phone was paid: shown on their own line only (n7)
+  const of = p => got.get(p) || late.get(p);
+  const numbers = msg => ({ taps: msg.taps, right: msg.right, wrong: msg.wrong, credit: msg.credit, pct: msg.pct < 0 ? null : msg.pct, helper: !!msg.helper, noClean: !!msg.noClean, ...(msg.pts != null ? { pts: msg.pts } : {}) });
+  let timer = 0, pending = null, paid = null, seat = -1; // seat: ours when our numbers were sent (the room may be gone when we are paid)
   const s = {
-    clear() { got.clear(); clearTimeout(timer); timer = 0; pending = null; paid = null; },
+    /** A new round, or the screen is closing. A payment still waiting is paid first, with the numbers that are in (audit 5 d4: leaving inside the wait lost the points). */
+    clear() { if (pending) s.payNow(); got.clear(); late.clear(); clearTimeout(timer); timer = 0; pending = null; paid = null; seat = -1; },
     /** A friend's numbers came in. */
     onMessage(msg) {
-      if (got.has(msg.player) || paid != null) return; // once a round, and the card stays as it was paid
-      got.set(msg.player, { taps: msg.taps, right: msg.right, wrong: msg.wrong, credit: msg.credit, pct: msg.pct < 0 ? null : msg.pct, helper: !!msg.helper, noClean: !!msg.noClean, ...(msg.pts != null ? { pts: msg.pts } : {}) });
+      if (got.has(msg.player) || late.has(msg.player)) return; // once a round
+      if (paid != null) { late.set(msg.player, numbers(msg)); onChange(); return; } // the card stays as it was paid: only their own line fills in
+      got.set(msg.player, numbers(msg));
       s.check(); onChange();
     },
     /**
@@ -37,16 +45,16 @@ export function createScores({ room, onChange }) {
       const r = room();
       if (!r || r.me < 0) return;
       const c = { ...counts(game), noClean: helped(game), ...(pts != null ? { pts } : {}) }; // a hint, Clear mistakes or Start over: no Clean (taps.js)
-      got.set(r.me, c);
+      got.set(r.me, c); seat = r.me;
       if (!quiet) r.broadcast(s.msgOf(r.me));
     },
     /** [player]'s numbers as a TAPS message (null before they came). */
     msgOf(p) {
-      const c = got.get(p);
+      const c = of(p);
       return c ? { t: 'TAPS', player: p, taps: c.taps, credit: c.credit, pct: c.pct == null ? -1 : c.pct, helper: c.helper ? 1 : 0, right: c.right, wrong: c.wrong, noClean: !!c.noClean, ...(c.pts != null ? { pts: c.pts } : {}) } : null;
     },
     /** Every player's numbers this round, as TAPS messages. */
-    all() { return [...got.keys()].map(s.msgOf); },
+    all() { return [...got.keys(), ...late.keys()].map(s.msgOf); },
     /** Host: the round's numbers to everyone again (someone came back; the others already have them and keep theirs). */
     resend() { const r = room(); if (r && r.isHost) for (const m of s.all()) r.broadcast(m); },
     /** Co-op: pay(points) once everyone's numbers are in. board = the board's points; repeat = paid before (0). */
@@ -64,7 +72,7 @@ export function createScores({ room, onChange }) {
       const p = pending; pending = null;
       if (!p) return;
       const r = room();
-      paid = p.repeat ? 0 : (s.pointsOf(r ? r.me : -1, p.board) || 0);
+      paid = p.repeat ? 0 : (s.pointsOf(r ? r.me : seat, p.board) || 0);
       p.pay(paid);
       onChange();
     },
@@ -78,33 +86,35 @@ export function createScores({ room, onChange }) {
      * before their numbers are in.
      */
     partsOf(player, board) {
-      const t = got.get(player);
+      const t = of(player);
       if (!t) return null;
       const k = knobs();
-      const credits = [...got.values()].filter(x => x.helper).map(x => x.credit);
+      const credits = s.creditsFor(player);
       const main = coopPoints({ board, credit: t.credit, credits, helper: t.helper, factor: k.factor, cap: k.cap });
       const base = Math.min(main, Math.max(1, Math.round(k.factor * board)));
       const clean = main > 0 ? cleanBonus(board, !t.noClean && isClean(t.pct, k.cutoff), k.part) : 0;
       const carry = main > 0 ? carryBonus({ board, credit: t.credit, credits, helper: t.helper, part: k.carry, lead: k.lead }) : 0;
       return { board: base, share: main - base, clean, carry, total: main + clean + carry };
     },
+    /** The helpers' credits [player]'s points are worked out from: everyone's as this phone was paid, and their own when it came later. */
+    creditsFor(player) { return [...got.values(), ...(late.has(player) ? [late.get(player)] : [])].filter(x => x.helper).map(x => x.credit); },
     /** Co-op: [player]'s points in detail for the (i) card (score-breakdown.js); noHints: the no-hints half inside the board's points. Null before their numbers are in. */
     detailOf(player, board, noHints = 0) {
-      const t = got.get(player);
+      const t = of(player);
       if (!t) return null;
       const k = knobs();
-      return coopDetail({ t, credits: [...got.values()].filter(x => x.helper).map(x => x.credit), parts: s.partsOf(player, board), k, noHints: k.factor === 1 ? noHints : 0 });
+      return coopDetail({ t, credits: s.creditsFor(player), parts: s.partsOf(player, board), k, noHints: k.factor === 1 ? noHints : 0 });
     },
     /** A player's counts as they came in ({ taps, pct, noClean, ... }), or null. */
-    countsOf: p => got.get(p) || null,
-    cleanOf(player) { const t = got.get(player); return !!t && !t.noClean && isClean(t.pct, knobs().cutoff); },
+    countsOf: p => of(p) || null,
+    cleanOf(player) { const t = of(player); return !!t && !t.noClean && isClean(t.pct, knobs().cutoff); },
     has: p => got.has(p),
     /**
      * The small lines under a player. Co-op ([coop]): "22 right · 2 wrong" and the points in parts,
      * "+6 board · +2 share · +2 clean · +2 carried the team" (Michael, 2026-11-30, 2026-12-01). Versus: "34 taps · 88% right · clean". '' before their numbers.
      */
     line(player, coop, board = 0) {
-      const t = got.get(player);
+      const t = of(player);
       if (!t) return '';
       if (!coop) return el('span', { class: 'plsub', text: tapsLine({ taps: t.taps, pct: t.pct }) + (s.cleanOf(player) ? ' · clean' : '') });
       const rw = `${t.right} right · ${t.wrong} wrong`;
@@ -119,7 +129,7 @@ export function createScores({ room, onChange }) {
     list(players, board, nameOf, dotLine) {
       if (players.length > 4) {
         return el('div', { class: 'plist center short' }, ...players.map(p => {
-          const n = s.pointsOf(p, board), t = got.get(p);
+          const n = s.pointsOf(p, board), t = of(p);
           return dotLine(p, [nameOf(p), n == null ? '' : `+${n}`].filter(Boolean).join(' ') + (t ? ` · ${t.right} right` : ''));
         }));
       }

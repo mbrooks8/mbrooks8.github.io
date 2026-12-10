@@ -39,12 +39,13 @@ export function over(fn) { where = fn; }
 
 /**
  * The usual part for over() when the scrap goes on a card: the card's width, under its title ([title]: a selector in
- * [card], or a function that returns the title's element), and its first progress row as [keep].
+ * [card], or a function that returns the title's element), and its first progress row as [keep]. The finish cards
+ * give their points line as the title (audit 5 w11), so the scrap lies over the rows and never on the points.
  */
 export function showSpot(card, title) {
   const c = card.getBoundingClientRect();
   const t = typeof title === 'function' ? title() : card.querySelector(title);
-  const row = card.querySelector('.winmark, .winrow');
+  const row = [...card.querySelectorAll('.winmark, .winrow')].find(r => r.getClientRects().length); // (never a row folded away)
   return { left: c.left, right: c.right, top: c.top, bottom: c.bottom, clear: t ? t.getBoundingClientRect().bottom : c.top + 60, keep: row ? row.getBoundingClientRect().top : c.bottom - 60 };
 }
 
@@ -110,6 +111,7 @@ function place(spot, scrap) {
   const w = scrap.offsetWidth, h = scrap.offsetHeight;
   let y = r.at != null ? r.at : (r.top + r.bottom) / 2;
   if (r.clear != null) y = r.keep != null && r.keep - r.clear >= h + 88 ? (r.clear + r.keep) / 2 : r.clear + h / 2 + 44; // room for the stamp, which stands up off its corner
+  if (r.clear != null) y = Math.max(Math.min(y, innerHeight - h / 2 - 12), r.clear + h / 2 + 6); // a low screen: the stamp's room goes first, the scrap stays under the line
   else {
     if (r.keep != null) y = Math.min(y, r.keep - h / 2 - 8);
     y = Math.max(y, r.top + h / 2 + 14);
@@ -159,7 +161,8 @@ function slam(me, scrap, rays, quiet, leaveAt = LEAVE_AT()) {
 function leave(me, scrap, quiet) {
   if (quiet || typeof scrap.animate !== 'function') return;
   let dx = 0, dy = 60;
-  const to = (me.items.find(i => i.into && i.into.isConnected) || {}).into;
+  let to = (me.items.find(i => i.into && i.into.isConnected) || {}).into;
+  while (to && to.isConnected && !to.getClientRects().length) to = to.parentElement; // its row is folded away (win-card-short.js): the line that stands for it
   if (to && to.isConnected) {
     const a = scrap.getBoundingClientRect(), b = to.getBoundingClientRect();
     dx = b.left + b.width / 2 - (a.left + a.width / 2); dy = b.top + b.height / 2 - (a.top + a.height / 2);

@@ -32,6 +32,11 @@ const sceneOf = id => SCENES[id] || EV_SCENES[id];
 /** True when show [id] is one picture (a scene), not a cloud of bits. */
 export const isScene = id => !!sceneOf(id);
 export const showMs = id => (sceneOf(id) || SHOWS[id] || SHOWS.confetti).ms;
+/**
+ * When show [id]'s main burst is over, in ms from its start: a little after its fullest moment (the one its still
+ * picture shows). From here on it only thins out (audit 5 w8: a room's results card no longer waits for the last bit to land).
+ */
+export const showBurstMs = id => { const sh = sceneOf(id) || SHOWS[id] || SHOWS.confetti; return Math.min(sh.ms, (sh.still || 0) + 800); };
 /** With reduced motion: the show's one still picture fades in, stays, and fades out over this long. */
 export const STILL_SHOW_MS = 2600;
 

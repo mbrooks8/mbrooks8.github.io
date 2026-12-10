@@ -7,7 +7,7 @@ import { pause } from './testing.js';
 import { PLAIN_WIN } from './wins.js';
 import { traceTimeAt } from './winfx-trace.js';
 import { fillMoves, fillLive } from './winfx-fill.js';
-import { showMs, STILL_SHOW_MS } from './winfx-show.js';
+import { showMs, showBurstMs, STILL_SHOW_MS } from './winfx-show.js';
 
 /** Zoomed in when the loop closes? The board first eases back out to show it all, for this long. */
 export const ZOOM_OUT_MS = 650;
@@ -26,8 +26,10 @@ export class BoardCelebrate {
    * the Show is one still picture for a moment.
    * [endAfter] (ms, for a video): everything is over that long after the loop closed; the Show fades out just before.
    * [show] false (a board solved before, which pays nothing): the Trace and Fill only, and the card comes as the Trace ends.
-   * [whole] (Play together, whose results card covers the board; Michael, 2026-12-09): the card waits for the whole
-   * win, the Show too. Returns how long the win card should wait in ms.
+   * [whole] (Play together, whose results card covers the board; Michael, 2026-12-09): the card waits for the win,
+   * the Show too, until the Show has thinned out: CARD_WAIT_MS after its main burst (winfx-show.js showBurstMs), or
+   * its end if that comes first, so the finished board never just sits there (audit 5 w8: about 6 s on a 7x7, not
+   * 8.5). Returns how long the win card should wait in ms.
    */
   playSolved({ celebrate = true, endAfter = 0, show = true, whole = false } = {}) {
     const calm = this.clock == null && reducedMotion();
@@ -51,7 +53,7 @@ export class BoardCelebrate {
       if (zoomMs) setTimeout(() => playWin(ms, opts), zoomMs); else playWin(ms, opts);
     }
     this.invalidate();
-    if (whole && this.showStart) return zoomMs + this.traceMs + (calm ? STILL_SHOW_MS : showMs(look.show)) + 300;
+    if (whole && this.showStart) return zoomMs + this.traceMs + (calm ? STILL_SHOW_MS + 300 : Math.min(showMs(look.show) + 300, showBurstMs(look.show) + CARD_WAIT_MS));
     return zoomMs + this.traceMs + (this.showStart && !calm ? CARD_WAIT_MS : celebrate && !show ? 250 : 900);
   }
 
@@ -93,11 +95,12 @@ export class BoardCelebrate {
     // Fingers already on the board (a drag or pinch when the loop closed) no longer move it until they lift, so the
     // zoom out always happens and the whole win is in view (Michael, 2026-12-09). board-input.js reads this.
     this.heldFingers = new Set(this.pointers ? this.pointers.keys() : []);
-    if (this.moving) this.stopMoving(); // real frames, not a slid picture of the zoomed-in board
+    if (this.moving) this.stopMoving(); // the player's own move is over
     const g = this.game && this.game.grid;
     if (!g || !this.w) return 0;
     const fitted = this.scale <= this.fitScale * 1.001 && Math.abs(this.offX - this.fitOffX) < 0.5 && Math.abs(this.offY - this.fitOffY) < 0.5;
     if (fitted || calm) { this.resetZoom(); return 0; }
+    this.snapForZoom(); // a slow board slides a picture of itself (board.js)
     // Remember the spot in the middle of the screen (in board units) and the zoom, and slide both to the fitted view.
     this.zoomFrom = { scale: this.scale, x: (this.w / 2 - this.offX) / this.scale, y: (this.h / 2 - this.offY) / this.scale };
     this.zoomStart = this.now(); this.zoomMs = pause(ZOOM_OUT_MS); // (quicker in fast tests)
@@ -113,6 +116,7 @@ export class BoardCelebrate {
     if (t >= 1) { this.resetZoom(); return false; }
     const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // ease in and out
     const f = this.zoomFrom;
+    this.zoomEase = e;
     const s = f.scale * Math.pow(this.fitScale / f.scale, e); // even steps in zoom, so it doesn't rush at the start
     const x = f.x + ((g.minX + g.maxX) / 2 - f.x) * e, y = f.y + ((g.minY + g.maxY) / 2 - f.y) * e;
     this.scale = s; this.offX = this.w / 2 - x * s; this.offY = this.h / 2 - y * s;
@@ -143,7 +147,6 @@ export class BoardCelebrate {
     return null;
   }
 
-  /** Cells inside the drawn loop: everything not reachable from the border without crossing fence. */
   /**
    * The part of the win's Fill that keeps moving on the finished board (winfx-fill.js fillLive: twinkling stars,
    * goldfish), cell by cell, over everything else in the cells. Returns true while something moves.
@@ -158,8 +161,16 @@ export class BoardCelebrate {
     return true;
   }
 
+  /**
+   * Cells inside the drawn loop: everything not reachable from the border without crossing fence. Worked out once
+   * for the fences as they are (a win asks every frame), and again only when a fence changed.
+   */
   insideCells(gm) {
-    const g = gm.grid;
+    const g = gm.grid, m = gm.marks, C = this.insideCache;
+    let h = m.length | 0;
+    for (let e = 0; e < m.length; e++) if (m[e] === Edge.LINE) h = Math.imul(h ^ e, 0x9E3779B1) + 0x7F4A7C15 | 0;
+    if (C && C.gm === gm && C.h === h) return C.cells;
+    this.insideRuns = (this.insideRuns || 0) + 1; // for the tests
     const outside = new Uint8Array(g.cellCount);
     const stack = [];
     for (let e = 0; e < g.edgeCount; e++) {
@@ -175,6 +186,8 @@ export class BoardCelebrate {
         for (const n of g.edgeCells[e]) if (!outside[n]) { outside[n] = 1; stack.push(n); }
       }
     }
-    return Array.from(outside, o => !o);
+    const cells = Array.from(outside, o => !o);
+    this.insideCache = { gm, h, cells };
+    return cells;
   }
 }

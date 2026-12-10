@@ -7,7 +7,8 @@
 // Moving pieces, pings and friends' marks are drawn on a see-through canvas over the board's, so a moment where only they
 // move (fxTick, about 18 a second for moving pencils) draws just that canvas again: no tiles, no draw(), the board's canvas untouched.
 // A piece in a draw-in pencil (vine, hearts...) counts as moving while it draws in, then joins the picture.
-// Used by draw() unless a hint, glow or the win show is on (those sit under the pieces, so they draw it all).
+// Used by draw() unless a hint or glow is on (those sit under the pieces, so they draw it all). The win plays over it
+// too (board-win.js): the Trace, a moving Fill and the Show go on the layer over the board.
 // tests/board-layers.test.mjs compares it with a full draw pixel by pixel (tiles are shifted by whole pixels, so
 // only the odd pixel where a stroke crosses a tile's or the screen's edge is smoothed a hair differently).
 import { Edge } from './core.js';
@@ -31,7 +32,8 @@ export class BoardLayers {
     return [this.canvas.width, this.canvas.height, this.dpr, this.w, this.h, this.scale,
       JSON.stringify(st.pal), this.pencilColor, this.pencilFx, this.pencilAccent, this.night, this.showErrors, this.plainNumbers,
       list(this.ownerColors), list(this.ownerStyles), list(this.ownerFx), list(this.ownerAccents),
-      st.hatch ? this.solvedReveal : 0, st.hatch && this.winLook ? this.winLook.fill : '', st.fxClock == null ? 'still' : 'moving', this.cull,
+      // (The Fill coming in paints only its new rows, L.swept; only a tint, which the Fill replaces, makes it all be drawn again.)
+      st.tint && st.hatch ? 1 : 0, this.winLook ? this.winLook.fill : '', st.cut || 0, st.fxClock == null ? 'still' : 'moving', this.cull,
       document.fonts ? document.fonts.status : '', st.tint ? st.tint.join('') : ''].join('|'); // a tint can change far from the gap that changed
   }
 
@@ -81,6 +83,8 @@ export class BoardLayers {
     const liveFill = st.hatch && st.fxClock != null && fillMoves((this.winLook || PLAIN_WIN).fill); // a Fill with a moving part
     if (liveFill) moving = true;
     const pst = { ...st, lineOnly };
+    // The board keeps a picture of itself from before a win card took its room (board-win.js): no tiles until the win is over.
+    if (st.held) { this.frameWasFull = false; this.layerPatches = 0; this.setOver(st, skipE, lineOnly, moving, liveFill); return moving; }
     const key = this.layerKey(st);
     let full = L.key !== key || L.game !== gm || !L.look || L.look.length !== look.length;
     // How far the board moved since the picture was started, in whole device pixels (panBy keeps it whole).
@@ -93,6 +97,11 @@ export class BoardLayers {
       // A solved board's shading follows the whole loop: any change there draws it all.
       if (changed.length > MAX_PATCHES || (changed.length && st.hatch)) full = true;
     }
+    // The Fill sweeping down the board (board-win.js): only the cells it reached since the last frame are painted.
+    const swept = st.hatch && !st.noFill ? this.solvedReveal : 0;
+    if (!full && swept < (L.swept || 0)) full = true;
+    const sweptFrom = !full && swept > L.swept ? L.swept : -1;
+    L.swept = swept;
     if (full) {
       for (const t of L.tiles.values()) L.pool.push(t.c);
       L.tiles.clear();
@@ -116,6 +125,8 @@ export class BoardLayers {
           if (t) { this.paintTile(t, pst, skipE, skipV, r0); fresh.add(k); }
         }
       }
+      const band = sweptFrom >= 0 ? this.sweptBox(st, sweptFrom, swept) : null;
+      if (band) for (const k of this.paintBand(L, pst, skipE, skipV, [Math.floor(band[0] * d), Math.floor(band[1] * d), Math.ceil(band[2] * d), Math.ceil(band[3] * d)])) fresh.add(k);
       // Every tile on screen now; the ones just past it a few per frame, nearest first, so a drag never waits for them.
       const [vx0, vy0, vx1, vy1] = range(sx0, sy0, sx1, sy1);
       for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
@@ -146,24 +157,8 @@ export class BoardLayers {
     this.layerPending = pending;
     if (pending) this.invalidate();
 
-    // Moving pencils, pings and friends' marks go on a see-through canvas over the board (topCanvas), so a moment where
-    // only they move leaves the board's own canvas alone: just that layer is wiped and drawn again (drawOver, fxTick).
-    const view = this.inBox(g);
-    const edges = [], ends = new Uint8Array(g.vertexCount);
-    let settleBy = Infinity; // when the first piece drawing in (kept out of the picture) settles and joins it
-    if (moving) for (let e = 0; e < g.edgeCount; e++) {
-      if (!(skipE[e] || lineOnly[e])) continue;
-      if (skipE[e] && !isAnimated(this.fxAt(gm, e))) settleBy = Math.min(settleBy, this.bornAt[e] + DRAW_IN_MS);
-      if (!view.edgeSeen(e)) continue;
-      edges.push(e); ends[g.edgeVertices[2 * e]] = 1; ends[g.edgeVertices[2 * e + 1]] = 1;
-    }
-    const dots = [];
-    for (let v = 0; v < g.vertexCount; v++) if (ends[v]) dots.push(v);
-    const crit = this.syncCritters(st); // event pencils' creatures (board-critters.js) live on the layer too
-    const over = moving || crit || this.pings.length > 0 || !!(this.friends && this.friends.size);
-    const top = over ? this.topCanvas() : null;
-    if (!top) this.clearTop();
-    this.overNow = { st, view, edges, lineOnly, dots, liveFill, settleBy, top, crit };
+    const top = this.setOver(st, skipE, lineOnly, moving, liveFill);
+    const over = !!this.overNow.over;
     // The screen: each held tile where it falls. Nothing moved and nothing drawn on it? Then only the fresh tiles.
     const onBoard = over && !top; // no layer (the board isn't on the page): drawn on the board, wiped by copying it all again
     const same = !full && L.shown && L.shown[0] === ox && L.shown[1] === oy && this.shownLayer && !onBoard;
@@ -183,7 +178,44 @@ export class BoardLayers {
     L.shown = [ox, oy];
     this.shownLayer = !onBoard;
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    return edges.length > 0 || liveFill;
+    return this.overNow.edges.length > 0 || liveFill;
+  }
+
+  /**
+   * Moving pencils, pings and friends' marks go on a see-through canvas over the board (topCanvas), so a moment where
+   * only they move leaves the board's own canvas alone: just that layer is wiped and drawn again (drawOver, fxTick).
+   * Notes what goes there this frame (overNow) and returns the canvas (null: nothing to draw on it, or no canvas).
+   */
+  setOver(st, skipE, lineOnly, moving, liveFill) {
+    const { g, gm } = st;
+    const view = this.inBox(g);
+    const edges = [], ends = new Uint8Array(g.vertexCount);
+    let settleBy = Infinity; // when the first piece drawing in (kept out of the picture) settles and joins it
+    if (moving) for (let e = 0; e < g.edgeCount; e++) {
+      if (!(skipE[e] || lineOnly[e])) continue;
+      if (skipE[e] && !isAnimated(this.fxAt(gm, e))) settleBy = Math.min(settleBy, this.bornAt[e] + DRAW_IN_MS);
+      if (!view.edgeSeen(e)) continue;
+      edges.push(e); ends[g.edgeVertices[2 * e]] = 1; ends[g.edgeVertices[2 * e + 1]] = 1;
+    }
+    const dots = [];
+    for (let v = 0; v < g.vertexCount; v++) if (ends[v]) dots.push(v);
+    const crit = this.syncCritters(st); // event pencils' creatures (board-critters.js) live on the layer too
+    const over = moving || crit || this.pings.length > 0 || !!(this.friends && this.friends.size) || !!st.win; // the win plays there
+    const top = over ? this.topCanvas() : null;
+    if (!top) this.clearTop();
+    this.overNow = { st, view, edges, lineOnly, skipE, dots, liveFill, settleBy, top, crit, over };
+    return top;
+  }
+
+  /** The css-pixel box of the cells the Fill reached between [from] and [to] of its way down (null: none). */
+  sweptBox(st, from, to) {
+    const { g, gm } = st, inside = this.insideCells(gm), span = g.maxY - g.minY, lo = from > 0 ? g.minY + span * from + 0.5 : -Infinity, hi = g.minY + span * to + 0.5;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let c = 0; c < g.cellCount; c++) {
+      if (!inside[c] || g.cellCenterY[c] > hi || g.cellCenterY[c] <= lo) continue;
+      for (const v of g.cellVertices[c]) { const x = this.sx(g, v), y = this.sy(g, v); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    }
+    return x1 < x0 ? null : [x0 - 1, y0 - 1, x1 + 1, y1 + 1];
   }
 
   /**
@@ -215,7 +247,7 @@ export class BoardLayers {
   fxTick() {
     if (!this.game || this.manual) return;
     const O = this.overNow;
-    if (this.frame || this.moving || !this.lastLayered || !O || !O.top || O.st.gm !== this.game || this.now() >= O.settleBy) { this.invalidate(); return; }
+    if (this.frame || this.moving || !this.lastLayered || !O || !O.top || O.st.win || O.st.gm !== this.game || this.now() >= O.settleBy) { this.invalidate(); return; }
     const t0 = performance.now();
     if (O.st.fxClock != null) O.st.fxClock = this.now();
     this.settling = false; // set again by drawMark while a piece still draws in
@@ -293,6 +325,35 @@ export class BoardLayers {
     tc.drawImage(pc, 0, 0, x1 - x0, y1 - y0, x0 - X, y0 - Y, x1 - x0, y1 - y0);
   }
 
+  /**
+   * Paints world rect [r] (the rows the Fill just reached) once, on a spare canvas shifted by whole pixels, and copies
+   * it into every held tile it crosses. Returns those tiles' keys.
+   */
+  paintBand(L, st, skipE, skipV, r) {
+    const d = this.dpr, hit = [];
+    for (const [k, t] of L.tiles) if (t.tx * TILE < r[2] && (t.tx + 1) * TILE > r[0] && t.ty * TILE < r[3] && (t.ty + 1) * TILE > r[1]) hit.push([k, t]);
+    if (!hit.length) return [];
+    // Only as wide as the held tiles it crosses.
+    const x0 = Math.max(r[0], Math.min(...hit.map(h => h[1].tx)) * TILE), x1 = Math.min(r[2], (Math.max(...hit.map(h => h[1].tx)) + 1) * TILE);
+    const y0 = Math.max(r[1], Math.min(...hit.map(h => h[1].ty)) * TILE), y1 = Math.min(r[3], (Math.max(...hit.map(h => h[1].ty)) + 1) * TILE);
+    const bc = L.band || (L.band = document.createElement('canvas'));
+    if (bc.width < x1 - x0 || bc.height < y1 - y0) { bc.width = Math.max(bc.width, x1 - x0); bc.height = Math.max(bc.height, y1 - y0); }
+    const p = bc.getContext('2d');
+    p.setTransform(1, 0, 0, 1, 0, 0);
+    p.clearRect(0, 0, x1 - x0, y1 - y0);
+    p.setTransform(d, 0, 0, d, -x0, -y0);
+    this.paintParts(p, st, this.inBox(st.g, x0 / d, y0 / d, x1 / d, y1 / d), skipE, skipV);
+    for (const [, t] of hit) {
+      const X = t.tx * TILE, Y = t.ty * TILE, a0 = Math.max(x0, X), b0 = Math.max(y0, Y), a1 = Math.min(x1, X + TILE), b1 = Math.min(y1, Y + TILE);
+      const tc = t.c.getContext('2d');
+      tc.setTransform(1, 0, 0, 1, 0, 0);
+      tc.clearRect(a0 - X, b0 - Y, a1 - a0, b1 - b0);
+      tc.imageSmoothingEnabled = false;
+      tc.drawImage(bc, a0 - x0, b0 - y0, a1 - a0, b1 - b0, a0 - X, b0 - Y, a1 - a0, b1 - b0);
+    }
+    return hit.map(h => h[0]);
+  }
+
   /** The css-pixel box a change in gap [e] can touch: the gap, its two dots, and the cells (numbers) beside it. */
   patchBox(st, e) {
     const { g } = st;
@@ -305,8 +366,10 @@ export class BoardLayers {
   }
 
   paintParts(c, st, view, skipE, skipV) {
+    // [st.cut] (the win, board-win.js): 1 leaves the dots and numbers out (they sit over the Trace), 2 the fences and X marks too.
     this.drawBack(c, st, view);
-    this.drawMarks(c, st, view, skipE);
+    if (!(st.cut > 1)) this.drawMarks(c, st, view, skipE);
+    if (st.cut) return;
     this.drawDots(c, st, view, skipV);
     this.drawClues(c, st, view);
   }

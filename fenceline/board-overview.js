@@ -44,7 +44,7 @@ export class BoardOverview {
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; O.key = ''; }
       const look = new Int32Array(g.edgeCount);
       for (let e = 0; e < g.edgeCount; e++) look[e] = this.lookAt(st, e);
-      const key = this.layerKey(st) + '|' + this.fitOffX + '|' + this.fitOffY;
+      const key = this.layerKey(st) + '|' + (st.hatch ? 1 : 0) + '|' + this.fitOffX + '|' + this.fitOffY;
       let full = O.key !== key || O.game !== gm || !O.look || O.look.length !== look.length;
       const changed = [];
       if (!full) {
@@ -92,7 +92,7 @@ export class BoardOverview {
     if (this.overviewTimer) { if (performance.now() - this.overviewSince >= MOST_MS) return; clearTimeout(this.overviewTimer); } else this.overviewSince = performance.now();
     this.overviewTimer = setTimeout(() => {
       this.overviewTimer = 0;
-      if (this.moving) this.queueOverview(); else this.updateOverview();
+      if (this.moving || this.winPlaying()) this.queueOverview(); else this.updateOverview(); // not in the middle of a win either
     }, LATER_MS);
   }
 
@@ -101,6 +101,31 @@ export class BoardOverview {
     const O = this.overview;
     return !!(O && O.game === this.game && O.at && O.at.scale === this.fitScale && O.at.offX === this.fitOffX && O.at.offY === this.fitOffY &&
       O.canvas.width === this.canvas.width && O.canvas.height === this.canvas.height);
+  }
+
+  /**
+   * One frame of the win's zoom out on a slow board, from pictures: the last real frame (sharp, as the player saw it
+   * zoomed in) shrinking into place and fading out, the whole-board picture fading in under it and filling in round
+   * it. So the zoom starts as what was on screen and ends as the whole board, exactly as the real frame that follows.
+   */
+  drawZoomSnap() {
+    const ctx = this.ctx, d = this.dpr, at = this.snapAt, k = this.scale / at.scale, e = Math.max(0, Math.min(1, this.zoomEase || 0));
+    const W = this.canvas.width, H = this.canvas.height, x = d * (this.offX - at.offX * k), y = d * (this.offY - at.offY * k);
+    this.shownLayer = false;
+    this.clearTop();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    this.drawOverview(ctx, [x, y, W * k, H * k]); // round the shrinking frame
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, W * k, H * k); ctx.clip();
+    ctx.globalAlpha = e;
+    this.drawOverview(ctx, [0, 0, 0, 0]);
+    ctx.restore();
+    ctx.globalAlpha = 1 - e;
+    ctx.setTransform(k, 0, 0, k, x, y);
+    ctx.drawImage(this.snap, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   /** Draws the whole-board picture where the board is now, outside the device-pixel rect [keep] (the shrunk last frame). */

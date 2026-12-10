@@ -47,6 +47,7 @@ export class CoopBoard {
     this.now = () => Date.now();
     this.asks = 0; // host without the board: times asked; guest: times asked by such a host
     this.lastFull = null; this.lastFullAt = -Infinity;
+    this.clock = null; // host: () => the room's time so far in ms; it rides with every whole board, so all phones show one clock (audit 5 n5)
     game.localPlayer = room.me;
     game.onLocalChange = (e, v, h) => { this.note(e, v, h); room.broadcast({ t: 'MARK', player: room.me, edge: e, value: v, hint: h }); };
   }
@@ -113,7 +114,7 @@ export class CoopBoard {
     if (!this.room.isHost) return;
     if (!this.known) { this.askBoards(); return; }
     const board = this.game.boardState();
-    this.room.broadcast({ t: 'STATE', board });
+    this.room.broadcast({ t: 'STATE', board, ...this.time() });
     this.lastFull = board; this.lastFullAt = now;
   }
   /** Host who took over without the board: ask the friends for theirs (only those who know it answer). */
@@ -146,6 +147,8 @@ export class CoopBoard {
     if (this.known || (++this.asks >= 2 && this.game.marks.some((v) => v))) this.room.broadcast({ t: 'STATE', board: this.game.boardState() });
   }
   /** Host: the whole board to one guest who asked. */
-  sendTo(peer) { if (this.room.isHost && this.known) this.room._send(peer, Msg.encode({ t: 'STATE', board: this.game.boardState() })); }
+  sendTo(peer) { if (this.room.isHost && this.known) this.room._send(peer, Msg.encode({ t: 'STATE', board: this.game.boardState(), ...this.time() })); }
+  /** Host: the room's time so far, for a whole board ({} from a guest, or when nobody set the clock). */
+  time() { return this.clock && this.room.isHost ? { ms: this.clock() } : {}; }
   detach() { this.game.onLocalChange = null; }
 }

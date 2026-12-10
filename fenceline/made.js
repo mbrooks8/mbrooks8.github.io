@@ -339,3 +339,6 @@ export function createMade(io) {
     },
   };
 }
+
+/** The win card's quiet link after a friend's puzzle [m] (audit 5 w6): "Make one for Hana", or "Make a puzzle" when the maker has no name or it is your own. */
+export const makeBackWords = (m, own = false) => (m && m.by && !own ? `Make one for ${m.by}` : 'Make a puzzle');

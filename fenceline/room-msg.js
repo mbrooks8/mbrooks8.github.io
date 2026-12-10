@@ -46,9 +46,9 @@ export const Msg = {
       }
       case 'START': return `START\t${m.mode}\t${m.round}\t${m.puzzle}`;
       case 'PROG': return `PROG\t${m.player}\t${m.fraction}`;
-      case 'DONE': return `DONE\t${m.player}\t${m.ms}\t${m.hints}\t${m.place || 0}` + (m.lines ? `\t${m.lines}` : ''); // lines: a racer's solved fence (race.js packLines), for the host to check before placing them; never passed on (older phones ignore it)
+      case 'DONE': return `DONE\t${m.player}\t${m.ms}\t${m.hints}\t${m.place || 0}` + (m.lines ? `\t${m.lines}` + (m.late ? '\t1' : '') : ''); // lines: a racer's solved fence (race.js packLines), for the host to check before placing them; then 1 = said again, late, with the racer's own time (race-finish.js); never passed on (older phones ignore both)
       case 'MARK': return `MARK\t${m.player}\t${m.edge}\t${m.value}\t${m.hint ? 1 : 0}`;
-      case 'STATE': return `STATE\t${m.board}`; // host -> guests: the whole co-op board; guest -> a host that took over without it: ours (older phones ignore that)
+      case 'STATE': return `STATE\t${m.board}` + (m.ms != null ? `\t${Math.max(0, Math.round(m.ms))}` : ''); // then (host) the room's time so far in ms, so every phone shows one clock (older phones ignore it); host -> guests: the whole co-op board; guest -> a host that took over without it: ours (older phones ignore that)
       case 'PING': return `PING\t${m.player}\t${m.vertex}` + (m.x != null && m.y != null ? `\t${+m.x.toFixed(3)}\t${+m.y.toFixed(3)}` + (m.kind ? `\t${m.kind}` + (m.pack ? `\t${m.pack}` : '') : '') : '');
       case 'REMATCH': return `REMATCH\t${m.player}`;
       case 'LEFT': return `LEFT\t${m.player}`;
@@ -74,7 +74,7 @@ export const Msg = {
       case 'TAKEN': return 'TAKEN'; // host -> an old line: this seat was just taken by the same phone on a new line (another tab); a DENIED follows (older phones ignore it)
       case 'INV': return `INV\t${m.player}\t${m.tag}`; // I invited a friend to this room (room-pass.js inviteTag): whoever hosts lets them in without asking (older phones ignore it)
       case 'BYE': return `BYE\t${m.player}`; // a guest leaving on purpose (Leave game), just before it hangs up; the host passes it on, so the others say "Eli left the game." and not "dropped out" (older phones ignore it)
-      case 'YIELD': return `YIELD\t${m.player}`; // host -> guests, just before its LEFT: I am stepping down as host but still playing (host-handoff.js; older phones ignore it)
+      case 'YIELD': return `YIELD\t${m.player}` + (m.to != null ? `\t${m.to}` : ''); // then the seat it hands hosting to (older phones ignore it and work it out); host -> guests, just before its LEFT: I am stepping down as host but still playing (host-handoff.js; older phones ignore it)
       case 'RESYNC': return 'RESYNC';
       // Watching (room-watch.js; older phones ignore all three):
       case 'WATCH': return `WATCH\t${clean(m.name)}\t${watchId(m.id)}\t${m.ticket || ''}`; // a friend of a player -> host: let me watch (the ticket is from that player's phone)
@@ -109,7 +109,7 @@ export const Msg = {
         }
         case 'START': if (f[1] !== 'VERSUS' && f[1] !== 'COOP') return null; return { t: 'START', mode: f[1], puzzle: f[3], round: int(f[2]) };
         case 'PROG': { const fr = parseFloat(f[2]); return { t: 'PROG', player: who(f[1]), fraction: fr >= 0 && fr <= 1 ? fr : 0 }; }
-        case 'DONE': return { t: 'DONE', player: who(f[1]), ms: int(f[2]), hints: int(f[3]), place: f[4] != null ? int(f[4]) : 0, ...(/^[0-9a-f]{1,4000}$/.test(f[5] || '') ? { lines: f[5] } : {}) };
+        case 'DONE': return { t: 'DONE', player: who(f[1]), ms: int(f[2]), hints: int(f[3]), place: f[4] != null ? int(f[4]) : 0, ...(/^[0-9a-f]{1,4000}$/.test(f[5] || '') ? { lines: f[5], ...(f[6] === '1' ? { late: true } : {}) } : {}) };
         case 'RACE': return { t: 'RACE', player: seat(f[1]), ms: Math.max(0, int(f[2])), out: f[3] === '1' };
         case 'PICKING': return { t: 'PICKING', player: seat(f[1]), on: f[2] === '1' };
         case 'LAST': {
@@ -121,7 +121,7 @@ export const Msg = {
           return { t: 'LAST', round: int(f[1]), board: f[2] || '', taps };
         }
         case 'MARK': return { t: 'MARK', player: who(f[1]), edge: int(f[2]), value: int(f[3]), hint: f[4] === '1' };
-        case 'STATE': return { t: 'STATE', board: f[1] };
+        case 'STATE': return { t: 'STATE', board: f[1], ...(/^\d{1,9}$/.test(f[2] || '') ? { ms: +f[2] } : {}) };
         case 'PING': {
           // The exact spot (x, y in edge lengths) follows the nearest dot.
           const x = parseFloat(f[3]), y = parseFloat(f[4]);
@@ -141,7 +141,7 @@ export const Msg = {
         case 'WATCH': return watchId(f[2]) && validTicket(f[3]) ? { t: 'WATCH', name: name(f[1] ?? ''), id: watchId(f[2]), ticket: f[3] } : null;
         case 'WATCHING': return { t: 'WATCHING', ok: f[1] === '1', why: f[2] === 'full' ? 'full' : 'no' };
         case 'WATCHERS': return { t: 'WATCHERS', names: f.slice(1, 9).filter((n) => n).map((n) => name(n)) };
-        case 'YIELD': return { t: 'YIELD', player: who(f[1]) };
+        case 'YIELD': return { t: 'YIELD', player: who(f[1]), ...(/^\d{1,2}$/.test(f[2] || '') && +f[2] < SEATS ? { to: +f[2] } : {}) };
         case 'BYE': return { t: 'BYE', player: who(f[1]) };
         case 'TAPS': {
           const taps = int(f[2]), credit = int(f[3]), pct = int(f[4]);

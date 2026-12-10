@@ -818,8 +818,9 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 /* Wider than tall (a phone on its side, a tablet, a foldable): Undo, Redo, Ping and Pen go down the right side so the
    board keeps the full height; the win card sits beside the board instead of under it. Same test as WIDE in game.js. */
 @media (min-aspect-ratio: 6/5) {
-  .game { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto minmax(0, 1fr);
-    grid-template-areas: "top tools" "players tools" "applink tools" "note tools" "board tools"; max-width: none; margin: 0; }
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    grid-template-areas: "top tools" "players tools" "racenote tools" "applink tools" "note tools" "board tools"; max-width: none; margin: 0; }
+  .game > .racenote { grid-area: racenote; }
   .game > .topbar { grid-area: top; }
   .game > .players { grid-area: players; }
   .game > .applink { grid-area: applink; }
@@ -1249,7 +1250,7 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .goalbar i.grows { transition: width var(--barfill, 1.2s) ease-out; }
 @media (prefers-reduced-motion: reduce) { .goalbar i.grows { transition: none; } }
 /* A race's place stamp (place-stamp.js): the Clean stamp's look on the card's other top corner, in the pencil colour. */
-.cleanstamp.oncard.placestamp { right: auto; left: -6px; transform: rotate(-12deg); transform-origin: 70% 60%; }
+.cleanstamp.oncard.placestamp { right: auto; left: 48px; top: -12px; transform: rotate(-12deg); transform-origin: 70% 60%; } /* right of the Back arrow, which a tall card reaches (audit 5 w12) */
 .cleanstamp.placestamp span { color: var(--accent); }
 .cleanstamp.placestamp.small { animation: fade .2s ease-out both; }
 .cleanstamp.oncard.placestamp.small span { font-size: 21px; padding: 4px 9px 3px; border-width: 2px; color: var(--inkSoft); }
@@ -1293,7 +1294,7 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .bdpts { flex: none; min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
 .bdpts.none { color: var(--inkSoft); }
 .bdevents .eventpts { font-size: 15px; }
-/* What the round moved, under the results (mp-progress.js): the win card's own rows. */
+/* What the round moved, under the results (win-progress.js): the win card's own rows. */
 .mpprogress { gap: 6px; width: 100%; }
 /* Home's news on opening (news-card.js): laid out like a game's pack page. The scene breaks out over the page's top, a ribbon
    across holds the days, framed boxes hold the things and the gifts, one big Open, and a round × under the page. */
@@ -1427,3 +1428,69 @@ body.pilepaper .bottombar.tools .tool { padding-bottom: 4px; }
 body.pilepaper .tool.dim, body.pilepaper .tool.rest { opacity: 1; }
 body.pilepaper .tool.dim > * { opacity: .4; }
 body.pilepaper .tool.rest > * { opacity: .55; }
+
+/* ---- finish cards (audit 5, 2026-12-10) ---- */
+/* A card with a foot (card-foot.js): the shaded button and the quiet links stay at the card's bottom, the rows above
+   scroll, and a soft fade shows where rows are hidden under the foot. */
+.card.footed .card-inner { display: flex; flex-direction: column; overflow: hidden; }
+.footcard { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.footrows { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.footrows::-webkit-scrollbar { display: none; }
+.footrows > * { flex: none; }
+.wincard .footrows { gap: 6px; }
+.cardfoot { flex: none; position: relative; display: flex; flex-direction: column; gap: 4px; padding-top: 12px; }
+.cardfoot.under::before { content: ''; position: absolute; left: 0; right: 0; top: -24px; height: 24px; pointer-events: none; background: linear-gradient(to bottom, rgba(128,128,128,0), var(--card)); }
+.footrow { display: flex; flex-direction: column; }
+.footrow .links { margin-top: 6px; flex-wrap: wrap; row-gap: 0; }
+/* A phone on its side: the button and the links are one row. */
+@media (min-aspect-ratio: 6/5) and (max-height: 500px) {
+  .cardfoot { padding-top: 8px; }
+  .footrow { flex-direction: row; align-items: center; gap: 16px; }
+  .footmain { flex: 1 1 auto; min-width: 0; }
+  .footrow .links { margin-top: 0; gap: 20px; flex: none; flex-wrap: nowrap; }
+  .footrow .links .btn { white-space: nowrap; }
+}
+/* The cheer keeps to one line (card-foot.js fitLine sizes it). */
+.wincard .cheer > span { white-space: nowrap; }
+/* The short card (win-card-short.js): the rows as one line of small pictures and numbers; a tap opens them. */
+.winchips { display: flex; justify-content: center; align-items: center; gap: 18px; width: 100%; min-height: 40px; background: none; border: 0; padding: 0; font: inherit; font-size: 15px; color: var(--inkSoft); cursor: pointer; }
+.winchips:active { opacity: .6; }
+.winchip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.winchip svg { flex: none; width: 18px; height: 18px; }
+.winfoldrows { gap: 6px; cursor: pointer; }
+/* On a low phone the win card is a little tighter all round, so the loop keeps its place above it (w1). */
+@media (max-height: 600px) and (orientation: portrait) {
+  .overlay.place-bottom { padding-bottom: calc(8px + var(--sab)); }
+  .overlay.place-bottom .card.paper .card-inner { padding: 28px 18px 10px; }
+  .wincard .footrows { gap: 3px; }
+  .winchips { margin: -4px 0; }
+  .wincard .cardfoot { padding-top: 8px; }
+  .wincard .footmain .btn { min-height: 50px; }
+  .wincard .footrow .links { margin-top: 2px; }
+}
+/* Play together's results card (results-card.js): the solo card's ending. */
+.results { text-align: center; }
+.results .footrows { gap: 8px; }
+.reshead { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.restitle { font-size: 30px; white-space: nowrap; -webkit-text-stroke: .6px currentColor; }
+.reshead .tlrow { margin: 0; gap: 0; flex: none; }
+.reshead .tlrow .tool { min-width: 40px; margin: -6px -5px; }
+.results .plsub, .results .plparts { white-space: normal; text-wrap: balance; } /* the long points line wraps, never cut (w3) */
+.results .plist.center .plsub { text-align: center; }
+.btn.waiting { cursor: default; }
+body.peeking .winshow { visibility: hidden; } /* a look at the board: the reward's scrap hides with the card (w11) */
+/* A race's news, one quiet line under the names (race-note.js, w7). */
+.racenote { padding: 2px 14px 0; font-size: 15px; line-height: 1.25; color: var(--accent); -webkit-text-stroke: .3px currentColor; cursor: pointer; }
+/* Notes never take a tap meant for the board under them (w7): only a note's own button does. game.js puts a tapped note away. */
+.game > .note.float, .game > .note.byboard { pointer-events: none; }
+.game > .note .noteact .chip { pointer-events: auto; }
+.game.lowresults .bottombar { visibility: hidden; } /* the results card sits low on a tablet: no tool peeks out beside it */
+/* A low phone: a reward's scrap is a little smaller, so it fits under the short win card's points line (w11). */
+@media (max-height: 600px) and (orientation: portrait) {
+  .winshowscrap { padding: 16px 16px 10px; min-width: 180px; }
+  .winshowscrap .winachpic svg { width: 44px; height: 44px; }
+  .winshowscrap .winachscrap b { font-size: 21px; }
+  .winshowscrap .winachscrap b.winachdid { font-size: 19px; }
+  .winshowscrap .winachname { font-size: 15px; }
+  .winshowscrap .winachpts, .winshowscrap .passshow, .winshowscrap .passshow .evpts { font-size: 21px; }
+}

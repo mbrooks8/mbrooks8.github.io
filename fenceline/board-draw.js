@@ -1,8 +1,4 @@
 // Drawing the board: paper, dots, clues, fences, X marks, highlights, pings. Called once per frame.
-import { PLAIN_WIN } from './wins.js';
-import { drawTrace, traceEase, GLOW_FADE_MS } from './winfx-trace.js';
-import { fillCell, fillMoves, fillLive, fillHasMotion, fillFrame } from './winfx-fill.js';
-import { drawShow } from './winfx-show.js';
 import { Edge } from './core.js';
 import { pingGlyph, pingSize, EMOJI_FILL } from './pings.js';
 import { hasPingArt, pingImage } from './ping-art.js';
@@ -205,17 +201,22 @@ export class BoardDraw {
     if (hatch && this.revealStart && this.now() < this.revealStart) { animate = true; hatch = false; }
     const st = { g, gm, pal, unit, lineW, fxClock, hatch, inr: g.cellInnerRadius * this.scale, guess: this.guess && this.guess.size ? this.guess : null, tint: this.tintNow(gm) };
 
-    // Nothing passing under the board's pieces (hints, glows, the win show)? Then the still parts come from a
+    // Nothing passing under the board's pieces (hints, glows, the win)? Then the still parts come from a
     // saved picture that only redraws what changed (board-layers.js), and only moving pencils are drawn each frame.
-    const passing = animate || this.hintOn || this.flashOn || this.guideEdges.size || this.guideCell >= 0 || this.guideVertex >= 0 ||
-      (this.traceStart && this.loopPath) || this.showStart;
-    if (!passing && this.layers !== false && !this.manual && this.clock == null) {
+    const glowing = this.hintOn || this.flashOn || this.guideEdges.size || this.guideCell >= 0 || this.guideVertex >= 0;
+    const win = animate || (this.traceStart && this.loopPath) || this.showStart; // the zoom out, the Trace, the Fill sweeping, the Show
+    const layered = this.layers !== false && !this.manual && this.clock == null;
+    if (!glowing && !win && layered) {
+      this.endWinLayer();
       this.lastLayered = true;
       fxMoving = this.drawLayered(ctx, st);
       const pinging = this.drawOver(); // moving pencils, pings and friends' marks, on the layer over the board
       this.afterFrame(pinging, fxMoving);
       return;
     }
+    // The win plays over the saved picture too, on the layer over the board (board-win.js).
+    if (!glowing && layered && this.drawWinLayered(ctx, st)) return;
+    this.endWinLayer();
     this.frameWasFull = true; this.shownLayer = false; this.lastLayered = false;
     this.clearTop(); // moving pencils are drawn here with the rest
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -287,22 +288,8 @@ export class BoardDraw {
     // Crosses and fences.
     fxMoving = this.drawMarks(ctx, st, view, null);
 
-    // Win: the Trace runs round the loop (winfx-trace.js), then fades.
-    if (this.traceStart && this.loopPath && this.now() < this.traceStart) animate = true; // still zooming out
-    else if (this.traceStart && this.loopPath) {
-      const now = this.now();
-      const t = (now - this.traceStart) / this.traceMs;
-      const path = this.loopPath, n = path.length;
-      const fade = t <= 1 ? 1 : Math.max(0, 1 - (now - this.traceStart - this.traceMs) / GLOW_FADE_MS);
-      if (fade <= 0) { this.traceStart = 0; }
-      else {
-        drawTrace(ctx, (this.winLook || PLAIN_WIN).trace, {
-          pt: i => { const v = path[i % n]; return [this.sx(g, v), this.sy(g, v)]; },
-          n, f: traceEase(t), fade, lineW, hint: pal.hint, night: this.night, seed: n, ms: now - this.traceStart, traceMs: this.traceMs,
-        });
-        animate = true;
-      }
-    }
+    // Win: the Trace runs round the loop, then fades (board-win.js).
+    if (this.drawWinTrace(ctx, st)) animate = true;
 
     this.drawDots(ctx, st, view, null);
     if (this.syncCritters(st)) this.drawCritters(ctx, st, view); // under the numbers here
@@ -313,21 +300,8 @@ export class BoardDraw {
     // Co-op: where friends last drew, and arrows to pings off the screen (board-friends.js).
     this.drawFriends(ctx, g, unit, lineW);
 
-    // Win: the Show, over everything (winfx-show.js). It is drawn from the clock alone.
-    if (this.showStart) {
-      const e = this.now() - this.showStart, left = this.showEnd ? this.showEnd - this.now() : Infinity;
-      if (left <= 0) { this.showStart = 0; this.showCache = null; }
-      else if (e >= 0) {
-        const going = drawShow(ctx, (this.winLook || PLAIN_WIN).show, e, {
-          w: this.w, h: this.h, seed: this.showSeed, night: this.night, still: this.showStill, light: this.lightShow, cache: this.showCache, fade: Math.min(1, left / 500),
-          colors: this.confettiColors || [this.pencilColor, this.palette.hint, this.palette.done],
-          // An event Show's scene follows the solved loop on screen (event-scenes-kit.js).
-          unit, loop: this.loopPath ? { pts: this.loopPath.map(v => [this.sx(g, v), this.sy(g, v)]) } : null,
-        });
-        if (!going) { this.showStart = 0; this.showCache = null; }
-      }
-      if (this.showStart) animate = true;
-    }
+    // Win: the Show, over everything (board-win.js).
+    if (this.drawWinShow(ctx, st)) animate = true;
     this.afterFrame(animate, fxMoving);
   }
 
@@ -425,8 +399,8 @@ export class BoardDraw {
 
   /** The paper's part of the board: an outline's wash and edge, the faint guide lines, the shading of a solved loop. */
   drawBack(ctx, st, view) {
-    const { g, gm, pal, lineW, unit } = st;
-    const { edgeSeen, cellSeen } = view;
+    const { g, gm, pal, lineW } = st;
+    const { edgeSeen } = view;
     // Outline boards (heart, star...): a light wash over the cells and a soft edge, so the picture shows before any fence.
     if (g.shape.outline) {
       ctx.save();
@@ -469,29 +443,8 @@ export class BoardDraw {
 
     if (st.tint && !st.hatch) this.drawTints(ctx, st, view);
 
-    // Solved: fill the inside of the loop (winfx-fill.js; pencil shading unless the player picked another).
-    if (st.hatch) {
-      const inside = this.insideCells(gm);
-      const limit = g.minY + (g.maxY - g.minY) * this.solvedReveal;
-      const fill = (this.winLook || PLAIN_WIN).fill;
-      // A Fill that moves (an event's) draws every cell from the start, each by its own time (winfx-fill.js fillFrame).
-      const at = this.revealStart && st.fxClock != null && fillHasMotion(fill) ? fillFrame(g, inside, this.now() - this.revealStart, c => this.cx(g, c), c => this.cy(g, c), st.inr, this.lastPieceAt(gm)) : null;
-      for (let c = 0; c < g.cellCount; c++) {
-        if (!inside[c] || (!at && g.cellCenterY[c] > limit + 0.5) || !cellSeen(c)) continue;
-        const vs = g.cellVertices[c];
-        ctx.save();
-        ctx.beginPath();
-        vs.forEach((v, i) => i === 0 ? ctx.moveTo(this.sx(g, v), this.sy(g, v)) : ctx.lineTo(this.sx(g, v), this.sy(g, v)));
-        ctx.closePath();
-        ctx.clip();
-        let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
-        for (const v of vs) { const x = this.sx(g, v), y = this.sy(g, v); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
-        fillCell(ctx, fill, { l, t, r, b }, this.pencilColor, unit / 6, c * 131, this.night, at && at(c));
-        // Nothing moves (reduced motion, the small overview): a fill's moving part is simply drawn once, here.
-        if (st.fxClock == null && fillMoves(fill)) fillLive(ctx, fill, this.cx(g, c), this.cy(g, c), st.inr, 0, c * 131, this.night);
-        ctx.restore();
-      }
-    }
+    // Solved: the inside of the loop is filled in (board-win.js drawFill), unless the win draws it itself this moment.
+    if (st.hatch && !st.noFill) this.drawFill(ctx, st, view);
   }
 
   /** The middle of the last fence piece put down, on screen ([x, y]), or null when it isn't known. */

@@ -1,24 +1,26 @@
-// Play together's results: the video that doubles what this round paid you (Michael, 2026-12-06: the best way to earn
-// points had no video a player could choose). The same video, the same few a day and the same least gain as the solo
-// win card's (ads.js). It is only ever a button: nothing plays unless the player taps it.
+// The video that doubles what a win paid (audit 5 d3: one copy of its rules for the solo win card, game.js showWin, and
+// Play together's results card, play.js fillResults; Michael, 2026-12-06: the best way to earn points had no video a
+// player could choose in a room). A few a day, never less than ads_double_min (ads.js). It is only ever a button:
+// nothing plays unless the player taps it. Each card says what the row looks like once it is watched.
 import * as ads from './ads.js';
 import { store } from './store.js';
 import { earn as earnEvents } from './events.js';
 import * as stats from './stats.js';
 import { text, button } from './ui.js';
 
-/** One per game screen. redraw(): the results card draws itself again (a video became ready, or was watched). onEvents(list): what the video's points put into the running events. */
-export function createMpDouble(redraw, onEvents = null) {
+/** One per game screen. redraw(): the card draws itself again (a video became ready, or was watched). onEvents(list): what the video's points put into the running events. */
+export function createWinDouble(redraw, onEvents = null) {
   let round = 0, asked = false, offer = null, got = 0, busy = false;
   return {
     /** A new round: its results start with nothing asked and nothing watched. */
     reset() { round++; asked = false; offer = null; got = 0; busy = false; },
     /** What the video added this round (0: not watched). */
     get got() { return got; },
-    /** The row for the results card, given what the round paid this player so far; null when there is nothing to show. */
-    row(own) {
-      if (got) return text(`Video: +${got} points`, { size: 16, color: 'inkSoft', cls: 'center' });
-      if (!(own > 0)) return null;
+    /** The results card's row, given what the round paid this player so far: the button, then what the video paid; null when there is nothing to show. */
+    row(own) { return got ? text(`Video: +${got} points`, { size: 16, color: 'inkSoft', cls: 'center' }) : this.button(own); },
+    /** The button alone, given what the win paid ([own]); null before a video is ready, after it was watched, or with nothing to double. */
+    button(own) {
+      if (got || !(own > 0)) return null;
       if (!asked) {
         asked = true;
         const mine = round;

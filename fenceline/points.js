@@ -107,6 +107,9 @@ export function winnerBonus(earned) {
 /** The winPoints inputs for a puzzle. */
 export const boardOf = (p) => ({ tiling: (p.shape.tiling || p.shape).name, cells: p.grid.cellCount });
 
+/** A finished board's points as playing it alone pays them (not a daily): before co-op shares, first place and the clean bonus. */
+export const boardWorth = (game) => winPoints({ ...boardOf(game.puzzle), difficulty: game.puzzle.difficulty || 'EASY', hints: game.hintsUsed, daily: false });
+
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
 const cap = s => s[0] + s.slice(1).toLowerCase();
 

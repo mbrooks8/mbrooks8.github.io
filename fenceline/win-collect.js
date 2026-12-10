@@ -2,7 +2,7 @@
 // words, "Finish clean", Michael 2026-12-02) and one shaded
 // Collect +N for every daily or weekly task the win just finished, plus the "Good job today!" / "Good week!" bonus they
 // make ready, all in the one total. Collect pays exactly as on Goals (goals.collect), so the Goals bubble goes down,
-// and the row then shows a tick. Solo and daily wins only: co-op and versus results are play.js's own card.
+// and the row then shows a tick. Every win has it: the solo win card and Play together's results card both get it from win-progress.js.
 import { el } from './ui.js';
 import { icon } from './icons.js';
 import * as goals from './goals.js';

@@ -303,3 +303,16 @@ export function volumeSlider(label, key, sample) {
   if (sample) input.addEventListener('change', () => playSound(sample));
   return el('label', { class: 'volrow' }, el('span', { text: label }), input);
 }
+
+/**
+ * A bottom-bar button (the game's and the maker's tools): a ringed icon with one word under it. kind 'wash': shaded,
+ * for the pen. b._set(icon, word, aria) changes all three.
+ */
+export function toolButton(name, word, aria, onClick, { kind = 'ring', cls = '' } = {}) {
+  const ring = el('span', { class: 'ring' }, icon(name, 28));
+  const b = el('button', { type: 'button', class: 'tool ' + cls, 'aria-label': aria }, ring, el('span', { class: 'word', text: word }));
+  sk(ring, kind === 'wash' ? { kind: 'wash', fill: 'accentTint', stroke: 'accent' } : { kind: 'ring', stroke: 'inkSoft', width: 1.6 });
+  b.addEventListener('click', onClick);
+  b._set = (n, w, a) => { ring.querySelector('svg').replaceWith(icon(n, 28)); b.querySelector('.word').textContent = w; b.setAttribute('aria-label', a); };
+  return b;
+}

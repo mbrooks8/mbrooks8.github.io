@@ -32,7 +32,7 @@ export async function stepDown(link) {
   try {
     const next = Math.min(...others), me = room.me;
     for (const pp of [...room.knockIds.keys()]) room.endKnock(pp); // our own asks to join die with our hosting
-    room.broadcast({ t: 'YIELD', player: me }); // newer phones: "I am still here, only not hosting" (older ones ignore it)
+    room.broadcast({ t: 'YIELD', player: me, to: next }); // (and who is next, so everyone who reached us agrees, n8) newer phones: "I am still here, only not hosting" (older ones ignore it)
     room.broadcast({ t: 'LEFT', player: me });  // every phone: the next seat hosts now
     const conns = [...link.conns.values()], hostPeer = link.hostPeer;
     link.conns.clear(); link.hostPeer = null;

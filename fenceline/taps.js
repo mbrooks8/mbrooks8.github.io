@@ -71,6 +71,23 @@ export function creditBoard(game, drawn = null) {
   return w;
 }
 
+/**
+ * Co-op, a phone back on a board it drew on before (the app was closed and opened again, so its counts are gone):
+ * the board says who drew each fence, so [seat]'s fence still on it counts as theirs again, one right or wrong tap per
+ * piece (audit 5 n2). Only while this phone has counted nothing on the board; what was drawn and taken away is not known.
+ */
+export function creditSeat(game, seat) {
+  const w = game._taps || watchTaps(game);
+  if (w.taps || w.drawn.size || seat < 0) return w;
+  const sol = game.solution;
+  for (let e = 0; e < game.grid.edgeCount; e++) {
+    if (game.marks[e] !== Edge.LINE || game.hinted[e] || game.owner[e] !== seat) continue;
+    w.drawn.add(e); w.taps++;
+    if (sol[e]) w.right++; else w.wrong++;
+  }
+  return w;
+}
+
 /** This player's numbers: { taps, right, wrong, credit, pct (0..100, or null when nothing was drawn), helper }. */
 export function counts(game) {
   const w = game._taps;

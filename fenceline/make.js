@@ -5,12 +5,12 @@
 // the screen loses nothing.
 import { Edge, Game, Grid, Puzzle, PuzzleGenerator, Solver, DIFFICULTIES } from './core.js';
 import { store } from './store.js';
-import { el, text, button, pick, sk, dialog, theme, onThemeChange } from './ui.js';
+import { el, text, button, pick, sk, dialog, toolButton as tool } from './ui.js';
+import { boardSetup, roomAbove, roomBack } from './board-setup.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
 import { play } from './sound.js';
-import { cap, defaultName, keepAwake } from './common.js';
-import { pencilFx, pencilAccent } from './sketch.js';
+import { cap, defaultName } from './common.js';
 import { rude } from './words.js';
 import { writeToken, readToken, makerTag, plain, NAME_MAX } from './made.js';
 import { made } from './made-book.js';
@@ -59,14 +59,6 @@ export function showMake() {
   const top = el('div', { class: 'topbar' }, back, el('div', { class: 'topmid' }), el('span', { class: 'iconbtn', 'aria-hidden': 'true' }));
   const canvas = el('canvas', { class: 'board', 'aria-label': 'Draw a loop' });
   const loading = el('div', { class: 'loading', hidden: true });
-  const tool = (ic, word, aria, onClick, { kind = 'ring', cls = '' } = {}) => {
-    const ring = el('span', { class: 'ring' }, icon(ic, 28));
-    const b = el('button', { type: 'button', class: 'tool ' + cls, 'aria-label': aria }, ring, el('span', { class: 'word', text: word }));
-    sk(ring, kind === 'wash' ? { kind: 'wash', fill: 'accentTint', stroke: 'accent' } : { kind: 'ring', stroke: 'inkSoft', width: 1.6 });
-    b.addEventListener('click', onClick);
-    b._set = (n, wd, a) => { ring.querySelector('svg').replaceWith(icon(n, 28)); b.querySelector('.word').textContent = wd; b.setAttribute('aria-label', a); };
-    return b;
-  };
   const undoBtn = tool('undo', '', 'Undo', () => { if (finished) return; if (game.canUndo) play('flick'); game.undo(); changed(); });
   const redoBtn = tool('redo', '', 'Redo', () => { if (finished) return; if (game.canRedo) play('flick'); game.redo(); changed(); });
   const penBtn = tool('draw', 'Draw', 'Pen: Draw', () => { board.drawPen = !board.drawPen; refresh(); }, { kind: 'wash', cls: 'pen' });
@@ -85,13 +77,7 @@ export function showMake() {
   board.sounds = true;
   board.drawPen = true; // drag from dot to dot; a tap on a gap still draws or clears one piece
   if (window.__fenceline) window.__fenceline.board = board;
-  const applySettings = () => {
-    board.palette = theme.pal; board.pencilColor = theme.accent;
-    board.pencilFx = pencilFx(store.pencil); board.pencilAccent = pencilAccent(store.pencil, theme.night); board.night = theme.night;
-    board.showErrors = true; board.haptics = store.haptics; board.plainNumbers = store.plainNumbers;
-    board.winLook = null;
-    board.invalidate();
-  };
+  const setup = boardSetup(board, () => { board.showErrors = true; board.winLook = null; });
   const refresh = () => {
     undoBtn.classList.toggle('dim', finished || !game.canUndo);
     redoBtn.classList.toggle('dim', finished || !game.canRedo);
@@ -115,13 +101,7 @@ export function showMake() {
   board.onChanged = changed;
 
   /** The board shrinks to sit above a card at the bottom, as it does for the win card (game.js makeRoom). */
-  const makeRoom = on => requestAnimationFrame(() => {
-    const c = document.querySelector('.overlay.place-bottom .card');
-    if (disposed) return;
-    if (!on || !c) { root.classList.remove('won'); root.style.removeProperty('--wonPad'); return; }
-    root.style.setProperty('--wonPad', Math.max(0, Math.round(c.getBoundingClientRect().height) - bar.getBoundingClientRect().height + 8) + 'px');
-    root.classList.add('won');
-  });
+  const makeRoom = on => requestAnimationFrame(() => { if (!disposed && !(on && roomAbove(root, bar))) roomBack(root); });
 
   /** The loop is closed: a level, a name, Make it a puzzle. × puts the card away and the loop can be changed. */
   const askLevel = () => {
@@ -171,17 +151,13 @@ export function showMake() {
     makeRoom(true);
   };
 
-  const onTheme = () => applySettings();
-  onThemeChange.add(onTheme);
   setScreen('game', root, () => {
     disposed = true;
     saveDraft();
-    onThemeChange.delete(onTheme);
     board.destroy();
-    keepAwake(false);
+    setup.stop();
   });
-  keepAwake(store.keepAwake);
-  applySettings();
+  setup.apply();
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (disposed) return;
     board.setGame(game);

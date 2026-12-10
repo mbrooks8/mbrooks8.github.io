@@ -1,7 +1,7 @@
 // A race's place stamp (Michael, 2026-12-06, animation audit: coming first had no moment of its own): when your loop
 // closes in versus and your place is known, it is stamped on the top left corner of the results card (the Clean stamp
 // has the right one). "1st" lands like the Clean stamp: the teacher's slam, the thunk, the card's jolt. "2nd" and
-// "3rd" are smaller and simply appear. Once per results card; nothing to tap. Reduce motion: it just appears.
+// "3rd" are smaller and simply appear. Once per results card (again only if the place changes); nothing to tap. Reduce motion: it just appears.
 import { el } from './ui.js';
 import { play } from './sound.js';
 import { pause, signal } from './testing.js';
@@ -12,7 +12,10 @@ const IMPACT = 517;
 
 /** Stamps [place] (1-3) on [card], once. [buzz](ms): the phone's buzz when "1st" lands. */
 export function stampPlace(place, card, buzz = null) {
-  if (!card || !(place >= 1 && place <= 3) || card.querySelector('.placestamp')) return null;
+  const old = card ? card.querySelector('.placestamp') : null;
+  if (old && old.textContent !== (WORDS[place - 1] || '')) old.remove(); // the place changed (a friend's earlier finish reached the host late, race-finish.js)
+  else if (old) return null;
+  if (!card || !(place >= 1 && place <= 3)) return null;
   const first = place === 1;
   const stamp = el('div', { class: 'cleanstamp oncard placestamp' + (first ? '' : ' small'), role: 'img', 'aria-label': `You came ${WORDS[place - 1]}.` },
     el('span', { text: WORDS[place - 1] }));

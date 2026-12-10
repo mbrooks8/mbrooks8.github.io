@@ -1,0 +1,246 @@
+// The end of a puzzle, once for every mode (audit 5 d2). When a loop closes the game does one list of things:
+//   1. play the win (the Trace, Fill and Show) and note how long the card waits for it,
+//   2. keep the replay and add the History row,
+//   3. count the win: best times and the streak (solo), tasks, achievements (paid here and now), the board's mark,
+//      the running events' tasks,
+//   4. pay the points, the same into the running events and the pass, and mark the board paid,
+//   5. tell the usage stats, clear the Continue place, buzz,
+//   6. wait for the win, then show the card.
+// Solo (a free puzzle, the daily), a lesson, a puzzle a player made, versus and co-op only say how they differ: the
+// five small "ways" below. Co-op is the one that pays later, once every friend's numbers are in (coop-score.js);
+// it is handed the same pay step.
+import { Edge, Boards, PuzzleCode, Tutorial } from './core.js';
+import { store } from './store.js';
+import { Mode } from './room.js';
+import { report, breadcrumb } from './crash.js';
+import { ZOOM_OUT_MS } from './board-celebrate.js';
+import { isTodaysDaily, GROUP_SIZES } from './common.js';
+import { boardWorth, cleanBonus } from './points.js';
+import { playedClean, knobs } from './taps.js';
+import { tableSize } from './coop-score.js';
+import { usualMs, isQuicker } from './usual.js';
+import { recordScores } from './leaderboards.js';
+import { dailySolved } from './daily-remind.js';
+import { streakPoints } from './streak.js';
+import { landed } from './marks.js';
+import { payDone } from './win-ach.js';
+import { winWait } from './win-wait.js';
+const WIN_REST = { lock: 2000, quiet: 800 }; // Play together: taps this soon after the loop closed, or after another touch, are late play (MP-100)
+import { made as madeBook } from './made-book.js';
+import { tellSolved } from './made-send.js';
+import { soloBoard } from './app.js';
+import * as ads from './ads.js';
+import * as stats from './stats.js';
+import * as goals from './goals.js';
+import * as events from './events.js';
+
+/** Goals and events never stop a win: an error there is reported, and the card and points still come. */
+export const safely = (f, otherwise) => { try { return f(); } catch (e) { report('goals.win', e); return otherwise; } };
+
+/** Points a win pays on top, later (versus: first place): added, and the same into the running events. Returns events.earn's answer. */
+export function payMore(n) { store.addPoints(n); return safely(() => events.earn(n), []); }
+
+/** Achievements finished since [before] (goals.snapshot) are paid here and now, as Collect on Goals would: { paid, near (the closest one that moved) }. */
+export function payAch(before) {
+  const moved = before ? safely(() => goals.achMoved(before), null) : null;
+  return { paid: safely(() => payDone(moved), []), near: moved ? moved.near : null };
+}
+
+/** The clean bonus for a finished board that paid [paid] (0 when not clean or nothing was paid), docs/scoring.md. */
+export function cleanFor(g, paid) {
+  const k = knobs();
+  return paid > 0 && playedClean(g, k.cutoff) ? cleanBonus(paid, true, k.part) : 0;
+}
+
+/** What goals.js needs to know about a finished board (docs/goals.md). */
+function goalInfo(g, board, extra) {
+  const p = g.puzzle;
+  let crosses = 0;
+  for (let e = 0; e < g.marks.length; e++) if (g.marks[e] === Edge.CROSS) crosses++;
+  return { shape: p.shape, w: p.width, h: p.height, difficulty: p.difficulty || 'EASY', hints: g.hintsUsed,
+    clean: playedClean(g), crosses, drawPen: !!board.drawPen, ...extra };
+}
+
+/**
+ * One per game screen. s is the screen's side: { board, area (the board's frame), mp (play.js), mode, step, made (a made
+ * puzzle's { id, ... }), disposed (all four read when needed), bankTime(), keepRecording(g) (the replay's id),
+ * statEnd(g, extra), statMode(), card(g, res) (the solo win card) }.
+ */
+export function createFinish(s) {
+  const { board } = s;
+  let stopWait = null;
+
+  // ---- how each kind of game differs ----
+  // counts: History, tasks, achievements, marks and events count this win. key: what the board is paid under.
+  // mayPay: it can pay at all. again: paid before, so no Show. points(repeat): { board, clean, streak, already (points
+  // the step added itself) }. paidMark(board, repeat): mark it paid? stat(res): more for the usage stats (null: none).
+
+  /** A free puzzle, a puzzle from a code, or today's daily. */
+  const solo = (g, code, done) => {
+    const p = g.puzzle, daily = s.mode === 'daily' && isTodaysDaily(p); // a daily finished after midnight is just a puzzle
+    const w = { kind: daily ? 'daily' : '', counts: true, mayPay: true, key: code ? code.toString() : '', adsWin: true,
+      again: !!code && store.isPaid(code), best: false, streak: null, rained: false, dailyInfo: {}, quicker: false };
+    // Their own usual time for this kind of board, before this win joins History (usual.js).
+    if (!done && code && !store.isPaid(code)) w.quicker = isQuicker(g.elapsedMs, usualMs(store.history, code.toString()));
+    const streakUp = !done && daily && !store.dailyDoneToday; // today's daily, first time: the streak grows
+    w.rained = streakUp && store.rainCovers && store.dailyStreak > 0; // yesterday's miss is this week's rain day
+    w.record = repeat => {
+      w.best = store.recordWin(Boards.key(p.shape, p.width, p.height), p.difficulty || 'EASY', g.elapsedMs, g.hintsUsed, daily, repeat);
+      w.dailyInfo = streakUp ? store.lastDaily || {} : {};
+    };
+    w.info = repeat => ({ mode: daily ? 'daily' : s.mode, daily, repeat, rained: w.rained, dice: s.mode === 'free' && !!soloBoard(p.shape) });
+    w.points = repeat => {
+      const boardPts = recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat); // (adds them, and sends the scores)
+      w.streak = streakUp ? streakPoints(store.dailyStreak) : null; // the streak bonus (streak.js), after recordWin
+      // The same points go into the month's and the season's event, the streak's too, so the card's numbers match (audit 4, r2).
+      return { board: boardPts, clean: cleanFor(g, boardPts), streak: w.streak ? w.streak.bonus + w.streak.gift : 0, already: boardPts };
+    };
+    w.paidMark = () => true; // (a solo board always pays a point or more, or was paid before)
+    w.stat = res => ({ new_best: w.best, streak: daily ? store.dailyStreak : undefined, clean: res.clean > 0 });
+    w.after = (res) => {
+      if (streakUp) dailySolved(); // the daily reminder: today's goes, and the hour they play is noted (daily-remind.js)
+      const solved = store.solved('EASY') + store.solved('MEDIUM') + store.solved('HARD');
+      if (solved === 1 && !res.repeat) stats.track('first_solve', { mode: s.statMode(), ...stats.boardParams(p), hints: g.hintsUsed, time: stats.timeBucket(g.elapsedMs) });
+      stats.userProp('solved', solved < 1 ? '0' : solved < 5 ? '1_4' : solved < 20 ? '5_19' : solved < 100 ? '20_99' : '100_plus');
+    };
+    return w;
+  };
+
+  /** A lesson: nothing is paid or counted but the lesson itself; the last one finishes Good student, paid like any achievement. */
+  const lesson = (g, code, done) => ({
+    kind: '', counts: false, mayPay: false, key: '', again: false, stat: null,
+    count(res) {
+      const was = [0, 1, 2].filter(i => store.lessonDone(i)).length;
+      store.markLessonDone(s.step);
+      res.achPaid = safely(() => payDone({ done: goals.achievements().filter(r => r.a.id === 'lessons' && r.done && !r.got).map(r => ({ ...r, was })) }), []);
+      if (!done) stats.track('tutorial_complete', { lesson: s.step + 1, last: s.step + 1 >= Tutorial.steps.length });
+    },
+  });
+
+  /**
+   * A puzzle a player made (docs/made-puzzles.md): the board's points once, the first time, for a few made puzzles a
+   * day (made_pay_day); your own puzzle pays nothing. Anyone can draw an easy loop and call it Hard, so a made puzzle
+   * never counts for the numbers on Me, best times, tasks, achievements or leaderboards, and is not in History.
+   */
+  const made = (g) => {
+    const m = s.made, own = !!m && madeBook.isMine(m.id);
+    return {
+      kind: '', counts: false, mayPay: !!m && !own, key: m ? 'M1:' + m.id : '', again: false, adsWin: true,
+      points(repeat) {
+        if (repeat || !madeBook.mayPay()) return { board: 0, clean: 0 };
+        const pts = boardWorth(g);
+        madeBook.notePaid();
+        return { board: pts, clean: cleanFor(g, pts) };
+      },
+      paidMark: () => !own, // (also what says its maker has been told)
+      stat: res => ({ clean: res.clean > 0 }),
+      after(res) { if (!own) { madeBook.solved(m.id, g.elapsedMs); if (!res.repeat) tellSolved(m, g.elapsedMs); } }, // its maker hears it, once
+    };
+  };
+
+  /** Play together: versus pays every finisher the board at once (the winner more, play.js payWinner); co-op shares it out by credit, later. */
+  const together = (g, code) => {
+    const mp = s.mp, r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
+    return {
+      kind: coop ? 'coop' : 'versus', counts: true, mayPay: true, key: code ? code.toString() : '', again: false, whole: true, room: true, later: coop,
+      info: repeat => ({ mode: coop ? 'coop' : 'versus', repeat, players: tableSize(r, g), // here or drew (p10)
+        friends: r ? r.players.filter(x => x !== r.me).map(x => r.names[x]) : [],
+        bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) }),
+      points(repeat) { const b = repeat ? 0 : boardWorth(g); return { board: b, clean: coop ? 0 : cleanFor(g, b) }; },
+      stat: res => ({ clean: coop ? playedClean(g) : res.clean > 0 }),
+    };
+  };
+
+  /**
+   * The loop is closed ([alreadyDone]: the board was opened finished, so nothing is paid or counted again).
+   * Returns what the win did, for its card.
+   */
+  const solved = (g, alreadyDone) => {
+    const mode = s.mode, room = mode === 'mp', mp = s.mp;
+    // Co-op: a board this phone only got after its loop was closed (back by link, or let in after the solve) counts
+    // nothing here: no win, History, task or points (audit 4 p1). Its results card still comes.
+    const late = room && !alreadyDone && !mp.inRound();
+    if (late) alreadyDone = true;
+    s.bankTime();
+    breadcrumb(`solved ${mode}${alreadyDone ? ' (already)' : ''}`);
+    g.elapsedMs = Math.round(g.elapsedMs);
+    const code = PuzzleCode.of(g.puzzle);
+    const way = (mode === 'tutorial' ? lesson : mode === 'made' ? made : room ? together : solo)(g, code, alreadyDone);
+    const res = { late, alreadyDone, repeat: false, best: false, board: 0, clean: 0, streak: null, earned: 0, events: [],
+      mark: null, tasks: [], achPaid: [], achNear: null, tlEntry: null, way };
+
+    // 1. The win (the player's Trace, Fill and Show, each with its sound: wins.js); the card waits for it. In co-op the
+    // Show's coloured bits come in everyone's pencil colours. A board solved before pays nothing, so it gets the Trace
+    // and Fill but no Show, and its card comes at once. Play together's results card covers the board, so it waits for
+    // the whole win, the Show too (Michael, 2026-12-09).
+    board.confettiColors = room && mp.mpMode === Mode.COOP && mp.room ? mp.room.players.map(mp.colorOf) : null;
+    const whole = !!way.whole;
+    const showMs = alreadyDone ? 0 : Math.max(1300, Math.min((whole ? 12000 : 5000) + ZOOM_OUT_MS, board.playSolved({ show: !way.again, whole })));
+    const fresh = !alreadyDone;
+    const repeat = res.repeat = fresh && way.mayPay && store.isPaid(way.key); // paid on this phone before: no points, no count
+
+    // 2. The replay and the History row. The Clean stamp is for a clean win on a board not paid before; History keeps it.
+    if (fresh && way.counts && code) {
+      const tl = s.keepRecording(g);
+      store.addHistory(code.toString(), g.elapsedMs, g.hintsUsed, way.kind, tl, !repeat && playedClean(g));
+      res.tlEntry = tl ? { code: code.toString(), tl, ms: g.elapsedMs } : null;
+    }
+    if (fresh && way.adsWin) ads.noteWin();
+
+    // 3. Count it. Achievements the win finished are paid here and now, in every mode; the card plays their show (win-ach.js).
+    if (fresh && way.counts) {
+      const before = safely(() => goals.snapshot(), null);
+      if (way.record) way.record(repeat);
+      let info = null;
+      safely(() => {
+        info = goalInfo(g, board, way.info(repeat));
+        goals.won(info);
+        if (!before) return;
+        res.mark = landed(before, goals.state(), info); // this board's mastery mark (marks.js)
+        res.tasks = goals.newlyDone(before);
+      });
+      const ach = payAch(before);
+      res.achPaid = ach.paid; res.achNear = ach.near;
+      safely(() => events.won(info)); // the running events' tasks (events.js)
+    }
+    if (way.count) way.count(res);
+
+    // 4. Pay. One step for every mode; co-op calls it later with its share (play.js, coop-score.js).
+    const pay = ({ board: b = 0, clean = 0, streak = 0, already = 0 }) => {
+      const total = b + clean + streak;
+      if (total > already) store.addPoints(total - already);
+      const ev = safely(() => events.earn(total), []); // the same points go into the running events and the pass
+      // A board is marked paid when it paid, or was paid before (solo always pays; a co-op player who got nothing can still earn it alone).
+      if (way.paidMark ? way.paidMark() : b > 0 || repeat) store.markPaid(way.key);
+      Object.assign(res, { board: b, clean, earned: total, events: ev });
+      if (way.stat) s.statEnd(g, { points: total, repeat, ...way.stat(res) });
+      return ev;
+    };
+    const parts = fresh && way.mayPay && way.points ? way.points(repeat) : { board: 0, clean: 0 };
+    res.streak = way.streak || null; res.best = !!way.best;
+    if (fresh && !way.later && way.mayPay) pay(parts);
+    else if (fresh && way.stat && !way.later) s.statEnd(g, { points: 0, repeat, ...way.stat(res) }); // (your own made puzzle)
+
+    // 5. The rest.
+    if (fresh && way.after) way.after(res);
+    store.clearSlotsFor(g.puzzle.encode(true)); // a solved game is done everywhere
+    if (fresh) board.buzz(40);
+
+    // 6. The card, once the win has played (a tap on the board brings it sooner: win-wait.js).
+    if (room) {
+      const wait = run => winWait(showMs, board, s.area, () => { if (!s.disposed) run(); }, WIN_REST); // (returns a stop) // a tap brings the results sooner, once the fingers have rested (win-wait.js)
+      const ach = { achPaid: res.achPaid, achNear: res.achNear, mark: res.mark, tasks: res.tasks };
+      if (way.later) mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat, { wait, pay: n => (fresh ? pay({ board: n }) : []), ...ach, late });
+      else mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat, { wait, clean: res.clean, ...ach, events: res.events });
+    } else {
+      stopWait = winWait(showMs, board, s.area, () => { stopWait = null; if (!s.disposed) s.card(g, res); });
+    }
+    return res;
+  };
+
+  return {
+    solved,
+    /** Calls the wait before the solo win card off (a new board starts, or Start over was confirmed). */
+    stop() { if (stopWait) stopWait(); stopWait = null; },
+  };
+}

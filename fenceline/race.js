@@ -39,3 +39,18 @@ export function lastCallDue(here, finished, wants, hostSeat) {
 }
 
 export const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+/**
+ * Versus, for a player who did not come first (audit 5 w4): the winner in one quiet, kind line, "Hana was 2 seconds
+ * quicker." [mine] and [theirs] are the two times in ms. Under a second apart it is "just a moment"; from a minute
+ * on it is said in minutes; a winner whose own clock was not the shorter one (places go by who closed the loop
+ * first for the room) "closed the loop first".
+ */
+export function quickerWords(name, mine, theirs) {
+  const s = Math.round((mine - theirs) / 1000);
+  if (!(mine > theirs)) return `${name} closed the loop first.`;
+  if (s < 1) return `${name} was just a moment quicker.`;
+  if (s < 60) return `${name} was ${s} second${s === 1 ? '' : 's'} quicker.`;
+  const m = Math.round(s / 60);
+  return `${name} was about ${m === 1 ? 'a minute' : `${m} minutes`} quicker.`;
+}

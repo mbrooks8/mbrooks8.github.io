@@ -3,13 +3,17 @@
 import { el, text, button, dialog, theme } from './ui.js';
 import { formatTime } from './store.js';
 import { thumb } from './thumb.js';
-import { unpackLines, ordinal } from './race.js';
+import { unpackLines, ordinal, quickerWords } from './race.js';
 
 /**
- * The versus results card, top part: who won, the places and times so far, and (once you are done) the friends
- * still racing to watch. o: r (room), racers (who races this board; optional), finished (seat -> [ms, hints, place]), progress, nameOf, colorOf, dotLine,
- * watch, solved (this phone is done), earned / bonus / clean / repeat (points line; bonus = the winner's share of it, clean = the clean bonus),
- * tapsOf(p) (the line under a finisher: taps and % right; '' until their taps are in).
+ * The versus results card, top part: your own place first once your loop is closed ("You win!", "You came 2nd!";
+ * audit 5 w4), your points as big as on a solo win, the winner in one quiet line ("Hana was 2 seconds quicker."),
+ * the places and times so far, and (once you are done) the friends still racing to watch. Someone still drawing
+ * reads who won ("Hana wins!"). o: r (room), racers (who races this board; optional), finished (seat -> [ms, hints,
+ * place]), progress, nameOf, colorOf, dotLine, watch, solved (this phone is done), title(words, color) and
+ * points(total, parts) (the card's heading and big points line: results-card.js), earned / bonus / clean / repeat
+ * (bonus = the winner's share of earned, clean = the clean bonus), tapsOf(p) (the line under a finisher: taps and
+ * % right; '' until their taps are in).
  */
 export function versusCard(o) {
   const { r, finished, progress, nameOf } = o;
@@ -17,11 +21,12 @@ export function versusCard(o) {
   // The host numbers finishes as they arrive, so the first loop in real time wins (late joiners too).
   let winner = null;
   for (const [p, f] of finished) if (f[2] === 1) { winner = p; break; }
-  const h = text(winner == null ? 'Race on!' : (r && winner === r.me) ? 'You win!' : `${nameOf(winner)} wins!`, { size: 30, bold: true, cls: 'center' });
-  h.style.color = winner != null ? o.colorOf(winner) : theme.accent;
-  kids.push(h);
-  if (o.earned) kids.push(text(`+${o.earned} point${o.earned === 1 ? '' : 's'}${o.bonus ? ` · first +${o.bonus}` : ''}${o.clean ? ` · clean +${o.clean}` : ''}`, { size: 15, color: 'inkSoft', cls: 'center' }));
+  const mine = r && r.me >= 0 && o.solved ? finished.get(r.me) : null, behind = !!mine && mine[2] > 1;
+  const words = behind ? `You came ${ordinal(mine[2])}!` : winner == null ? 'Race on!' : winner === r.me ? 'You win!' : `${nameOf(winner)} wins!`;
+  kids.push(o.title(words, behind ? o.colorOf(r.me) : winner != null ? o.colorOf(winner) : theme.accent));
+  if (o.earned) kids.push(o.points(o.earned, [o.bonus ? `first +${o.bonus}` : '', o.clean ? `clean +${o.clean}` : '']));
   else if (o.repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
+  if (behind && winner != null && finished.get(winner)) kids.push(text(quickerWords(nameOf(winner), mine[0], finished.get(winner)[0]), { size: 15, color: 'inkSoft', cls: 'center quicker' }));
   const players = r ? r.players.filter(p => !o.racers || !o.racers.size || o.racers.has(p) || finished.has(p)) : []; // someone let in mid-race races the next board
   const pct = p => Math.floor((progress.get(p) || 0) * 100);
   const rank = p => { const f = finished.get(p); return f ? (f[2] > 0 ? f[2] : 99) : 100; };
