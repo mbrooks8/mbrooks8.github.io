@@ -46,6 +46,22 @@ export function eventFill(ctx, id, box, color, gap, seed, night, at = null) {
   ctx.restore();
 }
 
+/**
+ * An event fill's picture on its Shop tile (Michael, 2026-12-10: every event fill had the same empty square): a wash
+ * of its colour and its own drawing, large, in the middle of [box].
+ */
+export function eventFillIcon(ctx, id, box, color, night) {
+  const S = EV_WINFX.fill[id];
+  if (!S) return;
+  if (OWN[id]) color = OWN[id][night ? 1 : 0];
+  const { l, t, r, b } = box;
+  ctx.save();
+  ctx.fillStyle = color; ctx.globalAlpha = 0.1; ctx.fillRect(l, t, r - l, b - t);
+  ctx.translate((l + r) / 2, (t + b) / 2); ctx.globalAlpha = night ? 0.85 : 0.9;
+  drawGlyph(ctx, S.g, (b - t) * 0.86, rgba(color, 0.22), color, 1.7);
+  ctx.restore();
+}
+
 /** An event show that is a scene of its own (event-scenes.js): { ms, still, draw }, or null (then it is a cloud of bits). */
 export { sceneShow as eventShowScene } from './event-scenes.js';
 

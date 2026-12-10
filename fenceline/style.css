@@ -660,6 +660,11 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .shadedot { position: relative; flex: none; width: 40px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .shadedot .dot { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--paper); }
 .shadedot.trying .dot { outline: 2px dashed var(--inkSoft); outline-offset: 3px; }
+/* A dot that is a small picture (a win's or a sticker's look-alikes, kin.js): a tick in its corner on yours, fainter on the rest. */
+.shadedot:has(.picdot) { width: 52px; }
+.shadedot .dot.picdot { position: relative; width: 44px; height: 30px; border-radius: 6px; color: var(--ink); }
+.shadedot .dot.picdot.notmine > :first-child { opacity: .55; }
+.shadedot .dottick { position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px; border-radius: 50%; background: var(--inkSoft); color: var(--paper); display: flex; align-items: center; justify-content: center; }
 .shadedot .dotfav { position: absolute; top: 1px; right: 1px; color: var(--accent); line-height: 0; }
 .shadedot .dotfav .ic path { fill: currentColor; fill-opacity: .45; }
 .shadedot:focus-visible { outline: 2px dashed var(--hint); outline-offset: -2px; }

@@ -105,7 +105,7 @@ export function passExtras(p, taken, drawn) {
     // A win's id is letters only and its name fits a shelf (18 letters): the drawing's long name, or its short one.
     const name = [pretty(g), plain(g)].map(n => `${n} ${KIND[w.slot]}`).find(n => n.length <= 18) || `${p.name} ${KIND[w.slot]}`.slice(0, 18);
     inWins.push(g);
-    out.wins.push({ ...w, id: w.id.slice(0, 11) + 'p', name, ...(w.g ? { g } : {}), ...(w.gs ? { gs: [g] } : {}), gift: 'pass' });
+    out.wins.push({ ...w, id: w.id.slice(0, 11) + 'p', name, colourOf: w.id, ...(w.g ? { g } : {}), ...(w.gs ? { gs: [g] } : {}), gift: 'pass' });
   }
   return out;
 }

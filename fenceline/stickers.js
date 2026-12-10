@@ -26,6 +26,18 @@ export const STICKERS = [
   { id: 'mitten', name: 'Mitten', rarity: 'common', art: 'mitten', earned: 'event' },
   ...EV_STICKERS, // each event's own (event-packs.js)
 ];
+/**
+ * Stickers drawn twice or more for different events: each set shares one Shop tile, under the first one's name, with a
+ * dot for each drawing (Michael, 2026-12-10). By name, since an event's sticker ids come from its pack; each is still
+ * its own sticker, owned and worn by its own id (`colourOf`: the sticker whose tile it sits on).
+ */
+export const TWINS = [['Heart', 'Little heart'], ['Star', 'Little star'], ['Leaf', 'Little leaf'], ['Cloud', 'Little cloud'], ['Book', 'Little book'], ['Bow', 'Little bow'],
+  ['Candle', 'Little candle'], ['Cherry', 'Little cherry'], ['Drop', 'Little drop'], ['Egg', 'Little egg'], ['Marshmallow', 'Little marshmallow'], ['Worm', 'Little worm'],
+  ['Gift', 'Box'], ['Bell', 'Bike bell'], ['Feather', 'Owl feather'], ['Snowflake', 'Paper snowflake'], ['Ball', 'Beach ball'], ['Pine', 'Little tree', 'Snowy pine']];
+for (const [first, ...rest] of TWINS) {
+  const root = STICKERS.find(s => s.name === first);
+  for (const name of rest) { const s = STICKERS.find(x => x.name === name); if (root && s) s.colourOf = root.id; }
+}
 export const stickerById = id => STICKERS.find(s => s.id === id) || null;
 /** The sticker [id] if a player with these [owned] goods may use it, else none. */
 export const stickerInUse = (owned, id) => STICKERS.find(s => s.id === id && (!s.rarity || owned.includes('sticker-' + id))) || STICKERS[0];

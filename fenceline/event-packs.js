@@ -61,6 +61,9 @@ for (const p0 of [...PACKS, ...EXTRAS]) {
   // The paid row's own things (event-pass-things.js) are built the same way; nothing sells or gives them yet.
   const paidThings = (p0.kind === 'month' && !p0.pass && passThings(p0.key)) || {}, add = k => [...(p0[k] || []), ...more[k], ...(paidThings[k] || [])];
   const more = passExtras(p0, NAMES, DRAWN), p = { ...p0, stickers: add('stickers'), papers: add('papers'), pencils: add('pencils'), wins: add('wins') };
+  // The paid row's paper is the month's own paper in another tint: a colour on that paper's tile (Michael, 2026-12-10).
+  const tint = (p0.papers || []).find(x => x.rarity !== 'legendary' && !x.gift) || (p0.papers || []).find(x => !x.gift);
+  if (tint) p.papers = p.papers.map(b => ((paidThings.papers || []).includes(b) ? { ...b, colourOf: tint.id } : b));
   const G = name => `${p.key}_${name}`;
   const things = [], gifts = [], paid = [], row = { sticker: [], paper: [], pencil: [], win: [] };
   /** Puts a good on the event's shelf, among its gifts when it is one ([at]: the tasks it takes), or on its pass row ('pass'). */
@@ -82,8 +85,8 @@ for (const p0 of [...PACKS, ...EXTRAS]) {
     shelve('pencil-' + slug(c.key || c.name), c.gift);
   }
   for (const w of p.wins || []) {
-    const { slot, id, name, rarity, gift, ...spec } = w;
-    EV_WINS[slot].push({ id, name, rarity, ...from });
+    const { slot, id, name, rarity, gift, colourOf, ...spec } = w;
+    EV_WINS[slot].push({ id, name, rarity, ...(colourOf ? { colourOf } : {}), ...from });
     EV_WINFX[slot][id] = { ...spec, ...(spec.g ? { g: G(spec.g) } : {}), ...(spec.gs ? { gs: spec.gs.map(G) } : {}), ...(spec.head ? { head: G(spec.head) } : {}) };
     shelve(slot + '-' + id, gift);
   }

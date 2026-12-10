@@ -5,6 +5,7 @@
 // (A dot's label starts with "Shade:", so it is never mistaken for its tile, which starts with the name.)
 // A long press on one of yours hearts it for the Any pencil die (a small heart then sits on the dot).
 // A month's pencil or paper and its pass colours ("Library in green") use the same row: a dot for each colour that is yours (Michael, 2026-12-07).
+// So does every tile that holds look-alikes (kin.js; Michael, 2026-12-10): plain papers, the glows, twin stickers. Their dots can be small pictures.
 import { el, theme, sk } from './ui.js';
 import { icon } from './icons.js';
 import { pencilColor } from './sketch.js';
@@ -17,9 +18,10 @@ const HOLD_MS = 450;
  * [on]: { pick(n), heart(n), isFav(n) }. Returns the node (empty for a pencil alone on its tile).
  */
 export function shadeRow(members, owned, state, on, as = null) {
-  if (members.length < 2) return el('div', { class: 'shaderow', hidden: true });
-  const mine = as ? members : ownedPencils(owned);
-  // [as]: { colour(m), name(m) } for dots that are not pencils (a paper's colours, all of them the player's own).
+  if (members.length < 2 && !as) return el('div', { class: 'shaderow', hidden: true });
+  const mine = as ? members.filter(as.mine) : ownedPencils(owned);
+  // [as]: { colour(m), name(m), mine(m), price(m), pic(m)? } for dots that are not pencils (a paper's colours, a win's or a sticker's
+  // look-alikes): [pic] gives a small picture for the dot in place of a colour.
   const shadeName = as ? as.name : pencilName, colour = as ? as.colour : n => pencilColor(n, theme.night);
   const shown = state.trying != null ? state.trying : state.inUse;
   // Yours first, then the rest, each in the pencil's own order (audit 4 s7).
@@ -28,8 +30,9 @@ export function shadeRow(members, owned, state, on, as = null) {
     const have = mine.includes(n), use = n === state.inUse, trying = n === state.trying, g = as ? null : pencilGood(n);
     const fav = have && state.favs && on.isFav(n);
     const b = el('button', { type: 'button', class: 'shadedot' + (use ? ' on' : '') + (trying ? ' trying' : '') + (fav ? ' fav' : ''), 'aria-pressed': use || trying ? 'true' : 'false',
-      'aria-label': `Shade: ${shadeName(n)}, ${have ? (use ? 'in use' : 'yours') : g.price + ' points'}${trying ? ', trying on' : ''}${fav ? ', favorite' : ''}` },
-    el('span', { class: 'dot', style: { background: colour(n) } }, ...(have ? [icon('check', 14)] : [])), ...(fav ? [el('span', { class: 'dotfav', 'aria-hidden': 'true' }, icon('heart', 11))] : []));
+      'aria-label': `Shade: ${shadeName(n)}, ${have ? (use ? 'in use' : 'yours') : (as ? as.price(n) : g.price) + ' points'}${trying ? ', trying on' : ''}${fav ? ', favorite' : ''}` },
+    as && as.pic ? el('span', { class: 'dot picdot' + (have ? '' : ' notmine') }, as.pic(n), ...(have ? [el('span', { class: 'dottick' }, icon('check', 11))] : []))
+      : el('span', { class: 'dot', style: { background: colour(n) } }, ...(have ? [icon('check', 14)] : [])), ...(fav ? [el('span', { class: 'dotfav', 'aria-hidden': 'true' }, icon('heart', 11))] : []));
     if (use) sk(b, { kind: 'ring', stroke: 'inkSoft', seed: 40 + k });
     // A long press (or a right click) on one of yours hearts it; the tap that ends a long press does nothing more.
     let timer = 0, held = false;

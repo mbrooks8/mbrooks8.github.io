@@ -6,6 +6,8 @@ import { drawTrace, traceEase, GLOW_FADE_MS } from './winfx-trace.js';
 import { fillCell, fillMoves, fillLive } from './winfx-fill.js';
 import { drawShow, showMs, showIcon } from './winfx-show.js';
 import { FILL_AT } from './board-celebrate.js';
+import { EV_WINFX } from './event-packs.js';
+import { eventFillIcon } from './winfx-events.js';
 
 const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const canvas = (W, H, cls = '') => {
@@ -24,7 +26,8 @@ export function winSample(slot, id) {
   c.paint = () => {
     clear();
     if (slot === 'show') return void showIcon(ctx, id, W, H, showColors(), theme.night);
-    if (slot === 'fill') { ctx.save(); ctx.beginPath(); ctx.rect(box.l, box.t, box.r - box.l, box.b - box.t); ctx.clip(); fillCell(ctx, id, box, theme.accent, 3.4, 3, theme.night); if (fillMoves(id)) fillLive(ctx, id, (box.l + box.r) / 2, (box.t + box.b) / 2, 9, 0, 3, theme.night); ctx.restore(); }
+    if (slot === 'fill' && EV_WINFX.fill[id]) eventFillIcon(ctx, id, box, theme.accent, theme.night); // its own drawing, not a patch too small to hold one
+    else if (slot === 'fill') { ctx.save(); ctx.beginPath(); ctx.rect(box.l, box.t, box.r - box.l, box.b - box.t); ctx.clip(); fillCell(ctx, id, box, theme.accent, 3.4, 3, theme.night); if (fillMoves(id)) fillLive(ctx, id, (box.l + box.r) / 2, (box.t + box.b) / 2, 9, 0, 3, theme.night); ctx.restore(); }
     loop.forEach((p, k) => { const q = loop[(k + 1) % 4]; pencilLine(ctx, p[0], p[1], q[0], q[1], theme.accent, 2.2, 40 + k, 2); });
     if (slot === 'trace') drawTrace(ctx, id, { pt: i => loop[i % 4], n: 4, f: 0.86, fade: 1, lineW: 2.2, hint: theme.pal.hint, night: theme.night, seed: 4 });
   };

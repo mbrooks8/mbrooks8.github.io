@@ -20,9 +20,10 @@ import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from 
 import { store, shopOn } from './store.js';
 import * as stats from './stats.js';
 import { pencilCanvas } from './pencil-canvas.js';
-import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, shelfRank, ownedPencils, ownsPencil, pencilGood, family, pencilColours, paperColours, backgroundById, hasBackground } from './cosmetics.js';
-import { pencilBase, isPlain, colourRoot, colourName } from './pencils.js';
+import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, shelfRank, ownedPencils, ownsPencil, pencilGood, family, pencilColours, backgroundById } from './cosmetics.js';
+import { pencilBase, isPlain, canShade, colourRoot, colourName } from './pencils.js';
 import { shadeRow } from './shop-shades.js';
+import { kinRoot, kinOf, kinGood, kinFromGood, kinHas, kinShown, kinTotal, kinName, kinItem } from './kin.js';
 import { WIN_SLOTS } from './wins.js';
 import { STICKERS, stickerNode } from './stickers.js';
 import { canRoll, favChoices, LOOK_WORDS } from './any-look.js';
@@ -126,7 +127,7 @@ export function meDialog(onDone, tab = 'me') {
   const lookKey = () => (theme.night ? 'n' : 'd') + (tab === 'wins' ? theme.accent : '');
 
   /** One thing on a shelf: its picture, its name, and what it costs (or "yours"). Marks are set by update(). */
-  const good = (id, picture, name, { inUse = () => false, onUse = null, trial = null, seed = 1, showName = true, die = false, fav = null, members = null, total = 0, paper = false } = {}) => {
+  const good = (id, picture, name, { inUse = () => false, onUse = null, trial = null, seed = 1, showName = true, die = false, fav = null, members = null, total = 0, kin = null } = {}) => {
     const g = goodById(id);
     const price = el('span', { class: 'gprice' });
     const b = el('button', { type: 'button', class: 'good' + (die ? ' anygood' : '') }, picture, ...(showName ? [el('span', { class: 'gname', text: name })] : []), price);
@@ -136,10 +137,10 @@ export function meDialog(onDone, tab = 'me') {
     const heart = fav ? el('button', { type: 'button', class: 'favheart', hidden: true }, icon('heart', 18)) : null;
     // (A pencil tile's heart is for every colour of it you own: off when any is hearted, else all of them on.)
     if (heart) heart.addEventListener('click', e => { e.stopPropagation(); const on = !fav.values().some(v => store.isFav(fav.kind, v)); store.setFavs(fav.kind, fav.values(), on); stats.track('setting_changed', { setting: 'fav_' + fav.kind, on }); update(); });
-    items.push({ id, g, name, inUse, node: b, price, trial, die, fav, heart, members, total, paper });
+    items.push({ id, g, name, inUse, node: b, price, trial, die, fav, heart, members, total, kin });
     b.addEventListener('click', () => {
       note = '';
-      const owned = !g || store.owned.includes(id);
+      const owned = kin ? kin.mine().length > 0 : !g || store.owned.includes(id); // a tile of look-alikes is yours when any of them is
       if (die) { selected = ''; const kind = dieKind(); stats.track('setting_changed', { setting: 'any_' + kind, on: !inUse() }); store.setAnyLook(kind, !inUse()); }
       else if (owned) { selected = ''; if (onUse && !inUse()) onUse(); } else {
         selected = id === selected && (!trial || trial.pencil == null || trial.pencil === trialPencil) ? '' : id;
@@ -164,8 +165,6 @@ export function meDialog(onDone, tab = 'me') {
     return sorted.flatMap((x, n) => (n && x.r[0] && (x.r[0] !== sorted[n - 1].r[0] || x.r[1] !== sorted[n - 1].r[1]) ? [el('span', { class: 'shelfgap', 'aria-hidden': 'true' }), x.make()] : [x.make()]));
   };
   const usePencil = i => () => { store.pencil = i; refreshTheme(); };
-  /** The colours of paper [id] that are the player's (the paper itself and its pass colours). */
-  const myPapers = id => paperColours(id).filter(p => hasBackground(p, store.owned));
   /**
    * The die at the start of a shelf (any-look.js; Michael, 2026-12-04): "Any pencil" puts another one of yours on with
    * each new board. Only with two or more to pick from. Ringed while it is on; tapping it again, or picking one
@@ -177,17 +176,32 @@ export function meDialog(onDone, tab = 'me') {
     { inUse: () => any(kind), die: true, showName, seed: 900 + kind.length })]]);
   /** One of yours on a shelf of [kind]: in use only while the die is off, and picking it turns the die off. */
   const worn = (kind, value, inUse, onUse) => ({ fav: { kind, values: () => [value] }, inUse: () => !any(kind) && inUse(), onUse: () => { store.setAnyLook(kind, false); onUse(); } });
+  /**
+   * Paper, the win's three parts and stickers: how each kind is pictured, worn and tried on. Look-alikes share a tile
+   * (kin.js; Michael, 2026-12-10): plain papers, a month's paper with its pass colours ("Library in green", Michael,
+   * 2026-12-07), the glows, twin stickers. The tile has the set's name, is yours when any of them is, shows the one in
+   * use (or the first of yours), and its dots under the try-on hold yours and the ones points can buy.
+   */
+  const KIN = {
+    paper: { list: () => BACKGROUNDS.filter(b => shopOn() || !b.price), sample: id => paperSample(backgroundById(id)), worn: () => store.background, wear: id => { store.background = id; refreshTheme(); }, trial: id => ({ paper: id }), seed: 300 },
+    sticker: { list: () => STICKERS, sample: id => stickerSample(id), worn: () => store.sticker, wear: id => { store.sticker = id; }, trial: id => ({ sticker: id }), seed: 760 },
+  };
+  const kinCfg = kind => KIN[kind] || { list: () => WIN_SLOTS.find(w => w[0] === kind)[2], sample: id => winSample(kind, id), worn: () => store.win[kind], wear: id => store.setWin(kind, id), trial: id => ({ win: { [kind]: id } }), seed: 700 };
+  const kinTiles = kind => {
+    const o = kinCfg(kind);
+    return o.list().filter(x => kinRoot(kind, x.id) === x.id).map((x, k) => {
+      const set = shopOn() ? kinOf(kind, x.id) : [x.id]; // (the web has only the free ones, each alone)
+      const mine = () => set.filter(m => kinHas(kind, m, store.owned)), shown = () => (set.length > 1 ? kinShown(kind, x.id, store.owned) : set);
+      const one = () => { const w = o.worn(); return mine().includes(w) ? w : mine()[0] || shown()[0] || x.id; };
+      const first = one(), id = kinGood(kind, first);
+      return [id, () => good(id, pic(() => o.sample(first), 44, 30), set.length > 1 ? kinName(kind, x.id) : x.name, { fav: { kind, values: mine },
+        inUse: () => !any(kind) && set.includes(o.worn()), onUse: () => { store.setAnyLook(kind, false); o.wear(one()); }, trial: o.trial(first), seed: o.seed + k,
+        ...(set.length > 1 ? { kin: { kind, root: x.id, mine, total: () => kinTotal(kind, x.id, store.owned) } } : {}) })];
+    });
+  };
   // The web has no store (store.js shopOn): its shelves show only the free pencils, paper and pings.
   const shelf = () => {
-    if (tab === 'wins' && sub === 'sticker') {
-      return el('div', { class: 'shelf' }, ...arrange([...die('sticker'), ...STICKERS.map((s, k) => { const id = goodById('sticker-' + s.id) ? 'sticker-' + s.id : ''; return [id, () => good(id, pic(() => stickerSample(s.id), 44, 30), s.name,
-        { ...worn('sticker', s.id, () => store.sticker === s.id, () => { store.sticker = s.id; }), trial: { sticker: s.id }, seed: 760 + k })]; })]));
-    }
-    if (tab === 'wins') {
-      const list = WIN_SLOTS.find(w => w[0] === sub)[2];
-      return el('div', { class: 'shelf' }, ...arrange([...die(sub), ...list.map((w, k) => { const id = goodById(sub + '-' + w.id) ? sub + '-' + w.id : ''; return [id, () => good(id, pic(() => winSample(sub, w.id), 44, 30), w.name,
-        { ...worn(sub, w.id, () => store.win[sub] === w.id, () => store.setWin(sub, w.id)), trial: { win: { [sub]: w.id } }, seed: 700 + k })]; })]));
-    }
+    if (tab === 'wins') return el('div', { class: 'shelf' }, ...arrange([...die(sub), ...kinTiles(sub)]));
     if (tab === 'pencils' && shopOn()) {
       // One tile per pattern, its shades on the dots under the try-on, and one Plain tile for every plain colour (Michael, 2026-12-05).
       const wear = n => () => { store.setAnyLook('pencil', false); usePencil(n)(); };
@@ -198,7 +212,7 @@ export function meDialog(onDone, tab = 'me') {
         onUse: () => wear(id ? store.shadeOn(root) : store.plainPencil)(), trial: { pencil: pencilBase(n) }, seed: 7 + root, members, total, fav: { kind: 'pencil', values: () => members().filter(m => ownsPencil(store.owned, m)) } })]; };
       return el('div', { class: 'shelf' }, ...arrange([...die('pencil'), tile('', store.plainPencil, 'Plain', isPlain),
         ...PENCIL_GOODS.filter(p => !isPlain(p.pencil) && colourRoot(p.pencil) === p.pencil).map(p => { const kin = pencilColours(p.pencil), n = store.shadeOn(p.pencil);
-          return tile(kin.length > 1 ? pencilGood(n).id : p.id, n, p.name, b => colourRoot(b) === p.pencil, kin.length > 1 ? kin.length : 0); })]));
+          return tile(kin.length > 1 ? pencilGood(n).id : p.id, n, p.name, b => colourRoot(b) === p.pencil, kin.length > 1 && !canShade(p.pencil) ? kin.length : 0); })]));
     }
     if (tab === 'pencils') { // the web has only the five plain pencils: a tile each
       const plain = [0, 1, 2, 3, 4];
@@ -207,12 +221,7 @@ export function meDialog(onDone, tab = 'me') {
         ...(shopOn() ? PENCIL_GOODS : []).map(p => [p.id, () => good(p.id, pic(() => pencilSample(p.pencil), 56, 30), p.name, { ...worn('pencil', p.pencil, () => store.pencil === p.pencil, usePencil(p.pencil)), trial: { pencil: p.pencil }, seed: 7 + p.pencil })])]));
     }
     if (tab === 'buy') return packShelf();
-    // A month's paper and its pass colours ("Library in green") are one tile, under the paper's own name, with a dot for
-    // each colour that is yours (Michael, 2026-12-07); its picture is the colour in use, or the first of yours.
-    return el('div', { class: 'shelf' }, ...arrange([...die('paper'), ...BACKGROUNDS.filter(b => (shopOn() || !b.price) && !b.colourOf).map((b, k) => {
-      const kin = paperColours(b.id), members = () => myPapers(b.id), on = kin.length < 2 ? b : backgroundById(members().includes(store.background) ? store.background : members()[0] || b.id), id = on.price ? 'bg-' + on.id : '';
-      return [id, () => good(id, pic(() => paperSample(on), 44, 30), b.name, { ...worn('paper', on.id, () => store.background === b.id || (kin.length > 1 && kin.includes(store.background)), () => { store.background = on.id; refreshTheme(); }),
-        trial: { paper: on.id }, seed: 300 + k, ...(kin.length > 1 ? { members, total: kin.length, paper: true, fav: { kind: 'paper', values: members } } : {}) })]; })]));
+    return el('div', { class: 'shelf' }, ...arrange([...die('paper'), ...kinTiles('paper')]));
   };
   /** A ping set's seven feelings. Its drawings are pictures of their own, slow to make (about a hundred on the shelf), so
    *  they too wait until they come near the screen, in boxes of their size (speed, 2026-12-08). */
@@ -395,19 +404,32 @@ export function meDialog(onDone, tab = 'me') {
   /** A dot of the shade row: one of yours is put on, another is tried on (its pattern comes first, so that is what Buy offers until it is yours). */
   const pickDot = n => {
     if (ownedPencils(store.owned).includes(n)) { selected = ''; trialPencil = null; store.setAnyLook('pencil', false); usePencil(n)(); return update(); }
-    const base = pencilGood(pencilBase(n)), g = base && !store.owned.includes(base.id) ? base : pencilGood(n);
+    // (A colour of another pattern, Starry on Glimmer's tile, comes after that pattern too.)
+    const need = [pencilGood(colourRoot(n)), pencilGood(pencilBase(n))].find(x => x && !store.owned.includes(x.id)), g = need || pencilGood(n);
     if (trialPencil === n) { selected = ''; trialPencil = null; } else { selected = g.id; trialPencil = n; stats.track('item_previewed', { ...stats.goodParams(g), can_buy: store.balance >= g.price }); }
     update();
   };
-  const paperDots = { name: id => { const b = backgroundById(id); return b.colour ? colourName(b) : b.name; },
-    colour: id => { const b = backgroundById(id), m = b.motif && MOTIFS[b.motif]; const ink = m && (theme.night ? m.night : m.day); return (Array.isArray(ink) ? ink[0] : ink) || ((theme.night ? b.night : b.day) || {}).paper || theme.pal.paper; } };
+  /** The dots of a tile of look-alikes: a paper's colour (its doodles' ink, or a plain paper's lines), a small picture for a win or a sticker. */
+  const kinDots = kind => ({ mine: id => kinHas(kind, id, store.owned), price: id => (goodById(kinGood(kind, id)) || {}).price,
+    name: id => { const x = kinItem(kind, id); return x.colour ? colourName(x) : x.name; },
+    ...(kind === 'paper' ? { colour: id => { const b = backgroundById(id), m = b.motif && MOTIFS[b.motif], ink = m && (theme.night ? m.night : m.day), pal = (theme.night ? b.night : b.day) || {};
+      return (Array.isArray(ink) ? ink[0] : ink) || String(pal.ruling || theme.pal.ruling).replace(/[\d.]+\)$/, '0.85)') || pal.paper || theme.pal.paper; } } : { pic: id => kinCfg(kind).sample(id) }) });
   const showShades = () => {
-    if (tab === 'paper' && shopOn()) { // the paper in use and its other colours, when two or more are yours
-      const kin = myPapers(store.background);
-      shadeBox.hidden = kin.length < 2;
-      return shadeBox.replaceChildren(...(shadeBox.hidden ? [] : [shadeRow(kin, store.owned, { inUse: any('paper') ? null : store.background, trying: null, favs: canRoll('paper', store.owned) },
-        { pick: id => { selected = ''; store.setAnyLook('paper', false); store.background = id; refreshTheme(); update(); }, isFav: id => store.isFav('paper', id),
-          heart: id => { stats.track('setting_changed', { setting: 'fav_paper', on: store.toggleFav('paper', id) }); update(); } }, paperDots)]));
+    const kind = tab === 'paper' ? 'paper' : tab === 'wins' ? sub : '';
+    if (kind && shopOn()) { // the tile in use, or being tried on, when it holds two or more that are yours or for sale
+      const o = kinCfg(kind), picked = selected ? kinFromGood(kind, selected) : '', on = picked || o.worn();
+      const shown = kinOf(kind, on).length > 1 ? kinShown(kind, on, store.owned) : [];
+      // (One alone still gets its dot when it is not the one the tile is named after: "Teacup fill" on Steam's tile.)
+      shadeBox.hidden = shown.length < 2 && !(shown.length === 1 && shown[0] !== kinRoot(kind, on));
+      return shadeBox.replaceChildren(...(shadeBox.hidden ? [] : [shadeRow(shown, store.owned, { inUse: any(kind) ? null : o.worn(), trying: picked || null, favs: canRoll(kind, store.owned) },
+        { pick: id => {
+          if (kinHas(kind, id, store.owned)) { selected = ''; store.setAnyLook(kind, false); o.wear(id); } else {
+            const g = goodById(kinGood(kind, id));
+            selected = selected === g.id ? '' : g.id;
+            if (selected) stats.track('item_previewed', { ...stats.goodParams(g), can_buy: store.balance >= g.price });
+          }
+          update();
+        }, isFav: id => store.isFav(kind, id), heart: id => { stats.track('setting_changed', { setting: 'fav_' + kind, on: store.toggleFav(kind, id) }); update(); } }, kinDots(kind))]));
     }
     shadeBox.hidden = !(tab === 'pencils' && shopOn());
     if (shadeBox.hidden) return shadeBox.replaceChildren();
@@ -420,9 +442,11 @@ export function meDialog(onDone, tab = 'me') {
   const update = () => {
     let trial = null;
     for (const it of items) {
-      const fam = it.members ? it.members() : null, pen = fam && !it.paper; // a pencil tile: the pencils it holds (a paper tile: its colours)
-      const owned = !it.g || store.owned.includes(it.id), use = it.inUse(), trying = pen ? trialPencil != null && fam.includes(trialPencil) : !!it.id && it.id === selected;
-      if (trying) trial = pen ? { pencil: trialPencil } : it.trial;
+      const fam = it.members ? it.members() : null, pen = !!fam, kin = it.kin; // a pencil tile: the pencils it holds; [kin]: a tile of look-alikes
+      const mine = kin ? kin.mine() : null, picked = kin && selected ? kinFromGood(kin.kind, selected) : '';
+      const owned = kin ? mine.length > 0 : !it.g || store.owned.includes(it.id), use = it.inUse();
+      const trying = pen ? trialPencil != null && fam.includes(trialPencil) : kin ? !!picked && kinRoot(kin.kind, picked) === kin.root : !!it.id && it.id === selected;
+      if (trying) trial = pen ? { pencil: trialPencil } : kin ? kinCfg(kin.kind).trial(picked) : it.trial;
       const kind = use ? 'ring' : trying ? 'wash' : 'none';
       if (it.node._sk.kind !== kind) sk(it.node, { kind, stroke: kind === 'ring' ? 'accent' : null, seed: it.node._sk.seed });
       it.node.classList.toggle('sel', use);
@@ -438,8 +462,9 @@ export function meDialog(onDone, tab = 'me') {
       }
       it.node.setAttribute('aria-label', `${it.name}, ${owned ? (use ? 'in use' : 'yours') : it.g.earned === 'event' ? 'from an event' : it.g.earned ? (it.g.earned.startsWith('marks_') ? 'from your marks' : 'from an achievement') : it.g.price + ' points'}${trying ? ', trying on' : ''}`);
       it.price.textContent = owned ? (use ? 'in use' : 'yours') : it.g.earned ? '★' : String(it.g.price);
-      if (fam && (it.total || fam.length) > 1 && owned) { // a tile of several: how many are yours ([total]: a month's pencil or paper in all its colours)
-        const all = it.total || fam.length, n = it.paper ? fam.length : fam.filter(m => ownsPencil(store.owned, m)).length;
+      const several = kin ? kin.total() : fam ? it.total || fam.length : 0;
+      if (several > 1 && owned) { // a tile of several: how many are yours ([total]: a month's pencil in all its colours)
+        const all = several, n = kin ? mine.length : fam.filter(m => ownsPencil(store.owned, m)).length;
         it.price.textContent = `${n} of ${all}`;
         it.node.setAttribute('aria-label', `${it.name}, ${use ? 'in use' : 'yours'}, ${n} of ${all}${trying ? ', trying on' : ''}`);
       }

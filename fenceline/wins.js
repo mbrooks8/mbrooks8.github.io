@@ -4,9 +4,10 @@
 import { EV_WINS } from './event-packs.js';
 
 export const WIN_TRACES = [
-  { id: 'glow', name: 'Warm glow', rarity: '' },
-  { id: 'moon', name: 'Moonlight', rarity: 'common' },
-  { id: 'rose', name: 'Rose glow', rarity: 'common' },
+  // (`colourOf`: the item whose Shop tile this one sits on, as a dot; `tile`: that tile's name. Michael, 2026-12-10.)
+  { id: 'glow', name: 'Warm glow', tile: 'Glow', rarity: '' },
+  { id: 'moon', name: 'Moonlight', rarity: 'common', colourOf: 'glow' },
+  { id: 'rose', name: 'Rose glow', rarity: 'common', colourOf: 'glow' },
   { id: 'sparkler', name: 'Sparkler', rarity: 'uncommon' },
   { id: 'beads', name: 'Beads', rarity: 'uncommon' },
   { id: 'comet', name: 'Comet', rarity: 'rare' },
@@ -16,7 +17,7 @@ export const WIN_TRACES = [
   { id: 'ribbon', name: 'Ribbon', rarity: 'epic' },
   { id: 'rocket', name: 'Rocket', rarity: 'epic' },
   { id: 'fish', name: 'Fish school', rarity: 'epic' },
-  { id: 'gold', name: 'Golden glow', rarity: 'legendary', earned: 'solve_1750' },
+  { id: 'gold', name: 'Golden glow', rarity: 'legendary', earned: 'solve_1750', colourOf: 'glow' },
   { id: 'train', name: 'Little train', rarity: 'legendary' },
   { id: 'catwalk', name: 'Cat walk', rarity: 'legendary' },
   { id: 'chase', name: 'Rainbow chase', rarity: 'legendary' },
@@ -40,10 +41,10 @@ export const WIN_FILLS = [
   ...EV_WINS.fill,
 ];
 export const WIN_SHOWS = [
-  { id: 'confetti', name: 'Paper confetti', rarity: '' },
-  { id: 'hearts', name: 'Paper hearts', rarity: 'common' },
-  { id: 'stars', name: 'Paper stars', rarity: 'common' },
-  { id: 'snow', name: 'Snowflakes', rarity: 'common' },
+  { id: 'confetti', name: 'Paper confetti', tile: 'Paper shower', rarity: '' },
+  { id: 'hearts', name: 'Paper hearts', rarity: 'common', colourOf: 'confetti' },
+  { id: 'stars', name: 'Paper stars', rarity: 'common', colourOf: 'confetti' },
+  { id: 'snow', name: 'Snowflakes', rarity: 'common', colourOf: 'confetti' },
   { id: 'bubbles', name: 'Bubbles', rarity: 'uncommon' },
   { id: 'leaves', name: 'Falling leaves', rarity: 'uncommon' },
   { id: 'balloons', name: 'Balloons', rarity: 'uncommon' },

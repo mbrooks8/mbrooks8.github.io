@@ -4,7 +4,7 @@ import { Shape, Boards } from './core.js';
 import { progressChanged, isApp } from './native.js';
 import { winLook } from './wins.js';
 import { stickerInUse } from './stickers.js';
-import { parseOwned, canBuy, goodById, ownedPencils, pingPackInUse, retiredRefund, family, GOODS, SHADE_GOODS } from './cosmetics.js';
+import { parseOwned, canBuy, goodById, ownedPencils, pingPackInUse, retiredRefund, family, GOODS, SHADE_GOODS, PRICE_WAS, priceCredit } from './cosmetics.js';
 import { pencilBase, pencilShade, canShade, isPlain, colourRoot } from './pencils.js';
 import { pingFrom } from './pings.js';
 import { LOOK_KINDS, rollLook } from './any-look.js';
@@ -120,7 +120,7 @@ export const store = {
     const base = pencilBase(v);
     const root = colourRoot(base), m = shadeMap(), keep = () => set('pencilShade', Object.entries(m).map(([b, s]) => b + ':' + s).join(','));
     // (A month's pencil in a pass colour is remembered by that colour's own number, 500 and up; a shade's number is under 100.)
-    if (canShade(base)) { m[base] = pencilShade(v); keep(); } else if (isPlain(base)) set('pencilPlain', base);
+    if (canShade(base)) { m[base] = pencilShade(v); if (root !== base) m[root] = v; keep(); } else if (isPlain(base)) set('pencilPlain', base); // (Starry, a colour of Glimmer with shades of its own, is remembered on Glimmer's tile by its whole number)
     else if (root !== base || m[base]) { m[root] = root === base ? 0 : base; keep(); }
   },
   /**
@@ -129,7 +129,8 @@ export const store = {
    */
   shadeOn(base) {
     const s = shadeMap()[base] || 0, n = s >= 100 ? s : base + 1000 * s, mine = ownedPencils(this.owned);
-    return mine.includes(n) && colourRoot(n) === base ? n : mine.includes(base) ? base : family(base, this.owned)[0];
+    const kin = family(base, this.owned);
+    return mine.includes(n) && colourRoot(n) === base ? n : mine.includes(base) ? base : kin.find(m => mine.includes(m)) || kin[0];
   },
   /** The plain pencil last worn (saved as 'pencilPlain'), for the Shop's Plain tile. */
   get plainPencil() { const p = int('pencilPlain', 0); return ownedPencils(this.owned).includes(p) && isPlain(p) ? p : 0; },
@@ -383,7 +384,14 @@ export const store = {
   // and so are points bought from Google Play (purchases.js): they can be spent but never count towards the total.
   get spent() { return int('spent', 0); },
   /** Points to spend: earned plus bought, less spent. */
-  get balance() { return Math.max(0, this.points + this.boughtPoints + this.testPoints - this.spent); },
+  get balance() { return Math.max(0, this.points + this.boughtPoints + this.testPoints + this.priceBack - this.spent); },
+  /**
+   * Points back for things bought before their price went down (cosmetics.js PRICE_WAS; Michael, 2026-12-10): worked
+   * out from what was bought, so it is right on every phone and after a restore, and never given twice. `paidNow`
+   * lists the ones bought since, at today's price.
+   */
+  get priceBack() { return shopOn() ? priceCredit(parseOwned(get('owned', '')), this.paidNow) : 0; },
+  get paidNow() { return (get('paidNow', '') || '').split(',').filter(Boolean); },
   /** Free points given in tester builds (topUpForTesting): spendable, never part of the leaderboard total. */
   get testPoints() { return int('testPoints', 0); },
   /** Tester builds only: gives enough free points that at least [min] can be spent. Returns the points given. */
@@ -496,6 +504,7 @@ export const store = {
     if (!shopOn()) return false;
     if (!canBuy(id, this.balance, this.owned).ok) return false;
     set('spent', this.spent + goodById(id).price);
+    if (PRICE_WAS[id] && !this.paidNow.includes(id)) set('paidNow', [...this.paidNow, id].join(','));
     set('owned', [...this.bought, id].join(','));
     return true;
   },

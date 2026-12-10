@@ -40,7 +40,8 @@ export const EXTRA_PENCILS = [
   { name: 'Loopy', day: '#2E8B57', night: '#8EE0AE', style: 'solid', fx: 'loop', rarity: 'epic' },
   // Lines that move.
   { name: 'Glimmer', day: '#C48A0C', night: '#F5CF55', style: 'solid', fx: 'sparkle', accent: '#FFF6C2', accentDay: '#8A5200', rarity: 'legendary' },
-  { name: 'Starry', day: '#26356B', night: '#9DB2F7', style: 'solid', fx: 'sparkle', accent: '#FFFFFF', accentDay: '#F2B33D', rarity: 'legendary' },
+  // Starry is Glimmer's pattern in navy with gold sparkles: a colour on Glimmer's tile (Michael, 2026-12-10), still pencil 122.
+  { name: 'Starry', day: '#26356B', night: '#9DB2F7', style: 'solid', fx: 'sparkle', accent: '#FFFFFF', accentDay: '#F2B33D', rarity: 'legendary', colourOf: 121, colour: 'starry' },
   { name: 'Ember', day: '#D5481A', night: '#FF8A4D', style: 'solid', fx: 'ember', rarity: 'legendary' },
   { name: 'Confetti', day: '#D0527A', night: '#F59AB8', style: 'solid', fx: 'confetti', rarity: 'legendary' },
   { name: 'Aurora', day: '#2FA58A', night: '#7FF0CF', style: 'solid', fx: 'aurora', rarity: 'legendary' },
@@ -145,6 +146,7 @@ export function shadesFor(base) {
   if (!canShade(base)) return [];
   if (picked.has(base)) return picked.get(base);
   const p = extraPencil(base);
+  if (p.colourOf != null) return []; // a colour of another pattern is sold in no more shades (the ones bought before stay)
   let out;
   if (p.shades) out = p.shades.map(id => SHADES.findIndex(s => s.id === id) + 1).filter(Boolean);
   else {
@@ -161,9 +163,9 @@ export function shadesFor(base) {
 }
 
 /** The pencil that [n] is another colour of (a month's pass pencil, "Teabag in teal", event-pass.js), or [n]'s own pattern. */
-export const colourRoot = n => { const b = pencilBase(n), p = b >= EVENT_PENCIL_BASE ? EVENT_BY_NUMBER.get(b) : null; return p && p.colourOf != null ? p.colourOf : b; };
+export const colourRoot = n => { const b = pencilBase(n), p = extraPencil(b); return p && p.colourOf != null ? p.colourOf : b; };
 /** A colour word as a name: "teal" is "Teal". */
 export const colourName = p => p.colour[0].toUpperCase() + p.colour.slice(1);
 
 /** A pencil's name on the Shop's dots: the plain pencil's, the shade's, a pass colour's word, or the pattern's for its own colour. */
-export const shadeName = n => { const s = pencilShade(n), p = extraPencil(n); return p && p.colour ? colourName(p) : s ? (SHADES[s - 1] || {}).name || '' : p ? p.name : (SHADES[n] || {}).name || ''; };
+export const shadeName = n => { const s = pencilShade(n), p = extraPencil(n); return s ? ((SHADES[s - 1] || {}).name || '') + (p && p.colour ? ' ' + p.name : '') : p && p.colour ? colourName(p) : p ? p.name : (SHADES[n] || {}).name || ''; };

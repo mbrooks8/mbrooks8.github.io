@@ -1,6 +1,6 @@
 // The store's goods: paper (backgrounds), ping feelings, pencils and the win's three parts (wins.js), and what they cost in points.
 // Pure data and small functions, no screens. Points are earned by playing (or bought in the Play Store app, purchases.js).
-import { EXTRA_PENCILS, EXTRA_PENCIL_BASE, SHADES, canShade, isPlain, shadesFor, withShade, pencilBase, pencilShade, colourRoot } from './pencils.js';
+import { EXTRA_PENCILS, EXTRA_PENCIL_BASE, SHADES, canShade, isPlain, shadesFor, withShade, pencilBase, pencilShade, colourRoot, extraPencil } from './pencils.js';
 import { tune, RARITIES } from './config.js';
 import { WIN_SLOTS } from './wins.js';
 import { STICKERS } from './stickers.js';
@@ -24,26 +24,28 @@ const BLUEPRINT = { paper: '#1F3F6E', paperShade: '#274A7C', card: '#2D5288', in
 const SPACE = { paper: '#12152B', paperShade: '#1A1E38', card: '#20244A', ruling: 'rgba(140,140,230,0.09)' };
 /** Paper: [day] and [night] replace some colours (see sketch.js setPaper). The first one is the plain paper everybody has. */
 export const BACKGROUNDS = priced([
-  { id: 'cream', name: 'Cream', rarity: '', day: null, night: null },
-  { id: 'mint', name: 'Mint', rarity: 'common',
+  // The plain tints are one Shop tile, Plain, with a dot each (Michael, 2026-12-10: look-alikes share a tile; `colourOf`
+  // names the paper whose tile a paper sits on, `tile` that tile's name). All but Cream cost the same now (PRICE_WAS).
+  { id: 'cream', name: 'Cream', tile: 'Plain', rarity: '', day: null, night: null },
+  { id: 'mint', name: 'Mint', rarity: 'common', colourOf: 'cream',
     day: { paper: '#E8F0DC', paperShade: '#DCE7CC', card: '#F4F8EA', ruling: 'rgba(90,140,100,0.17)' },
     night: { paper: '#1E2F22', paperShade: '#253A2A', card: '#29402F', ruling: 'rgba(100,150,110,0.14)' } },
-  { id: 'blush', name: 'Blush', rarity: 'common',
+  { id: 'blush', name: 'Blush', rarity: 'common', colourOf: 'cream',
     day: { paper: '#F6E5DF', paperShade: '#EED5CD', card: '#FCF1EC', ruling: 'rgba(190,100,110,0.16)' },
     night: { paper: '#322023', paperShade: '#3D272A', card: '#432B2F', ruling: 'rgba(170,100,110,0.14)' } },
-  { id: 'sky', name: 'Sky', rarity: 'common',
+  { id: 'sky', name: 'Sky', rarity: 'common', colourOf: 'cream',
     day: { paper: '#E4EEF3', paperShade: '#D5E4EC', card: '#F2F8FB', ruling: 'rgba(70,120,170,0.18)' },
     night: { paper: '#1C2830', paperShade: '#23313B', card: '#273742', ruling: 'rgba(80,130,180,0.15)' } },
-  { id: 'kraft', name: 'Kraft', rarity: 'uncommon',
+  { id: 'kraft', name: 'Kraft', rarity: 'common', colourOf: 'cream',
     day: { paper: '#EEDFC2', paperShade: '#E3D0AA', card: '#F6EBD4', ruling: 'rgba(120,80,40,0.16)' },
     night: { paper: '#2E241A', paperShade: '#392D20', card: '#403324', ruling: 'rgba(150,110,60,0.14)' } },
-  { id: 'lilac', name: 'Lilac', rarity: 'uncommon',
+  { id: 'lilac', name: 'Lilac', rarity: 'common', colourOf: 'cream',
     day: { paper: '#ECE5F1', paperShade: '#DFD5E8', card: '#F7F2FA', ruling: 'rgba(120,90,160,0.16)' },
     night: { paper: '#2A2131', paperShade: '#33283C', card: '#392C42', ruling: 'rgba(140,110,180,0.14)' } },
-  { id: 'sunrise', name: 'Sunrise', rarity: 'rare',
+  { id: 'sunrise', name: 'Sunrise', rarity: 'common', colourOf: 'cream',
     day: { paper: '#F8E3C8', paperShade: '#F1D3AE', card: '#FDF1E0', ruling: 'rgba(214,120,60,0.2)' },
     night: { paper: '#32201A', paperShade: '#3E2720', card: '#452B24', ruling: 'rgba(230,140,80,0.16)' } },
-  { id: 'twilight', name: 'Twilight', rarity: 'rare',
+  { id: 'twilight', name: 'Twilight', rarity: 'common', colourOf: 'cream',
     day: { paper: '#DCDDF0', paperShade: '#CBCDE6', card: '#ECEDF8', ruling: 'rgba(100,90,190,0.2)' },
     night: { paper: '#201B37', paperShade: '#282143', card: '#2C2449', ruling: 'rgba(130,120,220,0.17)' } },
   // Stationery papers: a tint plus faint pencil doodles ([motif], drawn by stationery.js). Only ever add to the end.
@@ -70,13 +72,13 @@ export const BACKGROUNDS = priced([
   { id: 'washi', name: 'Washi tape', rarity: 'uncommon', motif: 'washi',
     day: { paper: '#F7EFE6', paperShade: '#EEE1D4', card: '#FCF7F1', ruling: 'rgba(194,112,138,0.15)' },
     night: { paper: '#312127', paperShade: '#3C2830', card: '#422C35', ruling: 'rgba(227,163,184,0.12)' } },
-  { id: 'grid', name: 'Grid', rarity: 'common', motif: 'grid',
+  { id: 'grid', name: 'Grid', tile: 'Squared', rarity: 'common', motif: 'grid',
     day: { paper: '#F4F2EC', paperShade: '#E9E6DD', card: '#FBFAF6', ruling: 'transparent' },
     night: { paper: '#23262A', paperShade: '#2B2F34', card: '#30343A', ruling: 'transparent' } },
-  { id: 'dotgrid', name: 'Dot grid', rarity: 'common', motif: 'dotgrid',
+  { id: 'dotgrid', name: 'Dot grid', rarity: 'common', colourOf: 'grid', motif: 'dotgrid',
     day: { paper: '#F6F3EC', paperShade: '#ECE7DC', card: '#FCFAF5', ruling: 'transparent' },
     night: { paper: '#262420', paperShade: '#2F2C27', card: '#35312B', ruling: 'transparent' } },
-  { id: 'graph', name: 'Graph paper', rarity: 'common', motif: 'graph',
+  { id: 'graph', name: 'Graph paper', rarity: 'common', colourOf: 'grid', motif: 'graph',
     day: { paper: '#EEF3EA', paperShade: '#E1E9DB', card: '#F7FAF4', ruling: 'transparent' },
     night: { paper: '#1F2722', paperShade: '#27302A', card: '#2C362F', ruling: 'transparent' } },
   { id: 'strawberry', name: 'Strawberry patch', rarity: 'rare', motif: 'strawberry',
@@ -184,13 +186,23 @@ export const PING_PACKS = priced([
 /** Ping packs that were sold once and are gone (plain emoji): what each cost, given back to players who bought one. */
 export const RETIRED = { 'pings-treats': 75, 'pings-sky': 30, 'pings-space': 180, 'pings-party': 180, 'pings-magic': 450, 'pings-weather': 30,
   'pings-bakery': 75, 'pings-cozy': 75, 'pings-moods': 30, 'pings-christmas': 180, 'pings-royal': 180, 'pings-seasons': 180 };
+/**
+ * Goods whose price went down when look-alikes came to share a tile (Michael, 2026-12-10): the rarity each was sold at.
+ * A player who bought one before gets the difference back: priceCredit is added to what they can spend (store.js
+ * balance). [paidNow]: the ids bought since, at today's price (store.js `paidNow`), which get nothing back.
+ */
+export const PRICE_WAS = { 'bg-kraft': 'uncommon', 'bg-lilac': 'uncommon', 'bg-sunrise': 'rare', 'bg-twilight': 'rare', 'pencil-starry': 'legendary' };
+export const priceCredit = (bought, paidNow = []) => bought.reduce((n, id) => n + (PRICE_WAS[id] && !paidNow.includes(id) ? Math.max(0, priceOf(PRICE_WAS[id]) - goodById(id).price) : 0), 0);
 /** Points to give back for the retired goods in a saved list ("a,b,c"). */
 export const retiredRefund = s => [...new Set(String(s || '').split(','))].reduce((n, id) => n + (RETIRED[id] || 0), 0);
 
 /** Pencils: the number is what Play together sends (see room.js EXTRA_PENCIL_BASE). */
-const pencilGoodOf = (p, n) => ({ id: 'pencil-' + (p.key || p.name).toLowerCase().replace(/ /g, '-'), pencil: n, name: p.name, rarity: p.rarity, ...(p.earned ? { earned: p.earned } : {}) });
+const pencilId = p => 'pencil-' + (p.key || p.name).toLowerCase().replace(/ /g, '-');
+/** A Shop pencil that is a colour of another (Starry, of Glimmer) is bought after it, for a shade's price (`of`). */
+const pencilGoodOf = (p, n) => ({ id: pencilId(p), pencil: n, name: p.name, rarity: p.rarity, ...(p.earned ? { earned: p.earned } : {}), ...(p.colourOf != null && !p.earned ? { of: pencilId(extraPencil(p.colourOf)) } : {}) });
 /** (The events' pencils come after the Shop's, with numbers of their own: event-packs.js.) */
-export const PENCIL_GOODS = priced([...EXTRA_PENCILS.map((p, i) => pencilGoodOf(p, EXTRA_PENCIL_BASE + i)), ...EV_PENCILS.map(p => pencilGoodOf(p, p.n))]);
+export const PENCIL_GOODS = [...EXTRA_PENCILS.map((p, i) => pencilGoodOf(p, EXTRA_PENCIL_BASE + i)), ...EV_PENCILS.map(p => pencilGoodOf(p, p.n))]
+  .map(g => (g.of ? Object.defineProperty(g, 'price', { get() { return shadePrice(this.rarity); }, enumerable: true }) : withPrice(g)));
 
 /**
  * A pattern's other shades (pencils.js; Michael, 2026-12-05): each is a good of its own, `pencil-vine~forest`, bought
@@ -210,7 +222,8 @@ export const pencilGood = n => { const p = PENCIL_GOODS.find(g => g.pencil === p
 export const WIN_GOODS = WIN_SLOTS.flatMap(([slot, , list]) => list.filter(w => w.rarity).map(w => ({ ...w, slot, good: slot + '-' + w.id })));
 
 /** Everything for sale, as { id, kind: 'background' | 'pings' | 'pencil' | 'trace' | 'fill' | 'show' | 'sticker', name, price }. */
-const good = (id, kind, g) => withPrice({ id, kind, name: g.name, rarity: g.rarity, ...(g.earned ? { earned: g.earned } : {}) });
+const good = (id, kind, g) => (g.of ? Object.defineProperty({ id, kind, name: g.name, rarity: g.rarity, of: g.of }, 'price', { get() { return shadePrice(this.rarity); }, enumerable: true })
+  : withPrice({ id, kind, name: g.name, rarity: g.rarity, ...(g.earned ? { earned: g.earned } : {}) }));
 export const GOODS = [
   ...BACKGROUNDS.filter(b => b.rarity).map(b => good('bg-' + b.id, 'background', b)),
   ...PING_PACKS.filter(p => p.rarity).map(p => good('pings-' + p.id, 'pings', p)),
@@ -267,7 +280,7 @@ export const ownsPencil = (owned, n) => {
 const MINE_OF = new WeakMap();
 /** A month's pencil with its pass colours (event-pass.js), the pencil itself first: the numbers that share a Shop tile with [n]. */
 const COLOURS = new Map();
-for (const p of EV_PENCILS) { const r = colourRoot(p.n); COLOURS.set(r, [...(COLOURS.get(r) || [r]), ...(r === p.n ? [] : [p.n])]); }
+for (const n of [...EXTRA_PENCILS.map((_, i) => EXTRA_PENCIL_BASE + i), ...EV_PENCILS.map(p => p.n)]) { const r = colourRoot(n); if (r !== n) COLOURS.set(r, [...(COLOURS.get(r) || [r]), n]); }
 export const pencilColours = n => COLOURS.get(colourRoot(n)) || [pencilBase(n)];
 /** The same for a paper id: the paper itself, then its pass colours ("Library in green"). */
 export const paperRoot = id => (BACKGROUNDS.find(b => b.id === id) || {}).colourOf || id;
@@ -283,10 +296,11 @@ export function family(n, owned, all = true) {
   const base = pencilBase(n);
   if (isPlain(base)) return plainPencils(all);
   const kin = pencilColours(base);
-  if (kin.length > 1) { const got = kin.filter(m => ownsPencil(owned, m)); return got.length ? got : [base]; }
+  if (kin.length > 1 && !canShade(kin[0])) { const got = kin.filter(m => ownsPencil(owned, m)); return got.length ? got : [base]; }
   if (!canShade(base)) return [base];
-  const mine = ownedPencils(owned).filter(m => pencilBase(m) === base).map(pencilShade);
-  return [base, ...SHADES.map((_, k) => k + 1).filter(s => shadesFor(base).includes(s) || mine.includes(s)).map(s => withShade(base, s))];
+  // A Shop pattern, and after it any pencil that is a colour of it (Starry on Glimmer's tile), each with its shades.
+  const mine = ownedPencils(owned);
+  return kin.flatMap(b => [b, ...SHADES.map((_, k) => k + 1).filter(s => shadesFor(b).includes(s) || mine.includes(withShade(b, s))).map(s => withShade(b, s))]);
 }
 /** The set of pings a player brings to a game: the pack they picked in the store if they own it, else the free one. */
 export const pingPackInUse = (owned, id) => PING_PACKS.find(p => p.id === id && (p.price === 0 || owned.includes('pings-' + p.id))) || PING_PACKS[0];
