@@ -30,6 +30,7 @@ import { leaveGame, setScreen, showMenu, soloBoard } from './app.js';
 import * as ads from './ads.js';
 import { pause } from './testing.js';
 import { winWait } from './win-wait.js';
+const WIN_REST = { lock: 2000, quiet: 800 }; // Play together: taps this soon after the loop closed, or after another touch, are late play (MP-100)
 import { sharpening } from './loading-note.js';
 import { trickPop, clearTrickPop } from './trick-pop.js';
 import { pointsLine, newBest as bestStars, streakBits } from './win-fx.js';
@@ -820,7 +821,7 @@ export function showGame(opts) {
       const repeat = !alreadyDone && store.isPaid(code); // same board paid for before: nothing again
       const board0 = alreadyDone || repeat ? 0 : mpPoints(g);
       if (!alreadyDone) board.buzz(40);
-      const wait = run => winWait(showMs, board, boardFrame, () => { if (!disposed) run(); }); // (returns a stop) // a tap brings the results sooner
+      const wait = run => winWait(showMs, board, boardFrame, () => { if (!disposed) run(); }, WIN_REST); // (returns a stop) // a tap brings the results sooner, once the fingers have rested (win-wait.js)
       if (mp.mpMode === Mode.COOP) {
         // Co-op points wait for everyone's credit; play.js calls pay once they are in.
         const pay = n => { if (alreadyDone) return []; store.addPoints(n); const ev = goalsSafe(() => events.earn(n), []); if (n > 0) store.markPaid(code); statEnd(g, { points: n, repeat, clean: playedClean(g) }); return ev; }; // returns what went into each event

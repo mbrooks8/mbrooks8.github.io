@@ -1251,6 +1251,7 @@ export function createPlay(ctx) {
     get countingDown() { return countingDown; },
     /** The win is still playing before the results card (tests check the card waits for it). */
     get winPlaying() { return winPlaying; },
+    get winTapOpen() { return !!(stopWin && stopWin.open && stopWin.open()); }, // would a tap on the board bring the results now? (tests)
     /** A Next game countdown is running (tests check that Change board stopped it). */
     get soonRunning() { return rematch.started || !!soonTimer; },
     ask: votes.ask, askNewMap, canNewMap,
