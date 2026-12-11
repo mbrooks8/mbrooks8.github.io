@@ -3,6 +3,7 @@
 import { Room } from './room.js';
 import { native, onNative, roomOpen } from './native.js';
 import { kind } from './words.js';
+import { pause } from './testing.js';
 
 /** How long a guest looks for the new host before trying the next player (GameActivity used 12 s). */
 export const FIND_HOST_MS = 12000;
@@ -210,14 +211,14 @@ export class NearbyLink {
       if (this.seekRoom == null || this.connectedToAny || this.closed) return;
       this.seekRoom = null; this.emit('onStatus', '');
       r.disconnected(id); // gone for real: hosting moves, as before
-    }, REGAIN_MS);
+    }, pause(REGAIN_MS));
   }
 
   /** Host that lost a player: for NEWER_MS, look out for a newer advert of this room (found() then joins it). */
   listenForNewer() {
     clearTimeout(this.newerTimer);
     this.startDiscovery();
-    this.newerTimer = setTimeout(() => { this.newerTimer = 0; const r = this.room; if (r && r.isHost) this.stopDiscovery(); }, NEWER_MS);
+    this.newerTimer = setTimeout(() => { this.newerTimer = 0; const r = this.room; if (r && r.isHost) this.stopDiscovery(); }, pause(NEWER_MS));
   }
 
   /**
@@ -242,7 +243,7 @@ export class NearbyLink {
       if (this.seekRoom == null || this.connectedToAny || this.closed || r.isHost) return;
       this.seekRoom = null; this.emit('onStatus', '');
       r.stepped = r.me; r.takeOver(r.me); // ("You're hosting now.", with no one said to have left)
-    }, FIND_HOST_MS);
+    }, pause(FIND_HOST_MS));
   }
 
   failed(e) {
@@ -263,7 +264,7 @@ export class NearbyLink {
     this.startDiscovery();
     this.seekTimer = setTimeout(() => {
       if (this.seekRoom != null && !this.connectedToAny && !this.closed) { this.seekRoom = null; onTimeout(); }
-    }, timeoutMs);
+    }, pause(timeoutMs));
   }
 
   stopSeeking() { clearTimeout(this.seekTimer); this.seekTimer = 0; this.seekRoom = null; }
