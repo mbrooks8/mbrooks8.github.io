@@ -44,6 +44,7 @@ import { moreStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
 import { goalsDialog } from './goals-ui.js';
 import { lazyPics } from './lazy-pic.js';
+import { shelfPages } from './shop-pages.js';
 import { withRarity } from './rarity-mark.js';
 import { daysWords } from './streak.js';
 import { streakNote } from './streak-note.js';
@@ -121,9 +122,12 @@ export function meDialog(onDone, tab = 'me') {
   let items = []; // { id, g, name, inUse(), node, price, trial } for the shelves on show
   let stage = null, glyphs = null, winBoard = null;
   // The shelf's pictures are drawn only near the screen (lazy-pic.js): with everything owned a shelf has over 200.
-  const pics = lazyPics(() => shelfBox);
-  let made = 0, drawnAs = '';
+  const loose = lazyPics(() => shelfBox); // for the pages that are built each time (Buy)
+  let pics = loose, made = 0, drawnAs = '';
   let looks = null; // the saved looks row on top of a Shop shelf (shop-looks.js)
+  // A Shop shelf is built once while the card is open and kept (shop-pages.js), so going back to it, by a tap or a swipe,
+  // only puts it on the page again; the other shelves are built ahead in quiet moments (Michael, 2026-12-11).
+  const pages = shelfPages();
   const pic = (make, w, h, opts = {}) => pics.pic(make, w, h, made++ < (opts.first || FIRST), opts);
   /** What the shelf's pictures were drawn in: day or night, and on Wins the pencil's colour too. */
   const lookKey = () => (theme.night ? 'n' : 'd') + (tab === 'wins' ? theme.accent : '');
@@ -484,21 +488,55 @@ export function meDialog(onDone, tab = 'me') {
     if (looks) looks.update();
   };
 
+  /** The shelf on show as a kept page: the tab, and on Wins its shelf. */
+  const pageKey = () => (tab === 'wins' ? 'wins:' + sub : tab);
+  /** Builds the shelf of [tab] (and [sub]) as a page to keep: { nodes, items, looks, pics, drawnAs }. */
+  const build = (own = lazyPics(() => shelfBox)) => {
+    const mine = { items: [], pics: own, drawnAs: lookKey() }, was = { items, pics, made, looks };
+    items = mine.items; pics = mine.pics; made = 0;
+    try {
+      // Every Shop shelf starts with the saved looks (Michael, 2026-12-08), then the shelf itself.
+      mine.looks = looksRow({ pencilSample, paperSample }, { onWear: () => { selected = ''; trialPencil = null; refreshTheme(); update(); }, onChange: () => update() });
+      const shelves = tab === 'pings' ? pingShelf() : shelf();
+      // Today's free points (shop-free.js): the shelf starts with a coin tile, and its word carries a bubble until it is taken.
+      if (tab !== 'buy' && freeWaits(tab)) shelves.prepend(freeTile(tab, () => { drawTabs(); update(); }));
+      mine.nodes = [mine.looks.el, shelves];
+    } finally { ({ items, pics, made, looks } = was); }
+    return mine;
+  };
+  /** In quiet moments, the Shop's other shelves are built too, one at a time, so the first look at each is as quick. */
+  let ahead = 0;
+  const aheadSoon = () => {
+    if (ahead || cardKind !== 'shop') return;
+    const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
+    const step = () => {
+      ahead = 0;
+      if (!col.isConnected) return;
+      const next = shopTabs().map(([k]) => (k === 'wins' ? 'wins:' + sub : k)).find(k => !pages.has(k));
+      if (!next) return;
+      const was = { tab, sub };
+      [tab, sub] = next.startsWith('wins:') ? ['wins', next.slice(5)] : [next, sub];
+      try { pages.get(next, build, false); } finally { ({ tab, sub } = was); }
+      ahead = idle(step);
+    };
+    ahead = idle(step);
+  };
+
   /** Fills the scrolling part for the tab on show (only on a tab change, or the Buy tab's own picks). */
   const fill = () => {
+    pages.leave({ drawnAs });
     items = []; looks = null;
-    pics.stop(); made = 0; drawnAs = lookKey();
+    loose.stop(); pics = loose; made = 0; drawnAs = lookKey();
     if (fv) { fv.stop(); fv = null; }
     if (tab === 'me') shelfBox.replaceChildren(...meTab());
     else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
     else if (tab === 'friends') { fv = friendsView(null); shelfBox.replaceChildren(fv.el); }
+    else if (tab === 'buy') { const pg = build(loose); ({ items, looks } = pg); shelfBox.replaceChildren(...pg.nodes); } // built each time: its cards change
     else {
-      // Every Shop shelf starts with the saved looks (Michael, 2026-12-08), then the shelf itself.
-      looks = looksRow({ pencilSample, paperSample }, { onWear: () => { selected = ''; trialPencil = null; refreshTheme(); update(); }, onChange: () => update() });
-      const shelves = tab === 'pings' ? pingShelf() : shelf();
-      // Today's free points (shop-free.js): the shelf starts with a coin tile, and its word carries a bubble until it is taken.
-      if (tab !== 'buy' && freeWaits(tab)) shelves.prepend(freeTile(tab, () => { drawTabs(); update(); }));
-      shelfBox.replaceChildren(looks.el, shelves);
+      const pg = pages.get(pageKey(), build);
+      ({ items, looks, pics, drawnAs } = pg);
+      shelfBox.replaceChildren(...pg.nodes);
+      aheadSoon();
     }
     // Wins: small ringed words under the try-on pick the shelf (store only).
     subRow.hidden = tab !== 'wins';
@@ -546,7 +584,7 @@ export function meDialog(onDone, tab = 'me') {
   openTab(tab);
   const off = onPurchase(() => { if (col.isConnected) { if (tab === 'buy' || tab === 'me') fill(); else update(); } });
   // Closing puts your own paper back.
-  d = dialog(col, { onClose: () => { off(); pics.stop(); if (fv) fv.stop(); if (stage) stage.live(false); if (winBoard) winBoard.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
+  d = dialog(col, { onClose: () => { off(); loose.stop(); pages.stop(); if (fv) fv.stop(); if (stage) stage.live(false); if (winBoard) winBoard.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
   const card = col.closest('.card');
   if (card) { card.classList.add('shopcard'); card.prepend(paperFxOnCard()); card.append(chipBox); if (canBuyPoints) card.classList.add('withpts'); } // the card wears the paper (yours, or the one being tried), living ones moving
   return d;
