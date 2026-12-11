@@ -294,8 +294,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && openDialog
 
 /** The dialog on top, or null. */
 export function topDialog() { return openDialogs[openDialogs.length - 1] || null; }
-/** How many cards are open. */
-export const dialogCount = () => openDialogs.length;
 export function closeAllDialogs() { [...openDialogs].forEach(d => d.close()); }
 
 /** A volume slider row for a saved setting ('sfxVolume' or 'musicVolume'); [sample] plays a sound when let go. */

@@ -11,7 +11,7 @@ import { webScreen } from './firebase-web.js';
 import { appReady, timedCard } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime, SLOTS, today } from './store.js';
-import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, dialogCount, onDialogsClosed, redrawBoxes } from './ui.js';
+import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
 import { icon } from './icons.js';
@@ -41,7 +41,7 @@ import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
 import { askPutAway } from './put-away.js';
-import { setSwipeEdge } from './swipe.js';
+import './swipe.js';
 
 const app = document.getElementById('app');
 
@@ -119,23 +119,11 @@ export function showMenu() {
     b.classList.add('open'); b.setAttribute('aria-current', 'page');
     return sk(b, { kind: 'ring', stroke: 'accent' });
   };
-  // The bar's cards in order. A sideways swipe on the open card goes on to the next one, or back (swipe.js), as a tap on
-  // its icon would; going back into Me lands on its last word, Friends, so the bar reads as one strip of pages.
-  const cards = {
-    learn: () => learnDialog(), me: back => meDialog(build, back ? 'friends' : 'me'),
-    goals: () => goalsDialog(build), shop: () => shopDialog(build),
-  };
   const barNow = () => foot.replaceChildren(
-    ringOpen('learn', iconButton('book', 'Learn', tab('learn', cards.learn))),
-    ringOpen('me', iconButton('me', 'Me', tab('me', () => cards.me()))),
+    ringOpen('learn', iconButton('book', 'Learn', tab('learn', () => learnDialog()))),
+    ringOpen('me', iconButton('me', 'Me', tab('me', () => meDialog(build)))),
     ringOpen('goals', goalsButton(build, tab)),
     ringOpen('shop', shopButton(build, tab)));
-  setSwipeEdge(dir => {
-    const names = Object.keys(cards), next = names[names.indexOf(openTab) + dir];
-    if (!openTab || !next || dialogCount() !== 1) return false; // only the bar's own card, with nothing opened over it
-    tab(next, () => cards[next](dir < 0))();
-    return openTab === next;
-  });
   watchFree(() => { if (foot.isConnected) barNow(); }); // a coin taken in the Shop: the bag's count follows at once
   const buildNow = () => {
     const kids = [];
@@ -220,7 +208,7 @@ export function showMenu() {
   onThemeChange.add(onTheme);
   const barSize = new ResizeObserver(() => document.body.style.setProperty('--barh', bar.offsetHeight + 'px'));
   barSize.observe(bar);
-  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); setSwipeEdge(null); });
+  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); });
   document.body.classList.add('withbar');
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).
