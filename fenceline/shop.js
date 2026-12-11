@@ -345,11 +345,11 @@ export function meDialog(onDone, tab = 'me') {
     stage.setPencil(p).live(true);
   };
 
-  /** One quiet line about the shelf's hearts: what its die does with them (nothing without a heart). */
+  /** One quiet line about the shelf's hearts while its die is on: what the die does with them
+   *  (nothing without a heart, and nothing while the die is off: Michael, 2026-12-11). */
   const favNote = () => {
     const kind = dieKind(), n = favChoices(kind, store.owned, store.favLook).length;
-    if (!n || !canRoll(kind, store.owned)) return '';
-    if (!any(kind)) return n === 1 ? 'Tap the die to always wear your favorite.' : 'Tap the die to wear your favorites in turn.';
+    if (!n || !canRoll(kind, store.owned) || !any(kind)) return '';
     return n === 1 ? 'The die always picks your one favorite.' : `The die picks from your ${n} favorites.`;
   };
 
