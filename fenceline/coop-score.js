@@ -20,6 +20,26 @@ export function tableSize(room, game) {
   return n.size;
 }
 
+/**
+ * The other players who took part in a board, as seats: the ones the results card can show as having played. Goals
+ * that need other people count only when this is not empty (Michael, 2026-12-11: a game alone in an open room is not
+ * a game with friends). Co-op: everyone else still here, and anyone whose fence is on the board. Versus ([race]:
+ * { racers, finished, progress }): the other racers still here, or who finished or got some of the board right before
+ * they left. Never a watcher (no seat), someone who came and went without drawing, or someone let in mid-race.
+ */
+export function others(room, game, race = null) {
+  if (!room) return [];
+  const me = room.me;
+  if (race) {
+    const racing = p => !race.racers.size || race.racers.has(p);
+    return room.players.filter(p => p !== me && racing(p) && (!room.away[p] || race.finished.has(p) || race.progress.get(p) > 0));
+  }
+  const n = new Set(room.here);
+  if (game) for (let e = 0; e < game.marks.length; e++) if (game.marks[e] === 1 && room.players.includes(game.owner[e])) n.add(game.owner[e]);
+  n.delete(me);
+  return [...n];
+}
+
 /** opts: room() (the room now), onChange() (redraw the results card). */
 export function createScores({ room, onChange }) {
   const got = new Map(); // player -> { taps, right, wrong, credit, pct, helper, noClean }

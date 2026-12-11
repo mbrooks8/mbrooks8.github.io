@@ -423,7 +423,7 @@ export function won(info, day = today()) {
   if (!now.length || !info) return;
   const st = load();
   const { shape, w, h, difficulty } = info;
-  const mp = info.mode === 'coop' || info.mode === 'versus';
+  const mp = (info.mode === 'coop' || info.mode === 'versus') && (info.others || 0) > 0; // with someone else there (goals.js)
   const board = !info.repeat && !!shape && counts({ shape, w, h });
   for (const ev of now) {
     const p = of(st, ev.id), add = (k, n = 1) => { p.c[k] = (p.c[k] || 0) + n; };

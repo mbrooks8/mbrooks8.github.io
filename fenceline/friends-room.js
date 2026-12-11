@@ -38,10 +38,10 @@ export function createFriendTie(invite = [], onNote = () => {}) {
       }
     },
     message(msg) { if (msg.t === 'FKEY') keys.set(msg.player, { key: msg.key, shy: !!msg.shy }); },
-    /** This phone finished a game together: the others here go into Played with. */
-    solved(r) {
+    /** This phone finished a game together: the others here who took part ([seats], coop-score.js others) go into Played with. */
+    solved(r, seats = null) {
       if (!r || r.me < 0) return;
-      const people = r.here.filter(p => p !== r.me && keys.has(p)).map(p => ({ k: keys.get(p).key, n: r.names[p], p: r.pencils[p], ...(keys.get(p).shy ? { shy: 1 } : {}) }));
+      const people = r.here.filter(p => p !== r.me && keys.has(p) && (!seats || seats.includes(p))).map(p => ({ k: keys.get(p).key, n: r.names[p], p: r.pencils[p], ...(keys.get(p).shy ? { shy: 1 } : {}) }));
       if (people.length) friends.played(people);
     },
     dispose() { roomNow = ''; keys.clear(); },

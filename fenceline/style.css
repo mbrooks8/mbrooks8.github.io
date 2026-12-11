@@ -249,6 +249,23 @@ canvas.board {
 .iconlink:active { opacity: .6; }
 .iconlink { position: relative; }
 .iconlink .mecount { position: absolute; top: 0; right: -2px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--accentTint, var(--card)); color: var(--ink); border: 1.2px solid var(--inkSoft); }
+/* Today's free points in the Shop (shop-free.js): the same bubble on a Shop word and on the points' +, a coin tile at the
+   start of each shelf and a free ticket above the points packs; taken, each shows a tick. */
+.metabs .chip .mecount { position: absolute; top: 1px; right: -4px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--accentTint, var(--card)); color: var(--ink); border: 1.2px solid var(--inkSoft); font-weight: normal; }
+.ptsplus { position: relative; }
+.ptsplus .mecount { position: absolute; top: -9px; right: -10px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--card); color: var(--ink); border: 1.2px solid var(--inkSoft); font-weight: normal; }
+.good.freegood { justify-content: center; }
+.freepic { display: inline-flex; align-items: center; justify-content: center; height: 30px; }
+.freepic .coinpile { height: 28px; width: auto; }
+.good.freegood .gname { font-size: 19px; font-weight: bold; color: var(--accent); }
+.good.freegood.got, .pack.freepack.got { cursor: default; color: var(--inkSoft); }
+.good.freegood.got > .sk-bg { opacity: .45; }
+.freetick { display: inline-flex; align-items: center; justify-content: center; color: var(--inkSoft); }
+.shelf.pings .good.freegood { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; padding: 10px 6px; }
+.pack.freepack { width: 100%; }
+.pack.freepack .freepic { height: 40px; flex: none; }
+.pack.freepack .freepic .coinpile { height: 34px; }
+.pack.freepack.got { opacity: .6; }
 .homebar .iconlink.open { color: var(--accent); } /* the open card (audit 4 s8): its icon in the accent colour inside a pencil ring */
 
 /* home */
@@ -364,6 +381,8 @@ body.withbar .overlay.place-splash { z-index: 12; } /* the news pages (news-card
 .subtabs .chip { white-space: nowrap; width: auto; flex: 0 0 auto; padding: 4px 15px; min-height: 44px; }
 .subtabs .chip:not(.sel) > .sk-bg { display: none; }
 .metab { padding-top: 10px; }
+/* Leaderboards, the first thing on the Me tab (Android, signed in). */
+.lbtop { gap: 4px; } .lbtop[hidden] { display: none; }
 .stat3 .k { font-size: 15px; color: var(--inkSoft); }
 /* The Me tab (Michael's pick, 2026-12-04, "Taped scraps"): a shaded name tag with the big three, then every other
    number on a scrap of paper taped to the card, two across (me-stats.js). */
@@ -544,6 +563,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .voterow { align-items: center; }
 .voterow .chip { flex: 1; min-width: 0; }
 .votemsg { font-size: 14px; color: var(--inkSoft); }
+.votemore { margin-bottom: 6px; }
 .votecount { margin-top: 6px; font-size: 13px; color: var(--inkSoft); white-space: nowrap; }
 .votesecs { display: inline-block; text-align: right; }
 /* Someone wants into the game: notes floating at the top right, out of the board's way (knock-ui.js). */

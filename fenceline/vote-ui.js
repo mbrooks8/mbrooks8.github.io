@@ -9,8 +9,8 @@ import { VoteBox, VOTE_MS, LATE_MS } from './votes.js';
 import { el, chip, sk } from './ui.js';
 import { tune } from './config.js';
 
-/** ctx: { root, getRoom(), nameOf(p), setNote(s), onPass(kind, asker): someone else's vote passed }. Returns { ask(kind, go), onMessage(msg), dispose() }. */
-export function createVotes({ root, getRoom, nameOf, setNote, onPass }) {
+/** ctx: { root, getRoom(), nameOf(p), setNote(s), onPass(kind, asker): someone else's vote passed, extra(kind): one more line for the card, or '' }. Returns { ask(kind, go), onMessage(msg), dispose() }. */
+export function createVotes({ root, getRoom, nameOf, setNote, onPass, extra = null }) {
   const opts = globalThis.FENCELINE_VOTES || {}; // (tests shorten the pauses)
   const box = new VoteBox(opts);
   const voteMs = () => opts.ms ?? (tune('vote_s') * 1000 || VOTE_MS);
@@ -57,7 +57,8 @@ export function createVotes({ root, getRoom, nameOf, setNote, onPass }) {
     else btns.append(yesBtn, noBtn);
     const x = el('button', { type: 'button', class: 'votex', 'aria-label': 'Hide the vote' }, '×');
     x.addEventListener('click', e => { e.stopPropagation(); hide(); });
-    card = sk(el('div', { class: 'votecard', role: 'status' }, x, titleEl, bar, btns, countEl), { stroke: 'inkSoft', width: 1.6 });
+    const more = extra ? extra(v.kind) : ''; // (co-op past the team's free hints: this phone will watch a video, ADS-22)
+    card = sk(el('div', { class: 'votecard', role: 'status' }, x, titleEl, ...(more ? [el('div', { class: 'votemsg votemore', text: more })] : []), bar, btns, countEl), { stroke: 'inkSoft', width: 1.6 });
     root.append(card);
     tick = setInterval(tally, 1000);
     root.classList.add('voting');

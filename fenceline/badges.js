@@ -59,6 +59,8 @@ export const BADGE = {
   first_outline: 'heart', all_outlines: 'star', outline_50: 'diamond', outlines_10: 'ring', outline_atlas: 'map',
   biggest: 'grid', biggest_25: 'grid', full_set: 'bars', every_size: 'sizes', all_sizes: 'sizes',
   friend_days_100: 'cup', first_race: 'flag', race_25: 'flag', race_100: 'trophy', hard_race: 'mountain',
+  coop_250: 'people', hard_coop_10: 'mountain', clean_coop: 'sheet', clean_coop_25: 'sheet', full_table_10: 'table', crowd: 'table', big_coop_10: 'grid',
+  friend_days_7: 'cup', friend_days_30: 'cup', friend_streak_7: 'cup', races_25: 'flag', race_10: 'flag', hard_race_10: 'mountain', pack_race: 'trophy', people_25: 'butterfly',
   full_table: 'table', big_coop: 'grid', five_friends: 'invite', social_butterfly: 'butterfly', pull_up_chair: 'chair', pings_100: 'ping', all_feelings: 'smile',
   keepsake: 'film', rewind: 'play', challenge: 'plane', from_friend: 'envelope', play_again: 'restart',
   pencils_10: 'pen', pencils_25: 'box', papers_10: 'papers', one_of_each: 'fan', showpiece: 'gem', points_25k: 'coins',

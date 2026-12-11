@@ -384,7 +384,7 @@ export const store = {
   // and so are points bought from Google Play (purchases.js): they can be spent but never count towards the total.
   get spent() { return int('spent', 0); },
   /** Points to spend: earned plus bought, less spent. */
-  get balance() { return Math.max(0, this.points + this.boughtPoints + this.testPoints + this.priceBack - this.spent); },
+  get balance() { return Math.max(0, this.points + this.boughtPoints + this.freePoints + this.testPoints + this.priceBack - this.spent); },
   /**
    * Points back for things bought before their price went down (cosmetics.js PRICE_WAS; Michael, 2026-12-10): worked
    * out from what was bought, so it is right on every phone and after a restore, and never given twice. `paidNow`
@@ -392,6 +392,16 @@ export const store = {
    */
   get priceBack() { return shopOn() ? priceCredit(parseOwned(get('owned', '')), this.paidNow) : 0; },
   get paidNow() { return (get('paidNow', '') || '').split(',').filter(Boolean); },
+  /** The Shop's free points (shop-free.js): spendable, never part of the total. Today's taken spots are `freeDay`, 'YYYY-MM-DD:pencils,buy'. */
+  get freePoints() { return int('freePoints', 0); },
+  get freeTaken() { const [d, s] = (get('freeDay', '') || '').split(':'); return d === today() ? (s || '').split(',').filter(Boolean) : []; },
+  takeFree(spot, n) {
+    const got = this.freeTaken;
+    if (got.includes(spot) || !(n > 0)) return false;
+    set('freeDay', today() + ':' + [...got, spot].join(','));
+    set('freePoints', this.freePoints + Math.round(n));
+    return true;
+  },
   /** Free points given in tester builds (topUpForTesting): spendable, never part of the leaderboard total. */
   get testPoints() { return int('testPoints', 0); },
   /** Tester builds only: gives enough free points that at least [min] can be spent. Returns the points given. */

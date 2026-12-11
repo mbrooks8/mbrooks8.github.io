@@ -62,6 +62,7 @@ export const Msg = {
       case 'RACE': return `RACE\t${m.player}\t${m.ms | 0}\t${m.out ? 1 : 0}`; // versus host -> everyone: [player] came in mid-race; out: they wait for the next board (u5), else their race clock (ms since Go, p11)
       case 'LAST': return `LAST\t${m.round}\t${m.board}\t` + (m.taps || []).map((t) => [t.player, t.taps, t.credit, t.pct, t.helper ? 1 : 0, t.right, t.wrong, t.noClean ? 1 : 0].join(',')).join(';'); // co-op host -> a player back after the room moved on: the last solved board and everyone's numbers, so they are paid for it (p5)
       case 'PICKING': return `PICKING\t${m.player}\t${m.on ? 1 : 0}`; // host -> everyone: I am picking the next board (Play again waits, p8)
+      case 'AD': return `AD\t${m.player}\t${m.what}`; // a room's videos (room-ads.js): has / break / hint / on / off (older phones ignore it)
       case 'CLEARED': return `CLEARED\t${m.player}`; // co-op: Clear mistakes was used (counts as a hint; older phones ignore it)
       // Joining a game in progress (older phones ignore these and only the host is asked, as before):
       case 'ASKING': return `ASKING\t${m.all ? 1 : 0}`; // host -> the guest knocking: the others were asked, hold on; 1: co-op, anyone here may say yes (older phones ignore it)
@@ -136,6 +137,7 @@ export const Msg = {
         case 'REMATCH': return { t: 'REMATCH', player: who(f[1]) };
         case 'LEFT': return { t: 'LEFT', player: who(f[1]) };
         case 'CLEARED': return { t: 'CLEARED', player: who(f[1]) };
+        case 'AD': if (!['has', 'break', 'hint', 'on', 'off'].includes(f[2])) return null; return { t: 'AD', player: who(f[1]), what: f[2] };
         case 'SUM': return /^[0-9a-z]{1,13}$/.test(f[1] || '') ? { t: 'SUM', check: f[1] } : null;
         case 'RESYNC': return { t: 'RESYNC' };
         case 'WATCH': return watchId(f[2]) && validTicket(f[3]) ? { t: 'WATCH', name: name(f[1] ?? ''), id: watchId(f[2]), ticket: f[3] } : null;

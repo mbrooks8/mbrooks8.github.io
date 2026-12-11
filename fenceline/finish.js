@@ -143,8 +143,10 @@ export function createFinish(s) {
     const mp = s.mp, r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
     return {
       kind: coop ? 'coop' : 'versus', counts: true, mayPay: true, key: code ? code.toString() : '', again: false, whole: true, room: true, later: coop,
+      // others: who else took part (coop-score.js others): goals that need other people count only with someone there.
       info: repeat => ({ mode: coop ? 'coop' : 'versus', repeat, players: tableSize(r, g), // here or drew (p10)
-        friends: r ? r.players.filter(x => x !== r.me).map(x => r.names[x]) : [],
+        others: mp.others(g).length, friends: r ? mp.others(g).map(x => r.names[x]) : [],
+        invited: mp.fromSolo, // a board started alone that friends were invited to (Pull up a chair)
         bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) }),
       points(repeat) { const b = repeat ? 0 : boardWorth(g); return { board: b, clean: coop ? 0 : cleanFor(g, b) }; },
       stat: res => ({ clean: coop ? playedClean(g) : res.clean > 0 }),

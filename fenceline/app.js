@@ -11,7 +11,7 @@ import { webScreen } from './firebase-web.js';
 import { appReady, timedCard } from './stats.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime, SLOTS, today } from './store.js';
-import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes } from './ui.js';
+import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, dialogCount, onDialogsClosed, redrawBoxes } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
 import { icon } from './icons.js';
@@ -20,6 +20,8 @@ import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
 import { settingsDialog, playTogetherDialog, sizePicks } from './dialogs.js';
 import { learnDialog } from './learn.js';
 import { meDialog, shopDialog } from './shop.js';
+import { freeCount, watchFree } from './shop-free.js';
+import { bubble } from './shop-free-ui.js';
 import { goalsDialog } from './goals-ui.js';
 import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
@@ -39,6 +41,7 @@ import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
 import { askPutAway } from './put-away.js';
+import { setSwipeEdge } from './swipe.js';
 
 const app = document.getElementById('app');
 
@@ -67,6 +70,14 @@ function goalsButton(rebuild, tab) {
   return b;
 }
 
+/** Shop on the home row: its bubble counts today's free points still waiting there (shop-free.js; Michael, 2026-12-11). */
+function shopButton(rebuild, tab) {
+  const n = freeCount();
+  const b = iconButton('bag', 'Shop', tab('shop', () => shopDialog(rebuild)), { aria: n ? `Shop, ${n} to collect` : 'Shop' });
+  if (n) b.prepend(bubble(n));
+  return b;
+}
+
 export function showMenu() {
   const col = el('div', { class: 'menu home' });
   // The Learn / Me / Goals / Shop bar is pinned to the bottom of the screen (Michael, 2026-12-08): only the part above it
@@ -80,14 +91,20 @@ export function showMenu() {
   // home behind the new card made every swap wait (speed, 2026-12-08).
   // The open card's icon is ringed in the accent colour, like a pick (audit 4 s8), until the last card closes.
   let swapping = false, owed = false, openTab = null;
-  const tab = (name, open) => timedCard(name, () => {
-    const top = topDialog(); if (top && !top.cancelable) return; // a card that must be answered first stays
-    swapping = true;
-    try { closeAllDialogs(); } finally { swapping = false; }
-    openTab = name;
-    barNow();
-    open();
-  });
+  // A tap on the open card's own icon puts it away, with anything opened from it, and home is back (Michael, 2026-12-11).
+  const tab = (name, open) => {
+    const show = timedCard(name, () => {
+      swapping = true;
+      try { closeAllDialogs(); } finally { swapping = false; }
+      openTab = name;
+      barNow();
+      open();
+    });
+    return () => {
+      const top = topDialog(); if (top && !top.cancelable) return; // a card that must be answered first stays
+      if (top && openTab === name) closeAllDialogs(); else show();
+    };
+  };
   const allClosed = () => {
     if (swapping) return;
     const was = openTab; openTab = null;
@@ -102,11 +119,24 @@ export function showMenu() {
     b.classList.add('open'); b.setAttribute('aria-current', 'page');
     return sk(b, { kind: 'ring', stroke: 'accent' });
   };
+  // The bar's cards in order. A sideways swipe on the open card goes on to the next one, or back (swipe.js), as a tap on
+  // its icon would; going back into Me lands on its last word, Friends, so the bar reads as one strip of pages.
+  const cards = {
+    learn: () => learnDialog(), me: back => meDialog(build, back ? 'friends' : 'me'),
+    goals: () => goalsDialog(build), shop: () => shopDialog(build),
+  };
   const barNow = () => foot.replaceChildren(
-    ringOpen('learn', iconButton('book', 'Learn', tab('learn', () => learnDialog()))),
-    ringOpen('me', iconButton('me', 'Me', tab('me', () => meDialog(build)))),
+    ringOpen('learn', iconButton('book', 'Learn', tab('learn', cards.learn))),
+    ringOpen('me', iconButton('me', 'Me', tab('me', () => cards.me()))),
     ringOpen('goals', goalsButton(build, tab)),
-    ringOpen('shop', iconButton('bag', 'Shop', tab('shop', () => shopDialog(build)))));
+    ringOpen('shop', shopButton(build, tab)));
+  setSwipeEdge(dir => {
+    const names = Object.keys(cards), next = names[names.indexOf(openTab) + dir];
+    if (!openTab || !next || dialogCount() !== 1) return false; // only the bar's own card, with nothing opened over it
+    tab(next, () => cards[next](dir < 0))();
+    return openTab === next;
+  });
+  watchFree(() => { if (foot.isConnected) barNow(); }); // a coin taken in the Shop: the bag's count follows at once
   const buildNow = () => {
     const kids = [];
     // Settings is a small gear beside the name (the home row keeps room for more).
@@ -190,7 +220,7 @@ export function showMenu() {
   onThemeChange.add(onTheme);
   const barSize = new ResizeObserver(() => document.body.style.setProperty('--barh', bar.offsetHeight + 'px'));
   barSize.observe(bar);
-  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); });
+  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); setSwipeEdge(null); });
   document.body.classList.add('withbar');
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).

@@ -30,8 +30,9 @@ import { createWatch, versusCard } from './race-ui.js';
 import { createRaceFinish } from './race-finish.js';
 import { createRoomClock } from './room-clock.js';
 import { fitPlayers as fitRow } from './players-row.js';
-import { createScores } from './coop-score.js';
+import { createScores, others } from './coop-score.js';
 import { createWinDouble } from './win-double.js';
+import { createRoomAds } from './room-ads.js';
 import { createWinProgress } from './win-progress.js';
 import { createResults, quiet, quietLink } from './results-card.js';
 import { createRaceNote } from './race-note.js';
@@ -74,13 +75,19 @@ export function createPlay(ctx) {
   // Versus: who races this board (someone let in mid-race waits for the next one, u5), when the race started on this
   // phone's clock (the host times finishers with it, x3; a racer back by link keeps it, p11), and whether we sit out.
   let racers = new Set(), raceGoAt = 0, sittingOut = false;
+  let fromSolo = false; // this board was started alone and friends were invited to it (hostFromSolo; goals' Pull up a chair)
+  /** The other players who took part in this board (coop-score.js others): goals that need other people ask this. */
+  const tookPart = (g = ctx.game) => others(room, g, mpMode === Mode.VERSUS ? { racers, finished, progress } : null);
   const results = createResults({ root: ctx.root, solved: () => solvedHere() }); // the results card's frame (results-card.js)
+  const roomAds = createRoomAds({ getRoom: () => room, getRound: () => round, onCard: () => results.open, disposed: () => ctx.disposed,
+    inCoop: () => mpMode === Mode.COOP && !!coop && !!ctx.game && ctx.mode === 'mp' && !ctx.game.isSolved() }); // the room's videos (room-ads.js)
   const raceNote = createRaceNote(playersText); // a race's news under the names row, never on the board (race-note.js, w7)
   const clock = createRoomClock(ctx, () => countingDown, () => fillResults()); // co-op: the room's one clock (room-clock.js)
   const raceEnd = createRaceFinish(); // which finish the host takes and how it is timed; what it heard of each racer (race-finish.js)
   // Co-op: the last solved board { round, board, taps }, for a helper who comes back after the room moved on (p5);
   // a guest holds the next round's START a moment for it (heldStart) and is paid first.
   let lastSolved = null, heldStart = null, heldTimer = 0;
+  let adBusy = false; // this phone's Play again waits for its video between rounds
   let hostPicking = -1; // guests: the seat of a host who is picking the next board (Play again waits, p8)
   let rolledIn = false; // the dice rolled on the way into the room, and its first board has not started yet (roomLook)
   const scores = createScores({ room: () => room, onChange: () => fillResults() }); // taps, credit, co-op shares (coop-score.js)
@@ -125,7 +132,8 @@ export function createPlay(ctx) {
   const laterNote = t => setNote(performance.now() - hostNoteAt < 6000 ? `${hostNote} ${t}` : t);
   const isHost = () => !!(room && room.isHost);
   const nameOf = p => (room && p === room.me) ? 'You' : (room && room.names[p]) || 'Friend';
-  const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote, onPass: (kind) => { if (kind === 'map') newMap(true); } });
+  const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote, onPass: (kind) => { if (kind === 'map') newMap(true); },
+    extra: kind => (kind !== 'map' && coop && ctx.game && roomAds.hintVideoNext(ctx.game.hintsUsed) ? 'Everyone watches a short video first.' : '') });
   // ⋯ New map: the team votes (alone: no vote), then the host picks the next board and the whole room goes to it.
   // The board left behind is not solved: nothing is paid, counted or kept in History.
   let pickingMap = false, mapD = null, mapAsker = -1; // pickingMap: a vote passed and the host hasn't started the board yet (a new host picks then)
@@ -318,6 +326,7 @@ export function createPlay(ctx) {
           // Round over: the next one starts by itself in a few seconds, so the host still has time to change
           // the board. Someone still drawing: the host decides.
           wantsRematch.add(msg.player);
+          if (roundOver) roomAds.roundBreak(false); // (a phone from before AD asked: the video comes here too)
           // The open results card says it itself (no note behind the card, w9); a racer still drawing reads it under the names, never on the board (w7).
           if (!results.open) (mpMode === Mode.VERSUS && !solvedHere() && !sittingOut ? raceNote.set : setNote)(`${nameOf(msg.player)} wants another round!`);
           // While the host picks the next board, Play again waits for it (p8).
@@ -325,6 +334,7 @@ export function createPlay(ctx) {
           fillResults();
           break;
         }
+        case 'AD': roomAds.onMessage(msg); break; // the room's videos (room-ads.js)
         case 'PICKING': // the host opened (or closed) the next-board picker
           hostPicking = msg.on ? msg.player : -1;
           if (msg.on) stopSoon();
@@ -350,6 +360,7 @@ export function createPlay(ctx) {
       // Phones drop out for a moment all the time (screen off, app switch). Only say so if they stay gone.
       // (And if this phone was the one asleep, the others are just finding it again.)
       clearTimeout(leftTimers.get(player));
+      roomAds.left(player);
       // Someone who said goodbye (Leave game) left on purpose: said at once, in other words than a lost line.
       const bye = saidBye.get(player);
       saidBye.delete(player);
@@ -646,6 +657,7 @@ export function createPlay(ctx) {
     room.start(Mode.COOP, p);
     stats.track('room_hosted', { via: 'online', mode: 'coop', open: !!open, from_solo: true });
     startRound(p, true, '');
+    fromSolo = true;
     prepareNextPuzzle(); // for Play again
     return room.roomId;
   };
@@ -791,6 +803,7 @@ export function createPlay(ctx) {
     const r = room;
     stopSoon();
     if (!r || !r.isHost) return;
+    if (roomAds.hold(launchRound)) return; // the room's video between rounds: the board starts when the phones watching are done (ADS-21)
     const p = hostPuzzle;
     if (!p) {
       startWhenReady = true;
@@ -815,6 +828,7 @@ export function createPlay(ctx) {
     results.close(); raceNote.set('');
     endWinWait();
     if (!keep) { pickingMap = false; if (mapD) mapD.close(); votes.newBoard(); }
+    if (!keep) roomAds.newRound();
     clearTimeout(heldTimer); heldTimer = 0; heldStart = null; hostPicking = -1;
     // The board just solved, kept for a helper who comes back after we moved on (p5).
     if (!keep && coop && coop.game === ctx.game && ctx.game && ctx.game.isSolved()) lastSolved = { round: boardRound, board: ctx.game.boardState(), taps: scores.all() };
@@ -827,7 +841,7 @@ export function createPlay(ctx) {
     // The same round picked up again (a new host, a blip) keeps who asked for another round and its countdown (n4).
     if (!keep) { wantsRematch.clear(); stopSoon(); scores.clear(); raceEnd.clear(); }
     // The same round picked up again keeps what it already paid and counted (p2); a new one starts from nothing.
-    if (!keep) { mpEarned = 0; mpBonus = 0; mpRepeat = false; mpClean = 0; openSeen = false; sittingOut = false; raceGoAt = 0; racers = new Set(r.here); }
+    if (!keep) { mpEarned = 0; mpBonus = 0; mpRepeat = false; mpClean = 0; openSeen = false; sittingOut = false; raceGoAt = 0; racers = new Set(r.here); fromSolo = false; }
     boardRound = round;
     // Host: a racer is placed only with a solved board, on our clock, never before Go (x3; the rules are race-finish.js).
     r.judge = d => (mpMode !== Mode.VERSUS || !ctx.game || ctx.mode !== 'mp' ? d : raceEnd.judge(d, { game: ctx.game, racers, goAt: raceGoAt, counting: countingDown }));
@@ -842,7 +856,8 @@ export function createPlay(ctx) {
       const send = g.onLocalChange;
       g.onLocalChange = (e, v, h) => { lastLocalEdit = performance.now(); if (send) send(e, v, h); endSync(); };
       board.ownerColors = Array.from({ length: SEATS }, (_, i) => colorOf(i)); board.ownerStyles = Array.from({ length: SEATS }, (_, i) => styleOf(i)); setFx();
-      board.onPing = (v, x, y, kind, pack) => { goals.note('ping', 1, kind || ''); board.showPing(v, colorOf(r.me), x, y, kind, styleOf(r.me), pack); if (room) room.broadcast({ t: 'PING', player: room.me, vertex: v, x, y, ...(kind ? { kind } : {}), ...(kind && pack ? { pack } : {}) }); };
+      board.onPing = (v, x, y, kind, pack) => { if (r.here.length > 1) goals.note('ping', 1, kind || ''); // (a ping nobody is here to see counts for nothing)
+        board.showPing(v, colorOf(r.me), x, y, kind, styleOf(r.me), pack); if (room) room.broadcast({ t: 'PING', player: room.me, vertex: v, x, y, ...(kind ? { kind } : {}), ...(kind && pack ? { pack } : {}) }); };
     } else {
       board.ownerColors = null; board.ownerStyles = null; board.ownerFx = null; board.ownerAccents = null;
       board.onPing = null;
@@ -1068,7 +1083,7 @@ export function createPlay(ctx) {
     mpBonus = winnerBonus(mpEarned);
     // goals.js: versus wins. An achievement the win finishes is paid now, with the others, while the results card has not shown them yet.
     const before = mpGoals ? safely(() => goals.snapshot(), null) : null;
-    if (ctx.game) goals.note('raceWin', 1, ctx.game.puzzle.difficulty || 'EASY');
+    if (ctx.game && tookPart().length) goals.note('raceWin', tookPart().length + 1, ctx.game.puzzle.difficulty || 'EASY'); // (a race everyone else left before drawing is no win)
     if (mpGoals && before) mpGoals.paid = [...mpGoals.paid, ...payAch(before).paid].sort((a, b) => a.reward - b.reward);
     if (!mpBonus) return;
     mpProgress.earned(payMore(mpBonus)); // (finish.js: the points, and the same into the running events)
@@ -1101,7 +1116,7 @@ export function createPlay(ctx) {
     // Our taps, credit and % right, for everyone's results card (versus: with what we were paid, p9); a round the
     // room already left (p5) keeps them here.
     if (!extra.late) scores.send(g, mpMode === Mode.VERSUS ? { pts: earned } : { quiet: !!heldStart });
-    tie.solved(r);
+    tie.solved(r, tookPart(g));
     if (mpMode === Mode.COOP && extra.pay && !extra.late) scores.payWhenReady(boardWorth(g), repeat || !earned, n => { mpProgress.earned(extra.pay(n)); mpEarned = n; });
     if (mpMode === Mode.VERSUS) {
       if (r && r.me >= 0) {
@@ -1182,7 +1197,13 @@ export function createPlay(ctx) {
     let main = null;
     if (r && asked && !heldStart) main = button(waitWords(), () => {}, { size: 18, kind: 'outline', cls: 'waiting' }); // asked: the button says who it waits for (w9)
     else if (r) {
-      main = button(coopCard ? 'Play again' : r.isHost && !roundIsOver() && rematch.started ? 'Start now' : 'Rematch', () => {
+      main = button(coopCard ? 'Play again' : r.isHost && !roundIsOver() && rematch.started ? 'Start now' : 'Rematch', async () => {
+        // The room's video between rounds first, when it is due (ADS-21; room-ads.js). Whatever happened meanwhile
+        // (a new board, a new host, the room gone) is read afresh below.
+        if (adBusy) return;
+        const was = round; adBusy = true;
+        try { await roomAds.roundBreak(roundIsOver()); } finally { adBusy = false; }
+        if (ctx.disposed || room !== r || round !== was || !results.open) return;
         if (heldStart) { goHeld(); return; } // the room is already on the next board (p5)
         // Friends still racing: the host's first ask gives them a last call; asking again starts right away.
         if (r.isHost && (roundIsOver() || rematch.started)) launchRound();
@@ -1236,9 +1257,11 @@ export function createPlay(ctx) {
     get soonRunning() { return rematch.started || !!soonTimer; },
     /** Versus host: an older app's finish from [seat] would be taken now, once it says 99% or more (race-finish.js; tests wait for it). */
     oldFinishReady: seat => raceEnd.oldReady(seat, { game: ctx.game, goAt: raceGoAt, counting: countingDown }),
-    ask: votes.ask, askNewMap, canNewMap,
+    ask: votes.ask, askNewMap, canNewMap, teamHint: () => roomAds.teamHint(!room || room.here.length <= 1),
     /** Co-op: this phone had the board before its loop closed, so its solve counts (p1). Versus: always. */
     inRound: () => mpMode !== Mode.COOP || openSeen,
+    others: tookPart,
+    get fromSolo() { return fromSolo; },
     nearby, shared, colorOf, sendProgress, mpSolved, startMultiplayer, hostFromSolo,
     /** The game screen is closing. */
     dispose() {
@@ -1246,7 +1269,7 @@ export function createPlay(ctx) {
       window.removeEventListener('resize', fitPlayers);
       for (const t of leftTimers.values()) clearTimeout(t);
       clearTimeout(awayTimer);
-      votes.dispose(); knocks.clear(); stopWaiting(); mapD = null;
+      votes.dispose(); roomAds.dispose(); knocks.clear(); stopWaiting(); mapD = null;
       clearTimeout(syncTimer); clearTimeout(countTimer); clearTimeout(progTimer); clearTimeout(soonTimer); clearInterval(quietTimer); clearTimeout(heldTimer);
       scores.clear(); tie.dispose(); closeLobbyFriends(); if (bdCard) bdCard.close();
       if (coop) coop.detach();

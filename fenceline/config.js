@@ -43,6 +43,8 @@ export const PARAMS = {
   streak_cap: { def: 10, min: 0, max: 1000 },        // ...but never more than this a day
   welcome_days: { def: 7, min: 0, max: 365 },        // Welcome back: after this many days away (0: never)...
   welcome_points: { def: 20, min: 0, max: 1000 },    // ...this many points, once in 30 days
+  shop_free_shelf: { def: 2, min: 0, max: 1000 },    // free points a day on each Shop shelf's coin tile (shop-free.js; 0 = none)
+  shop_free_card: { def: 5, min: 0, max: 1000 },     // ...and on the Buy page's free card (0 = none)
   rain_spare_every: { def: 7, min: 0, max: 365 },    // a saved-up rain day for every this many dailies in a row (0: never)...
   rain_spare_max: { def: 1, min: 0, max: 5 },        // ...held at most this many, on top of the week's own rain day
   streak_gift_7: { def: 10, min: 0, max: 10000 },    // a gift on day 7 of a streak

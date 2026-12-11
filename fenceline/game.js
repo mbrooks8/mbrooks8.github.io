@@ -555,7 +555,11 @@ export function showGame(opts) {
   };
   /** With ads only: after the free hints, a short video for each extra one (never blocks if none loads). */
   const mayHint = async () => {
-    if (mode === 'tutorial' || ads.hintFree(hintsTaken, hintVideos)) return true;
+    if (mode === 'tutorial') return true;
+    // Co-op: the free hints are the team's, counted on the shared board (hints and Clear mistakes anyone took). Past
+    // them everyone with ads watches a video, and the hint comes when this phone's is over (ADS-22, room-ads.js).
+    if (mp.shared()) return !game || !ads.teamHintsOut(game.hintsUsed) || (await mp.teamHint() && !disposed);
+    if (ads.hintFree(hintsTaken, hintVideos)) return true;
     const r = await ads.offerHintVideo();
     if (r === 'earned') hintVideos++;
     return r !== 'no' && !disposed;
@@ -564,23 +568,12 @@ export function showGame(opts) {
     if (!game || game.isSolved() || mp.countingDown) return; // versus: nobody starts before Go
     let h = game.findHint();
     if (!h) return;
-    // Past the free hints the video is asked for first, before anything is shown (Michael, 2026-12-11): circling the
-    // wrong marks is help too. The video then also covers Erase them. (Co-op: the vote comes first, below.)
-    if (!voted && !mp.shared()) {
-      if (!await mayHint()) return;
-      if (!game || game.isSolved()) return;
-      h = game.findHint();
-      if (!h) return;
-    }
-    if (h.isFix) { // wrong marks first: circle them (no hint is counted). "Erase them" is ⋯ Clear mistakes (a vote in co-op), and that counts as a hint.
-      board.flashMistakes(h.wrong);
-      play('oops');
-      setNote(h.reason, eraseThem);
-      return;
-    }
+    // Wrong marks first: Hint erases them in the same tap, as one hint (Michael, 2026-12-11: there is no Clear mistakes
+    // row any more). Past the free hints the video is asked for before anything is shown or erased.
+    if (h.isFix) { clearMistakes(voted); return; }
     // Co-op: Hint is a vote. If it passes, the asker's phone takes it (and pays any free-hint / video) and everyone sees it.
     if (!voted && mp.shared()) { mp.ask('hint', () => hint(true)); return; }
-    if (voted && !await mayHint()) return;
+    if (!await mayHint()) return;
     const g = game;
     if (!g || g.isSolved()) return;
     h = g.findHint();
@@ -597,7 +590,7 @@ export function showGame(opts) {
     refresh(); save();
   };
 
-  /** Erases every wrong mark. It counts as a hint: in stats, the win card, the free-hint limit (a video after that) and co-op for everyone. */
+  /** Erases every wrong mark (Hint on a board with wrong marks, and Check's Erase them). It counts as a hint: in stats, the win card, the free-hint limit (a video after that) and co-op for everyone. */
   const clearMistakes = async (voted = false) => {
     const g = game;
     if (!g || g.isSolved() || mp.countingDown) return;
@@ -606,6 +599,7 @@ export function showGame(opts) {
     if (!await mayHint()) return;
     if (game !== g || g.isSolved()) return;
     track();
+    const were = g.mistakes();
     const n = g.clearMistakes();
     if (!n) { setNote('No mistakes!'); return; }
     hintsTaken++;
@@ -614,8 +608,8 @@ export function showGame(opts) {
     sharedHints();
     track(Kind.HINT); // the replay shows it as a hint, with who took it
     play('erase');
-    board.clearHighlights();
-    setNote(`Erased ${n} mark${n === 1 ? '' : 's'}.`);
+    board.flashMistakes(were); // rings where they were, until the next tap
+    setNote(n === 1 ? 'I erased 1 wrong mark.' : `I erased ${n} wrong marks.`);
     refresh(); save();
     tourEvent('clear');
   };
@@ -661,10 +655,9 @@ export function showGame(opts) {
       col.append(b);
     };
     const multi = mode === 'mp';
-    // Hint circles any wrong marks, else draws the next piece. Clear mistakes erases them and counts as a hint.
-    // With "No hints" on it is Check, which only looks for mistakes.
+    // Hint erases any wrong marks, else draws the next piece; either way it is one hint.
+    // With "No hints" on it is Check, which only circles mistakes (its note has Erase them).
     item(hintsOff() ? 'check' : 'bulb', hintsOff() ? 'Check' : 'Hint', () => hintsOff() ? check() : hint(), 'var(--hint)', 'shows the next move');
-    item('eraser', 'Clear mistakes', () => clearMistakes(), undefined, 'erases marks that are wrong');
     // A finished daily stays finished: no starting it over for another go.
     if (!multi && !(game && dailyLocked(game.puzzle))) item('restart', 'Start over', confirmReset, undefined, 'wipes the board');
     col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }));
@@ -697,7 +690,7 @@ export function showGame(opts) {
     soloFrom = was; soloGame = g;
     let code = '';
     try { code = await mp.hostFromSolo(open); } finally { if (!code && mode !== 'mp') { soloFrom = ''; soloGame = null; } }
-    if (code) { refresh(); save(); goals.note('invite'); }
+    if (code) { refresh(); save(); } // (Pull up a chair counts when the board is finished with a friend on it: finish.js)
     return code;
   }, friendRows);
 

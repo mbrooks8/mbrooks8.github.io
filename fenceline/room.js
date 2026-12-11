@@ -278,7 +278,7 @@ export class Room {
         this.L('onLobby');
         return;
       }
-      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'VOTE2': case 'BALLOT': case 'VOTEEND': case 'LOOK': case 'TAPS': case 'FKEY': case 'INV': case 'BYE': {
+      case 'PROG': case 'DONE': case 'MARK': case 'REMATCH': case 'PING': case 'CLEARED': case 'VOTE': case 'VOTE2': case 'BALLOT': case 'VOTEEND': case 'LOOK': case 'TAPS': case 'FKEY': case 'INV': case 'BYE': case 'AD': {
         if (!this.peerPlayer.has(peer)) return;
         const from = this.peerPlayer.get(peer);
         if (msg.t === 'INV') this.noteInvite(msg.tag, from);

@@ -120,21 +120,54 @@ async function tracked(why, run) {
 }
 const markVideo = () => { store.adWins = 0; store.adLast = Date.now(); };
 
-/** Before the next puzzle: maybe a video. Resolves when it's time to go on. */
-export async function betweenPuzzles() {
+/** May a video between puzzles play now, the count aside? (ads here, past a new player's first puzzles, the gap, one ready) */
+function videoOk() {
   const p = live();
-  if (!p) return;
+  if (!p) return null;
   const gapOk = Date.now() - store.adLast >= AD_RULES.videoGapMin * 60000;
   // A new player's first puzzles have no video between them (Michael, 2026-12-02, retention audit; ADS-08).
   const solved = store.solved('EASY') + store.solved('MEDIUM') + store.solved('HARD');
-  if (solved < AD_RULES.graceSolves) return;
-  if (AD_RULES.videoEvery < 1) return; // 0: no video between puzzles, only the ones a player asks for
-  if (store.adWins < AD_RULES.videoEvery || !gapOk || !p.ready('video')) return;
+  if (solved < AD_RULES.graceSolves) return null;
+  if (AD_RULES.videoEvery < 1) return null; // 0: no video between puzzles, only the ones a player asks for
+  return gapOk && p.ready('video') ? p : null;
+}
+async function playBetween(p, why) {
   playing = true;
   try {
-    const r = await tracked('between_puzzles', () => p.interstitial());
+    const r = await tracked(why, () => p.interstitial());
     if (r.shown) markVideo();
-  } finally { playing = false; }
+  } finally { playing = false; signal('ad-between'); }
+}
+
+/** Before the next puzzle: maybe a video. Resolves when it's time to go on. */
+export async function betweenPuzzles() {
+  const p = videoOk();
+  if (!p || store.adWins < AD_RULES.videoEvery) return;
+  await playBetween(p, 'between_puzzles');
+}
+
+// ---- Play together (room-ads.js says who watches and when; ADS-21, ADS-22) ----
+/** Is the room's video between rounds due after round [n]? Every phone works it out from the room's round number, so all agree. */
+export const breakRound = n => AD_RULES.videoEvery >= 1 && n > 0 && n % AD_RULES.videoEvery === 0;
+/** Would this phone play it now? (never with Remove ads, in a new player's first puzzles, or within the gap) */
+export const roundVideoDue = n => breakRound(n) && !!videoOk();
+/** The room's video between rounds, on this phone. */
+export async function betweenRounds() {
+  const p = videoOk();
+  if (p) await playBetween(p, 'between_rounds');
+}
+/** Co-op: has the team had its free hints on this board? [used]: hints and Clear mistakes anyone took. */
+export const teamHintsOut = used => used >= AD_RULES.freeHints;
+/**
+ * Co-op, past the team's free hints: the hint video with no question (the team's vote was the question).
+ * Resolves 'earned', 'none' (no ads on this phone or no video ready) or 'no' (closed early).
+ */
+export async function teamHintVideo() {
+  const p = live();
+  const offer = p ? await p.offer('extra-hint') : null;
+  if (!offer) return 'none';
+  const r = await watch(offer, 'team_hint');
+  return r.earned ? 'earned' : r.shown ? 'no' : 'none';
 }
 
 /** Is this hint free? used = hints taken on this puzzle, earned = videos watched for it. */

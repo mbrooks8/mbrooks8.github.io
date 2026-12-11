@@ -34,6 +34,8 @@ import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy a
 import { buyPage } from './buy-page.js';
 import { pointsChip } from './points-chip.js';
 import { shortCard } from './points-short.js';
+import { freeWaits } from './shop-free.js';
+import { freeTile, freeOffer, bubble } from './shop-free-ui.js';
 import { tune } from './config.js';
 import { paperFxOnCard } from './paperfx.js';
 import { play } from './sound.js';
@@ -238,7 +240,7 @@ export function meDialog(onDone, tab = 'me') {
   };
 
   /** Buy tab (buy-page.js): Remove ads and the five points packs as cards; a tap on one opens Play's sheet. */
-  const packShelf = () => buyPage({ price: prices(), removeAds: canRemoveAds(), busy, onBuy: fromPlay, pick: pickPack });
+  const packShelf = () => buyPage({ price: prices(), removeAds: canRemoveAds(), busy, onBuy: fromPlay, pick: pickPack, free: freeOffer(() => update()) });
   // Short of points for a thing (Michael, 2026-12-08): "Buy 35 more points" opens this page with the least pack that
   // covers it marked, and a purchase goes back to the thing, still picked, so its Buy is one tap away.
   let pickPack = '', back = null, short = null;
@@ -294,14 +296,16 @@ export function meDialog(onDone, tab = 'me') {
     streakStat(),
     stat(num(spendable()), spendable() === 1 ? 'point' : 'points'));
   // Leaderboards (Google Play Games, Android app only).
-  // Signed in: the Leaderboards button. Not signed in (said no, or it failed): a quiet way to opt back in.
-  const lb = el('div', { class: 'gap8' });
+  // Signed in: the Leaderboards button, the first thing on the Me tab (Michael, 2026-12-11). Not signed in (said no, or
+  // it failed): a quiet way to opt back in, under the numbers, so the top of Me never starts with a sign-in line.
+  const lbTop = el('div', { class: 'col lbtop' }), lb = el('div', { class: 'gap8' });
   if (leaderboardsOn()) watchGamesAuth((on, asking, note, opening, showNote) => {
-    lb.replaceChildren(on
-      ? button(opening ? 'Opening…' : 'Leaderboards', () => showLeaderboards(), { size: 18, kind: 'outline', icon: 'chart' })
-      : button(asking ? 'Signing in…' : 'Sign in to Play Games', () => { if (!asking) signInToGames(); }, { size: 17, kind: 'link' }));
-    // Only after a tap that didn't work: Play's reason and this install's key, small, so a setup problem can be spotted.
-    if (on && showNote) lb.append(text(showNote, { size: 13, color: 'inkSoft' }));
+    lbTop.replaceChildren(); lb.replaceChildren();
+    lbTop.hidden = !on; lb.hidden = on;
+    if (on) lbTop.append(button(opening ? 'Opening…' : 'Leaderboards', () => showLeaderboards(), { size: 18, kind: 'outline', icon: 'chart' }));
+    else lb.append(button(asking ? 'Signing in…' : 'Sign in to Play Games', () => { if (!asking) signInToGames(); }, { size: 17, kind: 'link' }));
+    // Only after a tap that didn't work: one plain line (Play's reason goes to the crash log).
+    if (on && showNote) lbTop.append(text(showNote, { size: 13, color: 'inkSoft' }));
     else if (!on && note) lb.append(text(note, { size: 13, color: 'inkSoft' }));
     // Otherwise one plain line on what signing in keeps safe (signed out, progress lives on this phone only).
     else if (!on) lb.append(text('Keeps your progress if you reinstall or get a new phone.', { size: 13, color: 'inkSoft' }));
@@ -351,7 +355,7 @@ export function meDialog(onDone, tab = 'me') {
 
   // Points to spend with a + for the Buy page, at the card's top left beside the × (Play Store app only).
   const chipBox = el('div', { class: 'ptsbox' });
-  const fillChip = () => { if (canBuyPoints) chipBox.replaceChildren(pointsChip(spendable(), () => { if (tab !== 'buy') openTab('buy'); })); };
+  const fillChip = () => { if (canBuyPoints) chipBox.replaceChildren(pointsChip(spendable(), () => { if (tab !== 'buy') openTab('buy'); }, freeWaits('buy') ? 1 : 0)); };
   const fillFoot = g => {
     fillChip();
     const kids = [];
@@ -491,7 +495,10 @@ export function meDialog(onDone, tab = 'me') {
     else {
       // Every Shop shelf starts with the saved looks (Michael, 2026-12-08), then the shelf itself.
       looks = looksRow({ pencilSample, paperSample }, { onWear: () => { selected = ''; trialPencil = null; refreshTheme(); update(); }, onChange: () => update() });
-      shelfBox.replaceChildren(looks.el, tab === 'pings' ? pingShelf() : shelf());
+      const shelves = tab === 'pings' ? pingShelf() : shelf();
+      // Today's free points (shop-free.js): the shelf starts with a coin tile, and its word carries a bubble until it is taken.
+      if (tab !== 'buy' && freeWaits(tab)) shelves.prepend(freeTile(tab, () => { drawTabs(); update(); }));
+      shelfBox.replaceChildren(looks.el, shelves);
     }
     // Wins: small ringed words under the try-on pick the shelf (store only).
     subRow.hidden = tab !== 'wins';
@@ -504,9 +511,9 @@ export function meDialog(onDone, tab = 'me') {
   };
 
   /**
-   * The Me tab (Michael's pick, 2026-12-04, "Taped scraps"): a shaded name tag with solved, streak and points, the rest
-   * of the numbers on scraps of paper (me-stats.js; Your month on the last one), then Leaderboards (Android, signed in
-   * to Play Games), Buy points (Play Store app only) and a quiet line that opens Goals.
+   * The Me tab (Michael's pick, 2026-12-04, "Taped scraps"): Leaderboards first (Android, signed in to Play Games;
+   * Michael, 2026-12-11), a shaded name tag with solved, streak and points, the rest of the numbers on scraps of paper
+   * (me-stats.js; Your month on the last one), the quiet Play Games sign-in when signed out, and a quiet line that opens Goals.
    */
   const meTab = () => {
     const tag = sk(el('div', { class: 'col metag' }, nameField(defaultName()), el('div', { class: 'metabnums' }, numbers())), { fill: 'accentTint', stroke: 'inkSoft', width: 1.6 });
@@ -515,20 +522,24 @@ export function meDialog(onDone, tab = 'me') {
     const more = solvedAny() ? moreStats(month) : text('Solve a puzzle, and your numbers will start to show up here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
     const all = goals.achievements(), done = all.filter(r => r.done).length;
     const badges = button(`${done} of ${all.length} achievements`, () => { d.close(); goalsDialog(onDone); }, { size: 15, kind: 'link' });
-    return [el('div', { class: 'col metab' }, tag, more, ...(!solvedAny() && month ? [month] : []), ...(leaderboardsOn() ? [lb] : []),
+    return [el('div', { class: 'col metab' }, ...(leaderboardsOn() ? [lbTop] : []), tag, more, ...(!solvedAny() && month ? [month] : []), ...(leaderboardsOn() ? [lb] : []),
     el('div', { class: 'center megoals' }, badges))];
   };
-  const openTab = (k, keepBack = false) => {
-    tab = k; selected = ''; note = ''; trialPencil = null;
-    if (!keepBack) { back = null; pickPack = ''; }
-    // Ringed words; the Buy page counts as Me (you get there from Me).
+  // Ringed words; the Buy page counts as Me (you get there from Me). A Shop word whose coin waits has a bubble (shop-free.js).
+  const drawTabs = () => {
     const on = tab === 'buy' ? 'me' : tab;
     const tabs = cardKind === 'me' ? ME_TABS : shopTabs();
     tabsRow.replaceChildren(el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([key, label]) => {
       const c = chip(label, on === key, () => { if (tab !== key) openTab(key); }, { size: 15 });
       c.setAttribute('aria-pressed', on === key ? 'true' : 'false');
+      if (cardKind === 'shop' && freeWaits(key)) { c.setAttribute('aria-label', `${label}, 1 to collect`); c.append(bubble(1)); }
       return c;
     })));
+  };
+  const openTab = (k, keepBack = false) => {
+    tab = k; selected = ''; note = ''; trialPencil = null;
+    if (!keepBack) { back = null; pickPack = ''; }
+    drawTabs();
     fill();
     shelfBox.scrollTop = 0;
   };

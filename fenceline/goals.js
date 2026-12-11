@@ -93,6 +93,22 @@ export const ACHIEVEMENTS = [
   A('big_coop', 'Big board, many hands', 2, 'Finish one of the big co-op sizes', 1, 60, 'bigCoop'),
   A('five_friends', 'Five friends', 2, 'Play with 5 different friends', 5, 60, st => Math.max((st.s.friends || []).length, metCount(store.friendsRaw))), // names from before the friends list, or friend keys
   A('social_butterfly', 'Social butterfly', 3, 'Play with 100 different people', 100, 300, () => metCount(store.friendsRaw)), // Michael, 2026-11-30; friends.js Played with
+  // More to do together (Michael, 2026-12-11: "more multiplayer achievements like really old friends"). All count
+  // only with someone else on the board, like the ones above (GOAL-43).
+  A('coop_250', 'Really old friends', 3, 'Finish 250 co-op games', 250, 400, 'coop'),
+  A('hard_coop_10', 'Tough team', 2, 'Finish 10 Hard co-op games', 10, 80, 'hardCoop'),
+  A('clean_coop', 'Clean team', 1, 'Finish a co-op game clean', 1, 20, 'cleanCoop'),
+  A('clean_coop_25', 'Tidy team', 2, 'Finish 25 co-op games clean', 25, 100, 'cleanCoop'),
+  A('full_table_10', 'Full house', 2, 'Finish 10 co-op games with 4 or more players', 10, 100, 'fullTable'),
+  A('crowd', 'Big crowd', 2, 'Finish a co-op game with 6 or more players', 1, 60, 'crowd'),
+  A('big_coop_10', 'Many hands', 3, 'Finish 10 of the big co-op sizes', 10, 150, 'bigCoop'),
+  A('friend_days_7', 'Good times', 1, 'Play with friends on 7 different days', 7, 30, 'friendDays'),
+  A('friend_days_30', 'Game night', 2, 'Play with friends on 30 different days', 30, 100, 'friendDays'),
+  A('races_25', 'Good sport', 2, 'Finish 25 versus games', 25, 60, 'races'),
+  A('race_10', 'On a roll', 2, 'Win 10 versus games', 10, 80, 'raceWins'),
+  A('hard_race_10', 'Hard racer', 3, 'Win 10 versus games on Hard', 10, 150, 'hardRaceWins'),
+  A('pack_race', 'Front of the pack', 2, 'Win a versus game with 4 or more players', 1, 60, 'packWins'),
+  A('people_25', 'Friendly face', 2, 'Play with 25 different people', 25, 120, () => metCount(store.friendsRaw)),
   A('pull_up_chair', 'Pull up a chair', 1, 'Invite friends to a board you started alone', 1, 15, 'invites'),
   A('pings_100', 'Chatty', 2, 'Send 100 pings', 100, 40, 'pings'),
   A('all_feelings', 'All the feelings', 2, 'Send every ping feeling', PING_SLOTS.length, 40, '#feelings'),
@@ -121,6 +137,7 @@ export const ACHIEVEMENTS = [
   A('night_owl', 'Night owl', 1, 'Solve a puzzle between midnight and 5 am', 1, 15, 'nightOwl', { hidden: true }),
   A('rain_day', 'Saved by rain', 1, 'A rain day kept your streak going', 1, 15, 'rained', { hidden: true }),
   A('lucky_roll', 'Lucky roll', 1, 'Finish a board from the dice', 1, 15, 'dice', { hidden: true }),
+  A('friend_streak_7', 'A week together', 2, 'Play with friends 7 days in a row', 7, 50, 'friendRunBest', { hidden: true }),
 ];
 
 /**
@@ -137,6 +154,7 @@ const DID = {
   first_outline: 'Solved a board with an outline',
   one_of_each: 'Got a pencil of every kind',
   rain_day: 'A rain day kept your streak going',
+  friend_streak_7: 'Played with friends 7 days in a row',
 };
 const PAST = { Solve: 'Solved', Finish: 'Finished', Win: 'Won', Play: 'Played', Send: 'Sent', Save: 'Saved', Watch: 'Watched',
   Invite: 'Invited', Draw: 'Drew', Earn: 'Earned', Own: 'Got', Put: 'Put' };
@@ -406,22 +424,35 @@ function addCounts(st, { shape, w, h, difficulty }, live = true) {
 
 /**
  * A finished board. info: { shape, w, h, difficulty, hints, clean, daily, mode ('free' | 'daily' | 'code' | 'coop' |
- * 'versus'), repeat (paid before), players (co-op/versus: how many), friends (their names),
- * bigCoop (one of the big co-op sizes),
+ * 'versus'), repeat (paid before), players (co-op/versus: how many), others (how many other players took part:
+ * coop-score.js others), friends (their names), bigCoop (one of the big co-op sizes), invited (a board started alone
+ * that friends were invited to),
  * crosses (X marks on the board), drawPen (finished with Pen: Draw), dice (board from the dice), rained }.
  */
 export function won(info) {
   const st = state();
   const { shape, w, h, difficulty } = info;
-  const mp = info.mode === 'coop' || info.mode === 'versus';
+  // Playing together counts only with someone else on the results card (Michael, 2026-12-11): a board finished alone
+  // in a room, or after everyone left without drawing, is not a game with friends.
+  const mp = (info.mode === 'coop' || info.mode === 'versus') && (info.others || 0) > 0;
   if (mp) { // playing together counts even on a board paid before or a small one
     add(st.day, 'friends');
+    if (info.invited) add(st, 'invites');
     if (info.mode === 'coop') add(st, 'coop');
     const d = today();
-    if (st.c.friendDayLast !== d) { add(st, 'friendDays'); st.c.friendDayLast = d; }
+    if (st.c.friendDayLast !== d) {
+      // Days in a row with friends (a hidden bonus): yesterday keeps the run going, anything else starts it again.
+      st.c.friendRun = st.c.friendDayLast && daysBetween(st.c.friendDayLast, d) === 1 ? (st.c.friendRun || 1) + 1 : 1;
+      st.c.friendRunBest = Math.max(st.c.friendRunBest || 0, st.c.friendRun);
+      add(st, 'friendDays'); st.c.friendDayLast = d;
+    }
     for (const n of info.friends || []) if (n) addTo(st, 'friends', String(n).slice(0, 20));
     if (info.mode === 'coop' && (info.players || 0) >= 4) add(st, 'fullTable');
     if (info.mode === 'coop' && info.bigCoop) add(st, 'bigCoop');
+    if (info.mode === 'coop' && (info.players || 0) >= 6) add(st, 'crowd');
+    if (info.mode === 'coop' && difficulty === 'HARD') add(st, 'hardCoop');
+    if (info.mode === 'coop' && info.clean) add(st, 'cleanCoop');
+    if (info.mode === 'versus') add(st, 'races');
   }
   if (!info.repeat) add(st, 'anySolve'); // every new board, even the smallest: First loop
   if (info.repeat || !shape || !counts({ shape, w, h })) { save(st); return; }
@@ -457,7 +488,7 @@ export function won(info) {
 }
 
 let fenceWaiting = 0;
-/** Something else happened: 'fence' (n pieces), 'ping' (feeling), 'video', 'replay', 'challenge', 'again', 'invite', 'goodGuess', 'raceWin' (difficulty). */
+/** Something else happened: 'fence' (n pieces), 'ping' (feeling), 'video', 'replay', 'challenge', 'again', 'invite', 'goodGuess', 'raceWin' (n: how many raced, extra: difficulty). */
 export function note(what, n = 1, extra = '') {
   if (what === 'fence') { // every piece drawn: saved in batches
     fenceWaiting += n;
@@ -472,7 +503,7 @@ export function note(what, n = 1, extra = '') {
   else if (what === 'again') add(st, 'again');
   else if (what === 'invite') add(st, 'invites');
   else if (what === 'goodGuess') add(st, 'goodGuess');
-  else if (what === 'raceWin') { add(st, 'raceWins'); if (extra === 'HARD') add(st, 'hardRaceWins'); }
+  else if (what === 'raceWin') { add(st, 'raceWins'); if (extra === 'HARD') add(st, 'hardRaceWins'); if (n >= 4) add(st, 'packWins'); } // n: how many raced
   else return;
   save(st);
 }
