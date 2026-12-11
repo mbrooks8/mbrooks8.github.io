@@ -24,7 +24,11 @@ import { WEB_ADS } from './ads-config.js';
 import { createWebAds } from './ads-web.js';
 import { createMockAds, mockMode } from './ads-mock.js';
 
-/** All the numbers in one place. All but waitMs come from config.js (defaults 3 / 3 / 4 / 10 / 5; Remote Config can tune them). */
+/**
+ * All the numbers in one place. All but waitMs come from config.js (defaults 3 / 3 / 4 / 10 / 5; Remote Config can tune them).
+ * Whether the Play Store app has ads at all is Remote Config `ads_on`, which the app reads (AdsSwitch.kt): off, the bridge
+ * says there are no ads and nothing below is ever asked.
+ */
 export const AD_RULES = Object.freeze({
   get freeHints() { return tune('ads_free_hints'); },         // free hints per puzzle; after that Hint offers a short video
   get videoEvery() { return tune('ads_video_every'); },       // a video between puzzles after every Nth finished puzzle...
@@ -124,6 +128,7 @@ export async function betweenPuzzles() {
   // A new player's first puzzles have no video between them (Michael, 2026-12-02, retention audit; ADS-08).
   const solved = store.solved('EASY') + store.solved('MEDIUM') + store.solved('HARD');
   if (solved < AD_RULES.graceSolves) return;
+  if (AD_RULES.videoEvery < 1) return; // 0: no video between puzzles, only the ones a player asks for
   if (store.adWins < AD_RULES.videoEvery || !gapOk || !p.ready('video')) return;
   playing = true;
   try {

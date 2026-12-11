@@ -50,7 +50,7 @@ export function prices() {
 /** Can this app sell points? Only the production app, and only once Play knows the products (set up in Play Console). */
 export const buyOn = () => preview() || (isApp && call('billingOn') === true && POINT_PACKS.some(p => prices()[p.id]));
 /** Can this app sell Remove ads? (It has ads, Play knows the product, and it isn't bought yet.) */
-export const canRemoveAds = () => preview() || (isApp && call('billingOn') === true && !!prices()[REMOVE_ADS] && !adsRemoved());
+export const canRemoveAds = () => preview() || (isApp && call('billingOn') === true && call('adRewards') === true && !!prices()[REMOVE_ADS] && !adsRemoved());
 /** Has this player bought Remove ads? (Play's answer, remembered on the phone.) */
 export const adsRemoved = () => call('billingAdsRemoved') === true;
 

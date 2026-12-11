@@ -14,7 +14,7 @@ function call(name, ...args) {
 }
 
 export function platform() { return isApp ? String(call('platform') || 'android') : 'web'; }
-/** Ads are on only in the Play Store production app; never on the web, for testers or in the website APK. */
+/** Ads are on only in the Play Store production app once Remote Config `ads_on` is 1 (the app decides, AdsSwitch.kt), and as test ads for Play's testers; never in the website APK. */
 export function adsOn() { return isApp && call('ads') === true; }
 /** Can this app play a video the player asks for (2x points)? Also after Remove ads, which only ends the ads nobody asked for. An app from before this says nothing. */
 export function rewardsOn() { return isApp && call('adRewards') === true; }

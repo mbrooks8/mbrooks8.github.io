@@ -21,8 +21,11 @@ export const PARAMS = {
   price_legendary: { def: 1000, min: 1, max: 100000 },
   price_shade: { def: 75, min: 1, max: 100 },        // another shade of a pattern you own: this % of the pattern's price (cosmetics.js)
   // Ads, production app only (ads.js; nothing else has ads, whatever these say).
+  // The switch itself is read by the app, not here (android/.../AdsSwitch.kt): 0 = no ads at all, the ads SDK never
+  // starts and hints are unlimited; 1 = ads as the numbers below say. Off until Michael sets it in Firebase (2026-12-11).
+  ads_on: { def: 0, min: 0, max: 1 },
   ads_free_hints: { def: 3, min: 0, max: 20 },       // free hints per puzzle before Hint offers a video
-  ads_video_every: { def: 3, min: 1, max: 50 },      // a video between puzzles after every Nth finished puzzle...
+  ads_video_every: { def: 3, min: 0, max: 50 },      // a video between puzzles after every Nth finished puzzle (0 = never)...
   ads_video_gap_min: { def: 4, min: 0, max: 240 },   // ...and never two within this many minutes
   ads_grace_solves: { def: 10, min: 0, max: 200 },   // ...and none until a new player has solved this many puzzles
   ads_doubles_per_day: { def: 5, min: 0, max: 50 },  // win-card videos for 2x points, per day (0 = none)

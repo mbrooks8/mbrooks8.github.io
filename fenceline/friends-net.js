@@ -225,7 +225,7 @@ async function poll() {
     const news = [...friends.newsKeys(), ...madeKeys().filter(k => friends.isFriend(k))];
     if (news.length) await dialAll(news);
   }
-  if (started && visible()) pollTimer = setTimeout(poll, tune('friends_poll_s') * 1000);
+  if (started && visible()) pollTimer = setTimeout(poll, pause(tune('friends_poll_s') * 1000));
 }
 
 /** The Friends card is open: check who is here now and every LOOK_MS. Returns a function that stops it. */
@@ -235,7 +235,7 @@ export function lookForFriends() {
     clearTimeout(lookTimer); lookTimer = 0;
     if (!looking || !visible()) return;
     await dialAll([...friends.friendKeys(), ...friends.newsKeys(), ...friends.askedKeys()]);
-    if (looking) lookTimer = setTimeout(tick, LOOK_MS);
+    if (looking) lookTimer = setTimeout(tick, pause(LOOK_MS));
   };
   if (looking === 1) tick();
   return () => { looking = Math.max(0, looking - 1); if (!looking) { clearTimeout(lookTimer); lookTimer = 0; } };
