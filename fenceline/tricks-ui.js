@@ -127,10 +127,11 @@ export function tricksRow(lesson) {
 /**
  * The Tricks card: a row of shape words picks the boards (All, Square, Hexagon...; Michael, 2026-12-05), ringed words
  * under it pick a kind of trick (the Shop's tabs), and the found pages for both show under them, each with its shapes.
+ * [at]: a shape name ('HEX'...) to open on, for the game's ⋯ Tricks, which opens on the board's own shape.
  */
-export function tricksDialog() {
+export function tricksDialog(at) {
   const have = store.tricks(), seen = store.tricksSeen();
-  let shape = shapePick;
+  let shape = TRICK_SHAPES.some(([k]) => k === at) ? at : shapePick;
   const fits = (t) => shape === 'all' || t.shapes.includes(shape);
   const of = (key) => TRICKS.filter((t) => t.tab === key && fits(t));
   // New: found since the card was last open. They stay marked until this card closes (Michael, 2026-12-03).

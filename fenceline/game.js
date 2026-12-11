@@ -32,6 +32,7 @@ import { pause } from './testing.js';
 import { createFinish } from './finish.js';
 import { sharpening } from './loading-note.js';
 import { trickPop, clearTrickPop } from './trick-pop.js';
+import { tricksDialog } from './tricks-ui.js';
 import { pointsLine, newBest as bestStars, streakBits, cheerLine, streakNotes } from './win-fx.js';
 import { footCard, footed, fitLine } from './card-foot.js';
 import { foldRows, shortScreen } from './win-card-short.js';
@@ -658,6 +659,8 @@ export function showGame(opts) {
     // Hint erases any wrong marks, else draws the next piece; either way it is one hint.
     // With "No hints" on it is Check, which only circles mistakes (its note has Erase them).
     item(hintsOff() ? 'check' : 'bulb', hintsOff() ? 'Check' : 'Hint', () => hintsOff() ? check() : hint(), 'var(--hint)', 'shows the next move');
+    // The tricks notebook over the board, on the board's own shape; the game under it goes on (Michael, 2026-12-11). Not in a lesson.
+    if (mode !== 'tutorial' && game) item('book', 'Tricks', () => tricksDialog((game.puzzle.shape.tiling || game.puzzle.shape).name));
     // A finished daily stays finished: no starting it over for another go.
     if (!multi && !(game && dailyLocked(game.puzzle))) item('restart', 'Start over', confirmReset, undefined, 'wipes the board');
     col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }));
