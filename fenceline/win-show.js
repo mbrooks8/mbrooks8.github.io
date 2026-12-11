@@ -103,12 +103,23 @@ function next() {
   at(leaveAt + (quiet ? 0 : LEAVE_MS()), () => finish(me));
 }
 
+/** How far the stamp stands up over the scrap's top edge (its -16 px and its tilt). */
+const STAMP_UP = 36;
+/** The least room kept under a scrap that has to stay under a card's line (its tilt takes about 5 px of it). */
+const EDGE_LOW = 10;
+
 /** Puts the scrap where over() says, kept whole on the screen and clear of the top bar. */
 function place(spot, scrap) {
   let r = null;
   try { r = where ? where() : null; } catch (e) { r = null; }
   if (!r) r = { left: 0, right: innerWidth, top: 0, bottom: innerHeight * 0.55 };
-  const w = scrap.offsetWidth, h = scrap.offsetHeight;
+  let w = scrap.offsetWidth, h = scrap.offsetHeight;
+  // A short card low on a short screen: under its line there is less room than the scrap is tall, so the scrap is a
+  // little smaller there (never under 0.8) and may go nearer the screen's edge.
+  const room = r.clear != null ? innerHeight - EDGE_LOW - (r.clear + 6) : h;
+  const z = Math.max(0.8, Math.min(1, room / h));
+  scrap.style.zoom = z < 1 ? z.toFixed(3) : '';
+  w *= z; h *= z;
   let y = r.at != null ? r.at : (r.top + r.bottom) / 2;
   if (r.clear != null) y = r.keep != null && r.keep - r.clear >= h + 88 ? (r.clear + r.keep) / 2 : r.clear + h / 2 + 44; // room for the stamp, which stands up off its corner
   if (r.clear != null) y = Math.max(Math.min(y, innerHeight - h / 2 - 12), r.clear + h / 2 + 6); // a low screen: the stamp's room goes first, the scrap stays under the line
@@ -118,8 +129,13 @@ function place(spot, scrap) {
   }
   const x = Math.min(Math.max((r.left + r.right) / 2, w / 2 + 12), innerWidth - w / 2 - 12);
   y = Math.min(Math.max(y, h / 2 + 30), innerHeight - h / 2 - 12);
+  if (r.clear != null) y = Math.max(y, Math.min(r.clear + h / 2 + 6, innerHeight - h / 2 - EDGE_LOW));
   spot.style.left = Math.round(x) + 'px';
   spot.style.top = Math.round(y) + 'px';
+  // With no room left for the stamp above the scrap (a short card low on the screen), it sits lower on the scrap's
+  // corner, so it stays off the line the scrap keeps clear (the card's points).
+  const lack = r.clear != null ? Math.round(r.clear + STAMP_UP - (y - h / 2)) : 0;
+  scrap.style.setProperty('--stampdown', Math.max(0, Math.min(lack, STAMP_UP + 12)) + 'px');
 }
 
 /** The slam: the sound, the buzz, the caller's hook; the scrap jolts, rays spread and stars fly out. */

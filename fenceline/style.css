@@ -1102,7 +1102,7 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .winshowrays > i { position: absolute; left: -3px; top: -24px; width: 6px; height: 48px; border-radius: 3px; background: var(--hint); opacity: 0; }
 .winshowstar { position: absolute; left: 0; top: 0; opacity: 0; line-height: 0; }
 /* The stamp: the Clean stamp's slam (cleanslam), on the scrap's top right corner, in the pencil red. */
-.winshowstamp { position: absolute; top: -16px; right: -18px; z-index: 3; pointer-events: none; transform: rotate(-12deg); transform-origin: 30% 60%; animation: cleanslam .68s linear both; }
+.winshowstamp { position: absolute; top: calc(-16px + var(--stampdown, 0px)); right: -18px; z-index: 3; pointer-events: none; transform: rotate(-12deg); transform-origin: 30% 60%; animation: cleanslam .68s linear both; }
 .winshowstamp span { font-size: 26px; padding: 5px 11px 3px; border-width: 3px; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .winshowscrap, .winshowstamp { animation: none; } }
 /* An achievement's scrap and its row on the win card (win-ach.js). */
@@ -1463,8 +1463,11 @@ body.pilepaper .tool.rest > * { opacity: .55; }
   .overlay.place-bottom { padding-bottom: calc(8px + var(--sab)); }
   .overlay.place-bottom .card.paper .card-inner { padding: 28px 18px 10px; }
   .wincard .footrows { gap: 3px; }
-  .winchips { margin: -4px 0; }
-  .wincard .cardfoot { padding-top: 8px; }
+  /* The folded line is 40 px to tap in a 32 px row. The 4 px over is the fold's own (not the line's), and the rows end
+     4 px lower for it, so as the card's last row it never makes the rows scroll; nor does a star landing big on it. */
+  .winfold:not(.open) { margin: -4px 0; overflow: clip; }
+  .wincard .footrows { padding-bottom: 4px; }
+  .wincard .cardfoot { padding-top: 4px; }
   .wincard .footmain .btn { min-height: 50px; }
   .wincard .footrow .links { margin-top: 2px; }
 }
