@@ -564,7 +564,15 @@ export function showGame(opts) {
     if (!game || game.isSolved() || mp.countingDown) return; // versus: nobody starts before Go
     let h = game.findHint();
     if (!h) return;
-    if (h.isFix) { // wrong marks first: circle them (free). "Erase them" is ⋯ Clear mistakes (a vote in co-op), and that counts as a hint.
+    // Past the free hints the video is asked for first, before anything is shown (Michael, 2026-12-11): circling the
+    // wrong marks is help too. The video then also covers Erase them. (Co-op: the vote comes first, below.)
+    if (!voted && !mp.shared()) {
+      if (!await mayHint()) return;
+      if (!game || game.isSolved()) return;
+      h = game.findHint();
+      if (!h) return;
+    }
+    if (h.isFix) { // wrong marks first: circle them (no hint is counted). "Erase them" is ⋯ Clear mistakes (a vote in co-op), and that counts as a hint.
       board.flashMistakes(h.wrong);
       play('oops');
       setNote(h.reason, eraseThem);
@@ -572,7 +580,7 @@ export function showGame(opts) {
     }
     // Co-op: Hint is a vote. If it passes, the asker's phone takes it (and pays any free-hint / video) and everyone sees it.
     if (!voted && mp.shared()) { mp.ask('hint', () => hint(true)); return; }
-    if (!await mayHint()) return;
+    if (voted && !await mayHint()) return;
     const g = game;
     if (!g || g.isSolved()) return;
     h = g.findHint();
