@@ -612,7 +612,6 @@ export function showGame(opts) {
     if (!await mayHint()) return;
     if (game !== g || g.isSolved()) return;
     track();
-    const were = g.mistakes();
     const n = g.clearMistakes();
     if (!n) { setNote('No mistakes!'); return; }
     hintsTaken++;
@@ -621,7 +620,7 @@ export function showGame(opts) {
     sharedHints();
     track(Kind.HINT); // the replay shows it as a hint, with who took it
     play('erase');
-    board.flashMistakes(were); // rings where they were, until the next tap
+    board.clearHighlights(); // nothing rings what was erased (Michael, 2026-12-12); Check's circles go with the marks
     setNote(n === 1 ? 'I erased 1 wrong mark.' : `I erased ${n} wrong marks.`);
     refresh(); save();
     tourEvent('clear');

@@ -8,6 +8,7 @@ import { showPaperFx } from './paperfx.js';
 import { play as playSound, applyVolumes } from './sound.js';
 import { pause } from './testing.js';
 import { rude } from './words.js';
+import { barsFor } from './edges.js';
 
 export const theme = { night: false, pal: DAY, accent: pencilColor(0, false) };
 /** Your own pencil and paper right now, for drawing things in your line (ping-art.js). */
@@ -55,6 +56,7 @@ export function applyTheme() {
   showPaperFx(bg.motif, theme.night);
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', p.paper);
+  barsFor(theme.night);
   redrawBoxes();
 }
 /** The moving layer of a moving paper: one fixed element behind everything, moved by CSS (see style.css .paperfx). */
