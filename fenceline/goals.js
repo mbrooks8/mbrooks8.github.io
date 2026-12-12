@@ -40,7 +40,7 @@ export const ACHIEVEMENTS = [
   // Getting started
   // Any board at all, the smallest too (the game sends new players to a 3x3 after the lessons; audit 2026-11-30).
   A('first_loop', 'First loop', 1, 'Solve any puzzle', 1, 10, st => Math.max(st.c.solve || 0, st.c.anySolve || 0)),
-  A('lessons', 'Good student', 1, 'Finish the tutorial (all 3 lessons)', 3, 100, () => [0, 1, 2].filter(i => store.lessonDone(i)).length),
+  A('lessons', 'Good student', 1, 'Finish the tutorial', 3, 100, () => [0, 1, 2].filter(i => store.lessonDone(i)).length),
   A('first_daily', 'Daily start', 1, 'Solve a daily puzzle', 1, 10, 'dailies'),
   A('first_clean', 'Clean sheet', 1, 'Finish clean', 1, 10, 'clean'),
   A('first_hard', 'Brave pencil', 1, 'Solve a Hard puzzle', 1, 20, 'HARD'),

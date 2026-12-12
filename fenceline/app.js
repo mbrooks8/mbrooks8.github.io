@@ -5,10 +5,11 @@ import { dailyTickFresh } from './daily-tick.js';
 import * as goals from './goals.js';
 import * as events from './events.js';
 import './compat.js';
-import { isApp, testBuild, setBackHandler, onNative, parseLink } from './native.js';
+import { isApp, setBackHandler, onNative, parseLink } from './native.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
 import { webScreen } from './firebase-web.js';
-import { appReady, timedCard } from './stats.js';
+import { appReady, timedCard, track } from './stats.js';
+import * as unlocks from './unlocks.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime, SLOTS, today } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes } from './ui.js';
@@ -41,6 +42,7 @@ import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
 import { askPutAway } from './put-away.js';
+import { rateOnHome, rateOnStart } from './rating.js';
 import './swipe.js';
 
 const app = document.getElementById('app');
@@ -119,17 +121,24 @@ export function showMenu() {
     b.classList.add('open'); b.setAttribute('aria-current', 'page');
     return sk(b, { kind: 'ring', stroke: 'accent' });
   };
+  // A new player's path (unlocks.js): Me and Shop come with the 3rd solve, Goals with the 8th; each drops in once (audit 6 u1).
+  let opened = new Set();
+  const drop = (step, node) => { if (opened.has(step)) node.classList.add('unlocknew'); return node; };
   const barNow = () => foot.replaceChildren(
     ringOpen('learn', iconButton('book', 'Learn', tab('learn', () => learnDialog()))),
-    ringOpen('me', iconButton('me', 'Me', tab('me', () => meDialog(build)))),
-    ringOpen('goals', goalsButton(build, tab)),
-    ringOpen('shop', shopButton(build, tab)));
+    ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('me', iconButton('me', 'Me', tab('me', () => meDialog(build)))))] : []),
+    ...(unlocks.isOpen('goals') ? [drop('goals', ringOpen('goals', goalsButton(build, tab)))] : []),
+    ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('shop', shopButton(build, tab)))] : []));
   watchFree(() => { if (foot.isConnected) barNow(); }); // a coin taken in the Shop: the bag's count follows at once
+  let builtDay = '';
   const buildNow = () => {
+    builtDay = today();
+    opened = unlocks.fresh(step => track('unlock_step', { step, solved: unlocks.solvedCount() })); // (unlocks.js)
     const kids = [];
     // Settings is a small gear beside the name (the home row keeps room for more).
     // Beside it, while there is an event, something to collect or news: a letter that opens the Noticeboard (noticeboard.js).
-    const letter = letterButton(build);
+    // On a new player's path the events come last (unlocks.js).
+    const letter = unlocks.isOpen('events') ? letterButton(build) : null;
     kids.push(el('div', { class: 'titlerow' }, el('h1', { class: 'title', text: 'Fenceline' }),
       el('span', { class: 'titleicons' }, ...(letter ? [letter] : []),
         iconButton('gear', '', timedCard('settings', () => settingsDialog(build)), { aria: 'Settings', size: 24, cls: 'titlegear' }))));
@@ -151,19 +160,27 @@ export function showMenu() {
         el('span', { class: 'dailyflame' + (fresh ? ' flick' : '') }, icon('flame', 18, 'var(--hint)')), el('span', {}, String(streak), el('span', { class: 'w', text: streak === 1 ? ' day' : ' days' }))) : '',
       done ? '' : el('span', { class: 'go' }, icon('arrow', 22, 'var(--accent)')));
     daily.addEventListener('click', () => { if (!store.dailyDoneToday) openGame({ mode: 'daily' }); else if (store.dailyStreak > 0) streakNote(); }); // done: locked until tomorrow, and a tap explains the streak
-    kids.push(el('div', { class: 'gap22' }, sk(daily, { stroke: 'inkSoft', width: 1.8 })));
+    // The Daily row comes with the first solve on a new player's path (unlocks.js).
+    if (unlocks.isOpen('daily')) kids.push(drop('daily', el('div', { class: 'gap22' }, sk(daily, { stroke: 'inkSoft', width: 1.8 }))));
 
     // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves.
+    // On a new player's path only the open boards are offered, and a pick on a locked one moves to an open one.
+    const fitted = unlocks.fit(store.lastShape, store.lastSize, store.lastDifficulty);
+    if (fitted.shape.name !== store.lastShape.name) store.lastShape = fitted.shape;
+    if (fitted.size !== store.lastSize) store.lastSize = fitted.size;
+    if (fitted.diff !== store.lastDifficulty) store.lastDifficulty = fitted.diff;
+    if (!unlocks.extras() && (store.randomTiling || store.randomOutline)) { store.randomTiling = false; store.randomOutline = false; }
     const cur = store.lastShape;
     // The dice: a different shape / outline each game (Start drawing and Next puzzle), about the picked size.
-    kids.push(shapeRow(cur, store.randomTiling, sh => { store.lastShape = Shape.with(sh, cur.outline); store.randomTiling = false; build(); },
-      () => { store.randomTiling = !store.randomTiling; build(); }));
-    kids.push(outlineRow(cur.outline, o => { store.lastShape = Shape.with(cur.tiling, o); store.randomOutline = false; build(); },
-      store.randomOutline, () => { store.randomOutline = !store.randomOutline; build(); }));
-    kids.push(...sizePicks(Boards.sizes(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
+    const shapes = shapeRow(cur, store.randomTiling, sh => { store.lastShape = Shape.with(sh, cur.outline); store.randomTiling = false; build(); },
+      () => { store.randomTiling = !store.randomTiling; build(); }, { tilings: unlocks.tilings(), dice: unlocks.extras() });
+    if (unlocks.tilings().length > 1 || unlocks.extras()) kids.push(opened.has('shapes') || opened.has('cairo') ? drop(opened.has('cairo') ? 'cairo' : 'shapes', shapes) : shapes); // squares only: no row
+    if (unlocks.extras()) kids.push(drop('cairo', outlineRow(cur.outline, o => { store.lastShape = Shape.with(cur.tiling, o); store.randomOutline = false; build(); },
+      store.randomOutline, () => { store.randomOutline = !store.randomOutline; build(); })));
+    kids.push(...sizePicks(unlocks.sizesOpen(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
       () => showAll, v => { showAll = v; build(); }));
-    kids.push(el('div', { class: 'picks around gap16' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>
-      pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); }))));
+    kids.push(drop('goals', el('div', { class: 'picks around gap16' }, ...unlocks.levels().map(d =>
+      pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); })))));
     const startNew = () => {
       const [w, h] = store.lastSize.split('x').map(Number);
       const b = nextRandom || { shape: store.lastShape, w, h };
@@ -185,13 +202,13 @@ export function showMenu() {
     }
     kids.push(el('div', { class: last ? 'gap14' : 'gap26' }, button('Start drawing', () => askPutAway(startNew, () => openGame({ mode: 'continue', slot: 'free' })) || startNew(),
       { size: 23, kind: last ? 'outline' : 'primary' })));
-    kids.push(el('div', { class: 'gap14' }, button('Play together', timedCard('play_together', () => playTogetherDialog()), { size: 23, kind: 'outline', icon: 'people' })));
+    if (unlocks.isOpen('together')) kids.push(drop('together', el('div', { class: 'gap14' }, button('Play together', timedCard('play_together', () => playTogetherDialog()), { size: 23, kind: 'outline', icon: 'people' }))));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
     }
     // The open events as small taped pictures above the icon row (Michael's pick, 2026-12-06): a tap opens the event's page.
-    const tickets = eventTickets(build);
-    if (tickets) kids.push(tickets);
+    const tickets = unlocks.isOpen('events') ? eventTickets(build) : null;
+    if (tickets) kids.push(drop('events', tickets));
     col.classList.toggle('hastickets', !!tickets);
     wrap.classList.toggle('hastickets', !!tickets);
     barNow();
@@ -208,13 +225,18 @@ export function showMenu() {
   onThemeChange.add(onTheme);
   const barSize = new ResizeObserver(() => document.body.style.setProperty('--barh', bar.offsetHeight + 'px'));
   barSize.observe(bar);
-  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); });
+  // A new day while home is open (Android keeps it open for days, audit 6 b1): the daily row, the Shop's bag and the
+  // tickets' days are drawn again, when the game comes back to the front and at the turn of the day while it is in view.
+  const newDay = () => { if (document.visibilityState === 'visible' && col.isConnected && today() !== builtDay) build(); };
+  document.addEventListener('visibilitychange', newDay);
+  const dayTick = setInterval(newDay, 30000);
+  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); document.removeEventListener('visibilitychange', newDay); clearInterval(dayTick); });
   document.body.classList.add('withbar');
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).
-  requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) remindOnHome(); });
+  requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) { remindOnHome(); rateOnHome(); } }); // and the rating ask (rating.js)
   // News the player has not had yet (an event started or ends soon...): big picture pages, once a line (news-card.js).
-  requestAnimationFrame(() => requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) newsCardOnHome(build, () => !!(screen && screen.name === 'menu' && app.contains(col))); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col) && unlocks.isOpen('events')) newsCardOnHome(build, () => !!(screen && screen.name === 'menu' && app.contains(col))); }));
 }
 
 /** With a die picked on home: the next solo board ({ shape, w, h }, never [prev] again), about the picked size. Else null. */
@@ -298,8 +320,6 @@ window.addEventListener('popstate', () => {
 
 function boot() {
   applyTheme();
-  // Tester builds start every launch with at least 10,000 points to spend, so all the cosmetics can be tried.
-  if (testBuild()) store.topUpForTesting();
   try { events.sweep(); } catch (e) { /* an event never stops a start */ } // events that closed while away give what they still held
   // iOS: stop page-level pinch zoom; the board has its own.
   document.addEventListener('gesturestart', e => e.preventDefault());
@@ -312,6 +332,7 @@ function boot() {
     // Android: the link did not open the app by itself, so try it once and offer it (daily links too, Michael 2026-12-04).
     offerApp(startUrl); tryApp(startUrl);
   } else if (!location.search && !location.hash) tryApp(startUrl); // the plain address: one quiet try, no strip over the menu
+  unlocks.startLadderIfNew(); // a first launch with nothing solved: the unlock path (unlocks.js), before a link or the lessons
   showMenu();
   // Website with ads on: Google's ad script loads a few seconds after the menu is up, never before it.
   setTimeout(() => { startAds(); signal('ads-started'); }, pause(3000));
@@ -321,6 +342,7 @@ function boot() {
   }
   const away = noteVisit(); // stats: a visit, a return after days away, a streak found lost (visits.js)
   if (screen && screen.name === 'menu') welcomeBack(away); // a week or more away: a small note with a few points (welcome.js)
+  rateOnStart(); // the rating ask that waited for the next start (rating.js)
   startReminders(); // the daily reminder, if the player turned it on (Android app; daily-remind.js)
   startWidget(); // the home screen widget's flame and tick (Android app; widget.js)
   setTimeout(() => startFriendNotes(), pause(2000)); // friends (friends-ui.js): only goes online after games together

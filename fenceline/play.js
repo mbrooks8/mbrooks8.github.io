@@ -79,7 +79,7 @@ export function createPlay(ctx) {
   /** The other players who took part in this board (coop-score.js others): goals that need other people ask this. */
   const tookPart = (g = ctx.game) => others(room, g, mpMode === Mode.VERSUS ? { racers, finished, progress } : null);
   const results = createResults({ root: ctx.root, solved: () => solvedHere() }); // the results card's frame (results-card.js)
-  const roomAds = createRoomAds({ getRoom: () => room, getRound: () => round, onCard: () => results.open, disposed: () => ctx.disposed,
+  const roomAds = createRoomAds({ getRoom: () => room, getRound: () => round, onCard: () => results.open,
     inCoop: () => mpMode === Mode.COOP && !!coop && !!ctx.game && ctx.mode === 'mp' && !ctx.game.isSolved() }); // the room's videos (room-ads.js)
   const raceNote = createRaceNote(playersText); // a race's news under the names row, never on the board (race-note.js, w7)
   const clock = createRoomClock(ctx, () => countingDown, () => fillResults()); // co-op: the room's one clock (room-clock.js)
@@ -87,7 +87,6 @@ export function createPlay(ctx) {
   // Co-op: the last solved board { round, board, taps }, for a helper who comes back after the room moved on (p5);
   // a guest holds the next round's START a moment for it (heldStart) and is paid first.
   let lastSolved = null, heldStart = null, heldTimer = 0;
-  let adBusy = false; // this phone's Play again waits for its video between rounds
   let hostPicking = -1; // guests: the seat of a host who is picking the next board (Play again waits, p8)
   let rolledIn = false; // the dice rolled on the way into the room, and its first board has not started yet (roomLook)
   const scores = createScores({ room: () => room, onChange: () => fillResults() }); // taps, credit, co-op shares (coop-score.js)
@@ -133,7 +132,11 @@ export function createPlay(ctx) {
   const isHost = () => !!(room && room.isHost);
   const nameOf = p => (room && p === room.me) ? 'You' : (room && room.names[p]) || 'Friend';
   const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote, onPass: (kind) => { if (kind === 'map') newMap(true); },
-    extra: kind => (kind !== 'map' && coop && ctx.game && roomAds.hintVideoNext(ctx.game.hintsUsed) ? 'Everyone watches a short video first.' : '') });
+    extra: kind => {
+      const g = coop && ctx.game, n = kind === 'clear' && g ? g.mistakes().length : 0; // Hint on wrong marks: they are what it erases (audit 6 a4)
+      return [n ? (n === 1 ? 'It will erase 1 wrong mark.' : `It will erase ${n} wrong marks.`) : '',
+        kind !== 'map' && g && roomAds.hintVideoNext(g.hintsUsed) ? 'Everyone watches a short video first.' : ''].filter(Boolean).join(' ');
+    } });
   // ⋯ New map: the team votes (alone: no vote), then the host picks the next board and the whole room goes to it.
   // The board left behind is not solved: nothing is paid, counted or kept in History.
   let pickingMap = false, mapD = null, mapAsker = -1; // pickingMap: a vote passed and the host hasn't started the board yet (a new host picks then)
@@ -360,7 +363,6 @@ export function createPlay(ctx) {
       // Phones drop out for a moment all the time (screen off, app switch). Only say so if they stay gone.
       // (And if this phone was the one asleep, the others are just finding it again.)
       clearTimeout(leftTimers.get(player));
-      roomAds.left(player);
       // Someone who said goodbye (Leave game) left on purpose: said at once, in other words than a lost line.
       const bye = saidBye.get(player);
       saidBye.delete(player);
@@ -803,7 +805,7 @@ export function createPlay(ctx) {
     const r = room;
     stopSoon();
     if (!r || !r.isHost) return;
-    if (roomAds.hold(launchRound)) return; // the room's video between rounds: the board starts when the phones watching are done (ADS-21)
+    roomAds.hold(); // the room's video between rounds starts on the phones with ads, and the board starts at once (ADS-21, audit 6 a3)
     const p = hostPuzzle;
     if (!p) {
       startWhenReady = true;
@@ -1197,13 +1199,11 @@ export function createPlay(ctx) {
     let main = null;
     if (r && asked && !heldStart) main = button(waitWords(), () => {}, { size: 18, kind: 'outline', cls: 'waiting' }); // asked: the button says who it waits for (w9)
     else if (r) {
-      main = button(coopCard ? 'Play again' : r.isHost && !roundIsOver() && rematch.started ? 'Start now' : 'Rematch', async () => {
-        // The room's video between rounds first, when it is due (ADS-21; room-ads.js). Whatever happened meanwhile
-        // (a new board, a new host, the room gone) is read afresh below.
-        if (adBusy) return;
-        const was = round; adBusy = true;
-        try { await roomAds.roundBreak(roundIsOver()); } finally { adBusy = false; }
-        if (ctx.disposed || room !== r || round !== was || !results.open) return;
+      main = button(coopCard ? 'Play again' : r.isHost && !roundIsOver() && rematch.started ? 'Start now' : 'Rematch', () => {
+        // The room's video between rounds, when it is due, plays on this phone and starts on the others (ADS-21;
+        // room-ads.js), and the ask goes out at once: nobody waits for a video (audit 6 a3).
+        roomAds.roundBreak(roundIsOver());
+        if (ctx.disposed || room !== r || !results.open) return;
         if (heldStart) { goHeld(); return; } // the room is already on the next board (p5)
         // Friends still racing: the host's first ask gives them a last call; asking again starts right away.
         if (r.isHost && (roundIsOver() || rematch.started)) launchRound();

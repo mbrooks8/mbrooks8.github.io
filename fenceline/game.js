@@ -565,6 +565,18 @@ export function showGame(opts) {
     if (r === 'earned') hintVideos++;
     return r !== 'no' && !disposed;
   };
+  /** Where hints are limited (ads on): the free hints this board has left, the team's in co-op (audit 6 a1). Else null. */
+  const freeHintsLeft = () => {
+    if (mode === 'tutorial' || !game || !ads.adsOn()) return null;
+    if (mp.shared()) { sharedHints(); return Math.max(0, ads.AD_RULES.freeHints - game.hintsUsed); }
+    return Math.max(0, ads.AD_RULES.freeHints + hintVideos - hintsTaken);
+  };
+  /** The Hint row's free hints: a dot each, going out as they are used, and a small play mark once the next asks for a video. */
+  const hintDots = left => {
+    const all = ads.AD_RULES.freeHints;
+    if (!left) return el('span', { class: 'hintdots video', 'aria-hidden': 'true' }, icon('play', 18, 'var(--inkSoft)'));
+    return el('span', { class: 'hintdots', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(all, left) }, (_, i) => el('i', { class: i < left ? 'on' : '' })));
+  };
   const hint = async (voted = false) => {
     if (!game || game.isSolved() || mp.countingDown) return; // versus: nobody starts before Go
     let h = game.findHint();
@@ -654,11 +666,13 @@ export function showGame(opts) {
       if (mode === 'tutorial' && label === 'Hint' && guide[guideAt] && (guide[guideAt].wait === 'hint' || menuBtn.classList.contains('tourglow'))) b.classList.add('tourglow');
       b.addEventListener('click', () => { d.close(); action(); });
       col.append(b);
+      return b;
     };
     const multi = mode === 'mp';
     // Hint erases any wrong marks, else draws the next piece; either way it is one hint.
     // With "No hints" on it is Check, which only circles mistakes (its note has Erase them).
-    item(hintsOff() ? 'check' : 'bulb', hintsOff() ? 'Check' : 'Hint', () => hintsOff() ? check() : hint(), 'var(--hint)', 'shows the next move');
+    const hintRow = item(hintsOff() ? 'check' : 'bulb', hintsOff() ? 'Check' : 'Hint', () => hintsOff() ? check() : hint(), 'var(--hint)', 'shows the next move');
+    if (!hintsOff()) { const left = freeHintsLeft(); if (left != null) hintRow.append(hintDots(left)); }
     // The tricks notebook over the board, on the board's own shape; the game under it goes on (Michael, 2026-12-11). Not in a lesson.
     if (mode !== 'tutorial' && game) item('book', 'Tricks', () => tricksDialog((game.puzzle.shape.tiling || game.puzzle.shape).name));
     // A finished daily stays finished: no starting it over for another go.

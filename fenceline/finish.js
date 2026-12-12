@@ -33,6 +33,7 @@ import * as ads from './ads.js';
 import * as stats from './stats.js';
 import * as goals from './goals.js';
 import * as events from './events.js';
+import { noteWin as noteRating } from './rating.js';
 
 /** Goals and events never stop a win: an error there is reported, and the card and points still come. */
 export const safely = (f, otherwise) => { try { return f(); } catch (e) { report('goals.win', e); return otherwise; } };
@@ -197,6 +198,7 @@ export function createFinish(s) {
       safely(() => {
         info = goalInfo(g, board, way.info(repeat));
         goals.won(info);
+        noteRating(info); // a 3rd daily in a row, or boards with others, make the rating ask due (rating.js)
         if (!before) return;
         res.mark = landed(before, goals.state(), info); // this board's mastery mark (marks.js)
         res.tasks = goals.newlyDone(before);

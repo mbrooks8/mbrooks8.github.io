@@ -24,6 +24,7 @@ import { canGetPush, setGameInvites, pushTokenDialog } from './invite-push.js';
 import { remindRows } from './remind-ui.js';
 import * as stats from './stats.js';
 import { rude } from './words.js';
+import { feedbackUrl, gameVersion } from './feedback.js';
 
 /** A hand-drawn tick box. */
 function tickBox(on) {
@@ -111,6 +112,9 @@ export function settingsDialog(onDone) {
       ...(shopOn() ? [el('div', { class: 'gap12 center' }, button('Redeem code', () => { d.close(); unlockDialog(); }, { size: 17, kind: 'link' }))] : []),
       // The privacy policy, always one tap away (Google Play asks for it inside the app too). The app opens it in the browser.
       el('p', { class: 'about gap12' }, el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy')),
+      // A way to reach Michael (his Google Form, Remote Config feedback_url) and which version this is (audit 6 l1).
+      ...(feedbackUrl() ? [el('p', { class: 'about gap8' }, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noopener', onclick: () => stats.track('feedback_opened', {}) }, 'Send feedback'))] : []),
+      ...(isApp ? [el('p', { class: 'about version', text: `Version ${gameVersion()}` })] : []),
     );
   };
   build();

@@ -22,10 +22,10 @@ export const PARAMS = {
   price_shade: { def: 75, min: 1, max: 100 },        // another shade of a pattern you own: this % of the pattern's price (cosmetics.js)
   // Ads, production app only (ads.js; nothing else has ads, whatever these say).
   // The switch itself is read by the app, not here (android/.../AdsSwitch.kt): 0 = no ads at all, the ads SDK never
-  // starts and hints are unlimited; 1 = ads as the numbers below say. Off until Michael sets it in Firebase (2026-12-11).
-  ads_on: { def: 0, min: 0, max: 1 },
+  // starts and hints are unlimited; 1 = ads as the numbers below say. On from the launch (Michael, 2026-12-12, audit 6 a0).
+  ads_on: { def: 1, min: 0, max: 1 },
   ads_free_hints: { def: 3, min: 0, max: 20 },       // free hints per puzzle before Hint offers a video
-  ads_video_every: { def: 3, min: 0, max: 50 },      // a video between puzzles after every Nth finished puzzle (0 = never)...
+  ads_video_every: { def: 0, min: 0, max: 50 },      // a video between puzzles (and rooms' rounds) after every Nth one (0 = never: off at launch, Michael 2026-12-12)...
   ads_video_gap_min: { def: 4, min: 0, max: 240 },   // ...and never two within this many minutes
   ads_grace_solves: { def: 10, min: 0, max: 200 },   // ...and none until a new player has solved this many puzzles
   ads_doubles_per_day: { def: 5, min: 0, max: 50 },  // win-card videos for 2x points, per day (0 = none)
@@ -113,6 +113,20 @@ export const PARAMS = {
   tip_s: { def: 7, min: 2, max: 30 },
   // A short line on the Buy tab (Play Store app only), e.g. "Weekend: Remove ads is on sale". Empty = none.
   buy_note: { def: '', text: 90 },
+  // Settings' Send feedback (feedback.js): Michael's Google Form, as an https link; {version} in it becomes the game's
+  // version (a pre-filled link). Empty = no Send feedback row (audit 6 l1).
+  feedback_url: { def: '', text: 500 },
+  // The unlock path for new players (unlocks.js, audit 6 u1): puzzles solved before each step opens (0 = open from
+  // the start), and the day rules (the game opened on its 2nd / 3rd day opens it too; 0 = none).
+  unlock_daily: { def: 1, min: 0, max: 1000 },
+  unlock_shop: { def: 3, min: 0, max: 1000 },
+  unlock_together: { def: 5, min: 0, max: 1000 },
+  unlock_together_day: { def: 2, min: 0, max: 365 },
+  unlock_goals: { def: 8, min: 0, max: 1000 },
+  unlock_shapes: { def: 10, min: 0, max: 1000 },
+  unlock_cairo: { def: 12, min: 0, max: 1000 },
+  unlock_events: { def: 15, min: 0, max: 1000 },
+  unlock_events_day: { def: 3, min: 0, max: 365 },
 };
 export const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 

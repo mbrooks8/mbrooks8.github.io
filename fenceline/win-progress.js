@@ -7,6 +7,7 @@
 // keeps them, and makes the event points and the pass row again when more points come in (first place, the 2x video).
 // A card that wants another look restyles the row files or places parts() itself; rows() is the results card's stack.
 import { el } from './ui.js';
+import { isOpen } from './unlocks.js';
 import * as events from './events.js';
 import { eventPoints } from './event-bits.js';
 import { winPass } from './pass-ui.js';
@@ -52,7 +53,9 @@ export function createWinProgress({ buzz = null } = {}) {
       if (!evLine && got.length) evLine = eventPoints(got);
       const ev = pass ? events.eventById(pass.id) : null, key = pass ? `${pass.id}:${pass.was}:${pass.now}` : '';
       if (ev && key !== passDrawn) { passDrawn = key; try { passRow = winPass(ev, pass.was, pass.now, { buzz }); } catch (e) { passRow = null; } }
-      return { events: evLine, pass: ev ? passRow : null, mark: markRow, ach, collect };
+      // On a new player's path the events and the pass show once they open, and the Collect row once Goals has (unlocks.js).
+      if (!isOpen('events')) return { events: null, pass: null, mark: markRow, ach, collect: isOpen('goals') ? collect : null };
+      return { events: evLine, pass: ev ? passRow : null, mark: markRow, ach, collect: isOpen('goals') ? collect : null };
     },
     /** The rows as one stack for the results card, in the win card's order; [] when nothing moved. [events] false: the card has the event points on its points line already. */
     rows(events = true) {

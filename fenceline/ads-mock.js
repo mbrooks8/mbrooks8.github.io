@@ -17,10 +17,11 @@ export function createMockAds(mode, hooks = {}, doc = document) {
     card.className = 'mockad';
     card.textContent = kind === 'reward' ? 'Test video (reward)' : 'Test video';
     doc.body.append(card);
-    setTimeout(() => {
+    // A test can keep the video on screen: window.mockAdHold, a promise, ends it when it settles.
+    setTimeout(() => Promise.resolve(typeof window !== 'undefined' && window.mockAdHold).then(() => {
       card.remove(); hooks.pause?.(false);
       resolve({ shown: true, earned: kind === 'reward' && mode !== 'skip' });
-    }, SHOW_MS);
+    }), SHOW_MS);
   });
   return {
     name: 'mock',

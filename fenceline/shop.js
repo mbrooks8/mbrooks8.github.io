@@ -18,6 +18,7 @@ import { historyRows } from './history.js';
 import { looksRow } from './shop-looks.js';
 import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
 import { store, shopOn } from './store.js';
+import { gamesSignedIn } from './native.js';
 import * as stats from './stats.js';
 import { pencilCanvas } from './pencil-canvas.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, shelfRank, ownedPencils, ownsPencil, pencilGood, family, pencilColours, backgroundById } from './cosmetics.js';
@@ -37,6 +38,7 @@ import { shortCard } from './points-short.js';
 import { freeWaits } from './shop-free.js';
 import { freeTile, freeOffer, bubble } from './shop-free-ui.js';
 import { tune } from './config.js';
+import { isOpen } from './unlocks.js';
 import { paperFxOnCard } from './paperfx.js';
 import { play } from './sound.js';
 import { friendsView } from './friends-ui.js';
@@ -317,7 +319,8 @@ export function meDialog(onDone, tab = 'me') {
 
   /** The top of the card: the fence in the pencil being tried (or yours), or the ping set being tried. */
   const showStage = trial => {
-    if (cardKind === 'me') { if (stage) stage.live(false); if (winBoard) winBoard.live(false); stage = null; glyphs = null; winBoard = null; stageBox.replaceChildren(); stageBox.hidden = true; return; }
+    // Nothing to try on on the Me card or the Buy page (audit 6 e1: the packs show at once).
+    if (cardKind === 'me' || tab === 'buy') { if (stage) stage.live(false); if (winBoard) winBoard.live(false); stage = null; glyphs = null; winBoard = null; stageBox.replaceChildren(); stageBox.hidden = true; return; }
     stageBox.hidden = false;
     if (tab === 'pings' && !trial) trial = { pings: PING_PACKS.find(p => p.id === store.pingPack) || PING_PACKS[0] }; // your set
     if (tab === 'wins' && sub === 'sticker') { // a small card with the sticker on its corner, as the win card wears it
@@ -371,7 +374,8 @@ export function meDialog(onDone, tab = 'me') {
       if (note) kids.push(text(note, { size: 15, color: 'inkSoft', cls: 'center' }));
       else if (tune('buy_note')) kids.push(text(tune('buy_note'), { size: 15, color: 'inkSoft', cls: 'center' }));
       kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => { restore(); note = 'Asked Google Play again.'; update(); }, { size: 15, kind: 'link' })));
-      kids.push(text('Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
+      // Signed in to Play Games, bought points ride in the saved game (cloud.js); else they are this phone's (audit 6 e2).
+      kids.push(text(gamesSignedIn() ? 'Your points are saved with your game.' : 'Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
     } else if (g) {
       const can = canBuy(g.id, store.balance, store.owned);
       const buy = button(g.kind === 'pings' ? `Buy · ${g.price}` : `Buy ${g.name} · ${g.price}`, () => {
@@ -495,12 +499,13 @@ export function meDialog(onDone, tab = 'me') {
     const mine = { items: [], pics: own, drawnAs: lookKey() }, was = { items, pics, made, looks };
     items = mine.items; pics = mine.pics; made = 0;
     try {
-      // Every Shop shelf starts with the saved looks (Michael, 2026-12-08), then the shelf itself.
-      mine.looks = looksRow({ pencilSample, paperSample }, { onWear: () => { selected = ''; trialPencil = null; refreshTheme(); update(); }, onChange: () => update() });
+      // Every Shop shelf starts with the saved looks (Michael, 2026-12-08), then the shelf itself; the Buy page has
+      // nothing to wear, so no looks row (Michael, 2026-12-12, audit 6 e1).
+      mine.looks = tab === 'buy' ? null : looksRow({ pencilSample, paperSample }, { onWear: () => { selected = ''; trialPencil = null; refreshTheme(); update(); }, onChange: () => update() });
       const shelves = tab === 'pings' ? pingShelf() : shelf();
       // Today's free points (shop-free.js): the shelf starts with a coin tile, and its word carries a bubble until it is taken.
       if (tab !== 'buy' && freeWaits(tab)) shelves.prepend(freeTile(tab, () => { drawTabs(); update(); }));
-      mine.nodes = [mine.looks.el, shelves];
+      mine.nodes = mine.looks ? [mine.looks.el, shelves] : [shelves];
     } finally { ({ items, pics, made, looks } = was); }
     return mine;
   };
@@ -566,7 +571,7 @@ export function meDialog(onDone, tab = 'me') {
   // Ringed words; the Buy page counts as Me (you get there from Me). A Shop word whose coin waits has a bubble (shop-free.js).
   const drawTabs = () => {
     const on = tab === 'buy' ? 'me' : tab;
-    const tabs = cardKind === 'me' ? ME_TABS : shopTabs();
+    const tabs = cardKind === 'me' ? ME_TABS.filter(([k]) => k !== 'friends' || tab === 'friends' || isOpen('together')) : shopTabs(); // Friends comes with Play together on a new player's path (unlocks.js)
     tabsRow.replaceChildren(el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([key, label]) => {
       const c = chip(label, on === key, () => { if (tab !== key) openTab(key); }, { size: 15 });
       c.setAttribute('aria-pressed', on === key ? 'true' : 'false');

@@ -42,7 +42,6 @@ export const PAID_MAX = 500;
 /** How many points purchases are remembered (to never count one twice). */
 export const BUY_TOKENS_MAX = 200;
 /** Tester builds (no -Pads) are topped up to this many points to spend, so every cosmetic can be tried. */
-export const TEST_POINTS = 10000;
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
 /** How many used unlock codes are remembered (unlock.js). */
 export const UNLOCK_USED_MAX = 50;
@@ -402,15 +401,11 @@ export const store = {
     set('freePoints', this.freePoints + Math.round(n));
     return true;
   },
-  /** Free points given in tester builds (topUpForTesting): spendable, never part of the leaderboard total. */
+  /**
+   * Free points tester builds once gave (up to 10,000): spendable, never part of the leaderboard total. Nothing gives
+   * them any more (Michael, 2026-12-12, audit 6 e3); what a tester still holds stays.
+   */
   get testPoints() { return int('testPoints', 0); },
-  /** Tester builds only: gives enough free points that at least [min] can be spent. Returns the points given. */
-  topUpForTesting(min = TEST_POINTS) {
-    const gap = Math.round(min) - this.balance;
-    if (!(gap > 0)) return 0;
-    set('testPoints', this.testPoints + gap);
-    return gap;
-  },
   /** Points bought from Google Play (Play Store app only). */
   get boughtPoints() { return int('boughtPoints', 0); },
   /** Play purchase tokens already turned into points, so a purchase Play sends twice only counts once. */

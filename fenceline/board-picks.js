@@ -6,6 +6,7 @@ import { el, pick, sk } from './ui.js';
 import { icon } from './icons.js';
 import { GROUP_SIZES, cap } from './common.js';
 import { shapeRow, outlineRow } from './shapes.js';
+import * as unlocks from './unlocks.js';
 
 const FIRST = 5; // sizes shown before "more"
 
@@ -32,14 +33,19 @@ export function sizePicks(sizes, current, onPick, isOpen, setOpen) {
  * [coop] adds the big group sizes on plain shapes; [refill] redraws the card. Returns the rows.
  */
 export function boardPicks(board, coop, refill) {
-  const sizes = Boards.sizes(board.shape).concat(coop && !board.shape.outline ? GROUP_SIZES[board.shape.name] || [] : []);
-  if (!sizes.includes(board.size)) board.size = Boards.defaultSize ? Boards.defaultSize(board.shape) : Boards.sizes(board.shape)[1];
+  // A room offers only the boards the host's own path has opened (unlocks.js; everything for a player with no path).
+  const f = unlocks.fit(board.shape, board.size, board.diff);
+  board.shape = f.shape; board.diff = f.diff;
+  const sizes = unlocks.sizesOpen(board.shape, Boards.sizes(board.shape).concat(coop && !board.shape.outline ? GROUP_SIZES[board.shape.name] || [] : []));
+  if (!sizes.includes(board.size)) board.size = sizes.includes(Boards.defaultSize(board.shape)) ? Boards.defaultSize(board.shape) : f.size;
   const rand = board.rand;
+  if (!unlocks.extras()) { rand.tiling = false; rand.outline = false; }
+  const many = unlocks.tilings().length > 1 || unlocks.extras();
   return [
-    shapeRow(board.shape, rand.tiling, sh => { board.shape = Shape.with(sh, board.shape.outline); rand.tiling = false; refill(); }, () => { rand.tiling = !rand.tiling; refill(); }),
-    outlineRow(board.shape.outline, o => { board.shape = Shape.with(board.shape.tiling, o); rand.outline = false; refill(); }, rand.outline, () => { rand.outline = !rand.outline; refill(); }),
+    ...(many ? [shapeRow(board.shape, rand.tiling, sh => { board.shape = Shape.with(sh, board.shape.outline); rand.tiling = false; refill(); }, () => { rand.tiling = !rand.tiling; refill(); }, { tilings: unlocks.tilings(), dice: unlocks.extras() })] : []),
+    ...(unlocks.extras() ? [outlineRow(board.shape.outline, o => { board.shape = Shape.with(board.shape.tiling, o); rand.outline = false; refill(); }, rand.outline, () => { rand.outline = !rand.outline; refill(); })] : []),
     ...sizePicks(sizes, board.size, s => { board.size = s; refill(); }, () => !!board.showAll, v => { board.showAll = v; refill(); }),
-    el('div', { class: 'picks around gap12' }, ...['EASY', 'MEDIUM', 'HARD'].map(dd => pick(cap(dd), board.diff === dd, () => { board.diff = dd; refill(); }))),
+    el('div', { class: 'picks around gap12' }, ...unlocks.levels().map(dd => pick(cap(dd), board.diff === dd, () => { board.diff = dd; refill(); }))),
   ];
 }
 

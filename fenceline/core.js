@@ -1407,8 +1407,11 @@ export class Game {
   clearMistakes() {
     const wrong = this.mistakes();
     if (!wrong.length) return 0;
-    // Not an undo step: it counts as a hint, so Undo (or Redo) must not bring the wrong marks back.
+    // Not an undo step: it counts as a hint, so Undo (or Redo) must not bring the wrong marks back. The erased gaps'
+    // changes leave the undo list too, so every Undo tap after it does something (audit 6 b2).
     for (const e of wrong) this.put(e, Edge.UNKNOWN);
+    const gone = new Set(wrong);
+    this.undoStack = this.undoStack.map(step => step.filter(ch => !gone.has(ch.edge))).filter(step => step.length);
     this.redoStack.length = 0;
     this.hintsUsed++; this.clearsUsed++; // fixing mistakes for you counts as a hint
     return wrong.length;

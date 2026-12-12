@@ -1,4 +1,4 @@
-// The team vote (co-op: Hint, Clear mistakes; any room: New map): a small taped note at the top left of every player's screen (it floats, so the board never moves).
+// The team vote (co-op: Hint, which erases any wrong marks; any room: New map): a small taped note at the top left of every player's screen (it floats, so the board never moves).
 // Rules are in votes.js. Whoever asked runs the count and tells the others; if they drop out, the card just closes by itself.
 // A New map vote is also counted by the host itself (audit 4 x6): the host opens the picker only on its own count, so
 // a phone that says "passed" too soon (before the vote was decided or its time was up) changes nothing.
@@ -16,8 +16,9 @@ export function createVotes({ root, getRoom, nameOf, setNote, onPass, extra = nu
   const voteMs = () => opts.ms ?? (tune('vote_s') * 1000 || VOTE_MS);
   let card = null, numsEl = null, secsEl = null, endTimer = 0, tick = 0, mine = false, go = null, myVote = null;
   const now = () => performance.now();
-  const WANTS = { hint: 'a hint', clear: 'to clear mistakes', map: 'a new map' };
-  const ASKED = { hint: 'for a hint', clear: 'to clear mistakes', map: 'for a new map' };
+  // A Hint on a board with wrong marks is a 'clear' vote: it is still the team's Hint, and the line under says it erases them (audit 6 a4).
+  const WANTS = { hint: 'a hint', clear: 'a hint', map: 'a new map' };
+  const ASKED = { hint: 'for a hint', clear: 'for a hint', map: 'for a new map' };
   const STAYS = { hint: 'no hint', clear: 'the mistakes stay', map: 'this map stays' };
   const noNote = kind => `Not enough yes votes, so ${STAYS[kind]} this time.`;
 

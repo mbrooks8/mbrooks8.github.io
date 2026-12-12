@@ -25,9 +25,10 @@ import { createWebAds } from './ads-web.js';
 import { createMockAds, mockMode } from './ads-mock.js';
 
 /**
- * All the numbers in one place. All but waitMs come from config.js (defaults 3 / 3 / 4 / 10 / 5; Remote Config can tune them).
- * Whether the Play Store app has ads at all is Remote Config `ads_on`, which the app reads (AdsSwitch.kt): off, the bridge
- * says there are no ads and nothing below is ever asked.
+ * All the numbers in one place. All but waitMs come from config.js (defaults 3 / 0 / 4 / 10 / 5; Remote Config can tune them).
+ * The video between puzzles is off at launch (videoEvery 0, Michael 2026-12-12, audit 6 a0): only the videos a player asks for.
+ * Whether the Play Store app has ads at all is Remote Config `ads_on`, which the app reads (AdsSwitch.kt): on unless the
+ * console says 0; off, the bridge says there are no ads and nothing below is ever asked.
  */
 export const AD_RULES = Object.freeze({
   get freeHints() { return tune('ads_free_hints'); },         // free hints per puzzle; after that Hint offers a short video

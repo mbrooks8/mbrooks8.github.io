@@ -105,10 +105,10 @@ export function diceChip(label, selected, onClick, small = false) {
   return b;
 }
 
-/** The tile shape picks, then the die (a different shape each game). */
-export function shapeRow(current, random, onPick, onRandom) {
-  return el('div', { class: 'row shapes' }, ...Shape.entries.map(sh => shapeChip(sh, !random && current.tiling === sh, () => onPick(sh))),
-    diceChip('Any shape', random, onRandom));
+/** The tile shape picks, then the die (a different shape each game). [tilings] and [dice]: what a new player's path has opened (unlocks.js). */
+export function shapeRow(current, random, onPick, onRandom, { tilings = Shape.entries, dice = true } = {}) {
+  return el('div', { class: 'row shapes' }, ...tilings.map(sh => shapeChip(sh, !random && current.tiling === sh, () => onPick(sh))),
+    ...(dice ? [diceChip('Any shape', random, onRandom)] : []));
 }
 
 /** The outline picks: plain, then each picture, then the die (a different outline each game, when [onRandom] is given). */

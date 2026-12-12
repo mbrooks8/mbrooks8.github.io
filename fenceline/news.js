@@ -18,7 +18,8 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /** 'December 7' for '2026-12-07'. */
 export const dateWords = d => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
 const plusDays = (day, n) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
-const endsWords = n => (n <= 1 ? 'ends today, so this is the last day for its tasks.' : `${n === 2 ? 'ends tomorrow' : `ends in ${n - 1} days`}, so there is still time to finish its tasks.`);
+// The days are counted as the ticket and the news page's clock count them, today included (audit 6 b4).
+const endsWords = n => (n <= 1 ? 'ends today, so this is the last day for its tasks.' : `has ${n} days left, so there is still time to finish its tasks.`);
 /** Michael's own line as a sentence: a full stop at the end when it has none. */
 const sentence = w => (/[.!?…)]$/.test(w) ? w : w + '.');
 
