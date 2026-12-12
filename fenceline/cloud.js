@@ -33,7 +33,7 @@ export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints', P + 'rat
 /** Taken from the copy with more progress, even when it doesn't have them (a finished game stays finished). */
 const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedTint', 'savedMade', 'savedAt']
   .flatMap(k => [k, k.replace('saved', 'savedDaily'), k.replace('saved', 'savedLesson')]));
-const MAX = new Set(['points', 'boughtPoints', 'freePoints', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep', 'stepUp']);
+const MAX = new Set(['points', 'boughtPoints', 'freePoints', 'freeVisits', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep', 'stepUp']);
 const HISTORY_MAX = 200, PAID_MAX = 500, BUY_TOKENS_MAX = 200;
 
 const int = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : 0; };

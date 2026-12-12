@@ -30,6 +30,7 @@ import { fx } from './fx-pace.js';
 import { winBar } from './win-ach.js';
 import { collectButton } from './goals-ui.js';
 import * as stats from './stats.js';
+import { coinPile } from './buy-page.js';
 
 const num = n => n.toLocaleString('en-US');
 const pct = x => Math.round(100 * Math.max(0, Math.min(1, x))) + '%';
@@ -71,7 +72,7 @@ export function showCollected(ev, got, from) {
   if (!pts.length || calm() || !from || !from.isConnected) return;
   const evPts = pts.reduce((n, r) => n + (r.reward.ev || 0), 0), regular = pts.reduce((n, r) => n + (r.reward.points || 0), 0);
   const b = from.getBoundingClientRect();
-  const s = el('div', { class: 'goalpop', 'aria-hidden': 'true' }, ...(evPts ? [markPoints(ev.mark, evPts, { size: 22, sign: true })] : []), ...(regular ? [el('span', { text: `+${num(regular)}` })] : []));
+  const s = el('div', { class: 'goalpop', 'aria-hidden': 'true' }, ...(evPts ? [markPoints(ev.mark, evPts, { size: 22, sign: true })] : []), ...(regular ? [el('span', { class: 'ptscoin' }, coinPile([2])), el('span', { text: `+${num(regular)}` })] : [])); // regular points wear their coin
   s.style.left = Math.round(b.left + b.width / 2) + 'px';
   s.style.top = Math.round(b.top) + 'px';
   document.body.append(s);

@@ -3,14 +3,12 @@
 // shelf is built once while the Shop card is open and kept, with the pictures it has drawn, so going back to it only
 // puts it on the page again. shop.js builds the shelves not opened yet in quiet moments, so the first look is quick too.
 // A kept page is built again when what stands on its shelf may have changed: something new is yours (a die or a heart
-// can appear, a tile's dots change), on Pencils another pencil is worn (a tile shows the shade last worn),
-// or the day's coin was taken from it (its tile goes, shop-free.js).
+// can appear, a tile's dots change), or on Pencils another pencil is worn (a tile shows the shade last worn).
 // Everything goes when the card closes.
 import { store } from './store.js';
-import { freeWaits } from './shop-free.js';
 
 /** What decides which tiles the shelf [key] holds and what they show, beyond what the Shop's own update() puts right. */
-const stamp = key => [store.owned.length, key === 'pencils' ? store.pencil : '', freeWaits(key.split(':')[0])].join('|');
+const stamp = key => [store.owned.length, key === 'pencils' ? store.pencil : ''].join('|');
 
 /**
  * The kept pages of one Shop card. A page is whatever [build]() returns, with at least { pics } (its lazy pictures).

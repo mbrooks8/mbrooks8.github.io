@@ -1,37 +1,48 @@
-// Today's free points in the Shop, as drawn (the rules: shop-free.js): the number bubble, the coin tile a shelf starts
-// with, and the wiring of the Buy page's free card (buy-page.js draws it).
+// The Shop's free points as drawn (the rules: shop-free.js): the 7 day track at the top of the Shop, and the number bubble.
 import { el, sk } from './ui.js';
 import { icon } from './icons.js';
 import { coinPile } from './buy-page.js';
 import { pop } from './goals-ui.js';
-import { FREE_SHELVES, freePoints, freeNow, freeWaits, takeFree } from './shop-free.js';
+import { TRACK, freeTrack, takeFree } from './shop-free.js';
 
 /** The usual number bubble (as on Goals), for [n] things waiting. */
 export const bubble = n => el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) });
 
-const tick = () => el('span', { class: 'freetick', 'aria-hidden': 'true' }, icon('check', 28, 'currentColor', 2.2));
-const taken = (b, n, after) => {
-  pop(b, n); // the Collect star and "+2" rise from it (goals-ui.js; it plays the sound)
-  b.disabled = true; b.classList.add('got'); b.setAttribute('aria-label', 'Collected');
-  after();
-};
-
-/** The coin tile a shelf starts with while [spot]'s points wait; a tap takes them and leaves a tick until the shelf is drawn again. */
-export function freeTile(spot, onTaken) {
-  const n = freePoints(spot, freeNow());
-  const pic = el('span', { class: 'freepic' }, coinPile([2])), word = el('span', { class: 'gname', text: `+${n}` });
-  const b = el('button', { type: 'button', class: 'good freegood', 'aria-label': `${n} free points` }, pic, word);
-  b.addEventListener('click', () => {
-    const got = takeFree(spot);
-    if (!got) return;
-    pic.replaceChildren(tick()); word.textContent = '';
-    taken(b, got, onTaken);
-  });
-  return sk(b, { stroke: 'inkSoft', fill: 'card', width: 1.5, seed: 640 + FREE_SHELVES.indexOf(spot) });
+/** A little pencil gift box, for the seventh square. */
+function gift(size) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11.2 h15 v8.6 h-15 z"/><path d="M3.4 7.6 h17.2 v3.6 h-17.2 z"/><path d="M12 7.6 v12.2"/><path d="M12 7.4 c-2.6-4.6-6.6-2.4-4.4 0 M12 7.4 c2.6-4.6 6.6-2.4 4.4 0"/></g>';
+  return s;
 }
 
-/** The Buy page's free card, wired up: null when today's is taken (or points are not sold here). */
-export function freeOffer(onTaken) {
-  if (!freeWaits('buy')) return null;
-  return { points: freePoints('buy', freeNow()), take: card => { const got = takeFree('buy'); if (got) taken(card, got, onTaken); return got; } };
+/**
+ * The 7 day track, or null where there is none: seven squares, the stamped ones shaded with a tick, today's ringed with
+ * the coin (the gift on the seventh) and what it pays, the ones to come faint with their number. A tap on today's
+ * collects it: the coin and "+5" rise from it (goals-ui.js pop) and the square is stamped. [onTaken] runs after.
+ */
+export function freeTrackRow(onTaken) {
+  const row = el('div', { class: 'freetrack', role: 'group' });
+  const draw = () => {
+    const t = freeTrack();
+    if (!t) { row.replaceChildren(); row.hidden = true; return; }
+    row.setAttribute('aria-label', `Free points, day ${Math.min(TRACK, t.done + (t.waits ? 1 : 0))} of ${TRACK}`);
+    row.replaceChildren(...t.pays.map((n, i) => {
+      const last = i === TRACK - 1, pic = size => (last ? gift(size) : coinPile([1]));
+      if (i < t.done) return sk(el('span', { class: 'freeday done', 'aria-label': 'Collected' }, icon('check', 18, 'currentColor', 2.6)), { kind: 'shaded', fill: 'accent', stroke: 'accent', seed: 640 + i * 31 });
+      const num = el('span', { class: 'freenum', text: `+${n}` });
+      if (i > t.done || !t.waits) return sk(el('span', { class: 'freeday todo', 'aria-label': `${n} points` }, el('span', { class: 'freepic' }, pic(15)), num), { stroke: 'inkSoft', width: 1.2, seed: 690 + i * 13 });
+      const b = el('button', { type: 'button', class: 'freeday now', 'aria-label': `${n} free points` }, el('span', { class: 'freepic' }, pic(20)), num);
+      b.addEventListener('click', () => {
+        const got = takeFree();
+        if (!got) return;
+        pop(b, got); // it plays the sound
+        draw();
+        if (onTaken) onTaken();
+      });
+      return sk(b, { kind: 'ring', stroke: 'accent', width: 2, seed: 677 });
+    }));
+  };
+  draw();
+  return row;
 }

@@ -2,23 +2,24 @@
 // 2026-11-30; every group on its own taped scrap, like the scraps on Me, Michael 2026-12-05;
 // docs/goals.md): Ready to collect (only while something is), Today (four tasks, new at midnight), This week (three, new on Monday; neither header says when, Michael 2026-11-30), then a short shelf of achievements with "see all". Each row is the
 // task's words, a thin pencil bar and, on the right, its points, a shaded Collect button, or a tick once collected.
-// Collect counts the points into your total with a small pencil star and the stamp's thunk. No pop-ups, no reminders.
+// Collect counts the points into your total with the points' coin rising and the stamp's thunk. No pop-ups, no reminders.
 import { barFill } from './bar-grow.js';
 import { el, text, button, dialog } from './ui.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
 import * as goals from './goals.js';
 import { badgeIcon } from './badges.js';
+import { coinPile } from './buy-page.js';
 
 const num = n => n.toLocaleString('en-US');
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** A little pencil star that pops up from [from] and fades (the collect celebration; the win card uses it too). */
+/** The points' coin and "+N" pop up from [from] and fade (the collect celebration; Michael, 2026-12-12: "when collecting the points we should use the point symbol instead of the star"). */
 export function pop(from, pts) {
   play('collect');
   if (calm() || !from || !from.isConnected) return;
   const r = from.getBoundingClientRect();
-  const s = el('div', { class: 'goalpop', 'aria-hidden': 'true' }, icon('star', 26, 'var(--hint)', 2), el('span', { text: pts > 1 ? `+${num(pts)}` : '' }));
+  const s = el('div', { class: 'goalpop', 'aria-hidden': 'true' }, el('span', { class: 'ptscoin' }, coinPile([2])), el('span', { text: pts > 1 ? `+${num(pts)}` : '' }));
   s.style.left = Math.round(r.left + r.width / 2) + 'px';
   s.style.top = Math.round(r.top) + 'px';
   document.body.append(s);

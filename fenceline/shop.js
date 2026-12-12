@@ -35,8 +35,7 @@ import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy a
 import { buyPage } from './buy-page.js';
 import { pointsChip } from './points-chip.js';
 import { shortCard } from './points-short.js';
-import { freeWaits } from './shop-free.js';
-import { freeTile, freeOffer, bubble } from './shop-free-ui.js';
+import { freeTrackRow } from './shop-free-ui.js';
 import { tune } from './config.js';
 import { isOpen } from './unlocks.js';
 import { paperFxOnCard } from './paperfx.js';
@@ -120,7 +119,9 @@ export function meDialog(onDone, tab = 'me') {
   const subRow = el('div', { class: 'subtabs', hidden: true });
   const shelfBox = el('div', { class: 'shelfbox' });
   const foot = el('div', { class: 'col shopfoot' });
-  const col = el('div', { class: 'col shopcol' }, tabsRow, stageBox, shadeBox, subRow, shelfBox, foot);
+  // The Shop's 7 day track of free points, above its words on every shelf (shop-free.js; Michael, 2026-12-12); not on the Buy page.
+  const trackRow = cardKind === 'shop' ? freeTrackRow(() => update()) : null;
+  const col = el('div', { class: 'col shopcol' }, ...(trackRow ? [trackRow] : []), tabsRow, stageBox, shadeBox, subRow, shelfBox, foot);
   let items = []; // { id, g, name, inUse(), node, price, trial } for the shelves on show
   let stage = null, glyphs = null, winBoard = null;
   // The shelf's pictures are drawn only near the screen (lazy-pic.js): with everything owned a shelf has over 200.
@@ -246,7 +247,7 @@ export function meDialog(onDone, tab = 'me') {
   };
 
   /** Buy tab (buy-page.js): Remove ads and the five points packs as cards; a tap on one opens Play's sheet. */
-  const packShelf = () => buyPage({ price: prices(), removeAds: canRemoveAds(), busy, onBuy: fromPlay, pick: pickPack, free: freeOffer(() => update()) });
+  const packShelf = () => buyPage({ price: prices(), removeAds: canRemoveAds(), busy, onBuy: fromPlay, pick: pickPack });
   // Short of points for a thing (Michael, 2026-12-08): "Buy 35 more points" opens this page with the least pack that
   // covers it marked, and a purchase goes back to the thing, still picked, so its Buy is one tap away.
   let pickPack = '', back = null, short = null;
@@ -362,7 +363,7 @@ export function meDialog(onDone, tab = 'me') {
 
   // Points to spend with a + for the Buy page, at the card's top left beside the × (Play Store app only).
   const chipBox = el('div', { class: 'ptsbox' });
-  const fillChip = () => { if (canBuyPoints) chipBox.replaceChildren(pointsChip(spendable(), () => { if (tab !== 'buy') openTab('buy'); }, freeWaits('buy') ? 1 : 0)); };
+  const fillChip = () => { if (canBuyPoints) chipBox.replaceChildren(pointsChip(spendable(), () => { if (tab !== 'buy') openTab('buy'); })); };
   const fillFoot = g => {
     fillChip();
     const kids = [];
@@ -503,8 +504,6 @@ export function meDialog(onDone, tab = 'me') {
       // nothing to wear, so no looks row (Michael, 2026-12-12, audit 6 e1).
       mine.looks = tab === 'buy' ? null : looksRow({ pencilSample, paperSample }, { onWear: () => { selected = ''; trialPencil = null; refreshTheme(); update(); }, onChange: () => update() });
       const shelves = tab === 'pings' ? pingShelf() : shelf();
-      // Today's free points (shop-free.js): the shelf starts with a coin tile, and its word carries a bubble until it is taken.
-      if (tab !== 'buy' && freeWaits(tab)) shelves.prepend(freeTile(tab, () => { drawTabs(); update(); }));
       mine.nodes = mine.looks ? [mine.looks.el, shelves] : [shelves];
     } finally { ({ items, pics, made, looks } = was); }
     return mine;
@@ -568,20 +567,20 @@ export function meDialog(onDone, tab = 'me') {
     return [el('div', { class: 'col metab' }, ...(leaderboardsOn() ? [lbTop] : []), tag, more, ...(!solvedAny() && month ? [month] : []), ...(leaderboardsOn() ? [lb] : []),
     el('div', { class: 'center megoals' }, badges))];
   };
-  // Ringed words; the Buy page counts as Me (you get there from Me). A Shop word whose coin waits has a bubble (shop-free.js).
+  // Ringed words; the Buy page counts as Me (you get there from Me).
   const drawTabs = () => {
     const on = tab === 'buy' ? 'me' : tab;
     const tabs = cardKind === 'me' ? ME_TABS.filter(([k]) => k !== 'friends' || tab === 'friends' || isOpen('together')) : shopTabs(); // Friends comes with Play together on a new player's path (unlocks.js)
     tabsRow.replaceChildren(el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([key, label]) => {
       const c = chip(label, on === key, () => { if (tab !== key) openTab(key); }, { size: 15 });
       c.setAttribute('aria-pressed', on === key ? 'true' : 'false');
-      if (cardKind === 'shop' && freeWaits(key)) { c.setAttribute('aria-label', `${label}, 1 to collect`); c.append(bubble(1)); }
       return c;
     })));
   };
   const openTab = (k, keepBack = false) => {
     tab = k; selected = ''; note = ''; trialPencil = null;
     if (!keepBack) { back = null; pickPack = ''; }
+    if (trackRow) trackRow.classList.toggle('off', k === 'buy');
     drawTabs();
     fill();
     shelfBox.scrollTop = 0;

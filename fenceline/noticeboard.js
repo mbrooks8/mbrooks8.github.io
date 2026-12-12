@@ -83,7 +83,7 @@ export function eventTickets(rebuild) {
   const list = events.open().filter(ev => events.isRunning(ev) || spendable(ev) || events.readyCount(ev)).slice(0, 3);
   if (!list.length) return null;
   return el('div', { class: 'evtickets' + (list.length === 1 ? ' one' : list.length === 3 ? ' three' : '') }, ...list.map(ev => {
-    const { own, all, bar } = thingsBar(ev), left = events.daysLeft(ev), ready = events.readyCount(ev), spend = spendable(ev);
+    const { own, all, bar } = thingsBar(ev), left = events.daysLeft(ev), waits = events.readyCount(ev), ready = waits + (events.dailyWaits(ev) ? 1 : 0), spend = spendable(ev); // today's points wait on the page too
     const pic = el('span', { class: 'evscenebox' });
     pic.innerHTML = sceneSvg(ev.look, ev.name, theme.night);
     // In the week to spend the points left take the bar's place (the days under them have the bag).
@@ -97,7 +97,7 @@ export function eventTickets(rebuild) {
     // A new event's first look at home: its ticket drops in and its tape lands, once.
     if (firstLook('ticketSeen', ev.id) && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) b.classList.add('arrive');
     b.dataset.event = ev.id;
-    b.addEventListener('click', () => { stats.track('event_ticket', { event: ev.id }); eventDialog(ev.id, rebuild, ready && !events.readyParts(ev).tasks ? 'pass' : ready ? 'tasks' : 'things'); });
+    b.addEventListener('click', () => { stats.track('event_ticket', { event: ev.id }); eventDialog(ev.id, rebuild, waits && !events.readyParts(ev).tasks ? 'pass' : waits ? 'tasks' : 'things'); });
     return b;
   }));
 }

@@ -25,7 +25,7 @@ export function welcomeBack(away) {
       el('div', { class: 'knocktitle', text: `Welcome back! Here are ${n} points.` }),
       el('div', { class: 'row gap6 voterow' }, chip('OK', false, done, { size: 15 }))), { stroke: 'inkSoft', width: 1.6 }));
   document.body.append(wrap);
-  pop(wrap.querySelector('.knocktitle'), n); // the Collect star and "+20" rise from the note (goals-ui.js; it plays the sound)
+  pop(wrap.querySelector('.knocktitle'), n); // the Collect coin and "+20" rise from the note (goals-ui.js; it plays the sound)
   setTimeout(done, pause(SHOW_FOR));
   signal('welcome-note');
   return n;

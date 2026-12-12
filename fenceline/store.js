@@ -391,14 +391,20 @@ export const store = {
    */
   get priceBack() { return shopOn() ? priceCredit(parseOwned(get('owned', '')), this.paidNow) : 0; },
   get paidNow() { return (get('paidNow', '') || '').split(',').filter(Boolean); },
-  /** The Shop's free points (shop-free.js): spendable, never part of the total. Today's taken spots are `freeDay`, 'YYYY-MM-DD:pencils,buy'. */
+  /**
+   * The Shop's free points (shop-free.js): spendable, never part of the total. What was collected today is `freeDay`,
+   * 'YYYY-MM-DD:track' (before the 7 day track, the shelves' names: 'YYYY-MM-DD:pencils,buy'); `freeVisits` counts the
+   * track's collects in all, so its place on the row of seven is right on every phone.
+   */
   get freePoints() { return int('freePoints', 0); },
+  get freeVisits() { return int('freeVisits', 0); },
   get freeTaken() { const [d, s] = (get('freeDay', '') || '').split(':'); return d === today() ? (s || '').split(',').filter(Boolean) : []; },
   takeFree(spot, n) {
     const got = this.freeTaken;
     if (got.includes(spot) || !(n > 0)) return false;
     set('freeDay', today() + ':' + [...got, spot].join(','));
     set('freePoints', this.freePoints + Math.round(n));
+    if (spot === 'track') set('freeVisits', this.freeVisits + 1);
     return true;
   },
   /**

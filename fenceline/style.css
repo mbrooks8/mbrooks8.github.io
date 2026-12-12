@@ -250,23 +250,22 @@ canvas.board {
 .iconlink:active { opacity: .6; }
 .iconlink { position: relative; }
 .iconlink .mecount { position: absolute; top: 0; right: -2px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--accentTint, var(--card)); color: var(--ink); border: 1.2px solid var(--inkSoft); }
-/* Today's free points in the Shop (shop-free.js): the same bubble on a Shop word and on the points' +, a coin tile at the
-   start of each shelf and a free ticket above the points packs; taken, each shows a tick. */
-.metabs .chip .mecount { position: absolute; top: 1px; right: -4px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--accentTint, var(--card)); color: var(--ink); border: 1.2px solid var(--inkSoft); font-weight: normal; }
-.ptsplus { position: relative; }
-.ptsplus .mecount { position: absolute; top: -9px; right: -10px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--card); color: var(--ink); border: 1.2px solid var(--inkSoft); font-weight: normal; }
-.good.freegood { justify-content: center; }
-.freepic { display: inline-flex; align-items: center; justify-content: center; height: 30px; }
-.freepic .coinpile { height: 28px; width: auto; }
-.good.freegood .gname { font-size: 19px; font-weight: bold; color: var(--accent); }
-.good.freegood.got, .pack.freepack.got { cursor: default; color: var(--inkSoft); }
-.good.freegood.got > .sk-bg { opacity: .45; }
-.freetick { display: inline-flex; align-items: center; justify-content: center; color: var(--inkSoft); }
-.shelf.pings .good.freegood { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; padding: 10px 6px; }
-.pack.freepack { width: 100%; }
-.pack.freepack .freepic { height: 40px; flex: none; }
-.pack.freepack .freepic .coinpile { height: 34px; }
-.pack.freepack.got { opacity: .6; }
+/* The Shop's free points (shop-free.js): the 7 day track at the top of the Shop. Stamped squares are shaded with a tick,
+   today's is ringed with the coin (the gift on the seventh), the ones to come are faint. */
+.freetrack { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; padding: 2px 2px 6px; }
+.freetrack[hidden], .freetrack.off { display: none; }
+.freeday { position: relative; flex: 1 1 0; min-width: 0; height: 40px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); }
+.freeday.done { color: var(--onAccent); }
+.freeday.done svg { position: relative; }
+.freeday.todo { color: var(--inkSoft); opacity: .7; }
+.freeday.now { flex: 1.5 1 0; height: 46px; cursor: pointer; }
+.freeday.now:active { opacity: .6; }
+.freeday.now:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
+.freeday .freepic { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 15px; }
+.freeday.now .freepic { height: 20px; }
+.freeday .freepic .coinpile { height: 100%; width: auto; }
+.freeday .freenum { position: relative; font-size: 12px; line-height: 1; }
+.freeday.now .freenum { font-size: 16px; font-weight: bold; color: var(--accent); }
 .homebar .iconlink.open { color: var(--accent); } /* the open card (audit 4 s8): its icon in the accent colour inside a pencil ring */
 
 /* home */
@@ -932,6 +931,7 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 .wincollect .goalrow .collect { padding: 2px 12px; min-height: 44px; animation: none; }
 .wcgot { min-height: 44px; padding: 0 12px; }
 @media (max-height: 460px) { .wincollect .goalrow { font-size: 14px; } .wincollect .goalrow .collect, .wcgot { min-height: 40px; } } /* sideways: the card scrolls, rows a little tighter */
+.goalpop .ptscoin, .goalpop .ptscoin .coinpile { height: 22px; }
 .goalpop { position: fixed; z-index: 60; transform: translate(-50%, 0); display: flex; align-items: center; gap: 2px; color: var(--hint); font-size: 18px; pointer-events: none; animation: goalpop .9s ease-out forwards; }
 @keyframes goalwob { 50% { transform: rotate(-2deg) scale(1.03); } }
 @keyframes goalpop { from { opacity: 1; transform: translate(-50%, 0) scale(.6); } 30% { transform: translate(-50%, -18px) scale(1.15); } to { opacity: 0; transform: translate(-50%, -46px) scale(1); } }
@@ -1049,6 +1049,9 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .evscenebox svg { width: 100%; height: auto; display: block; aspect-ratio: 320 / 116; }
 .evscenebox.small svg { aspect-ratio: 150 / 116; }
 .evhead { display: flex; justify-content: space-between; align-items: center; flex: none; padding: 6px 4px 2px; font-size: 20px; }
+.evdaily { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; background: none; border: 0; color: var(--ink); font: inherit; font-size: 18px; font-weight: bold; cursor: pointer; }
+.evdaily:active { opacity: .6; }
+.evdaily .evpts { position: relative; }
 .evhead .evdays { color: var(--inkSoft); font-size: 18px; display: inline-flex; align-items: center; gap: 4px; }
 /* The event's points as a button with a ringed +, and the card it opens (event-trade.js): regular points buy more. */
 button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin: -8px 0 -8px -4px; padding: 0 4px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
@@ -1531,3 +1534,4 @@ body.peeking .winshow { visibility: hidden; } /* a look at the board: the reward
 .unlocknew { animation: unlockdrop .7s cubic-bezier(.3, 1.5, .5, 1) both; }
 @keyframes unlockdrop { 0% { opacity: 0; transform: translateY(-18px) scale(.92); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .unlocknew { animation: none; } }
+@media (max-height: 620px) { .freeday { height: 30px; } .freeday.now { height: 36px; } .freetrack { padding-bottom: 3px; } }

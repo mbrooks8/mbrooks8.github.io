@@ -6,12 +6,11 @@ import { coinPile } from './buy-page.js';
 
 const num = n => Math.round(n).toLocaleString('en-US');
 
-/** [points]: what to show; [onTap]: opens the Buy page; [waiting]: things to collect there (a number bubble on the +, shop-free.js). */
-export function pointsChip(points, onTap, waiting = 0) {
+/** [points]: what to show; [onTap]: opens the Buy page. */
+export function pointsChip(points, onTap) {
   const plus = sk(el('span', { class: 'ptsplus', 'aria-hidden': 'true', text: '+' }), { kind: 'shaded', fill: 'accent', stroke: 'accent' });
-  const b = el('button', { type: 'button', class: 'ptschip', 'aria-label': `${num(points)} points, Buy points${waiting ? `, ${waiting} to collect` : ''}` },
+  const b = el('button', { type: 'button', class: 'ptschip', 'aria-label': `${num(points)} points, Buy points` },
     el('span', { class: 'ptscoin' }, coinPile([2])), el('span', { class: 'ptsnum', text: num(points) }), plus);
-  if (waiting) plus.append(el('span', { class: 'mecount', 'aria-hidden': 'true', text: String(waiting) }));
   b.addEventListener('click', onTap);
   return sk(b, { stroke: 'inkSoft', fill: 'card', width: 1.5, seed: 917 });
 }

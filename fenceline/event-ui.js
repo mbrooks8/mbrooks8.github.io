@@ -190,6 +190,19 @@ export function eventDialog(id, onDone, tab = 'things') {
     b.addEventListener('click', () => trade(0));
     return b;
   };
+  /** Today's points of the event, ringed, between its points and its days while they wait: a tap collects them. */
+  const daily = () => {
+    const n = events.dailyPoints(ev);
+    const b = el('button', { type: 'button', class: 'evdaily', 'aria-label': `Collect ${num(n)} ${ev.name} points` }, markPoints(ev.mark, n, { size: 18, sign: true }));
+    b.addEventListener('click', () => {
+      const got = events.collectDaily(ev.id);
+      if (!got) return;
+      stats.track('event_daily', { event: ev.id, points: got });
+      pop(b, ev.mark, got);
+      fill();
+    });
+    return sk(b, { kind: 'ring', stroke: 'accent', width: 2, seed: 713 });
+  };
   /** The card that buys event points with regular points; [need]: what the thing being tried on still lacks. */
   const trade = need => tradeCard(ev, { need, onDone: fill });
   let ringDrawn = false; // the red ring draws itself in once; redraws show it drawn
@@ -197,7 +210,7 @@ export function eventDialog(id, onDone, tab = 'things') {
     const days = daysNode(ev, 'evdays');
     if (ringDrawn) days.classList.add('drawn');
     if (days.classList.contains('ending')) ringDrawn = true;
-    head.replaceChildren(wallet(), days);
+    head.replaceChildren(wallet(), ...(events.dailyWaits(ev) ? [daily()] : []), days);
   };
   const fillTabs = () => {
     const list = [...(ev.things.length ? [['things', 'Things']] : []), ...(ev.tasks.length ? [['tasks', 'Tasks']] : []), ...(ev.pass ? [['pass', 'Pass']] : [])];

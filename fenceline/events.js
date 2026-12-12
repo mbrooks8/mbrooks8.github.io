@@ -146,8 +146,9 @@ const amount = n => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math
 // p, pg, pb: the month's pass (regular points earned in the month, levels whose free reward was collected, payouts after the
 // last level collected). pa, pd: the pass's paid row (1 once the pass is owned; levels whose paid reward was collected).
 // b: for a season's task that opened after the season's first day, the count it opened on (it counts from there).
+// d: the day the event's daily points were last collected ('' never).
 const cleanOne = o => ({ e: amount(o && o.e), x: amount(o && o.x), c: nums(o && o.c), s: lists(o && o.s), got: strs(o && o.got), gifts: strs(o && o.gifts),
-  b: nums(o && o.b), p: amount(o && o.p), pg: strs(o && o.pg), pb: amount(o && o.pb), pa: o && o.pa ? 1 : 0, pd: strs(o && o.pd) });
+  b: nums(o && o.b), p: amount(o && o.p), pg: strs(o && o.pg), pb: amount(o && o.pb), pa: o && o.pa ? 1 : 0, pd: strs(o && o.pd), d: o && typeof o.d === 'string' && DAY.test(o.d) ? o.d : '' });
 /** A save in the right shape, whatever [o] was (a damaged save must never break a win). */
 export function repair(o) {
   const ev = {};
@@ -219,6 +220,23 @@ export function earn(n, day = today()) {
   save(st);
   return out;
 }
+// ---- the daily collect (Michael, 2026-12-12: "add a daily collect on all of the events to give the event points daily too") ----
+/** Browser tests leave it out unless they ask (FENCELINE_TEST.eventDaily): every ticket would carry a bubble. */
+const dailyQuiet = () => typeof window !== 'undefined' && !!window.FENCELINE_TEST && !window.FENCELINE_TEST.eventDaily;
+/** The event points [ev]'s daily collect gives (0: none). */
+export const dailyPoints = ev => (ev ? amount(tune('event_daily')) : 0);
+/** Do [ev]'s daily points still wait on [day]? Only while it runs: its own points stop coming in the week to spend. */
+export const dailyWaits = (ev, day = today()) => !!ev && eventsOn() && !dailyQuiet() && isRunning(ev, day) && dailyPoints(ev) > 0 && progressOf(ev.id).d !== day;
+/** Collects event [id]'s daily points: its own points only, once a day (no pass level, task or regular points). Returns them (0: nothing). */
+export function collectDaily(id, day = today()) {
+  const ev = eventById(id);
+  if (!dailyWaits(ev, day)) return 0;
+  const st = load(), p = of(st, id), n = dailyPoints(ev);
+  p.d = day; p.e += n;
+  save(st);
+  return n;
+}
+
 /** Of what a win put into the events (earn), the one whose pass the win card shows: a month still in its week after the
  *  end while its pass isn't finished, else the running month's. */
 export function passToShow(rows) {
@@ -465,7 +483,7 @@ export function mergeEvents(textA, textB) {
   for (const id of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
     const x = ra[id] || cleanOne(null), y = rb[id] || cleanOne(null);
     ev[id] = { e: Math.max(x.e, y.e), x: Math.max(x.x, y.x), c: maxNums(x.c, y.c), s: joinLists(x.s, y.s), got: strs([...x.got, ...y.got]), gifts: strs([...x.gifts, ...y.gifts]),
-      b: minNums(x.b, y.b), p: Math.max(x.p, y.p), pg: strs([...x.pg, ...y.pg]), pb: Math.max(x.pb, y.pb), pa: Math.max(x.pa, y.pa), pd: strs([...x.pd, ...y.pd]) };
+      b: minNums(x.b, y.b), p: Math.max(x.p, y.p), pg: strs([...x.pg, ...y.pg]), pb: Math.max(x.pb, y.pb), pa: Math.max(x.pa, y.pa), pd: strs([...x.pd, ...y.pd]), d: x.d > y.d ? x.d : y.d };
   }
   return JSON.stringify({ ev });
 }

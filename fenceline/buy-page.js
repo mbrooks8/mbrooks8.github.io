@@ -7,7 +7,6 @@
 // One tap on a card opens Play's sheet; there is no second Buy button. Nothing here is a claim that isn't true: no
 // "most popular", no timers, no crossed-out prices. shop.js fills the foot (what you have, Restore purchases).
 import { el, sk } from './ui.js';
-import { icon } from './icons.js';
 import { POINT_PACKS, REMOVE_ADS, extraPercent, bestValue } from './purchases.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -70,24 +69,13 @@ function adsCard(price, onBuy) {
   return sk(b, { stroke: 'inkSoft', fill: 'card', width: 1.8, seed: 880 });
 }
 
-/** Today's free points (shop-free.js): a wide ticket above the packs, "Free" where a price would be; taken, a tick. */
-function freeCard(free) {
-  const tag = priceTag('Free');
-  const b = el('button', { type: 'button', class: 'pack adspack freepack', 'aria-label': `${num(free.points)} free points` }, el('span', { class: 'freepic' }, coinPile([2])),
-    el('span', { class: 'packwords' }, el('span', { class: 'packnum', text: `${num(free.points)} points` })), tag);
-  b.addEventListener('click', () => { if (free.take(b)) tag.replaceWith(el('span', { class: 'freetick', 'aria-hidden': 'true' }, icon('check', 26, 'currentColor', 2.2))); });
-  return sk(b, { stroke: 'inkSoft', fill: 'card', width: 1.8, seed: 870 });
-}
-
 /**
  * The shelf. [price]: Play's prices by product id (a pack Play doesn't know is left out), [removeAds]: offer it,
- * [busy]: Play's sheet is open, [onBuy](id): a card was tapped, [pick]: the pack to mark (the least that covers a need),
- * [free]: today's free points, { points, take(card) } (shop-free.js freeOffer), or null.
+ * [busy]: Play's sheet is open, [onBuy](id): a card was tapped, [pick]: the pack to mark (the least that covers a need).
  */
-export function buyPage({ price, removeAds, busy, onBuy, pick = '', free = null }) {
+export function buyPage({ price, removeAds, busy, onBuy, pick = '' }) {
   const packs = POINT_PACKS.map((p, k) => [p, k]).filter(([p]) => price[p.id]);
   return el('div', { class: 'buypage' + (busy ? ' dim' : '') },
-    ...(free ? [freeCard(free)] : []),
     el('div', { class: 'packs' }, ...packs.map(([p, k]) => packCard(p, k, price[p.id], onBuy, p.id === pick))),
     ...(removeAds && price[REMOVE_ADS] ? [adsCard(price[REMOVE_ADS], onBuy)] : []));
 }

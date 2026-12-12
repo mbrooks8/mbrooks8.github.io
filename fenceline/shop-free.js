@@ -1,47 +1,52 @@
-// A few free points a day for looking round the Shop (Michael, 2026-12-11: "games get people into the shops by letting
-// them claim daily free points by visiting the pages and collecting it in the shop"; his pick of the mockups: a coin on
-// every shelf and a free card beside the points packs, counted with the usual number bubble, never a coin mark).
-// Each of the Shop's shelves (Pencils, Paper, Wins, Pings) starts with a coin tile once a day, and where points are
-// sold the Buy page starts with a free card. A tab's word, the + on the points and home's Shop bag carry a bubble with
-// how many still wait. A new day (the phone's own) brings them back; a missed day costs nothing and nothing counts down.
+// A few free points a day for opening the Shop, as a 7 day track (Michael, 2026-12-11: "games get people into the shops
+// by letting them claim daily free points by visiting the pages and collecting it in the shop"; 2026-12-12: "move the
+// collection to the top of the shop and have it just be the 7 day track"; before that each shelf had a coin tile and
+// the Buy page a free card). The top of the Shop has seven squares: one is stamped on each day the player collects,
+// and the seventh is a gift that pays more; then a new row starts. A missed day costs nothing: the row waits where it
+// was, nothing resets and nothing counts down. Home's Shop bag carries the usual number bubble while today's waits.
 // The points are only for spending: never the points total, a pass level, a task or an achievement, and no video doubles
 // them. The store only (store.js shopOn): the website has nothing to spend on. Numbers in Remote Config.
-// This file is the rules; the tile, the card's wiring and the bubble are shop-free-ui.js.
+// This file is the rules; the row and the bubble are shop-free-ui.js.
 import { store, shopOn } from './store.js';
-import { buyOn } from './purchases.js';
 import { tune } from './config.js';
 import * as stats from './stats.js';
 
-/** The Shop's shelves with a coin, and the Buy page's card. */
-export const FREE_SHELVES = ['pencils', 'paper', 'wins', 'pings'];
-export const FREE_SPOTS = [...FREE_SHELVES, 'buy'];
+/** Squares on the track. */
+export const TRACK = 7;
 
-/** Browser tests leave the coins out unless they ask (FENCELINE_TEST.shopFree): every shelf would start one tile later. */
+/** Browser tests leave the track out unless they ask (FENCELINE_TEST.shopFree): the Shop's shelves would start a row lower. */
 const quiet = () => typeof window !== 'undefined' && !!window.FENCELINE_TEST && !window.FENCELINE_TEST.shopFree;
 
-/** Pure: the points [spot] gives ([shelf], [card]: the two numbers; [buy]: points are sold here). 0: nothing there. */
-export const freePoints = (spot, { shelf, card, buy }) => (spot === 'buy' ? (buy ? Math.max(0, card) : 0) : FREE_SHELVES.includes(spot) ? Math.max(0, shelf) : 0);
-/** Pure: the spots still waiting, given what was [taken] today. */
-export const freeLeft = (taken, o) => FREE_SPOTS.filter(s => freePoints(s, o) > 0 && !taken.includes(s));
+/** Pure: what square [i] (0 to 6) pays ([day]: an ordinary square, [last]: the seventh). 0 for [day] turns the track off. */
+export const trackPoints = (i, { day, last }) => (day > 0 && i >= 0 && i < TRACK ? Math.round(i === TRACK - 1 ? Math.max(day, last) : day) : 0);
+/**
+ * Pure: the track after [visits] collects in all, [taken]: today's is collected. { done: squares stamped, waits: today's
+ * square still waits, points: what it pays, pays: all seven }. Null when the track is off. The day the seventh is
+ * stamped the row stays full; the next day a new one starts.
+ */
+export function trackState(visits, taken, o) {
+  if (!(o.day > 0)) return null;
+  const at = visits % TRACK, done = taken && at === 0 && visits > 0 ? TRACK : at;
+  return { done, waits: !taken, points: taken ? 0 : trackPoints(at, o), pays: Array.from({ length: TRACK }, (_, i) => trackPoints(i, o)) };
+}
 
 /** The numbers as they stand now. */
-export const freeNow = () => ({ shelf: tune('shop_free_shelf'), card: tune('shop_free_card'), buy: buyOn() });
+export const freeNow = () => ({ day: tune('shop_free_day'), last: tune('shop_free_last') });
 const on = () => shopOn() && !quiet();
-/** Does [spot] ('pencils', 'paper', 'wins', 'pings' or 'buy') still have today's free points? */
-export const freeWaits = spot => on() && freeLeft(store.freeTaken, freeNow()).includes(spot);
-/** How many spots still wait today (home's Shop bag). */
-export const freeCount = () => (on() ? freeLeft(store.freeTaken, freeNow()).length : 0);
+/** The track as it stands (trackState), or null where there is none. */
+export const freeTrack = () => (on() ? trackState(store.freeVisits, store.freeTaken.includes('track'), freeNow()) : null);
+/** 1 while today's square waits (home's Shop bag), else 0. */
+export const freeCount = () => { const t = freeTrack(); return t && t.waits ? 1 : 0; };
 
 let watcher = null;
-/** Home's bar asks to hear when a coin is taken (one listener: the home on show). */
+/** Home's bar asks to hear when today's is collected (one listener: the home on show). */
 export const watchFree = fn => { watcher = fn; };
 
-/** Takes [spot]'s free points. Returns the points given (0: none there, or taken already today). */
-export function takeFree(spot) {
-  if (!freeWaits(spot)) return 0;
-  const n = freePoints(spot, freeNow());
-  if (!store.takeFree(spot, n)) return 0;
-  stats.track('shop_free', { spot, points: n });
+/** Collects today's square. Returns the points given (0: no track, or collected already today). */
+export function takeFree() {
+  const t = freeTrack();
+  if (!t || !t.waits || !store.takeFree('track', t.points)) return 0;
+  stats.track('shop_free', { spot: 'track', points: t.points, stamp: t.done + 1 });
   if (watcher) watcher();
-  return n;
+  return t.points;
 }
