@@ -48,6 +48,7 @@ import { createFriendTie } from './friends-room.js';
 import { friendsView } from './friends-ui.js';
 import { friends } from './friends-net.js';
 import { icon } from './icons.js';
+import { keepRace, resumeKept } from './race-keep.js';
 
 export function createPlay(ctx) {
   const { opts, board, title, loading, noteText, playersText, setNote, showLoading, refresh, start } = ctx;
@@ -90,6 +91,7 @@ export function createPlay(ctx) {
   let hostPicking = -1; // guests: the seat of a host who is picking the next board (Play again waits, p8)
   let rolledIn = false; // the dice rolled on the way into the room, and its first board has not started yet (roomLook)
   const scores = createScores({ room: () => room, onChange: () => fillResults() }); // taps, credit, co-op shares (coop-score.js)
+  if (window.__fenceline) window.__fenceline.scores = scores; // the stress run compares every phone's results (tools/stress.mjs)
   const tie = createFriendTie(opts.invite, t => { lobbyStatus = t; fillLobby(); }); // friend keys, Played with, invites (friends-room.js)
 
   // ---- play together (online) ----------------------------------------------
@@ -933,6 +935,7 @@ export function createPlay(ctx) {
     if (!g) return;
     if (countingDown) { clearTimeout(countTimer); countingDown = false; loading.hidden = true; loading.classList.remove('count'); board.locked = false; }
     g.elapsedMs = ms; ctx.resumedAt = performance.now(); raceGoAt = performance.now() - ms;
+    if (resumeKept(room, g)) { board.invalidate(); sendProgress(g); } // back after closing the app: our own fence too (race-keep.js)
     refresh();
   };
   /**
@@ -985,6 +988,7 @@ export function createPlay(ctx) {
   const sendProgress = g => {
     const r = room;
     if (!r || mpMode !== Mode.VERSUS || r.me < 0 || sittingOut) return;
+    keepRace(r, g); // kept on this phone for coming back after the app is closed (race-keep.js)
     const p = g.progress();
     sendLook(false);
     if (Math.abs(p - lastSentProgress) < 0.01 && !(p >= 1 && lastSentProgress < 1)) return; // (the last step always goes: 100%, n3)
