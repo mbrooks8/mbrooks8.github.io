@@ -77,7 +77,9 @@ export function rainPlan(day, dailyLast, rainDay, spare = 0) {
   const dead = { alive: false, missed: 0, weekly: false, spare: false };
   if (!dailyLast) return dead;
   const missed = daysBetween(dailyLast, day) - 1;
-  if (missed <= 0) return { alive: missed >= -1, missed: 0, weekly: false, spare: false };
+  // A daily up to a day ahead (played where the day had already turned, then flown west, DLY-31) still counts; one
+  // further ahead is a clock that was wrong and never keeps a streak.
+  if (missed <= 0) return { alive: missed >= -2, missed: 0, weekly: false, spare: false };
   const before = dayString((() => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d - 1); })());
   const weekly = !rainDay || daysBetween(rainDay, before) >= RAIN_EVERY;
   if (missed === 1) return weekly ? { alive: true, missed, weekly: true, spare: false } : spare > 0 ? { alive: true, missed, weekly: false, spare: true } : dead;
@@ -362,7 +364,8 @@ export const store = {
   /** The day of the last Welcome back gift (welcome.js). */
   get welcomeLast() { return get('welcomeLast', '') || ''; }, set welcomeLast(v) { set('welcomeLast', v); },
   get streakLostFor() { return get('streakLostFor', '') || ''; }, set streakLostFor(v) { set('streakLostFor', v); },
-  get dailyDoneToday() { return get('dailyLast', '') === today(); },
+  /** Today's daily is done: the last one was today, or tomorrow where the phone was then (a flight west, DLY-31). */
+  get dailyDoneToday() { const l = get('dailyLast', '') || '', t = today(); return l === t || (!!l && daysBetween(t, l) === 1); },
   /** The day the last daily was solved ('YYYY-MM-DD', '' if never). */
   get dailyLastDay() { return get('dailyLast', '') || ''; },
   get noHintWins() { return int('noHintWins', 0); },
