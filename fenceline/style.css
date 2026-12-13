@@ -112,6 +112,10 @@ a { color: var(--accent); }
 .overlay.peeking { opacity: 0; transition: opacity .2s; }
 .overlay.peeking, .overlay.peeking * { pointer-events: none !important; } /* Play together's results card, hidden to see the board (play.js peekBoard) */
 @keyframes fade { from { opacity: 0; } }
+.overlay.instant { animation: none; } /* a card swapped for another (ui.js quickly) */
+/* The Shop's paper doodles read ahead (shop-keep.js warmPapers): a pixel each, out of sight. */
+.warmstrip { position: fixed; left: -4px; top: 0; width: 1px; height: 1px; overflow: hidden; visibility: hidden; pointer-events: none; }
+.warmstrip > span { display: block; width: 1px; height: 1px; background-size: 1px 1px; }
 .card { width: 100%; max-width: 460px; max-height: 100%; display: flex; }
 .card-inner { overflow-y: auto; padding: 18px 20px; width: 100%; -webkit-overflow-scrolling: touch; }
 .toggle {

@@ -12,15 +12,18 @@ import { appReady, timedCard, track } from './stats.js';
 import * as unlocks from './unlocks.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime, SLOTS, today } from './store.js';
-import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes } from './ui.js';
+import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes, quickly, dropBoxes, theme } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
 import { icon } from './icons.js';
 import { cleanCode } from './net.js';
 import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
 import { settingsDialog, playTogetherDialog, sizePicks } from './dialogs.js';
-import { learnDialog } from './learn.js';
+import { learnDialog, warmLearn } from './learn.js';
 import { meDialog, shopDialog } from './shop.js';
+import { warmShop } from './shop-keep.js';
+import { idle } from './warm.js';
+import { warmEventPics } from './event-pics.js';
 import { freeCount, watchFree } from './shop-free.js';
 import { bubble } from './shop-free-ui.js';
 import { goalsDialog } from './goals-ui.js';
@@ -80,6 +83,11 @@ function shopButton(rebuild, tab) {
   return b;
 }
 
+/** What home's [kids] show: their markup and the look they are drawn in. Left out: the boxes' drawn sizes, and the marks
+ *  of something showing for the first time (a ticket sliding in, the daily's tick drawing itself), whose moment is over. */
+const homeLook = kids => [theme.night, theme.accent, theme.pal.paper, ...kids.map(n => n.outerHTML.replace(/<canvas[^>]*>/g, '<canvas>')
+  .replace(/ (arrive|unlocknew|draws|flick)(?=[ "])/g, ''))].join('\n');
+
 export function showMenu() {
   const col = el('div', { class: 'menu home' });
   // The Learn / Me / Goals / Shop bar is pinned to the bottom of the screen (Michael, 2026-12-08): only the part above it
@@ -95,13 +103,14 @@ export function showMenu() {
   let swapping = false, owed = false, openTab = null;
   // A tap on the open card's own icon puts it away, with anything opened from it, and home is back (Michael, 2026-12-11).
   const tab = (name, open) => {
-    const show = timedCard(name, () => {
+    // A swap from one card to another is instant: no fade out, no fade in (ui.js quickly); a card opened from home still fades in.
+    const show = timedCard(name, () => (topDialog() ? quickly : f => f())(() => {
       swapping = true;
       try { closeAllDialogs(); } finally { swapping = false; }
       openTab = name;
       barNow();
       open();
-    });
+    }));
     return () => {
       const top = topDialog(); if (top && !top.cancelable) return; // a card that must be answered first stays
       if (top && openTab === name) closeAllDialogs(); else show();
@@ -111,11 +120,20 @@ export function showMenu() {
     if (swapping) return;
     const was = openTab; openTab = null;
     if (owed && col.isConnected) build(); else if (was && col.isConnected) barNow();
+    if (col.isConnected) warm();
   };
+  // In quiet moments on home, what the bar's cards open with is made ahead, so they open at once (warm.js); again each
+  // time the last card closes (a card open on top waits: the Shop is built ahead only with nothing on show over home).
+  const warm = () => idle(() => { if (col.isConnected && !topDialog()) { warmLearn(); if (unlocks.isOpen('shop')) warmShop(); if (unlocks.isOpen('events')) warmEventPics(); } });
   onDialogsClosed.add(allClosed);
   let showAll = false; // "more" sizes open
   let nextRandom = null; // with a die picked: the board Start drawing opens (rolled each time home is drawn, and warmed up)
-  const build = () => { if (swapping) { owed = true; return; } owed = false; buildNow(); };
+  // While a card is open, home is under it: it is drawn again once the last card closes, not behind each card (a
+  // try-on in the Shop, a goal collected...); only the bar follows at once, for its counts (speed, 2026-12-13).
+  const build = () => {
+    if (swapping || topDialog()) { owed = true; if (!swapping) barNow(); return; }
+    owed = false; buildNow();
+  };
   const ringOpen = (name, b) => {
     if (openTab !== name) return b;
     b.classList.add('open'); b.setAttribute('aria-current', 'page');
@@ -130,7 +148,7 @@ export function showMenu() {
     ...(unlocks.isOpen('goals') ? [drop('goals', ringOpen('goals', goalsButton(build, tab)))] : []),
     ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('shop', shopButton(build, tab)))] : []));
   watchFree(() => { if (foot.isConnected) barNow(); }); // a coin taken in the Shop: the bag's count follows at once
-  let builtDay = '';
+  let builtDay = '', shownLook = '';
   const buildNow = () => {
     builtDay = today();
     opened = unlocks.fresh(step => track('unlock_step', { step, solved: unlocks.solvedCount() })); // (unlocks.js)
@@ -213,7 +231,10 @@ export function showMenu() {
     wrap.classList.toggle('hastickets', !!tickets);
     barNow();
     col.classList.toggle('resume', !!last); // three big buttons: a very short screen makes them a little lower (style.css)
-    col.replaceChildren(...kids);
+    // A build that would put the very same home on the page (a card closed and nothing it shows changed) leaves the page
+    // as it is: no new boxes to draw, nothing laid out again (speed, 2026-12-13).
+    const look = homeLook(kids);
+    if (look !== shownLook || !col.firstChild) { col.replaceChildren(...kids); shownLook = look; } else dropBoxes(kids);
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);
     nextRandom = soloBoard(null);
@@ -233,6 +254,7 @@ export function showMenu() {
   setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); document.removeEventListener('visibilitychange', newDay); clearInterval(dayTick); });
   document.body.classList.add('withbar');
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
+  warm();
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).
   requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) { remindOnHome(); rateOnHome(); } }); // and the rating ask (rating.js)
   // News the player has not had yet (an event started or ends soon...): big picture pages, once a line (news-card.js).

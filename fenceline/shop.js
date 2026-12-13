@@ -20,7 +20,7 @@ import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from 
 import { store, shopOn } from './store.js';
 import { gamesSignedIn } from './native.js';
 import * as stats from './stats.js';
-import { pencilCanvas } from './pencil-canvas.js';
+import { pencilSample, stickerSample, fenceStage, paperSample, shelfPencil } from './shop-samples.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, shelfRank, ownedPencils, ownsPencil, pencilGood, family, pencilColours, backgroundById } from './cosmetics.js';
 import { pencilBase, isPlain, canShade, colourRoot, colourName } from './pencils.js';
 import { shadeRow } from './shop-shades.js';
@@ -29,7 +29,7 @@ import { WIN_SLOTS } from './wins.js';
 import { STICKERS, stickerNode } from './stickers.js';
 import { canRoll, favChoices, LOOK_WORDS } from './any-look.js';
 import { winSample, winStage } from './shop-win.js';
-import { motifPreview, tileSize, MOTIFS } from './stationery.js';
+import { MOTIFS } from './stationery.js';
 import { pingMark, pingHolder } from './ping-art.js';
 import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
 import { buyPage } from './buy-page.js';
@@ -45,40 +45,19 @@ import { moreStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
 import { goalsDialog } from './goals-ui.js';
 import { lazyPics } from './lazy-pic.js';
+import { keepShop, takeShop, shopStamp } from './shop-keep.js';
 import { shelfPages } from './shop-pages.js';
 import { withRarity } from './rarity-mark.js';
 import { daysWords } from './streak.js';
 import { streakNote } from './streak-note.js';
 import * as goals from './goals.js';
 
+export { pencilSample, fenceStage, paperSample }; // (where other cards still take them from)
+
 const num = n => n.toLocaleString('en-US');
 /** How many of a shelf's first pictures are drawn at once (the rest when they come near the screen, lazy-pic.js): a
  *  phone shows at most 14 tiles of a shelf. A ping set's seven drawings are many more pictures, and five sets fill a screen. */
-const FIRST = 16, FIRST_PINGS = 5;
-
-/** A pencil's picture on its shelf: one straight fence piece between two dots, as it looks on a board (2026-12-02: the
- *  old squiggle hid the patterns). Still. */
-export const pencilSample = i => pencilCanvas(i, 56, 30, [[10, 15], [46, 15]], { dots: [[6, 15], [50, 15]], w: 4 });
-
-/** A sticker's shelf picture (an empty dashed ring for no sticker). */
-const stickerSample = id => el('span', { class: 'stickersample' }, stickerNode(id, theme.accent, 30, theme.night) || el('span', { class: 'nosticker' }));
-
-/** The try-on: a little closed fence on dots, drawn with pencil [i]. */
-export function fenceStage(i) {
-  const s = 26, ox = 13, oy = 10;
-  const at = ([x, y]) => [ox + x * s, oy + y * s];
-  const loop = [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [4, 1], [5, 1], [5, 2], [4, 2], [3, 2], [2, 2], [1, 2], [1, 1], [0, 1]].map(at);
-  const dots = [];
-  for (let y = 0; y <= 2; y++) for (let x = 0; x <= 5; x++) dots.push(at([x, y]));
-  return pencilCanvas(i, ox * 2 + 5 * s, oy * 2 + 2 * s, loop, { closed: true, dots, w: 4, cls: 'stage', creatures: true });
-}
-
-export const paperSample = bg => {
-  const pal = { ...theme.pal, ...((theme.night ? bg.night : bg.day) || {}) };
-  const m = bg.motif && MOTIFS[bg.motif];
-  const doodle = !m ? '' : m.grid ? `${motifPreview(bg.motif, theme.night)} 0 0 / ${tileSize(bg.motif) / 3}px repeat, ` : `${motifPreview(bg.motif, theme.night)} center / 40px 27px no-repeat, `;
-  return el('span', { class: 'paperprev', 'aria-hidden': 'true', style: { background: `${doodle}repeating-linear-gradient(transparent 0 7px, ${pal.ruling} 7px 8px), ${pal.paper}` } });
-};
+export const FIRST = 16, FIRST_PINGS = 5;
 
 /** Which card a tab lives on, and each card's words. */
 const ME_TABS = [['me', 'Me'], ['history', 'History'], ['friends', 'Friends']];
@@ -99,7 +78,7 @@ export const shopDialog = (onDone, tab = 'pencils') => meDialog(onDone, SHOP_TAB
  * there. What you use is ringed; what you are trying on is shaded. Trying on never changes what you use: closing,
  * another tab or another pick puts yours back. Buying something starts using it. A pick only changes the marks.
  */
-export function meDialog(onDone, tab = 'me') {
+export function meDialog(onDone, tab = 'me', { early = false } = {}) {
   let d, selected = '', busy = false, note = '';
   const refreshTheme = () => { applyTheme(); onThemeChange.forEach(f => f()); };
   const canBuyPoints = buyOn();
@@ -109,9 +88,10 @@ export function meDialog(onDone, tab = 'me') {
   if (WIN_SHELVES.some(w => w[0] === tab)) { sub = tab; tab = 'wins'; }
   if (tab === 'wins' && !shopOn()) tab = 'pencils';
   const cardKind = SHOP_TABS.includes(tab) ? 'shop' : 'me'; // which card
+  // The Shop kept from its last opening (or built ahead on home), when nothing it shows has changed: back on the page at once.
+  const keptCard = cardKind === 'shop' && !early ? takeShop() : null;
+  if (keptCard) return keptCard.show(onDone, tab, sub);
   let fv = null; // the Friends page while it is on show
-  stats.track('store_opened', { tab, points: stats.pointsBucket(store.balance) });
-  stats.userProp('points_to_spend', stats.pointsBucket(store.balance));
   const tabsRow = el('div', { class: 'tabsrow' });
   const stageBox = el('div', { class: 'stagebox' });
   const shadeBox = el('div', { class: 'shadebox', hidden: true }); // Pencils: the dots of the pencil on show (shop-shades.js)
@@ -217,7 +197,7 @@ export function meDialog(onDone, tab = 'me') {
       // [n]: the pencil on the tile's picture; a tap wears the tile's pencil as it was last worn (its shade, or the plain colour).
       // A month's pencil and its pass colours ("Teabag in teal") are one tile too (Michael, 2026-12-07), under the pencil's own name:
       // the tile is yours when any colour of it is, and its dots are the colours you have.
-      const tile = (id, n, name, same, total) => { const root = colourRoot(n), members = () => family(n, store.owned); return [id, () => good(id, pic(() => pencilSample(n), 56, 30), name, { inUse: () => !any('pencil') && same(pencilBase(store.pencil)),
+      const tile = (id, n, name, same, total) => { const root = colourRoot(n), members = () => family(n, store.owned); return [id, () => good(id, pic(() => shelfPencil(n), 56, 30), name, { inUse: () => !any('pencil') && same(pencilBase(store.pencil)),
         onUse: () => wear(id ? store.shadeOn(root) : store.plainPencil)(), trial: { pencil: pencilBase(n) }, seed: 7 + root, members, total, fav: { kind: 'pencil', values: () => members().filter(m => ownsPencil(store.owned, m)) } })]; };
       return el('div', { class: 'shelf' }, ...arrange([...die('pencil'), tile('', store.plainPencil, 'Plain', isPlain),
         ...PENCIL_GOODS.filter(p => !isPlain(p.pencil) && colourRoot(p.pencil) === p.pencil).map(p => { const kin = pencilColours(p.pencil), n = store.shadeOn(p.pencil);
@@ -226,8 +206,8 @@ export function meDialog(onDone, tab = 'me') {
     if (tab === 'pencils') { // the web has only the five plain pencils: a tile each
       const plain = [0, 1, 2, 3, 4];
       return el('div', { class: 'shelf' }, ...arrange([...die('pencil'),
-        ...plain.map(i => ['', () => good('', pic(() => pencilSample(i), 56, 30), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { ...worn('pencil', i, () => store.pencil === i, usePencil(i)), trial: { pencil: i }, seed: 7 + i })]),
-        ...(shopOn() ? PENCIL_GOODS : []).map(p => [p.id, () => good(p.id, pic(() => pencilSample(p.pencil), 56, 30), p.name, { ...worn('pencil', p.pencil, () => store.pencil === p.pencil, usePencil(p.pencil)), trial: { pencil: p.pencil }, seed: 7 + p.pencil })])]));
+        ...plain.map(i => ['', () => good('', pic(() => shelfPencil(i), 56, 30), ['Terracotta', 'Indigo', 'Ochre', 'Rose', 'Graphite'][i], { ...worn('pencil', i, () => store.pencil === i, usePencil(i)), trial: { pencil: i }, seed: 7 + i })]),
+        ...(shopOn() ? PENCIL_GOODS : []).map(p => [p.id, () => good(p.id, pic(() => shelfPencil(p.pencil), 56, 30), p.name, { ...worn('pencil', p.pencil, () => store.pencil === p.pencil, usePencil(p.pencil)), trial: { pencil: p.pencil }, seed: 7 + p.pencil })])]));
     }
     if (tab === 'buy') return packShelf();
     return el('div', { class: 'shelf' }, ...arrange([...die('paper'), ...kinTiles('paper')]));
@@ -515,8 +495,8 @@ export function meDialog(onDone, tab = 'me') {
     const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
     const step = () => {
       ahead = 0;
-      if (!col.isConnected) return;
-      const next = shopTabs().map(([k]) => (k === 'wins' ? 'wins:' + sub : k)).find(k => !pages.has(k));
+      if (!col.isConnected && !parked) return; // (kept off the page between openings, it goes on building: shop-keep.js)
+      const next = shopTabs().flatMap(([k]) => (k === 'wins' ? [sub, ...WIN_SHELVES.map(w => w[0]).filter(w => w !== sub)].map(w => 'wins:' + w) : [k])).find(k => !pages.has(k)); // (every Wins shelf, the one on show first)
       if (!next) return;
       const was = { tab, sub };
       [tab, sub] = next.startsWith('wins:') ? ['wins', next.slice(5)] : [next, sub];
@@ -585,11 +565,24 @@ export function meDialog(onDone, tab = 'me') {
     fill();
     shelfBox.scrollTop = 0;
   };
-  openTab(tab);
-  const off = onPurchase(() => { if (col.isConnected) { if (tab === 'buy' || tab === 'me') fill(); else update(); } });
-  // Closing puts your own paper back.
-  d = dialog(col, { onClose: () => { off(); loose.stop(); pages.stop(); if (fv) fv.stop(); if (stage) stage.live(false); if (winBoard) winBoard.live(false); setPreviewPaper(''); if (onDone) onDone(); } });
-  const card = col.closest('.card');
-  if (card) { card.classList.add('shopcard'); card.prepend(paperFxOnCard()); card.append(chipBox); if (canBuyPoints) card.classList.add('withpts'); } // the card wears the paper (yours, or the one being tried), living ones moving
-  return d;
+  let off = () => {}, done = onDone, parked = false;
+  const still = () => { if (stage) stage.live(false); if (winBoard) winBoard.live(false); };
+  /** The Shop is kept when it closes (shop-keep.js), with its shelves, for the next opening. */
+  const keep = () => { parked = true; keepShop({ at: shopStamp(), show, drop: () => { parked = false; pages.stop(); } }); };
+  /** Puts the card on the page on [t] (and Wins' [s]); [whenDone]: called when it closes. */
+  const show = (whenDone, t, s) => {
+    done = whenDone; sub = s; parked = false;
+    stats.track('store_opened', { tab: t, points: stats.pointsBucket(store.balance) });
+    stats.userProp('points_to_spend', stats.pointsBucket(store.balance));
+    if (trackRow && trackRow.redraw) trackRow.redraw();
+    openTab(t);
+    off = onPurchase(() => { if (col.isConnected) { if (tab === 'buy' || tab === 'me') fill(); else update(); } });
+    // Closing puts your own paper back.
+    d = dialog(col, { onClose: () => { off(); loose.stop(); if (fv) fv.stop(); still(); setPreviewPaper(''); if (cardKind === 'shop') keep(); else pages.stop(); if (done) done(); } });
+    const card = col.closest('.card');
+    if (card) { card.classList.add('shopcard'); card.prepend(paperFxOnCard()); card.append(chipBox); if (canBuyPoints) card.classList.add('withpts'); } // the card wears the paper (yours, or the one being tried), living ones moving
+    return d;
+  };
+  if (early) { keep(); openTab(tab); still(); setPreviewPaper(''); return null; } // built ahead on home, off the page, with its other shelves after it
+  return show(onDone, tab, sub);
 }

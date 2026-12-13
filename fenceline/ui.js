@@ -97,12 +97,16 @@ function drawSk(node, r = skSize(node)) {
   if (!c) return;
   // Nothing to draw (a shelf item nobody picked): no picture is made for it. The Shop has about 60 of these, and an
   // empty canvas the size of each was most of the wait when it opened (speed audit, 2026-12-02).
-  if (node._sk.kind === 'none') { if (c.width || c.height) c.width = c.height = 0; return; }
+  if (node._sk.kind === 'none') { if (c.width || c.height) c.width = c.height = 0; node._skDrawn = ''; return; }
   if (!r || r.width < 2 || r.height < 2) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const o = node._sk;
+  // The very same box drawn already (a kept card back on the page, a page laid out again): left as it is (speed, 2026-12-13).
+  const drawn = [r.width, r.height, dpr, o.kind, o.seed, o.width, color(o.fill || (o.kind === 'wash' ? 'accentTint' : o.kind ? 'accent' : 'card')), color(o.stroke || (o.kind === 'under' ? 'inkSoft' : o.kind ? 'accent' : 'ink'))].join('|');
+  if (node._skDrawn === drawn && c.width) return;
+  node._skDrawn = drawn;
   c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
   const ctx = c.getContext('2d'); // (setting its width above has cleared it)
-  const o = node._sk;
   const W = c.width, H = c.height;
   if (o.kind === 'ring') drawRing(ctx, W, H, { stroke: color(o.stroke || 'accent'), width: o.width || 2, seed: o.seed, dpr });
   else if (o.kind === 'shaded') drawShaded(ctx, W, H, { fill: color(o.fill || 'accent'), stroke: color(o.stroke || 'accent'), seed: o.seed, dpr });
@@ -142,6 +146,15 @@ export function popNote(node) {
   node.classList.add('popnote', 'dropin');
   node.append(el('span', { class: 'tape', 'aria-hidden': 'true' }));
   return node;
+}
+
+/** Stops watching the boxes in [nodes] that were made but never put on the page (home's build that changed nothing). */
+export function dropBoxes(nodes) {
+  for (const n of nodes) {
+    if (!n || !n.querySelectorAll) continue;
+    if (n._skCanvas) ro.unobserve(n);
+    for (const k of n.querySelectorAll('.sk')) ro.unobserve(k);
+  }
 }
 
 /** Draws every box again (a new colour). Every size is read first and only then is anything drawn: reading one after
@@ -246,6 +259,14 @@ export function row(...kids) { return el('div', { class: 'row' }, ...kids); }
 // ---- dialogs ----
 
 const openDialogs = [];
+/** True while one card is swapped for another (quickly()): the old one goes at once and the new one is there at once. */
+let quick = false;
+/**
+ * Runs [f], in which open cards are swapped for others (the home bar's tabs): a card closed in it goes at once instead
+ * of fading out, and a card opened in it is there on its first frame instead of fading in, so a swap looks instant and
+ * the dim behind the cards never blinks (speed, 2026-12-13).
+ */
+export function quickly(f) { const was = quick; quick = true; try { return f(); } finally { quick = was; } }
 /** Called each time the last open card closes. */
 export const onDialogsClosed = new Set();
 
@@ -260,14 +281,17 @@ export function dialog(content, { cancelable = true, onClose, place = 'center', 
   card.append(el('div', { class: 'tape', 'aria-hidden': 'true' }));
   const inner = el('div', { class: 'card-inner' }, content);
   card.append(inner);
-  const overlay = el('div', { class: 'overlay place-' + place }, card);
+  const overlay = el('div', { class: 'overlay place-' + place + (quick ? ' instant' : '') }, card);
   let closed = false;
   const d = {
     close() {
       if (closed) return;
       closed = true;
-      overlay.classList.add('closing');
-      setTimeout(() => overlay.remove(), pause(140)); // after the closing fade (quicker in fast tests)
+      if (quick) overlay.remove(); // swapped for another card: gone at once
+      else {
+        overlay.classList.add('closing');
+        setTimeout(() => overlay.remove(), pause(140)); // after the closing fade (quicker in fast tests)
+      }
       const i = openDialogs.indexOf(d);
       if (i >= 0) openDialogs.splice(i, 1);
       if (onClose) onClose();

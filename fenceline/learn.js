@@ -11,6 +11,7 @@ import { icon } from './icons.js';
 import { thumb } from './thumb.js';
 import { openGame } from './app.js';
 import { tricksRow } from './tricks-ui.js';
+import { idle, keepPic, warmPic } from './warm.js';
 
 /** A small drawing for a rule, on a 54px canvas. */
 function ruleArt(kind) {
@@ -41,9 +42,29 @@ function ruleArt(kind) {
   return c;
 }
 
+/** Learn's little boards, made once: they never change, and making them was most of the wait when Learn opened (speed, 2026-12-13). */
+const made = new Map();
+const once = (key, make) => { if (!made.has(key)) made.set(key, make()); return made.get(key); };
+/** Learn's pictures, kept between openings (warm.js) for the pencil and paper they were drawn in. */
+const look = () => `${theme.night ? 'n' : 'd'}|${theme.accent}`;
+const goalPic = () => keepPic('learn-goal|' + look(), () => thumb(once('goal', () => Tutorial.goalPuzzle()), {}));
+const rulePic = kind => keepPic(`learn-${kind}|` + look(), () => ruleArt(kind));
+const lessonPic = i => keepPic(`learn-${i}|` + look(), () => {
+  const p = once(i, () => Tutorial.puzzle(i));
+  const lines = i === 0 ? Uint8Array.from(p.solution, (v, e) => (v && e % 3 !== 0 ? 1 : 0)) : null; // half drawn
+  return thumb(p, { lines, shade: i !== 0, clues: i === 2, faded: i === 1 });
+});
+/** Makes Learn's boards and pictures ahead of time, in quiet moments on home, so Learn opens at once. */
+export function warmLearn() {
+  idle(() => once('goal', () => Tutorial.goalPuzzle()));
+  Tutorial.steps.forEach((s, i) => idle(() => once(i, () => Tutorial.puzzle(i))));
+  warmPic('learn-goal|' + look(), () => thumb(once('goal', () => Tutorial.goalPuzzle()), {}));
+  for (const k of ['number', 'dots']) warmPic(`learn-${k}|` + look(), () => ruleArt(k));
+  Tutorial.steps.forEach((s, i) => idle(() => lessonPic(i)));
+}
+
 export function learnDialog() {
   let d;
-  const goal = Tutorial.goalPuzzle();
   const rule = (art, words) => el('div', { class: 'rowitem', style: 'border:0;padding:4px 0;font-size:17px' }, art, el('div', { class: 'grow', text: words }));
   const lesson = (pic, label, sub, done, go) => {
     const b = el('button', { type: 'button', class: 'rowitem', 'aria-label': label },
@@ -55,23 +76,20 @@ export function learnDialog() {
   const anyDone = Tutorial.steps.some((s, i) => store.lessonDone(i));
   const subs = ['tap for a fence piece, hold for X', 'two fence pieces or none', 'solve one, hint in the ⋯ menu'];
   const lessons = Tutorial.steps.map((s, i) => {
-    const p = Tutorial.puzzle(i);
-    let lines = null;
-    if (i === 0) lines = Uint8Array.from(p.solution, (v, e) => (v && e % 3 !== 0 ? 1 : 0)); // half drawn
-    return lesson(thumb(p, { lines, shade: i !== 0, clues: i === 2, faded: i === 1 }), s.title, subs[i] || s.tip, store.lessonDone(i),
+    return lesson(lessonPic(i), s.title, subs[i] || s.tip, store.lessonDone(i),
       () => openGame({ mode: 'tutorial', step: i, noGoal: true }));
   });
   d = dialog(el('div', { class: 'col', style: 'gap:2px' },
-    rule(thumb(goal, {}), 'Draw one loop along the dots.'),
-    rule(ruleArt('number'), 'Each number tells you how many fence pieces go around it.'),
-    rule(ruleArt('dots'), 'Every dot has two fence pieces or none.'),
+    rule(goalPic(), 'Draw one loop along the dots.'),
+    rule(rulePic('number'), 'Each number tells you how many fence pieces go around it.'),
+    rule(rulePic('dots'), 'Every dot has two fence pieces or none.'),
     el('div', { class: 'gestures gap12' },
       el('div', {}, 'Tap', el('span', { class: 'k', text: 'fence' })),
       el('div', {}, 'Hold', el('span', { class: 'k', text: 'X' })),
       el('div', {}, 'Drag', el('span', { class: 'k', text: 'move' })),
       el('div', {}, 'Pinch', el('span', { class: 'k', text: 'zoom' }))),
     el('hr', { class: 'divider' }),
-    lesson(thumb(goal, {}), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
+    lesson(keepPic('learn-goal2|' + look(), () => thumb(once('goal', () => Tutorial.goalPuzzle()), {})), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
     ...lessons,
     tricksRow(lesson),
     lesson(el('span', { class: 'tipspic', 'aria-hidden': 'true' }, icon('pen', 34, 'var(--inkSoft)', 1.6)), 'Good to know', 'a few handy tips', false, goodToKnow),

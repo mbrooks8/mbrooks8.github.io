@@ -44,5 +44,6 @@ export function freeTrackRow(onTaken) {
     }));
   };
   draw();
+  row.redraw = draw; // the kept Shop opening again (shop-keep.js): the day may have moved on
   return row;
 }
