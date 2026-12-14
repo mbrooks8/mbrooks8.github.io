@@ -10,7 +10,7 @@
 // covered), and the first lesson opens when the last card closes.
 import { store } from './store.js';
 import * as stats from './stats.js';
-import { rude } from './words.js';
+import { rude, RULES } from './words.js';
 import { shouldAsk, answerAsk } from './daily-remind.js';
 import { syncPush } from './invite-push.js';
 import { el, text, button, dialog, sk } from './ui.js';
@@ -35,6 +35,7 @@ export function askName(then) {
     text('Hi! What do you go by?', { size: 22 }),
     el('div', { class: 'gap8' }, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note),
     text('Friends see this name when you play together.', { size: 15, color: 'inkSoft' }),
+    text(RULES, { size: 15, color: 'inkSoft', cls: 'namerules' }),
     el('div', { class: 'gap14' }, button('Continue', go, { size: 18, kind: 'primary' })),
     el('div', { class: 'gap8' }, button('Maybe later', () => d.close(), { size: 16, kind: 'link' })),
   );

@@ -46,6 +46,9 @@ function words(s) {
   return out;
 }
 
+/** The one line of rules: under Report and Block, and beside every field where a player types a name others see (SAFE-01, SAFE-07). */
+export const RULES = 'Be kind: no rude names, hate or bullying.';
+
 export function rude(text) {
   const base = [...String(text == null ? '' : text).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')].map((c) => LOOKALIKE[c] || c).join('');
   if (/(^|\D)1488(\D|$)/.test(base)) return true;

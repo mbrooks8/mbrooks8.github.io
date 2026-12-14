@@ -7,7 +7,7 @@ import { motifTile, motifCorner, motifEdge, motifMotion, tileSize } from './stat
 import { showPaperFx } from './paperfx.js';
 import { play as playSound, applyVolumes } from './sound.js';
 import { pause } from './testing.js';
-import { rude } from './words.js';
+import { rude, RULES } from './words.js';
 import { barsFor } from './edges.js';
 
 export const theme = { night: false, pal: DAY, accent: pencilColor(0, false) };
@@ -249,8 +249,10 @@ export function nameField(value, onSave) {
   const save = () => { const v = input.value.trim(); note.textContent = rude(v) ? 'Try another name.' : ''; store.playerName = v; if (onSave) onSave(); };
   input.addEventListener('input', save);
   input.addEventListener('change', save);
-  return el('div', { class: 'gap8' }, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note);
+  return el('div', { class: 'gap8' }, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note, rulesLine());
 }
+/** The one line of rules under a field where a player types a name others see (SAFE-07). */
+export const rulesLine = () => text(RULES, { size: 14, color: 'inkSoft', cls: 'center namerules' });
 /** Asks for a name on Play together cards only while none was ever set (after that it lives on the Me tab). */
 export const needsName = () => !store.playerName.trim();
 

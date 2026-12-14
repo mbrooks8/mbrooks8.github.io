@@ -5,8 +5,8 @@
 import { tune } from './config.js';
 import { makerTag } from './made.js';
 
-/** The one line of rules, shown wherever Report and Block are. */
-export const RULES = 'Be kind: no rude names, hate or bullying.';
+/** The one line of rules, shown wherever Report and Block are (kept in words.js, beside the name filter). */
+export { RULES } from './words.js';
 
 /** Where reports go: Remote Config `report_to`, else Michael's address (the one on the privacy page). */
 export const reportTo = (v = tune('report_to')) => (/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(String(v || '').trim()) ? String(v).trim() : 'michael@afropenguin.net');

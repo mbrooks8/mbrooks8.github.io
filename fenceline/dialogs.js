@@ -8,7 +8,7 @@ import { webStatsOn, webStatsEnabled, setWebStatsEnabled } from './firebase-web.
 import { PuzzleCode } from './core.js';
 import { store, shopOn } from './store.js';
 import { unlockDialog } from './unlock-ui.js';
-import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider, nameField, needsName } from './ui.js';
+import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider, nameField, needsName, rulesLine } from './ui.js';
 import { pencilLine, drawBox } from './sketch.js';
 import { icon } from './icons.js';
 import { applyVolumes, unlockSound } from './sound.js';
@@ -138,7 +138,7 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   const name = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false' });
   name.value = defaultName();
   const askName = needsName(); // the name lives on the Me tab; asked here only until one is set
-  const nameRow = sk(el('div', { class: 'field' }, name), { kind: 'under', stroke: 'inkSoft' });
+  const nameRow = el('div', { class: 'gap8' }, sk(el('div', { class: 'field' }, name), { kind: 'under', stroke: 'inkSoft' }), rulesLine());
   const error = text('', { size: 15, color: 'error', cls: 'center' });
   /** A room code: exactly 4 letters or digits and not a puzzle code. */
   const roomCode = () => (!PuzzleCode.find(input.value) && input.value.replace(/[^a-z0-9]/gi, '').length === 4 ? cleanCode(input.value) : '');

@@ -5,7 +5,7 @@
 // the screen loses nothing.
 import { Edge, Game, Grid, Puzzle, PuzzleGenerator, Solver, DIFFICULTIES } from './core.js';
 import { store } from './store.js';
-import { el, text, button, pick, sk, dialog, toolButton as tool } from './ui.js';
+import { el, text, button, pick, sk, dialog, toolButton as tool, rulesLine } from './ui.js';
 import { boardSetup, roomAbove, roomBack } from './board-setup.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
@@ -115,7 +115,7 @@ export function showMake() {
     const drawPicks = () => picks.replaceChildren(...DIFFICULTIES.map(d => pick(cap(d), level === d, () => { if (!busy) { level = d; drawPicks(); } })));
     drawPicks();
     const go = button('Make it a puzzle', () => make(go, note), { size: 21, kind: 'primary', cls: 'makego' });
-    col.append(picks, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note, go);
+    col.append(picks, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note, rulesLine(), go);
     const d = dialog(col, { place: 'bottom', onClose: () => { if (card === d) { card = null; refresh(); } makeRoom(false); } });
     card = d;
     refresh();

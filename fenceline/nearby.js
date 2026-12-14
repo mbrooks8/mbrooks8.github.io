@@ -92,8 +92,13 @@ export class NearbyLink {
   }
 
   /** Permissions, Play services, Bluetooth and Location: resolves when ready, throws a friendly message if not. */
-  prepare() {
-    if (!this.native) return Promise.reject(new Error('Same-room play needs the Android app.'));
+  async prepare() {
+    if (!this.native) throw new Error('Same-room play needs the Android app.');
+    // Android 12 and older ask for Location: the game says why first (SAFE-08), and Not now asks nothing. The note is
+    // loaded only then, so this file still loads without a page (tests/nearby.test.mjs).
+    let asks = false;
+    try { asks = !!(this.native.nearbyAsksLocation && this.native.nearbyAsksLocation()); } catch (e) { asks = false; }
+    if (asks && !(await (await import('./nearby-note.js')).locationNote())) throw new Error('Same-room play needs Location on this phone. You can still play together online.');
     return new Promise((resolve, reject) => {
       let done = false;
       const off = onNative('nearby-ready', e => {
