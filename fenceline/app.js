@@ -241,7 +241,6 @@ export function showMenu() {
     if (nextRandom) factory.prefetch(nextRandom.w, nextRandom.h, store.lastDifficulty, nextRandom.shape);
     else factory.prefetch(w, h, store.lastDifficulty, store.lastShape);
   };
-  build();
   const onTheme = () => build();
   onThemeChange.add(onTheme);
   const barSize = new ResizeObserver(() => document.body.style.setProperty('--barh', bar.offsetHeight + 'px'));
@@ -253,6 +252,9 @@ export function showMenu() {
   const dayTick = setInterval(newDay, 30000);
   setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); document.removeEventListener('visibilitychange', newDay); clearInterval(dayTick); });
   document.body.classList.add('withbar');
+  // Drawn once setScreen has closed any card that was up (a first-launch card when Play Games brought progress back):
+  // drawn before, it waited for a card to close and home stayed blank under the bar (Michael, 2026-12-14, SAV-15).
+  build();
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   warm();
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).
@@ -340,6 +342,8 @@ window.addEventListener('popstate', () => {
 
 // ---- start up ----
 
+let restoredAtStart = false; // Play Games brought progress back since the app started (cloud.js)
+
 function boot() {
   applyTheme();
   try { events.sweep(); } catch (e) { /* an event never stops a start */ } // events that closed while away give what they still held
@@ -360,7 +364,8 @@ function boot() {
   setTimeout(() => { startAds(); signal('ads-started'); }, pause(3000));
   if (!(hasLink && openLinkUrl(startUrl)) && !store.seenIntro) {
     store.seenIntro = true;
-    hello(() => openGame({ mode: 'tutorial', step: 0 })); // first what they go by, and notifications in the app (hello.js)
+    // Progress brought back by Play Games while these cards are up (a reinstall): no lessons, home is shown (SAV-15).
+    hello(() => { if (!restoredAtStart) openGame({ mode: 'tutorial', step: 0 }); }); // first what they go by, and notifications in the app (hello.js)
   }
   const away = noteVisit(); // stats: a visit, a return after days away, a streak found lost (visits.js)
   if (screen && screen.name === 'menu') welcomeBack(away); // a week or more away: a small note with a few points (welcome.js)
@@ -369,7 +374,7 @@ function boot() {
   startWidget(); // the home screen widget's flame and tick (Android app; widget.js)
   setTimeout(() => startFriendNotes(), pause(2000)); // friends (friends-ui.js): only goes online after games together
   // Progress came back from Play Games (cloud.js): show it, unless a game is being played.
-  window.addEventListener('fenceline-restored', () => { applyTheme(); if (screen && screen.name === 'menu') showMenu(); });
+  window.addEventListener('fenceline-restored', () => { restoredAtStart = true; applyTheme(); if (screen && screen.name === 'menu') showMenu(); });
   if (isApp) {
     // Android app: links tapped while it's open, and the back button.
     onNative('open-url', e => { if (e && e.url) openLinkUrl(e.url); });
