@@ -69,6 +69,7 @@ export function showGame(opts) {
   const drawSpeed = stats.drawMeter();
   let painted = false;
   let game = null, resumedAt = 0, winShown = false, winCard = null, guide = [], guideAt = 0, disposed = false;
+  let dropped = false; // the board is thrown away on leaving, never saved (Skip Tutorial)
   // The win is called off when a new board starts or Start over is confirmed: the wait before its card stops, and a card already up closes (d1).
   const endWin = () => { finish.stop(); if (winCard) { winCard.close(); winCard = null; } };
   // Every move, for the timelapse in Stats (timelapse.js). resumeTl: the saved one, when continuing.
@@ -99,13 +100,13 @@ export function showGame(opts) {
   // Just back, the timer and ⋯ (a small line above the timer only in lessons).
   const top = el('div', { class: 'topbar' }, back, el('div', { class: 'topmid' }, title, timerText), menuBtn);
   const appLink = el('div', { class: 'applink', hidden: true });
-  // In a game the note is a yellow sticky note over the board (note-place.js says where), so it is seen at once (Michael,
+  // In a game the note is a yellow sticky note at the top of the screen (note-place.js), with a little wiggle as it comes, so it is seen at once (Michael,
   // 2026-12-08: "make the in game notification popup more noticeable"); lessons keep a plain one by the board.
   const note = sk(el('div', { class: 'note', hidden: true }), { stroke: 'inkSoft', width: 1.6 });
   const noteText = el('span');
   const noteAct = el('div', { class: 'noteact' }); // a button on the note, e.g. "Erase them" under the wrong marks
   note.append(noteText, noteAct, el('span', { class: 'tape', 'aria-hidden': 'true' })); // the tape last: tests read the first span
-  // A new note drops in with a little bounce. A note that only changes its words (a countdown) drops in again only
+  // A new note drops in and wiggles (Michael, 2026-12-14: "a little wiggle so people see notifications"). A note that only changes its words (a countdown) drops in again only
   // after a short while, so nothing keeps jumping.
   let noteIn = -1e9;
   const dropIn = () => {
@@ -256,10 +257,10 @@ export function showGame(opts) {
   const noteWatch = new MutationObserver(() => placeFloat());
   noteWatch.observe(root, { attributes: true, attributeFilter: ['class'] });
   noteWatch.observe(playersText, { childList: true, attributes: true, attributeFilter: ['hidden'] });
-  /** Games: above the bottom buttons or at the top under the names, clear of what the note is about (note-place.js). */
+  /** Games: at the top, under the top bar, the names and any vote or knock card (note-place.js). */
   const placeFloat = () => {
     if (disposed || note.hidden || !note.classList.contains('float') || !root.isConnected) return;
-    note.dataset.at = placeFloatNote({ root, note, canvas, bar, board,
+    note.dataset.at = placeFloatNote({ root, note,
       above: () => [top, playersText, ...root.querySelectorAll('.votecard, .knocks, .racenote')] });
   };
   const replace = () => { placeNote(); placeFloat(); };
@@ -288,8 +289,8 @@ export function showGame(opts) {
     if (mode === 'tutorial' || mode === 'mp' || !game || board.stroking) return;
     const found = trickWatch.moved(game);
     if (!found.length || game.isSolved()) return;
-    setNote('You found a new trick. Its page is in Learn.');
-    trickPop(found[0], (game.puzzle.shape.tiling || game.puzzle.shape).name, note); // its page, for a moment (trick-pop.js)
+    // Its page, for a moment, at the top; at most one every 20 s, the rest wait and come together (trick-pop.js).
+    for (const id of found) trickPop(id, (game.puzzle.shape.tiling || game.puzzle.shape).name, { bar: top, note });
   };
   board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); newTricks(); if (game && !board.stroking) place.moved(game, save, () => openGame({ mode: 'continue', slot: 'free' })); };
   board.onOffGuide = () => { const s = guide[guideAt]; if (s) setNote('Try the glowing gap. ' + s.text); };
@@ -317,7 +318,7 @@ export function showGame(opts) {
   /** Writes down what changed on the board since last time (time = playing time, like the timer). */
   const track = (kind = Kind.MOVE) => { if (rec && game) { bankTime(); rec.sample(game, game.elapsedMs, kind); } };
   const save = () => {
-    if (!game) return;
+    if (!game || dropped) return;
     bankTime();
     game.elapsedMs = Math.round(game.elapsedMs);
     if (mode === 'mp' && !(soloGame && game === soloGame)) { saveRoomSketch(); return; }
@@ -406,8 +407,7 @@ export function showGame(opts) {
     const head = mode === 'tutorial' ? `Lesson ${step + 1} of ${Tutorial.steps.length}` : mode === 'made' && madeNow ? [madeNow.name, madeNow.by].filter(Boolean).join(' · ') : '';
     title.replaceChildren(head ? el('div', { class: 'head', text: head }) : '');
     title.classList.toggle('under', mode === 'made'); // a made puzzle's name and maker sit under the timer
-    setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : skipped ? 'Tap a gap to draw a fence piece, and hold one to make an X.' : stepNote);
-    skipped = false; stepNote = '';
+    setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : '');
     startGuide(g);
     resumedAt = performance.now();
     updateTimer();
@@ -477,16 +477,16 @@ export function showGame(opts) {
     if (i === 0 && goal) showGoal([0, 1, 2].some(n => store.lessonDone(n)) ? null : skipTutorial);
   };
 
-  /** Skip Tutorial: straight to a 5x5 Easy with the two taps in one note. The lessons stay under Learn. The lesson's
-   *  saved board goes, so home never offers Continue lesson, and home's picks become that 5x5 Easy (audit 4 s1). */
-  let skipped = false, stepNote = ''; // one note for the next board to open with
+  /** Skip Tutorial: straight to home (Michael, 2026-12-14: "it should just go to the home screen"). The lessons stay
+   *  under Learn. The lesson's board is dropped, so home never offers Continue lesson, and home's picks are the 3x3 Easy
+   *  square a first launch starts on (audit 4 s1). */
   const skipTutorial = () => {
     stats.track('tutorial_skip', {});
     store.tutorialStep = 0;
+    dropped = true;
     store.clearSlot('lesson');
-    store.lastShape = Shape.SQUARE; store.lastSize = '5x5'; store.lastDifficulty = 'EASY';
-    skipped = true;
-    newPuzzle(5, 5, 'EASY', null, Shape.SQUARE);
+    store.lastShape = Shape.SQUARE; store.lastSize = '3x3'; store.lastDifficulty = 'EASY';
+    leaveGame();
   };
 
   // Guided lessons.
@@ -856,7 +856,7 @@ export function showGame(opts) {
         stats.track('play_again', { from: 'win_card', ...stats.boardParams(p) });
         // A die picked on home: a different board each time. Else a new player's boards grow by themselves (step-up.js).
         const up = store.randomTiling || store.randomOutline ? null : nextStep(p, p.shape === Shape.SQUARE);
-        if (up) { stepNote = up.note || ''; newPuzzle(up.w, up.h, 'EASY', null, Shape.SQUARE); return; }
+        if (up) { newPuzzle(up.w, up.h, 'EASY', null, Shape.SQUARE); return; }
         nextBoard(p);
       });
     } else if (mode === 'daily' || mode === 'made') {

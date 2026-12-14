@@ -381,6 +381,19 @@ export const store = {
   /** Puzzles already paid for (their share codes, oldest first). A puzzle pays once per device, so replays never earn again. */
   get paid() { return (get('paid', '') || '').split(' ').filter(Boolean); },
   isPaid(code) { return !!code && this.paid.includes(String(code)); },
+  /**
+   * Play together boards this phone finished (co-op won, or this phone's own loop closed in versus), once per puzzle:
+   * they count toward the unlock path (unlocks.js) but not the numbers on Me. `roomCounted` keeps their codes.
+   */
+  get roomSolved() { return int('roomSolved', 0); },
+  noteRoomSolve(code) {
+    if (!code) return false;
+    const done = (get('roomCounted', '') || '').split(' ').filter(Boolean);
+    if (done.includes(String(code))) return false;
+    set('roomCounted', [...done, String(code)].slice(-PAID_MAX).join(' '));
+    set('roomSolved', this.roomSolved + 1);
+    return true;
+  },
   markPaid(code) {
     if (!code) return;
     const rest = this.paid.filter(c => c !== String(code));

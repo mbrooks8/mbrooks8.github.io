@@ -10,6 +10,7 @@ import { report, crashKeys, breadcrumb } from './crash.js';
 import { webScreen } from './firebase-web.js';
 import { appReady, timedCard, track } from './stats.js';
 import * as unlocks from './unlocks.js';
+import { markNew } from './unlock-marks.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime, SLOTS, today } from './store.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes, quickly, dropBoxes, theme } from './ui.js';
@@ -89,6 +90,7 @@ const homeLook = kids => [theme.night, theme.accent, theme.pal.paper, ...kids.ma
   .replace(/ (arrive|unlocknew|draws|flick)(?=[ "])/g, ''))].join('\n');
 
 export function showMenu() {
+  unlocks.homeVisit(); // the New marks of what the path opened stay for a few visits at most (unlock-marks.js)
   const col = el('div', { class: 'menu home' });
   // The Learn / Me / Goals / Shop bar is pinned to the bottom of the screen (Michael, 2026-12-08): only the part above it
   // scrolls when home is taller than the screen, and the cards it opens stop just above it, so it stays in view and a tap
@@ -142,11 +144,11 @@ export function showMenu() {
   // A new player's path (unlocks.js): Me and Shop come with the 3rd solve, Goals with the 8th; each drops in once (audit 6 u1).
   let opened = new Set();
   const drop = (step, node) => { if (opened.has(step)) node.classList.add('unlocknew'); return node; };
-  const barNow = () => foot.replaceChildren(
+  const barNow = () => { foot.replaceChildren(
     ringOpen('learn', iconButton('book', 'Learn', tab('learn', () => learnDialog()))),
     ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('me', iconButton('me', 'Me', tab('me', () => meDialog(build)))))] : []),
     ...(unlocks.isOpen('goals') ? [drop('goals', ringOpen('goals', goalsButton(build, tab)))] : []),
-    ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('shop', shopButton(build, tab)))] : []));
+    ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('shop', shopButton(build, tab)))] : [])); markNew([foot]); };
   watchFree(() => { if (foot.isConnected) barNow(); }); // a coin taken in the Shop: the bag's count follows at once
   let builtDay = '', shownLook = '';
   const buildNow = () => {
@@ -233,6 +235,7 @@ export function showMenu() {
     col.classList.toggle('resume', !!last); // three big buttons: a very short screen makes them a little lower (style.css)
     // A build that would put the very same home on the page (a card closed and nothing it shows changed) leaves the page
     // as it is: no new boxes to draw, nothing laid out again (speed, 2026-12-13).
+    markNew(kids); // what the path opened wears a New mark until it is tapped (unlock-marks.js)
     const look = homeLook(kids);
     if (look !== shownLook || !col.firstChild) { col.replaceChildren(...kids); shownLook = look; } else dropBoxes(kids);
     // Warm up a puzzle for the selected settings so Start is instant.
@@ -358,6 +361,8 @@ function boot() {
     // Android: the link did not open the app by itself, so try it once and offer it (daily links too, Michael 2026-12-04).
     offerApp(startUrl); tryApp(startUrl);
   } else if (!location.search && !location.hash) tryApp(startUrl); // the plain address: one quiet try, no strip over the menu
+  // A first launch: home's picks start on the smallest square, 3x3 Easy (Michael, 2026-12-14; HOM-38).
+  if (!store.seenIntro) { store.lastShape = Shape.SQUARE; store.lastSize = '3x3'; store.lastDifficulty = 'EASY'; }
   unlocks.startLadderIfNew(); // a first launch with nothing solved: the unlock path (unlocks.js), before a link or the lessons
   showMenu();
   // Website with ads on: Google's ad script loads a few seconds after the menu is up, never before it.

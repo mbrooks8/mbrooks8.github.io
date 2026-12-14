@@ -151,6 +151,9 @@ export function createFinish(s) {
         others: mp.others(g).length, friends: r ? mp.others(g).map(x => r.names[x]) : [],
         invited: mp.fromSolo, // a board started alone that friends were invited to (Pull up a chair)
         bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) }),
+      // The unlock path counts it as a solved puzzle, once per puzzle (not one paid here before, solo or in a room).
+      // Only a phone whose loop closed gets here: co-op's whole team, versus's finishers; not one let in after the solve.
+      record: repeat => { if (!repeat) store.noteRoomSolve(code && code.toString()); },
       points(repeat) { const b = repeat ? 0 : boardWorth(g); return { board: b, clean: coop ? 0 : cleanFor(g, b) }; },
       stat: res => ({ clean: coop ? playedClean(g) : res.clean > 0 }),
     };

@@ -112,6 +112,7 @@ export const PARAMS = {
   // found trick's page stays under the game's note.
   fx_pace: { def: 100, min: 25, max: 300 },
   tip_s: { def: 7, min: 2, max: 30 },
+  tip_gap_s: { def: 20, min: 0, max: 300 },
   // A short line on the Buy tab (Play Store app only), e.g. "Weekend: Remove ads is on sale". Empty = none.
   buy_note: { def: '', text: 90 },
   // Settings' Send feedback (feedback.js): Michael's Google Form, as an https link; {version} in it becomes the game's
