@@ -1,6 +1,6 @@
 // The video that doubles what a win paid (audit 5 d3: one copy of its rules for the solo win card, game.js showWin, and
 // Play together's results card, play.js fillResults; Michael, 2026-12-06: the best way to earn points had no video a
-// player could choose in a room). A few a day, never less than ads_double_min (ads.js). It is only ever a button:
+// player could choose in a room). After every win that paid points (no daily cap unless Remote Config sets one), never less than ads_double_min (ads.js). It is only ever a button:
 // nothing plays unless the player taps it. Each card says what the row looks like once it is watched.
 import * as ads from './ads.js';
 import { store } from './store.js';

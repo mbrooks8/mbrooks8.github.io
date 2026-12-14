@@ -813,7 +813,7 @@ export function showGame(opts) {
       const ptsLine = rows.events ? el('div', { class: 'ptsline' }, ptsText, rows.events) : ptsText;
       kids.push(ptsLine);
       const own = earned - (streak ? streak.bonus + streak.gift : 0); // a 2x video doubles the puzzle's points, not the streak's
-      // With ads (production app, website), solo: a short video doubles this win's points (a few a day; win-double.js).
+      // With ads (production app, website), solo: a short video doubles this win's points (every win; win-double.js).
       // The button appears only once a video is ready, under the points.
       if (mode !== 'tutorial') {
         const holder = el('div', { class: 'gap8' });

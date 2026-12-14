@@ -9,7 +9,7 @@
 // No banner anywhere (Michael, 2026-12-07: while playing, only the ads a player opts into).
 // - now and then a video between puzzles, when you tap Next puzzle
 // - an optional video for an extra hint, after the free ones
-// - an optional video on a solo win card that doubles that win's points (a few a day)
+// - an optional video on a solo win card that doubles that win's points (after every win; Remote Config can cap it a day)
 // A video that isn't ready never blocks anything: the hint is just given, the next puzzle just starts.
 // "Watch" is only offered once a video is ready, and rewards only come from a video watched to the end.
 import { native, isApp, adsOn as appAds, rewardsOn, onNative } from './native.js';
@@ -36,7 +36,7 @@ export const AD_RULES = Object.freeze({
   get videoGapMin() { return tune('ads_video_gap_min'); },    // ...and never two within this many minutes
   get graceSolves() { return tune('ads_grace_solves'); },     // ...and none at all until a new player has solved this many
   waitMs: 180000,                                             // give up on an ad that never says it's done
-  get doublesPerDay() { return tune('ads_doubles_per_day'); }, // win-card videos for 2x points, per day
+  get doublesPerDay() { return tune('ads_doubles_per_day'); }, // win-card videos for 2x points, per day (0 = no cap)
   get doubleMin() { return tune('ads_double_min'); },         // the least such a video adds
 });
 
@@ -210,13 +210,14 @@ export async function offerHintVideo() {
 }
 
 const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
-const doublesLeft = () => {
+/** Any 2x videos left today? No cap at launch (0; Michael, 2026-12-14: one after every win); Remote Config can set one. */
+export const doublesLeft = () => {
   const cap = AD_RULES.doublesPerDay;
-  return cap > 0 && (store.adDoubleDay !== today() || store.adDoubles < cap);
+  return !(cap > 0) || store.adDoubleDay !== today() || store.adDoubles < cap;
 };
 
 /**
- * Can this win card offer a video for 2x points? Only with points to double and doubles left today, once a video
+ * Can this win card offer a video for 2x points? Only with points to double (and doubles left today, if Remote Config caps them), once a video
  * is ready. Resolves the offer to pass to watchForDouble, or null (then no button).
  */
 export async function doubleOffer(earned) {
