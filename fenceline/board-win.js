@@ -21,6 +21,17 @@ import { drawShow } from './winfx-show.js';
 import { FX_STEP_MS, CRITTER_STEP_MS } from './board-draw.js';
 import { winBusy } from './win-pace.js';
 
+/**
+ * A frame this much later than the one before (ms), and STALL_X times the usual gap, is a stall (the loop closing pays
+ * and counts the win; the card arriving builds itself; a slow phone painting a big board): the win waits for it
+ * instead of jumping ahead. A phone that is simply slow has long frames all the time, and its win keeps its length.
+ */
+const STALL_MS = 70, STALL_X = 3;
+
+/** How long a frame of the zoom out may spend painting the board as it will be after it (ms; prepaintWin). */
+const PREP_MS = 8;
+const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
 /** How long until a picture that moves is drawn again: its usual step, longer when it is slow to draw (at most 40% of the time). */
 const pace = (step, cost) => Math.min(110, Math.max(step, cost * 2.5));
 
@@ -28,6 +39,35 @@ const pace = (step, cost) => Math.min(110, Math.max(step, cost * 2.5));
 export class BoardWin {
   /** Is a win playing on this board right now: the zoom out, the Trace, the Fill coming in, the Show? */
   winPlaying() { return !!(this.zoomStart || (this.traceStart && this.loopPath) || this.revealStart || this.showStart); }
+
+  /**
+   * Before each frame of a win on the page's clock (board.js): after a stall, every part of the win starts that much
+   * later, so it goes on from where the last frame left it. The win's sound starts on its second frame (the first
+   * paints the win's pictures) as the Trace starts, not when the loop closed.
+   */
+  winClock() {
+    if (!this.winPlaying() || this.clock != null || this.manual) {
+      this.winSince = 0;
+      if (this.winSound) { const go = this.winSound; this.winSound = null; go(); }
+      return;
+    }
+    const t = performance.now(), gap = t - this.winLast, usual = this.winGap || 1000 / 60, top = Math.max(STALL_MS, usual * STALL_X);
+    if (gap > top) this.shiftWin(gap - Math.min(usual, 33));
+    this.winGap = usual * 0.8 + Math.min(gap, top) * 0.2; // (a phone whose every frame is slow soon counts them as usual)
+    this.winLast = t;
+    this.winSeen++;
+    if (this.winSound && this.winSeen >= 2 && this.now() >= (this.traceStart || 0) - 20) { const go = this.winSound; this.winSound = null; go(); }
+  }
+
+  /** Every part of the win starts [ms] later (a stall); win-wait.js waits that much longer for the card too (takeWinShift). */
+  shiftWin(ms) {
+    for (const k of ['zoomStart', 'traceStart', 'revealStart', 'showStart', 'showEnd']) if (this[k]) this[k] += ms;
+    this.winHeldBack += ms;
+    this.winStalls = (this.winStalls || 0) + 1; // for the tests
+  }
+
+  /** How long the win was held back by stalls since the last ask (win-wait.js). */
+  takeWinShift() { const ms = this.winHeldBack || 0; this.winHeldBack = 0; return ms; }
 
   /** The Trace running round the loop (winfx-trace.js), then fading. True while it still has frames to come. */
   drawWinTrace(ctx, st) {
@@ -110,28 +150,64 @@ export class BoardWin {
     return true;
   }
 
-  /** The layer over the board for this frame of the win (see the top of this file for what goes where). */
-  drawWinOver(st, held) {
-    const O = this.overNow, top = O.top, c = top.getContext('2d'), d = this.dpr, W = top.width, H = top.height, { g, gm } = st;
+  /** The win's pictures for the board as it is now (made again when the board moved or changed), as drawWinOver keeps them. */
+  winPicsFor(st, held) {
+    const gm = st.gm;
     let h = gm.marks.length | 0;
     for (let e = 0; e < gm.marks.length; e++) h = Math.imul(h ^ (gm.marks[e] + (gm.hinted[e] ? 4 : 0)), 0x9E3779B1) + e | 0;
     const key = [this.layerKey({ ...st, hatch: false, cut: 0 }), this.offX, this.offY, h, held ? 1 : 0, st.guess ? [...st.guess].join(',') : ''].join('|');
     let P = this.winPics;
     if (!P || P.key !== key || P.game !== gm) P = this.winPics = { key, game: gm, still: null, marks: null, over: null, overOwn: P && P.overOwn, low: P && P.low, live: P && P.live, lowDue: 0, liveDue: 0, lowMs: 0, liveMs: 0 };
-    const pic = old => {
-      const p = old || document.createElement('canvas');
-      if (p.width !== W || p.height !== H) { p.width = W; p.height = H; }
-      const x = p.getContext('2d');
-      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.setTransform(d, 0, 0, d, 0, 0);
-      this.winPaints = (this.winPaints || 0) + 1; // for the tests
-      return [p, x];
-    };
+    return P;
+  }
+
+  /** A see-through canvas the size of the board's ([old] again if there is one), wiped, and its context in css pixels. */
+  winPic(old) {
+    const W = this.canvas.width, H = this.canvas.height, d = this.dpr;
+    const p = old || document.createElement('canvas');
+    if (p.width !== W || p.height !== H) { p.width = W; p.height = H; }
+    const x = p.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.setTransform(d, 0, 0, d, 0, 0);
+    this.winPaints = (this.winPaints || 0) + 1; // for the tests
+    return [p, x];
+  }
+
+  /** The dots and numbers, which sit over the Trace, as one picture (drawn once a win). */
+  winStill(P, st, view) {
+    const [p, x] = this.winPic(null);
+    this.drawDots(x, st, view, null); this.drawClues(x, st, view);
+    P.still = p; P.over = null;
+  }
+
+  /**
+   * One frame of a slow board's zoom out before its win (board.js): the board's saved picture as it will be once the
+   * whole board is in view, a few tiles at a time (about PREP_MS a frame), then the dots and numbers over the Trace.
+   * Painted ahead like this, the first frame of the Trace finds them done instead of drawing the whole board at once
+   * (audit 2026-12-14: up to 0.7 s on a big board with the phone's speed). The same as drawWinLayered would make.
+   */
+  prepaintWin() {
+    const gm = this.game, pal = this.palette;
+    if (!gm || !pal || this.layers === false || this.manual || this.clock != null || !this.topCanvas()) return;
+    const t0 = performance.now();
+    this.atFit(() => {
+      const g = gm.grid, unit = g.edgeLength * this.scale;
+      // As draw() will have it then: the Fill not started yet (it comes 70% into the Trace), no glow.
+      const st = { g, gm, pal, unit, lineW: Math.max(3, unit * 0.12), fxClock: this.clock == null && reducedMotion() ? null : this.now(), hatch: false,
+        inr: g.cellInnerRadius * this.scale, guess: this.guess && this.guess.size ? this.guess : null, tint: this.tintNow(gm) };
+      const wst = { ...st, win: true, cut: 1, noFill: false, held: false };
+      if (!this.drawLayered(null, wst, t0 + PREP_MS)) return;
+      const P = this.winPicsFor(wst, null);
+      if (!P.still && performance.now() - t0 < PREP_MS / 2) this.winStill(P, wst, this.inBox(g));
+    });
+    this.prepMs = (this.prepMs || 0) + performance.now() - t0; // for the tests
+  }
+
+  /** The layer over the board for this frame of the win (see the top of this file for what goes where). */
+  drawWinOver(st, held) {
+    const O = this.overNow, top = O.top, c = top.getContext('2d'), d = this.dpr, W = top.width, H = top.height, { g, gm } = st;
+    const P = this.winPicsFor(st, held), pic = old => this.winPic(old);
     const now = performance.now();
-    if (!held && !P.still) {
-      const [p, x] = pic(null);
-      this.drawDots(x, st, O.view, null); this.drawClues(x, st, O.view);
-      P.still = p; P.over = null;
-    }
+    if (!held && !P.still) this.winStill(P, st, O.view);
     if (st.cut !== 2) P.marks = null;
     else if (!P.marks) {
       const [p, x] = pic(null);
@@ -188,7 +264,7 @@ export class BoardWin {
     this.topUsed = true;
     own();
     if (st.cut === 2) { this.drawFill(c, st, O.view); put(P.marks, true); }
-    if (P.low) put(P.low);
+    if (P.low) put(P.low, true); // (moving pencils sit on the fences)
     own();
     this.drawWinTrace(c, st);
     put(P.over, P.over === P.still); // (creatures may fly past the board's edge)

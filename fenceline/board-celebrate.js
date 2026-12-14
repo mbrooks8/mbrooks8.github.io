@@ -47,10 +47,16 @@ export class BoardCelebrate {
     this.showStill = calm;
     this.showSeed = (n * 7919 + (this.game ? this.game.grid.edgeCount : 0) * 31) | 0; // the same show for the same board (a video matches the game)
     this.showCache = {};
+    // On the page's own clock the win keeps time itself (board-win.js winClock): a stall pauses it instead of making
+    // it jump, and its sound starts with its first smooth frames, so the notes still land on the loop's corners.
+    const live = this.clock == null && !this.manual && Object.getPrototypeOf(this).now === this.now;
+    this.winSince = this.winLast = live ? performance.now() : 0;
+    this.winGap = 0; this.winSeen = 0; this.winHeldBack = 0; this.winSound = null;
     if (celebrate && this.sounds) {
       const ms = this.traceMs || 600;
       const opts = { ...look, corners: this.loopCorners(), fillAt: this.traceMs ? FILL_AT : 0 };
-      if (zoomMs) setTimeout(() => playWin(ms, opts), zoomMs); else playWin(ms, opts);
+      const go = () => playWin(ms, opts);
+      if (live && n) this.winSound = go; else if (zoomMs) setTimeout(go, zoomMs); else go();
     }
     this.invalidate();
     if (whole && this.showStart) return zoomMs + this.traceMs + (calm ? STILL_SHOW_MS + 300 : Math.min(showMs(look.show) + 300, showBurstMs(look.show) + CARD_WAIT_MS));
@@ -62,6 +68,7 @@ export class BoardCelebrate {
    * finished at once and the Show starts now, so the win card never has to wait for them.
    */
   finishSolved() {
+    if (this.winSound) { const go = this.winSound; this.winSound = null; go(); }
     const now = this.now();
     if (this.zoomStart) { this.zoomStart = 0; this.resetZoom(); }
     if (this.traceStart && now < this.traceStart + this.traceMs) this.traceStart = now - this.traceMs; // the glow fades from here

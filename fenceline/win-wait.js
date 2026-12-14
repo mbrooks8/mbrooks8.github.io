@@ -30,8 +30,11 @@ export function winWait(ms, board, area, run, rest = null) {
     area.removeEventListener('pointerdown', tap, true);
     for (const t of MOVES) area.removeEventListener(t, touch, true);
   };
-  const go = () => {
+  const go = (now = false) => {
     if (done) return;
+    // The win paused for a stall (board-win.js winClock): the card waits as much longer, so it still comes on cue.
+    const later = board.takeWinShift ? board.takeWinShift() : 0;
+    if (later > 1 && !now) { timer = setTimeout(go, later); return; }
     stop();
     run();
   };
@@ -43,9 +46,9 @@ export function winWait(ms, board, area, run, rest = null) {
     if (!ok) { signal('win-tap-early'); return; }
     board.finishSolved();
     signal('win-tap');
-    go();
+    go(true);
   };
-  const timer = setTimeout(go, pause(ms));
+  let timer = setTimeout(go, pause(ms));
   if (ms > 0) {
     area.addEventListener('pointerdown', tap, true);
     if (rest) for (const t of MOVES) area.addEventListener(t, touch, true);

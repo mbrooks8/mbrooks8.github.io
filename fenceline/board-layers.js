@@ -65,8 +65,12 @@ export class BoardLayers {
     return m | (gm.hinted[e] ? 4 : 0) | (faint ? 8 : 0) | (mv === 2 ? 16 : 0) | (mv === 1 ? 32 : 0) | ((who + 1) << 6);
   }
 
-  /** Draws the frame from the saved picture (bringing it up to date first). Returns true if a pencil moves. */
-  drawLayered(ctx, st) {
+  /**
+   * Draws the frame from the saved picture (bringing it up to date first). Returns true if a pencil moves.
+   * [prep] (a performance.now() time; board-win.js prepaintWin): only paints the picture, the tiles on screen still
+   * missing, until that time, and draws nothing on screen. Returns true once every tile on screen is painted.
+   */
+  drawLayered(ctx, st, prep = 0) {
     const { g, gm } = st;
     const d = this.dpr, W = this.canvas.width, H = this.canvas.height;
     const L = this.layer || (this.layer = { tiles: new Map(), pool: [], key: '', game: null, look: null, offX: 0, offY: 0, shown: null });
@@ -129,27 +133,35 @@ export class BoardLayers {
       if (band) for (const k of this.paintBand(L, pst, skipE, skipV, [Math.floor(band[0] * d), Math.floor(band[1] * d), Math.ceil(band[2] * d), Math.ceil(band[3] * d)])) fresh.add(k);
       // Every tile on screen now; the ones just past it a few per frame, nearest first, so a drag never waits for them.
       const [vx0, vy0, vx1, vy1] = range(sx0, sy0, sx1, sy1);
-      for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+      for (let ty = vy0; ty <= vy1 && !pending; ty++) for (let tx = vx0; tx <= vx1; tx++) {
         const k = tx + ',' + ty;
-        if (!L.tiles.has(k)) { this.paintTile(this.newTile(L, k, tx, ty), pst, skipE, skipV); fresh.add(k); if (!full) added++; }
+        if (L.tiles.has(k)) continue;
+        if (prep && performance.now() > prep) { pending = true; break; }
+        this.paintTile(this.newTile(L, k, tx, ty), pst, skipE, skipV); fresh.add(k); if (!full) added++;
       }
-      const [mx0, my0, mx1, my1] = range(sx0 - M, sy0 - M, sx1 + M, sy1 + M);
-      const todo = [];
-      for (let ty = my0; ty <= my1; ty++) for (let tx = mx0; tx <= mx1; tx++) {
-        if (L.tiles.has(tx + ',' + ty)) continue;
-        const cx = (tx + 0.5) * TILE, cy = (ty + 0.5) * TILE;
-        todo.push([Math.max(0, sx0 - cx, cx - sx1) + Math.max(0, sy0 - cy, cy - sy1), tx, ty]);
+      if (!prep) { // (painting ahead only for a picture on screen)
+        const [mx0, my0, mx1, my1] = range(sx0 - M, sy0 - M, sx1 + M, sy1 + M);
+        const todo = [];
+        for (let ty = my0; ty <= my1; ty++) for (let tx = mx0; tx <= mx1; tx++) {
+          if (L.tiles.has(tx + ',' + ty)) continue;
+          const cx = (tx + 0.5) * TILE, cy = (ty + 0.5) * TILE;
+          todo.push([Math.max(0, sx0 - cx, cx - sx1) + Math.max(0, sy0 - cy, cy - sy1), tx, ty]);
+        }
+        todo.sort((p, q) => p[0] - q[0]);
+        for (let i = 0; i < todo.length && i < TILES_AHEAD; i++) {
+          const [, tx, ty] = todo[i], k = tx + ',' + ty;
+          this.paintTile(this.newTile(L, k, tx, ty), pst, skipE, skipV); fresh.add(k);
+        }
+        pending = todo.length > TILES_AHEAD;
+        // Tiles well out of reach go back to the pool.
+        const [kx0, ky0, kx1, ky1] = range(sx0 - 3 * M, sy0 - 3 * M, sx1 + 3 * M, sy1 + 3 * M);
+        for (const [k, t] of L.tiles) if (t.tx < kx0 || t.tx > kx1 || t.ty < ky0 || t.ty > ky1) { L.tiles.delete(k); L.pool.push(t.c); }
       }
-      todo.sort((p, q) => p[0] - q[0]);
-      for (let i = 0; i < todo.length && i < TILES_AHEAD; i++) {
-        const [, tx, ty] = todo[i], k = tx + ',' + ty;
-        this.paintTile(this.newTile(L, k, tx, ty), pst, skipE, skipV); fresh.add(k);
-      }
-      pending = todo.length > TILES_AHEAD;
-      // Tiles well out of reach go back to the pool.
-      const [kx0, ky0, kx1, ky1] = range(sx0 - 3 * M, sy0 - 3 * M, sx1 + 3 * M, sy1 + 3 * M);
-      for (const [k, t] of L.tiles) if (t.tx < kx0 || t.tx > kx1 || t.ty < ky0 || t.ty > ky1) { L.tiles.delete(k); L.pool.push(t.c); }
-    } finally { this.offX = keepX; this.offY = keepY; }
+    } finally {
+      this.offX = keepX; this.offY = keepY;
+      if (prep) { L.key = key; L.game = gm; L.look = look; L.scale = this.scale; L.shown = null; } // (the screen shows none of it yet)
+    }
+    if (prep) return !pending;
     L.key = key; L.game = gm; L.look = look; L.scale = this.scale;
     this.frameWasFull = full;
     this.layerPatches = full ? -1 : changed.length; // for the tests
@@ -264,7 +276,13 @@ export class BoardLayers {
    */
   topCanvas() {
     const cv = this.canvas;
+    // While a win plays, where the board sits is asked again only when its canvas changed size or a quarter second
+    // went by: asking makes the browser lay out the page there and then, and the win card's numbers counting up
+    // beside the board would have it do that every frame (audit 2026-12-14).
+    const t0 = this.top, now = performance.now();
+    if (t0 && this.winPlaying() && t0.width === cv.width && t0.height === cv.height && t0.parentNode === cv.parentNode && now - (this.topAsked || 0) < 250) return t0;
     if (!cv.parentNode || !cv.isConnected || !cv.offsetParent) return null;
+    this.topAsked = now;
     let t = this.top;
     if (!t) {
       t = this.top = document.createElement('canvas');

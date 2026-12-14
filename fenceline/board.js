@@ -110,6 +110,7 @@ export class BoardView {
     this.solvedReveal = this.game && this.game.isSolved() ? 1 : 0;
     this.revealStart = 0;
     this.loopPath = null; this.traceStart = 0; this.showStart = 0; this.showEnd = 0; this.showCache = null; this.zoomStart = 0;
+    this.winSince = 0; this.winSound = null; this.winHeldBack = 0;
     this.invalidate();
   }
 
@@ -229,9 +230,11 @@ export class BoardView {
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       try {
-        // A slow board easing out before its win: pictures slide and shrink into place (snapForZoom).
+        if (this.winSince) this.winClock(); // a stall in the win pauses it, never skips it (board-win.js)
+        // A slow board easing out before its win: pictures slide and shrink into place (snapForZoom), and the board's
+        // picture at the end of the zoom gets painted a little each frame meanwhile (prepaintWin), so it isn't all at once.
         if (this.zoomSnap) {
-          if (this.snap && this.overviewReady() && this.stepZoomOut()) { this.drawZoomSnap(); winBusy(); this.invalidate(); return; }
+          if (this.snap && this.overviewReady() && this.stepZoomOut()) { this.drawZoomSnap(); this.prepaintWin(); winBusy(); this.invalidate(); return; }
           this.zoomSnap = false; this.snap = null; // there: one real frame
         }
         if (this.moving && this.snap && !this.snapTooFar()) this.drawSnap();
