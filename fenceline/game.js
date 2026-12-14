@@ -54,6 +54,7 @@ import { showMake } from './make.js';
 import { readToken, puzzleOf, shareWords, makeBackWords } from './made.js';
 import { makerCard, madeBlocked } from './block-ui.js';
 import { made as madeBook } from './made-book.js';
+import * as playStats from './play-stats.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -594,6 +595,7 @@ export function showGame(opts) {
     if (!h || h.isFix) return;
     hintsTaken++;
     stats.track('hint_used', { kind: 'hint', mode: mode === 'tutorial' ? 'tutorial' : statMode() });
+    if (mode !== 'tutorial') playStats.hintUsed(); // Play Games' Hint used counter
     g.applyHint(h);
     play('hint');
     tourEvent('hint'); // first, so the lesson's next line doesn't cover the hint's own words
@@ -617,6 +619,7 @@ export function showGame(opts) {
     if (!n) { setNote('No mistakes!'); return; }
     hintsTaken++;
     stats.track('hint_used', { kind: 'clear', mode: mode === 'tutorial' ? 'tutorial' : statMode() });
+    if (mode !== 'tutorial') playStats.hintUsed();
     if (mp.shared() && mp.coop) mp.coop.clearedMistakes();
     sharedHints();
     track(Kind.HINT); // the replay shows it as a hint, with who took it

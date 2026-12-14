@@ -4,6 +4,7 @@ import * as stats from './stats.js';
 import { winPoints, boardOf, scoresForWin, BOARDS } from './points.js';
 import { report } from './crash.js';
 import { gamesOn, gamesSubmit, gamesShow, gamesSignedIn, gamesSignIn, onNative } from './native.js';
+import { progress } from './play-stats.js';
 
 /** Call right after store.recordWin: adds the points and sends the scores. Returns the points earned. */
 export function recordScores(puzzle, ms, hints, daily, repeat = false) {
@@ -27,6 +28,13 @@ export function sendTotals() {
   gamesSubmit('points', store.points);
   for (const d of ['EASY', 'MEDIUM', 'HARD']) if (store.solved(d)) gamesSubmit('solved_' + d.toLowerCase(), store.solved(d));
   if (store.bestStreak) gamesSubmit('streak', store.bestStreak);
+  sendPlayProgress();
+}
+
+/** Game Stats' progressUpdate: the points total, puzzles solved and best streak (at sign-in and after each counted win). */
+export function sendPlayProgress() {
+  if (!gamesOn()) return;
+  progress(store.points, store.solved('EASY') + store.solved('MEDIUM') + store.solved('HARD'), store.bestStreak);
 }
 
 /** This app build has Play Games (Android app with the ids filled in). Web and iPhone never do. */

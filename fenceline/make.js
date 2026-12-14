@@ -18,6 +18,7 @@ import { sendCard } from './made-ui.js';
 import { friends } from './friends-net.js';
 import { leaveGame, setScreen } from './app.js';
 import * as stats from './stats.js';
+import * as playStats from './play-stats.js';
 
 /** The maker's board: every gap is free, nothing is ever wrong or finished. */
 class LoopGame extends Game {
@@ -140,6 +141,7 @@ export function showMake() {
       return;
     }
     made.addMine(token);
+    playStats.puzzleMade(p.shape, p.difficulty); // Play Games' Game Stats and Events
     finished = true; store.makeDraft = '';
     stats.track('made_puzzle', { ...stats.boardParams(p) });
     const c = card; card = null; if (c) c.close();

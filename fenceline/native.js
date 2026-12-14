@@ -157,6 +157,10 @@ export function gamesSignedIn() { return gamesOn() && call('gamesSignedIn') === 
 export function gamesSignIn() { call('gamesSignIn'); }
 /** Opens Play's own board screen: one board, or all of them when key is empty. Only when signed in. */
 export function gamesShow(key = '') { call('gamesShow', String(key)); }
+/** One Game Stats event for the player's Play Games profile (play-stats.js): its name and properties (numbers, words, true/false). */
+export function gamesStat(name, props) { if (gamesOn()) call('gamesStat', String(name), JSON.stringify(props || {})); }
+/** Adds n to a Play Games event counter (key "puzzle_solved" = ev_puzzle_solved in games.xml). */
+export function gamesEvent(key, n = 1) { if (gamesOn() && n > 0) call('gamesEvent', String(key), String(Math.round(n))); }
 
 /** Can this app save a file to the phone (video from the replay)? Older app builds can't. */
 export const canSaveFile = () => isApp && !!native && typeof native.saveStart === 'function';

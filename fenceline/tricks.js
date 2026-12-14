@@ -7,6 +7,7 @@ import { pieceReason } from './hints.js';
 import { PATTERN_PAGES, patternsOfMark } from './trick-patterns.js';
 import { SHAPE_PAGES, shapePatternsOfMark } from './trick-shapes.js';
 import { store } from './store.js';
+import { trickFound, shapeWord } from './play-stats.js';
 
 /** The card's tabs (Michael, 2026-12-03), in order: every page is on one. */
 export const TRICK_TABS = [['basics', 'Basics'], ['fives', '5s'], ['fours', '4s'], ['threes', '3s'], ['twos', '2s'], ['ones', '1s']];
@@ -169,6 +170,7 @@ export function foundTricks(ids) {
   const have = store.tricks(), fresh = [];
   for (const id of ids) if (TRICK_IDS.includes(id) && !have.includes(id) && !fresh.includes(id)) fresh.push(id);
   if (fresh.length) store.addTricks(fresh);
+  for (const id of fresh) { const sh = (TRICKS.find(t => t.id === id) || {}).shapes; trickFound(id, sh && sh.length === 1 ? shapeWord(sh[0]) : 'any'); } // Play Games' Game Stats
   return fresh;
 }
 

@@ -1,7 +1,7 @@
 // Settings, stats, history and the saved game, kept in localStorage.
 // Every access is guarded: private windows and blocked storage just behave like a fresh install.
 import { Shape, Boards } from './core.js';
-import { progressChanged, isApp } from './native.js';
+import { progressChanged, isApp, gamesEvent } from './native.js';
 import { winLook } from './wins.js';
 import { stickerInUse } from './stickers.js';
 import { parseOwned, canBuy, goodById, ownedPencils, pingPackInUse, retiredRefund, family, GOODS, SHADE_GOODS, PRICE_WAS, priceCredit } from './cosmetics.js';
@@ -371,7 +371,12 @@ export const store = {
   get noHintWins() { return int('noHintWins', 0); },
   /** Points earned so far (see points.js). */
   get points() { return int('points', 0); },
-  addPoints(n) { set('points', this.points + Math.max(0, Math.round(n))); return this.points; },
+  addPoints(n) {
+    const add = Math.max(0, Math.round(n));
+    set('points', this.points + add);
+    if (add) gamesEvent('points_earned', add); // Play Games' Points earned counter (play-stats.js)
+    return this.points;
+  },
 
   /** Puzzles already paid for (their share codes, oldest first). A puzzle pays once per device, so replays never earn again. */
   get paid() { return (get('paid', '') || '').split(' ').filter(Boolean); },
@@ -502,6 +507,7 @@ export const store = {
     if (!shopOn() || !goodById(id) || !(price > 0)) return false;
     if (this.owned.includes(id) || this.balance < price) return false;
     set('spent', this.spent + Math.round(price));
+    gamesEvent('points_spent', Math.round(price));
     set('owned', [...this.bought, id].join(','));
     return true;
   },
@@ -509,6 +515,7 @@ export const store = {
   spendPoints(n) {
     if (!shopOn() || !Number.isInteger(n) || n <= 0 || this.balance < n) return false;
     set('spent', this.spent + n);
+    gamesEvent('points_spent', n);
     return true;
   },
   /** Something saved outside these keys changed (goals.js): back it up and send it to the cloud. */
@@ -518,6 +525,7 @@ export const store = {
     if (!shopOn()) return false;
     if (!canBuy(id, this.balance, this.owned).ok) return false;
     set('spent', this.spent + goodById(id).price);
+    gamesEvent('points_spent', goodById(id).price);
     if (PRICE_WAS[id] && !this.paidNow.includes(id)) set('paidNow', [...this.paidNow, id].join(','));
     set('owned', [...this.bought, id].join(','));
     return true;

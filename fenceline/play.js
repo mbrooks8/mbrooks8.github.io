@@ -41,6 +41,7 @@ import { breakdownButton, breakdownCard } from './score-breakdown-ui.js';
 import { knobs, counts, creditSeat } from './taps.js';
 import { stampClean } from './clean.js';
 import { stampPlace } from './place-stamp.js';
+import * as playStats from './play-stats.js';
 import { payMore, payAch, safely } from './finish.js';
 import * as winShow from './win-show.js';
 import { pause } from './testing.js';
@@ -1103,6 +1104,7 @@ export function createPlay(ctx) {
     if (mpMode !== Mode.VERSUS || mpBonus || mpRepeat || wonRound === round || solvedRound !== round) return;
     wonRound = round;
     mpBonus = winnerBonus(mpEarned);
+    playStats.raceWon(); // Play Games' Game Stats and Events
     // goals.js: versus wins. An achievement the win finishes is paid now, with the others, while the results card has not shown them yet.
     const before = mpGoals ? safely(() => goals.snapshot(), null) : null;
     if (ctx.game && tookPart().length) goals.note('raceWin', tookPart().length + 1, ctx.game.puzzle.difficulty || 'EASY'); // (a race everyone else left before drawing is no win)

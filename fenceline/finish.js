@@ -19,7 +19,7 @@ import { boardWorth, cleanBonus } from './points.js';
 import { playedClean, knobs } from './taps.js';
 import { tableSize } from './coop-score.js';
 import { usualMs, isQuicker } from './usual.js';
-import { recordScores } from './leaderboards.js';
+import { recordScores, sendPlayProgress } from './leaderboards.js';
 import { dailySolved } from './daily-remind.js';
 import { streakPoints } from './streak.js';
 import { landed } from './marks.js';
@@ -33,6 +33,7 @@ import * as ads from './ads.js';
 import * as stats from './stats.js';
 import * as goals from './goals.js';
 import * as events from './events.js';
+import * as playStats from './play-stats.js';
 import { noteWin as noteRating } from './rating.js';
 
 /** Goals and events never stop a win: an error there is reported, and the card and points still come. */
@@ -100,6 +101,7 @@ export function createFinish(s) {
     w.stat = res => ({ new_best: w.best, streak: daily ? store.dailyStreak : undefined, clean: res.clean > 0 });
     w.after = (res) => {
       if (streakUp) dailySolved(); // the daily reminder: today's goes, and the hour they play is noted (daily-remind.js)
+      if (streakUp) safely(() => playStats.dailyDone(g, store.dailyStreak, playedClean(g))); // Play Games' Game Stats
       const solved = store.solved('EASY') + store.solved('MEDIUM') + store.solved('HARD');
       if (solved === 1 && !res.repeat) stats.track('first_solve', { mode: s.statMode(), ...stats.boardParams(p), hints: g.hintsUsed, time: stats.timeBucket(g.elapsedMs) });
       stats.userProp('solved', solved < 1 ? '0' : solved < 5 ? '1_4' : solved < 20 ? '5_19' : solved < 100 ? '20_99' : '100_plus');
@@ -201,6 +203,7 @@ export function createFinish(s) {
         noteRating(info); // a 3rd daily in a row, or boards with others, make the rating ask due (rating.js)
         if (!before) return;
         res.mark = landed(before, goals.state(), info); // this board's mastery mark (marks.js)
+        if (res.mark && res.mark.star) playStats.markEarned(res.mark.key, res.mark.now.stars - res.mark.was.stars);
         res.tasks = goals.newlyDone(before);
       });
       const ach = payAch(before);
@@ -218,6 +221,10 @@ export function createFinish(s) {
       if (way.paidMark ? way.paidMark() : b > 0 || repeat) store.markPaid(way.key);
       Object.assign(res, { board: b, clean, earned: total, events: ev });
       if (way.stat) s.statEnd(g, { points: total, repeat, ...way.stat(res) });
+      // Play Games' Game Stats and Events: a board that counts, once (not one paid before on this phone).
+      if (fresh && way.counts && !repeat) safely(() => playStats.puzzleSolved(g, { mode: way.kind || 'solo', points: total, clean: playedClean(g),
+        players: way.room ? way.info(repeat).players : 1 }));
+      if (fresh && way.counts && !repeat) safely(sendPlayProgress);
       return ev;
     };
     const parts = fresh && way.mayPay && way.points ? way.points(repeat) : { board: 0, clean: 0 };

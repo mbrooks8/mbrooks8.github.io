@@ -3,6 +3,7 @@
 // (made.js out) until that friend's phone says it took them.
 import { made } from './made-book.js';
 import { store } from './store.js';
+import { madeSolvedByFriend } from './play-stats.js';
 
 const listeners = new Set();
 /** fn({ k, got, solved, points }) when a friend's hi brought puzzles or "solved it", and fn(null) when a send went through. */
@@ -23,6 +24,7 @@ export function madeHeard(k, m) {
   if (!m.mz && !m.ms) return null;
   const r = made.took(k, { mz: m.mz, ms: m.ms });
   if (r.points) store.addPoints(r.points);
+  for (let i = 0; i < r.solved.length; i++) madeSolvedByFriend(); // Play Games' Game Stats
   if (r.got.length || r.solved.length) tell({ k, got: r.got, solved: r.solved, points: r.points });
   return r.ack.length ? r.ack : null;
 }

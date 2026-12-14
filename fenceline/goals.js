@@ -21,6 +21,7 @@ import { OUTLINES } from './outlines.js';
 import { metCount } from './friends.js';
 import { track } from './stats.js';
 import { markWin, seedMarks } from './marks.js';
+import { achievementEarned, taskDone } from './play-stats.js';
 
 const TILINGS = ['SQUARE', 'HEX', 'TRIANGLE', 'CAIRO'];
 const DIFFS = ['EASY', 'MEDIUM', 'HARD'];
@@ -561,6 +562,8 @@ export function collect(kind, id = '') {
   if (gift) store.grant(gift);
   save(st);
   // A goal metric for A/B tests on task rewards (docs/ab-tests.md): which kind, and how many points it paid.
+  // Play Games' Game Stats: an achievement, or a daily or weekly task (play-stats.js).
+  if (kind === 'ach') achievementEarned(id); else if (kind === 'day' || kind === 'week') taskDone(kind === 'day' ? 'daily' : 'weekly');
   track('goal_collected', { kind: { day: 'day_task', week: 'week_task', dayBonus: 'day_bonus', weekBonus: 'week_bonus', ach: 'achievement' }[kind], points: pts });
   return pts || (gift ? 1 : 0);
 }
