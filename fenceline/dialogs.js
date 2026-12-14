@@ -14,7 +14,7 @@ import { icon } from './icons.js';
 import { applyVolumes, unlockSound } from './sound.js';
 import { Mode } from './room.js';
 import { cleanCode, Link, warmUp } from './net.js';
-import { defaultName, privacyUrl } from './common.js';
+import { defaultName, privacyUrl, termsUrl } from './common.js';
 import { sizePicks, choice } from './board-picks.js';
 import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
@@ -115,7 +115,9 @@ export function settingsDialog(onDone) {
       // Android app (where the Shop is): the box for Michael's codes and gift codes, in plain sight (Michael, 2026-12-08).
       ...(shopOn() ? [el('div', { class: 'gap12 center' }, button('Redeem code', () => { d.close(); unlockDialog(); }, { size: 17, kind: 'link' }))] : []),
       // The privacy policy, always one tap away (Google Play asks for it inside the app too). The app opens it in the browser.
-      el('p', { class: 'about gap12' }, el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy')),
+      // The terms of service sit beside it.
+      el('p', { class: 'about gap12' }, el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy'), ' · ',
+        el('a', { href: termsUrl(isApp), target: '_blank', rel: 'noopener' }, 'Terms')),
       // A way to reach Michael (his Google Form, Remote Config feedback_url) and which version this is (audit 6 l1).
       ...(feedbackUrl() ? [el('p', { class: 'about gap8' }, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noopener', onclick: () => stats.track('feedback_opened', {}) }, 'Send feedback'))] : []),
       ...(isApp ? [el('p', { class: 'about version', text: `Version ${gameVersion()}` })] : []),
