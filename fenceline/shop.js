@@ -258,7 +258,7 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
     if (r === 'ok' && tab === 'buy') selected = '';
     if (short && r !== 'cancelled') { short.close(); short = null; } // Play's sheet put away: the card stays for another go
     if (r === 'ok' && back && id !== REMOVE_ADS) { const b = back; openTab(b.tab); selected = b.selected; trialPencil = b.trialPencil; update(); return; }
-    note = r === 'preview' ? 'Buying is not switched on in this test version yet.' : r === 'pending' ? 'Waiting for the payment to go through.' : r === 'error' ? 'That didn\'t work. Try again in a moment.' : '';
+    note = r === 'pending' ? 'Waiting for the payment to go through.' : r === 'error' ? 'That didn\'t work. Try again in a moment.' : '';
     if (tab === 'buy') fill(); else update();
   };
 

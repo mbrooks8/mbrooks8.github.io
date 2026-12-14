@@ -1,6 +1,6 @@
 // Ads: this file decides when (all numbers in AD_RULES); a provider shows them.
-// - Play Store production app: AdMob through the bridge (android/app/src/ads/.../Ads.kt). See ADMOB.md.
-//   The testers' build from Play is the same, with Google's test ads in place of real ones (Michael, 2026-12-06).
+// - Play Store app (every track, Alpha and production alike since 2026-12-14): AdMob through the bridge
+//   (android/app/src/ads/.../Ads.kt). See ADMOB.md.
 // - Website (browsers, iPhone, desktop): Google H5 Games Ads (ads-web.js), only once
 //   ads-config.js has the publisher id. Never inside the Android app, so ads never double up. See docs/web-ads.md.
 // - Tests and local play: pretend ads (ads-mock.js, localStorage 'fenceline.adsMock').

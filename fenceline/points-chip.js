@@ -1,6 +1,6 @@
 // Points to spend, with a + that opens the Buy page (Michael, 2026-12-08: "the buy points page should be front and
 // center"). A coin, the number, and a shaded +: the way phone games show what you have and where to get more.
-// Only where points can be bought (purchases.js buyOn: the Play Store app, or the testers' preview).
+// Only where points can be bought (purchases.js buyOn: the Play Store app).
 import { el, sk } from './ui.js';
 import { coinPile } from './buy-page.js';
 

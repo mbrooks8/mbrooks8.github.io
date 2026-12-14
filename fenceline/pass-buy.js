@@ -3,11 +3,11 @@
 // player's (events.js givePass, the one hook), and Play consumes it. Bought points can never do this: event points
 // are not for sale, so the pass is the only way money speeds up a month.
 // It is for sale only where Play knows the product and its price. Michael makes that product in Play when he has set
-// the price; until then, in the testers' build and on the web, the Pass button stays a lock (pass-ui.js).
+// the price; until then, and on the web, the Pass button stays a lock (pass-ui.js).
 import { isApp, native } from './native.js';
 import { store } from './store.js';
 import * as events from './events.js';
-import { sells, prices, preview, buy } from './purchases.js';
+import { sells, prices, buy } from './purchases.js';
 
 /** The Play product id (Billing.kt PASS). */
 export const PASS = 'pass_month';
@@ -19,7 +19,7 @@ export const passMonth = (day) => events.running(day).find(paidMonth) || events.
 /** Play's price for the pass of month event [ev] ("$6.99"), or '' when it can't be bought: not for sale, not running, or yours already. */
 export function passPrice(ev) {
   const on = isApp && native && typeof native.billingOn === 'function' && native.billingOn() === true;
-  if (!on || preview() || !paidMonth(ev) || !events.isRunning(ev) || events.hasPass(ev.id)) return '';
+  if (!on || !paidMonth(ev) || !events.isRunning(ev) || events.hasPass(ev.id)) return '';
   return prices()[PASS] || '';
 }
 
