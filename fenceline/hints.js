@@ -3,11 +3,12 @@
 //   1. Gaps the board already rules out are worked out first (`shutGaps`): beside a 0, beside a number that has all its
 //      sides, at a dot with two pieces, into a dead end, or closing a small loop too soon. No X needs to be drawn for these.
 //   2. A piece then follows in one step: a number needs every side it has left, a fence end has one way on, or the
-//      piece closes the finished loop. The words name what shut the other gaps; `shut` lists them (the board draws a faint X).
-//   3. Nothing in one step: "Without this piece, ..." names what goes wrong if the gap stays empty (the shortest such chain).
+//      piece closes the finished loop. The words name what blocks the other gaps; `shut` lists them (the board draws a faint X).
+//   3. Nothing in one step: "Without this fence piece, ..." names what goes wrong if the gap stays empty (the shortest such chain).
 //   4. Still nothing: gaps where a fence would break something (tried the same way) count as shut too, "a way that
 //      gets stuck", and steps 2 and 3 run again, until no new gap is shut.
-//   5. Still nothing (rare, hard boards): the piece is given and the words say it takes looking ahead.
+//   5. Still nothing (rare, hard boards): the piece is given and the words say it is hard to see.
+// The words are everyday English (Michael, 2026-12-14): `docs/hints.md` has them all.
 // tests/fixtures/puzzles.json pins every hint of every pinned board.
 import { Edge, SolveState, Solver } from './core.js';
 
@@ -20,12 +21,12 @@ export const Shut = { ZERO: 1, DONE: 2, FULL_DOT: 3, DEAD_END: 4, EARLY_LOOP: 5,
 
 /** Every reason text a hint for a fence piece can have, for tests: each must match exactly one. */
 export const HINT_KINDS = {
-  number: /^This \d needs \d (more )?sides?\. (Only this one is free|Only \d are free|The other side is shut by .+|The rest are shut by .+)\.$/,
-  end: /^A fence can't stop\. (This is the only way on|The other way is shut by .+|Other ways are shut by .+)\.$/,
-  close: /^This piece closes the loop\. Every number is right\.$/,
-  corner: /^A 3 in a corner uses both outside edges\.$/,
-  without: /^Without this piece, (this \d (runs out of sides|gets too many sides)|a fence gets stuck at this dot|three pieces meet at this dot|the fence can't close into one loop)\.$/,
-  ahead: /^This one takes looking ahead: other ways get stuck\.$/,
+  number: /^This \d needs \d (more )?(fence piece|fences)\. (Only this side is left|Only \d sides are left|.+ blocks? the other sides?)\.$/,
+  end: /^A fence can't just stop at a dot\. (This is the only way it can go|.+ blocks? the other ways?)\.$/,
+  close: /^This fence piece closes the loop, and every number is right\.$/,
+  corner: /^A 3 in a corner always has fences on both of its edge sides\.$/,
+  without: /^Without this fence piece, (this \d (can't get enough fences|gets too many fences)|a fence would get stuck at this dot|three fences would meet at this dot|the fence can't close into one loop)\.$/,
+  ahead: /^This one is hard to see: every other way gets stuck later on\.$/,
 };
 
 /**
@@ -87,23 +88,35 @@ function shutGaps(game, tried = []) {
   return { why, by, cellLines, dotLines, open, completes };
 }
 
-/** "the 0 and a full dot": what shut these gaps, in plain words (two at most, so the note stays short). */
-function shutWords(game, s, gaps, realX) {
+/** The words for what blocks a gap (Michael, 2026-12-14: "use normal English"). */
+export const BLOCKED_BY = { ZERO: 'the 0', FULL_DOT: 'a dot with 2 fences', DEAD_END: 'a dead end', TRIED: 'a way that gets stuck',
+  EARLY_LOOP: 'a loop closing too soon', X: 'your X', done: (k) => `the finished ${k}` };
+
+/**
+ * "The 0 and a dot with 2 fences block the other sides.": what keeps these gaps empty, in plain words, two at most,
+ * one when two would make the note longer than `room` letters.
+ */
+function blockedSentence(game, s, gaps, realX, what, room) {
   const clues = game.puzzle.clues, words = [];
   const add = (w) => { if (!words.includes(w)) words.push(w); };
-  if (realX) add('your X');
+  if (realX) add(BLOCKED_BY.X);
   for (const e of gaps) {
     switch (s.why[e]) {
-      case Shut.ZERO: add('the 0'); break;
-      case Shut.DONE: add(`the finished ${clues[s.by[e]]}`); break;
-      case Shut.FULL_DOT: add('a full dot'); break;
-      case Shut.DEAD_END: add('a dead end'); break;
-      case Shut.TRIED: add('a way that gets stuck'); break;
-      default: add('a loop closing too soon');
+      case Shut.ZERO: add(BLOCKED_BY.ZERO); break;
+      case Shut.DONE: add(BLOCKED_BY.done(clues[s.by[e]])); break;
+      case Shut.FULL_DOT: add(BLOCKED_BY.FULL_DOT); break;
+      case Shut.DEAD_END: add(BLOCKED_BY.DEAD_END); break;
+      case Shut.TRIED: add(BLOCKED_BY.TRIED); break;
+      default: add(BLOCKED_BY.EARLY_LOOP);
     }
   }
-  return words.slice(0, 2).join(' and ');
+  const say = (ws) => { const t = ws.join(' and '); return `${t[0].toUpperCase()}${t.slice(1)} ${ws.length > 1 ? 'block' : 'blocks'} ${what}.`; };
+  const two = say(words.slice(0, 2));
+  return two.length <= room || words.length < 2 ? two : say(words.slice(0, 1));
 }
+
+/** Every hint note fits a phone's note in three lines. */
+const NOTE_MAX = 90;
 
 /** The one-step reason for fence piece e on the board as it is, or null. */
 function stepReason(game, s, e) {
@@ -119,11 +132,12 @@ function stepReason(game, s, e) {
       else if (marks[x] === Edge.UNKNOWN) shut.push(x);
     }
     if (lines + free !== k) continue;
-    const need = lines === 0 ? `${k} side${k === 1 ? '' : 's'}` : `${free} more side${free === 1 ? '' : 's'}`;
+    const n = lines === 0 ? k : free;
+    const first = `This ${k} needs ${n}${lines === 0 ? '' : ' more'} ${n === 1 ? 'fence piece' : 'fences'}.`;
     const others = g.cellEdges[c].length - lines - free;
-    const rest = shut.length ? `${others === 1 ? 'The other side is' : 'The rest are'} shut by ${shutWords(game, s, shut, realX)}.`
-      : free === 1 ? 'Only this one is free.' : `Only ${free} are free.`;
-    return makeHint(e, `This ${k} needs ${need}. ${rest}`, c, -1, [], shut);
+    const rest = shut.length ? blockedSentence(game, s, shut, realX, others === 1 ? 'the other side' : 'the other sides', NOTE_MAX - first.length - 1)
+      : free === 1 ? 'Only this side is left.' : `Only ${free} sides are left.`;
+    return makeHint(e, `${first} ${rest}`, c, -1, [], shut);
   }
   for (let i = 0; i <= 1; i++) {
     const v = g.edgeVertices[2 * e + i];
@@ -138,11 +152,12 @@ function stepReason(game, s, e) {
       else shut.push(x);
     }
     if (free !== 1) continue;
-    const rest = !shut.length ? 'This is the only way on.'
-      : `${others === 1 ? 'The other way is' : 'Other ways are'} shut by ${shutWords(game, s, shut, realX)}.`;
-    return makeHint(e, `A fence can't stop. ${rest}`, -1, v, [], shut);
+    const first = "A fence can't just stop at a dot.";
+    const rest = !shut.length ? 'This is the only way it can go.'
+      : blockedSentence(game, s, shut, realX, others === 1 ? 'the other way' : 'the other ways', NOTE_MAX - first.length - 1);
+    return makeHint(e, `${first} ${rest}`, -1, v, [], shut);
   }
-  if (s.completes(e)) return makeHint(e, 'This piece closes the loop. Every number is right.');
+  if (s.completes(e)) return makeHint(e, 'This fence piece closes the loop, and every number is right.');
   return null;
 }
 
@@ -156,7 +171,7 @@ export function pieceReason(game, e) {
   return h ? h.reason : null;
 }
 
-/** "Without this piece, ...": what breaks in the tried board `t`, where the piece's gap was left empty. */
+/** "Without this fence piece, ...": what breaks in the tried board `t`, where the piece's gap was left empty. */
 function brokenReason(game, t, e) {
   const g = game.grid, clues = game.puzzle.clues;
   for (let c = 0; c < g.cellCount; c++) {
@@ -164,16 +179,16 @@ function brokenReason(game, t, e) {
     if (k < 0) continue;
     let lines = 0, unknown = 0;
     for (const x of g.cellEdges[c]) { if (t.edges[x] === Edge.LINE) lines++; else if (t.edges[x] === Edge.UNKNOWN) unknown++; }
-    if (lines > k) return makeHint(e, `Without this piece, this ${k} gets too many sides.`, c);
-    if (lines + unknown < k) return makeHint(e, `Without this piece, this ${k} runs out of sides.`, c);
+    if (lines > k) return makeHint(e, `Without this fence piece, this ${k} gets too many fences.`, c);
+    if (lines + unknown < k) return makeHint(e, `Without this fence piece, this ${k} can't get enough fences.`, c);
   }
   for (let v = 0; v < g.vertexCount; v++) {
     let lines = 0, unknown = 0;
     for (const x of g.vertexEdges[v]) { if (t.edges[x] === Edge.LINE) lines++; else if (t.edges[x] === Edge.UNKNOWN) unknown++; }
-    if (lines > 2) return makeHint(e, 'Without this piece, three pieces meet at this dot.', -1, v);
-    if (lines === 1 && unknown === 0) return makeHint(e, 'Without this piece, a fence gets stuck at this dot.', -1, v);
+    if (lines > 2) return makeHint(e, 'Without this fence piece, three fences would meet at this dot.', -1, v);
+    if (lines === 1 && unknown === 0) return makeHint(e, 'Without this fence piece, a fence would get stuck at this dot.', -1, v);
   }
-  return makeHint(e, "Without this piece, the fence can't close into one loop.");
+  return makeHint(e, "Without this fence piece, the fence can't close into one loop.");
 }
 
 /**
@@ -222,7 +237,7 @@ export function findHint(game) {
     if (clues[c] !== 3 || !game.isCornerCell(c)) continue;
     let untouched = true;
     for (const x of g.cellEdges[c]) if (marks[x] !== Edge.UNKNOWN) untouched = false;
-    if (untouched) return makeHint(e, 'A 3 in a corner uses both outside edges.', c);
+    if (untouched) return makeHint(e, 'A 3 in a corner always has fences on both of its edge sides.', c);
   }
 
   // Leave the gap empty and see what breaks; the shortest chain is the easiest to follow.
@@ -268,7 +283,7 @@ export function findHint(game) {
   const deduced = missing.filter((e) => deep.edges[e] === Edge.LINE);
   const pool = deduced.length ? deduced : missing;
   const e = pool.find(extendsPath) ?? pool[0];
-  return makeHint(e, 'This one takes looking ahead: other ways get stuck.');
+  return makeHint(e, 'This one is hard to see: every other way gets stuck later on.');
 }
 
 /**

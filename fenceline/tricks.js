@@ -21,57 +21,57 @@ export const TRICK_SHAPES = [['SQUARE', 'Square'], ['HEX', 'Hexagon'], ['TRIANGL
  * (tests/tricks.test.mjs asks the solver that each one is forced).
  */
 export const TRICKS = [
-  { id: 'zero', tab: 'basics', words: 'A 0 never has a fence piece on any of its sides.',
+  { id: 'zero', tab: 'basics', words: 'A 0 has no fences around it, so X all of its sides.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 0]], expX: ['H2,2', 'H3,2', 'V2,2', 'V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 0]], expX: [62, 63, 61, 38, 42, 64] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 0]], expX: [29, 44, 42] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 0]], expX: [43, 47, 48, 49, 50] } } },
-  { id: 'needs', tab: 'basics', words: 'When a number has just enough free sides left, they are all fences.',
+  { id: 'needs', tab: 'basics', words: 'If a 3 has only 3 sides left without an X, fence all 3 of them.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preX: ['V2,2'], expL: ['H2,2', 'H3,2', 'V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 5]], preX: [62], expL: [63, 61, 38, 42, 64] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 2]], preX: [29], expL: [44, 42] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 4]], preX: [43], expL: [47, 48, 49, 50] } } },
-  { id: 'done', tab: 'basics', words: 'When a number has all its fences, you can X its other sides.',
+  { id: 'done', tab: 'basics', words: 'Once a 1 has its fence piece, X all of its other sides.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 1]], preL: ['H2,2'], expX: ['H3,2', 'V2,2', 'V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 1]], preL: [62], expX: [63, 61, 38, 42, 64] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 1]], preL: [29], expX: [44, 42] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 1]], preL: [43], expX: [47, 48, 49, 50] } } },
-  { id: 'dot', tab: 'basics', words: 'A dot with two fence pieces is full, so its other gaps are X.',
+  { id: 'dot', tab: 'basics', words: 'When a dot already has two fence pieces, X its other ways out.',
     pic: { view: [1, 1, 2, 2], preL: ['H2,1', 'H2,2'], expX: ['V1,2', 'V2,2'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, preL: [59, 61], expX: [63] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, preL: [28, 29], expX: [30, 32, 44, 45] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, preL: [48, 49], expX: [74] } } },
-  { id: 'end', tab: 'basics', words: 'A fence can’t stop, so when there is only one way on, draw it.',
+  { id: 'end', tab: 'basics', words: 'A fence can’t just stop. If it has only one way to go, draw it there.',
     pic: { view: [1, 1, 2, 2], preL: ['H2,1'], preX: ['V1,2', 'V2,2'], expL: ['H2,2'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, preL: [59], preX: [63], expL: [61] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, preL: [28], preX: [30, 32, 44, 45], expL: [29] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, preL: [48], preX: [74], expL: [49] } } },
-  { id: 'deadend', tab: 'basics', words: 'A gap that leads to a dead end can only be an X.',
+  { id: 'deadend', tab: 'basics', words: 'If a gap leads to a dot with no other way out, X it.',
     pic: { view: [0, 0, 1, 1], preX: ['H0,0'], expX: ['V0,0'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, preX: [18], expX: [19] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, preX: [0], expX: [2] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, preX: [13], expX: [14] } } },
-  { id: 'soon', tab: 'basics', words: 'Don’t close a small loop while other numbers are still waiting for fences.',
+  { id: 'soon', tab: 'basics', words: 'Don’t close a small loop while other numbers still need fences. X that gap.',
     pic: { view: [1, 1, 3, 4], clues: [[2, 4, 2]], preL: ['H2,2', 'V2,2', 'H3,2'], expX: ['V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[28, 2]], preL: [62, 63, 61, 38, 42], expX: [64] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[35, 2]], preL: [29, 44], expX: [42] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[32, 2]], preL: [43, 47, 48, 49], expX: [50] } } },
-  { id: 'corner3', tab: 'threes', words: 'A 3 in a corner always has fences on both of its outside sides.',
+  { id: 'corner3', tab: 'threes', words: 'When a 3 is in a corner, both of its sides along the edge are fences.',
     pic: { view: [0, 0, 1, 1], clues: [[0, 0, 3]], expL: ['H0,0', 'V0,0'] } },
-  { id: 'n30', tab: 'threes', words: 'A 3 next to a 0 always has fences on its other three sides.',
+  { id: 'n30', tab: 'threes', words: 'A 3 next to a 0 gets fences on its other three sides.',
     pic: { view: [1, 1, 3, 4], clues: [[2, 2, 0], [2, 3, 3]], expL: ['H2,3', 'H3,3', 'V2,4'], expX: ['H2,2', 'H3,2', 'V2,2', 'V2,3'] } },
-  { id: 'n33', tab: 'threes', words: 'When two 3s sit side by side, all three lines across them are fences.',
+  { id: 'n33', tab: 'threes', words: 'Two 3s side by side get three fences: one each side and one between them.',
     pic: { view: [1, 1, 3, 4], clues: [[2, 2, 3], [2, 3, 3]], expL: ['V2,2', 'V2,3', 'V2,4'], expX: ['V1,3', 'V3,3'] } },
-  { id: 'd33', tab: 'threes', words: 'When two 3s touch at a corner, each has fences on both far sides.',
+  { id: 'd33', tab: 'threes', words: 'When two 3s touch at a corner, fence the far corner of each 3.',
     pic: { view: [1, 1, 4, 4], clues: [[2, 2, 3], [3, 3, 3]], expL: ['H2,2', 'V2,2', 'H4,3', 'V3,4'] } },
-  { id: 'd30', tab: 'threes', words: 'When a 3 touches a 0 at a corner, both sides there are fences.',
+  { id: 'd30', tab: 'threes', words: 'When a 3 touches a 0 at a corner, fence that corner of the 3.',
     pic: { view: [1, 1, 4, 4], clues: [[2, 2, 3], [3, 3, 0]], expL: ['H3,2', 'V2,3'], expX: ['H3,3', 'H4,3', 'V3,3', 'V3,4'] } },
-  { id: 'without', tab: 'basics', words: 'When you are stuck, picture a gap empty. If it breaks, draw a fence piece.',
+  { id: 'without', tab: 'basics', words: 'Stuck? Imagine a gap left empty. If that breaks something, fence it.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preL: ['V1,2'], expL: ['H3,2', 'V2,3'], expX: ['H2,1'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 5]], preL: [66], expL: [63, 61, 38, 42] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 2]], preL: [25], expL: [44] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 4]], preL: [74], expL: [43, 50, 47] } } },
-  { id: 'ahead', tab: 'basics', words: 'Picture a fence piece in a gap. If it gets stuck, put an X there.',
+  { id: 'ahead', tab: 'basics', words: 'Stuck? Imagine a fence piece in a gap. If that breaks something, X it.',
     pic: { view: [0, 0, 1, 1], clues: [[0, 0, 1]], expX: ['H0,0', 'V0,0'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[2, 1]], expX: [13, 14] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[0, 1]], expX: [0, 2] },
@@ -91,16 +91,18 @@ export const trickPic = (t, shape) => (t.pics && t.pics[shape]) || t.pic;
 /** The pages a hint's (or a piece's) reason words are about. */
 export function tricksOfReason(reason) {
   const r = String(reason || ''), out = [];
+  // What blocks the other gaps is the note's second sentence ("The 0 and a dead end block the other sides.").
+  const by = (/^[^.]*\. (.*) blocks? the other/i.exec(r) || [])[1] || '';
   if (/^This \d needs /.test(r)) out.push('needs');
-  if (/^A fence can't stop\./.test(r)) out.push('end');
+  if (/^A fence can't just stop/.test(r)) out.push('end');
   if (/^A 3 in a corner /.test(r)) out.push('corner3');
-  if (/^Without this piece, /.test(r)) out.push('without');
-  if (/looking ahead|a way that gets stuck/.test(r)) out.push('ahead');
-  if (/shut by .*the 0\b/.test(r)) out.push('zero');
-  if (/shut by .*the finished \d/.test(r)) out.push('done');
-  if (/shut by .*a full dot/.test(r)) out.push('dot');
-  if (/shut by .*a dead end/.test(r)) out.push('deadend');
-  if (/shut by .*a loop closing too soon/.test(r)) out.push('soon');
+  if (/^Without this fence piece, /.test(r)) out.push('without');
+  if (/hard to see|a way that gets stuck/i.test(r)) out.push('ahead');
+  if (/\bthe 0\b/i.test(by)) out.push('zero');
+  if (/\bthe finished \d/i.test(by)) out.push('done');
+  if (/\ba dot with 2 fences/i.test(by)) out.push('dot');
+  if (/\ba dead end/i.test(by)) out.push('deadend');
+  if (/\ba loop closing too soon/i.test(by)) out.push('soon');
   return out;
 }
 
