@@ -3,6 +3,7 @@
 // tips for things nothing else points at (no tours, no nudges; audit 2026-11-30). Just above it, Tricks: the notebook
 // of tricks met while playing (tricks-ui.js).
 import { Tutorial, Game, Edge } from './core.js';
+import { homeTour } from './home-tour.js';
 import { store } from './store.js';
 import { el, dialog, theme, text, button } from './ui.js';
 import { BoardView } from './board.js';
@@ -92,6 +93,9 @@ export function learnDialog() {
     lesson(keepPic('learn-goal2|' + look(), () => thumb(once('goal', () => Tutorial.goalPuzzle()), {})), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
     ...lessons,
     tricksRow(lesson),
+    // Home's walkthrough again (home-tour.js), over home once this card has gone.
+    ...(document.querySelector('.homewrap') ? [lesson(el('span', { class: 'tipspic', 'aria-hidden': 'true' }, icon('flag', 34, 'var(--inkSoft)', 1.6)), 'Show me around', 'what is on home', false,
+      () => requestAnimationFrame(() => { const home = document.querySelector('.homewrap'); if (home) homeTour(home, { replay: true }); }))] : []),
     lesson(el('span', { class: 'tipspic', 'aria-hidden': 'true' }, icon('pen', 34, 'var(--inkSoft)', 1.6)), 'Good to know', 'a few handy tips', false, goodToKnow),
   ));
 }

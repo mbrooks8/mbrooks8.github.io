@@ -5,7 +5,6 @@
 // The tag is drawn by CSS, so the buttons' names stay as they are for screen readers and tests.
 import { newSteps, seenNew } from './unlocks.js';
 
-const bigSquare = b => { const m = /^(\d+)×(\d+)$/.exec(b.textContent.trim()); return !!m && (+m[1] > 7 || +m[2] > 7); };
 const name = b => b.getAttribute('aria-label') || b.textContent.trim();
 
 /** What each step opened on home, as a test on a button (or an event ticket). */
@@ -13,9 +12,7 @@ const TARGETS = {
   daily: b => b.classList.contains('daily'),
   shop: b => name(b) === 'Me' || (b.classList.contains('iconlink') && /^Shop\b/.test(name(b))),
   together: b => name(b) === 'Play together',
-  goals: b => (b.classList.contains('iconlink') && /^Goals\b/.test(name(b))) || ['Hard', 'More sizes'].includes(name(b)) || (b.classList.contains('pick') && bigSquare(b)),
-  shapes: b => ['Hexagon', 'Triangle'].includes(name(b)),
-  cairo: b => ['Cairo', 'Any shape'].includes(name(b)) || !!b.closest('.outlines'),
+  goals: b => b.classList.contains('iconlink') && /^Goals\b/.test(name(b)),
   events: b => b.classList.contains('evticket') || b.classList.contains('titleletter'),
 };
 

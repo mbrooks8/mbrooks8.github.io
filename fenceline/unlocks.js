@@ -1,13 +1,13 @@
 // The unlock path for new players (Michael, 2026-12-12, audit 6 u1: "quick progression to unlock the different
-// features"): a player who first opens this version starts with the lessons, square boards from 3x3 to 7x7 at Easy and
-// Medium, Start drawing and Learn, and the rest of the game opens a piece at a time as they solve puzzles:
+// features"): a player who first opens this version starts with the lessons, every board, Start drawing and Learn, and the rest of the game opens a piece at a time as they solve puzzles:
 //   1 solved            the Daily row
 //   3                   Shop and Me
 //   5, or day 2         Play together and Friends (Michael: early, "we can unlock at 5 or day 2")
-//   8                   Goals, Hard, and every square size
-//   10                  hexagon and triangle boards
-//   12                  Cairo boards, the outlines and the dice
+//   8                   Goals
 //   15, or day 3        event tickets, the pass, the Noticeboard and its news pages
+// Every board is open from the start: every shape, outline, die, size and Hard (Michael, 2026-12-14: "lets remove the
+// 10 and 12 game unlocks and the hard and every square size"). A phone that kept the old steps' names in `unlockSeen`
+// just carries them unused.
 // Each number is Remote Config (`unlock_*`, 0 = open from the start; `unlock_*_day` 0 = no day rule), so the order can
 // be tuned or tried against today's home with no release. "Day 2" is any later calendar day the game is opened.
 // Locked things are hidden, never shown faint with a lock (the page's pick). Never locked: a friend's invite link,
@@ -19,7 +19,6 @@
 // NEW_VISITS visits to home (`newSteps`, `seenNew`, `homeVisit`).
 import { store, today } from './store.js';
 import { tune } from './config.js';
-import { Shape, Boards } from './core.js';
 import { LADDER } from './testing.js';
 
 /** The steps in order: [name, Remote Config key, its day rule's key or null]. */
@@ -28,8 +27,6 @@ export const STEPS = [
   ['shop', 'unlock_shop', null],
   ['together', 'unlock_together', 'unlock_together_day'],
   ['goals', 'unlock_goals', null],
-  ['shapes', 'unlock_shapes', null],
-  ['cairo', 'unlock_cairo', null],
   ['events', 'unlock_events', 'unlock_events_day'],
 ];
 const P = 'fenceline.';
@@ -64,27 +61,6 @@ export function isOpen(step) {
   if (!(need > 0) || solvedCount() >= need) return true;
   const day = s[2] ? tune(s[2]) : 0;
   return day > 0 && dayOf() >= day;
-}
-
-/** Board tilings open now. */
-export const tilings = () => Shape.entries.filter(t => t === Shape.SQUARE || (t === Shape.CAIRO ? isOpen('cairo') : isOpen('shapes')));
-/** The outlines and the dice. */
-export const extras = () => isOpen('cairo');
-/** The difficulties open now. */
-export const levels = () => (isOpen('goals') ? ['EASY', 'MEDIUM', 'HARD'] : ['EASY', 'MEDIUM']);
-/** [sizes] of a board shape, without the ones still locked: up to 7x7 squares before Goals opens. */
-export function sizesOpen(shape, sizes = Boards.sizes(shape)) {
-  if (isOpen('goals') || shape.outline || shape.tiling !== Shape.SQUARE) return sizes;
-  return sizes.filter(s => { const [w, h] = s.split('x').map(Number); return w <= 7 && h <= 7; });
-}
-
-/** A board pick { shape, size, diff } moved onto open boards (a pick made before the path, or a link's board). */
-export function fit(shape, size, diff) {
-  let sh = shape;
-  if (!tilings().includes(sh.tiling)) sh = Shape.SQUARE;
-  if (sh.outline && !extras()) sh = Shape.with(sh.tiling, null);
-  const sizes = sizesOpen(sh);
-  return { shape: sh, size: sizes.includes(size) ? size : (sizes.includes('5x5') ? '5x5' : sizes[Math.min(1, sizes.length - 1)]), diff: levels().includes(diff) ? diff : 'EASY' };
 }
 
 /**

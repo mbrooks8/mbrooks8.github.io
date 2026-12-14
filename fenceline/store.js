@@ -249,6 +249,9 @@ export const store = {
   /** Play's sign-in has been opened by itself at start once already (on this phone): never again, yes or no. */
   get gamesOffered() { return bool('gamesOffered', false); }, set gamesOffered(v) { set('gamesOffered', v); },
   get seenIntro() { return bool('seenIntro', false); }, set seenIntro(v) { set('seenIntro', v); },
+  /** Home's walkthrough (home-tour.js): due from a first launch with nothing solved, and done once it has shown. */
+  get tourDue() { return bool('tourDue', false); }, set tourDue(v) { set('tourDue', v); },
+  get tourDone() { return bool('tourDone', false); }, set tourDone(v) { set('tourDone', v); },
 
   /** Ads (production app only, ads.js): puzzles finished since the last video, and when that video played (ms). */
   /** How far a new player's Next puzzle has stepped up (step-up.js): 0, 1, then 2 = done. */

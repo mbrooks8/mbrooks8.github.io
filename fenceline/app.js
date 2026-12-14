@@ -42,6 +42,7 @@ import { welcomeBack } from './welcome.js';
 import { newsCardOnHome } from './news-card.js';
 import { remindOnHome } from './remind-ui.js';
 import { hello } from './hello.js';
+import { tourOnHome, tourOn, tourDueIfNew, tourNotNeeded } from './home-tour.js';
 import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
@@ -95,7 +96,7 @@ export function showMenu() {
   // The Learn / Me / Goals / Shop bar is pinned to the bottom of the screen (Michael, 2026-12-08): only the part above it
   // scrolls when home is taller than the screen, and the cards it opens stop just above it, so it stays in view and a tap
   // on another icon swaps the card.
-  const foot = el('div', { class: 'homefoot' });
+  const foot = el('div', { class: 'homefoot', 'data-tour': 'bar' });
   const bar = el('div', { class: 'homebar' }, foot);
   const wrap = el('div', { class: 'homewrap' }, el('div', { class: 'scroll' }, col), bar);
   // A tap on the bar swaps cards. The card going away asks for home to be drawn again (its onDone): only the bar is,
@@ -151,6 +152,7 @@ export function showMenu() {
     ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('shop', shopButton(build, tab)))] : [])); markNew([foot]); };
   watchFree(() => { if (foot.isConnected) barNow(); }); // a coin taken in the Shop: the bag's count follows at once
   let builtDay = '', shownLook = '';
+  const tour = (key, node) => { node.dataset.tour = key; return node; }; // what home's walkthrough points at (home-tour.js)
   const buildNow = () => {
     builtDay = today();
     opened = unlocks.fresh(step => track('unlock_step', { step, solved: unlocks.solvedCount() })); // (unlocks.js)
@@ -181,26 +183,22 @@ export function showMenu() {
       done ? '' : el('span', { class: 'go' }, icon('arrow', 22, 'var(--accent)')));
     daily.addEventListener('click', () => { if (!store.dailyDoneToday) openGame({ mode: 'daily' }); else if (store.dailyStreak > 0) streakNote(); }); // done: locked until tomorrow, and a tap explains the streak
     // The Daily row comes with the first solve on a new player's path (unlocks.js).
-    if (unlocks.isOpen('daily')) kids.push(drop('daily', el('div', { class: 'gap22' }, sk(daily, { stroke: 'inkSoft', width: 1.8 }))));
+    if (unlocks.isOpen('daily')) kids.push(drop('daily', el('div', { class: 'gap22', 'data-tour': 'daily' }, sk(daily, { stroke: 'inkSoft', width: 1.8 }))));
 
-    // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves.
-    // On a new player's path only the open boards are offered, and a pick on a locked one moves to an open one.
-    const fitted = unlocks.fit(store.lastShape, store.lastSize, store.lastDifficulty);
-    if (fitted.shape.name !== store.lastShape.name) store.lastShape = fitted.shape;
-    if (fitted.size !== store.lastSize) store.lastSize = fitted.size;
-    if (fitted.diff !== store.lastDifficulty) store.lastDifficulty = fitted.diff;
-    if (!unlocks.extras() && (store.randomTiling || store.randomOutline)) { store.randomTiling = false; store.randomOutline = false; }
+    // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves. Every board is open from the
+    // first launch (Michael, 2026-12-14; unlocks.js).
     const cur = store.lastShape;
     // The dice: a different shape / outline each game (Start drawing and Next puzzle), about the picked size.
     const shapes = shapeRow(cur, store.randomTiling, sh => { store.lastShape = Shape.with(sh, cur.outline); store.randomTiling = false; build(); },
-      () => { store.randomTiling = !store.randomTiling; build(); }, { tilings: unlocks.tilings(), dice: unlocks.extras() });
-    if (unlocks.tilings().length > 1 || unlocks.extras()) kids.push(opened.has('shapes') || opened.has('cairo') ? drop(opened.has('cairo') ? 'cairo' : 'shapes', shapes) : shapes); // squares only: no row
-    if (unlocks.extras()) kids.push(drop('cairo', outlineRow(cur.outline, o => { store.lastShape = Shape.with(cur.tiling, o); store.randomOutline = false; build(); },
+      () => { store.randomTiling = !store.randomTiling; build(); });
+    shapes.dataset.tour = 'shapes'; // what home's walkthrough points at (home-tour.js)
+    kids.push(shapes);
+    kids.push(tour('outlines', outlineRow(cur.outline, o => { store.lastShape = Shape.with(cur.tiling, o); store.randomOutline = false; build(); },
       store.randomOutline, () => { store.randomOutline = !store.randomOutline; build(); })));
-    kids.push(...sizePicks(unlocks.sizesOpen(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
-      () => showAll, v => { showAll = v; build(); }));
-    kids.push(drop('goals', el('div', { class: 'picks around gap16' }, ...unlocks.levels().map(d =>
-      pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); })))));
+    kids.push(...sizePicks(Boards.sizes(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
+      () => showAll, v => { showAll = v; build(); }).map(n => tour('sizes', n)));
+    kids.push(el('div', { class: 'picks around gap16', 'data-tour': 'levels' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>
+      pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); }))));
     const startNew = () => {
       const [w, h] = store.lastSize.split('x').map(Number);
       const b = nextRandom || { shape: store.lastShape, w, h };
@@ -220,9 +218,9 @@ export function showMenu() {
       cont.querySelector('.lbl').append(el('span', { class: 'what', text: `${label} · ${formatTime(last.game.elapsedMs)}` }));
       kids.push(el('div', { class: 'gap26' }, cont));
     }
-    kids.push(el('div', { class: last ? 'gap14' : 'gap26' }, button('Start drawing', () => askPutAway(startNew, () => openGame({ mode: 'continue', slot: 'free' })) || startNew(),
+    kids.push(el('div', { class: last ? 'gap14' : 'gap26', 'data-tour': 'start' }, button('Start drawing', () => askPutAway(startNew, () => openGame({ mode: 'continue', slot: 'free' })) || startNew(),
       { size: 23, kind: last ? 'outline' : 'primary' })));
-    if (unlocks.isOpen('together')) kids.push(drop('together', el('div', { class: 'gap14' }, button('Play together', timedCard('play_together', () => playTogetherDialog()), { size: 23, kind: 'outline', icon: 'people' }))));
+    if (unlocks.isOpen('together')) kids.push(drop('together', el('div', { class: 'gap14', 'data-tour': 'together' }, button('Play together', timedCard('play_together', () => playTogetherDialog()), { size: 23, kind: 'outline', icon: 'people' }))));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
     }
@@ -261,9 +259,13 @@ export function showMenu() {
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   warm();
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).
-  requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col)) { remindOnHome(); rateOnHome(); } }); // and the rating ask (rating.js)
+  // A new player's first look at home: the walkthrough of its picks (home-tour.js), once the rows have dropped in. It
+  // comes first: the reminder and rating asks and the news pages wait for another visit home.
+  const onHome = () => !!(screen && screen.name === 'menu' && app.contains(col));
+  if (store.tourDue) setTimeout(() => { if (!topDialog()) tourOnHome(wrap, onHome); }, pause(700));
+  requestAnimationFrame(() => { if (!store.tourDue && !tourOn() && onHome()) { remindOnHome(); rateOnHome(); } }); // and the rating ask (rating.js)
   // News the player has not had yet (an event started or ends soon...): big picture pages, once a line (news-card.js).
-  requestAnimationFrame(() => requestAnimationFrame(() => { if (screen && screen.name === 'menu' && app.contains(col) && unlocks.isOpen('events')) newsCardOnHome(build, () => !!(screen && screen.name === 'menu' && app.contains(col))); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (!store.tourDue && !tourOn() && onHome() && unlocks.isOpen('events')) newsCardOnHome(build, () => !!(screen && screen.name === 'menu' && app.contains(col))); }));
 }
 
 /** With a die picked on home: the next solo board ({ shape, w, h }, never [prev] again), about the picked size. Else null. */
@@ -364,6 +366,7 @@ function boot() {
   // A first launch: home's picks start on the smallest square, 3x3 Easy (Michael, 2026-12-14; HOM-38).
   if (!store.seenIntro) { store.lastShape = Shape.SQUARE; store.lastSize = '3x3'; store.lastDifficulty = 'EASY'; }
   unlocks.startLadderIfNew(); // a first launch with nothing solved: the unlock path (unlocks.js), before a link or the lessons
+  tourDueIfNew(unlocks.solvedCount()); // and home's walkthrough on their first look at home (home-tour.js)
   showMenu();
   // Website with ads on: Google's ad script loads a few seconds after the menu is up, never before it.
   setTimeout(() => { startAds(); signal('ads-started'); }, pause(3000));
@@ -379,7 +382,7 @@ function boot() {
   startWidget(); // the home screen widget's flame and tick (Android app; widget.js)
   setTimeout(() => startFriendNotes(), pause(2000)); // friends (friends-ui.js): only goes online after games together
   // Progress came back from Play Games (cloud.js): show it, unless a game is being played.
-  window.addEventListener('fenceline-restored', () => { restoredAtStart = true; applyTheme(); if (screen && screen.name === 'menu') showMenu(); });
+  window.addEventListener('fenceline-restored', () => { restoredAtStart = true; tourNotNeeded(); applyTheme(); if (screen && screen.name === 'menu') showMenu(); });
   if (isApp) {
     // Android app: links tapped while it's open, and the back button.
     onNative('open-url', e => { if (e && e.url) openLinkUrl(e.url); });

@@ -126,8 +126,6 @@ export const PARAMS = {
   unlock_together: { def: 5, min: 0, max: 1000 },
   unlock_together_day: { def: 2, min: 0, max: 365 },
   unlock_goals: { def: 8, min: 0, max: 1000 },
-  unlock_shapes: { def: 10, min: 0, max: 1000 },
-  unlock_cairo: { def: 12, min: 0, max: 1000 },
   unlock_events: { def: 15, min: 0, max: 1000 },
   unlock_events_day: { def: 3, min: 0, max: 365 },
 };
