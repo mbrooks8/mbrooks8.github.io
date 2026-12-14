@@ -8,6 +8,9 @@
 //   await page.waitForFunction(() => window.__fencelineSignals?.includes('ads-started'));
 const T = (typeof window !== 'undefined' && window.FENCELINE_TEST) || null;
 
+/** A test is watching (window.FENCELINE_TEST was set). */
+export const TESTING = !!T;
+
 /** True only in tests that asked for it. */
 export const FAST = !!(T && T.fast);
 

@@ -68,6 +68,7 @@ export class Room {
     this.offer = '';   // guest: the pass from the link we came by
     this.myKey = '';   // my friend key, said in HELLO
     this.invited = null; // host: (friendKey) => did this phone invite them? (net.js)
+    this.blocked = null; // host: (friendKey) => did this phone block them? (play.js; block-ui.js) They are told no, as if taken out.
     this.invites = new Set(); // tags of the friends the other players invited (INV), kept by everyone for when hosting moves
     this.invBy = new Array(SEATS).fill(0); // how many invite tags each seat told (a few each: INV_MAX)
     this.outs = []; // who was taken out of this room ({ id: seat tag, fk: friend tag }), kept by everyone (OUT) for when hosting moves
@@ -244,7 +245,7 @@ export class Room {
     switch (msg.t) {
       case 'HELLO': {
         if (this.pending.has(peer)) return;
-        if (this.removedPeers.has(peer) || this.wasRemoved(msg)) { this._send(peer, Msg.encode({ t: 'DENIED' })); return; }
+        if (this.removedPeers.has(peer) || this.wasRemoved(msg) || (!!msg.fk && !!this.blocked && this.blocked(msg.fk))) { this._send(peer, Msg.encode({ t: 'DENIED' })); return; }
         if (this.peerPlayer.has(peer)) { this.peerPlayer.delete(peer); this.seat(peer, msg); return; } // reconnected: catch it up again
         if (this.isFull) { this._send(peer, Msg.encode({ t: 'DENIED' })); return; }
         // Mid-game, only the same device walks straight back in. Someone matched just by name could be

@@ -45,6 +45,7 @@ import { payMore, payAch, safely } from './finish.js';
 import * as winShow from './win-show.js';
 import { pause } from './testing.js';
 import { createFriendTie } from './friends-room.js';
+import { seatName, seatBlocked, seatCard, peopleCard, isBlockedKey } from './room-block.js';
 import { friendsView } from './friends-ui.js';
 import { friends } from './friends-net.js';
 import { icon } from './icons.js';
@@ -127,12 +128,12 @@ export function createPlay(ctx) {
   };
   /** "Hana left. " when the host [from] really went, "Bo left too. " when the next host we waited for never came, else nothing. */
   const leftNote = (r, from, too) => {
-    if (too) return `${r.names[from] || 'A friend'} left${r.stepped >= 0 && r.stepped !== from ? '' : ' too'}. `; // a host that only stepped down never left
-    return r.stepped === from || !r.hostLeft ? '' : `${r.names[from] || 'The host'} left. `;
+    if (too) return `${seatName(tie, r, from, 'A friend')} left${r.stepped >= 0 && r.stepped !== from ? '' : ' too'}. `; // a host that only stepped down never left
+    return r.stepped === from || !r.hostLeft ? '' : `${seatName(tie, r, from, 'The host')} left. `;
   };
   const laterNote = t => setNote(performance.now() - hostNoteAt < 6000 ? `${hostNote} ${t}` : t);
   const isHost = () => !!(room && room.isHost);
-  const nameOf = p => (room && p === room.me) ? 'You' : (room && room.names[p]) || 'Friend';
+  const nameOf = p => (room && p === room.me) ? 'You' : (room && seatName(tie, room, p)) || 'Friend'; // a blocked player is "Player" (room-block.js)
   const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote, onPass: (kind) => { if (kind === 'map') newMap(true); },
     extra: kind => {
       const g = coop && ctx.game, n = kind === 'clear' && g ? g.mistakes().length : 0; // Hint on wrong marks: they are what it erases (audit 6 a4)
@@ -203,10 +204,21 @@ export function createPlay(ctx) {
   /** Versus: the racers of this board still here. */
   const racersHere = r => (racers.size ? r.here.filter(p => racers.has(p)) : r.here);
   // A racer can tap the players row to see how everyone is doing.
-  playersText.addEventListener('click', () => {
+  playersText.addEventListener('click', e => {
     if (mpMode === Mode.VERSUS && room && finished.size && ctx.game && !results.open && !winPlaying) showResults();
-    else if (room && playersText.classList.contains('many')) setNote(allNames(room)); // the letters' names (audit 4, rm1)
+    else if (room && playersText.classList.contains('many')) setNote(allNames(room), { label: 'Report or block', run: () => peopleCard(tie, room, shownPlayers(room), afterBlock) }); // the letters' names (audit 4, rm1)
+    else if (room) { const pl = e.target.closest('.pl[data-seat]'); if (pl) seatCard(tie, room, +pl.dataset.seat, afterBlock); } // a name: Report and Block (room-block.js)
   });
+  /** Someone here was just blocked: their name goes, everywhere on this screen. */
+  const afterBlock = () => { updatePlayers(); fillLobby(); };
+  /** Name [line] (seat [p] of room [r]) opens their card when tapped. */
+  const tapName = (line, r, p) => {
+    Object.assign(line, { tabIndex: 0 });
+    line.setAttribute('role', 'button');
+    line.classList.add('pltap');
+    line.setAttribute('aria-label', `${seatName(tie, r, p, 'Player')}: report or block`);
+    line.addEventListener('click', () => seatCard(tie, r, p, afterBlock));
+  };
   /** "Hana, Bo, Cy, Dee, Eli and Fay are playing." with who is away. */
   const allNames = r => {
     const names = shownPlayers(r).map(p => (p === r.me ? 'you' : nameOf(p)) + (r.away[p] ? ' (away)' : ''));
@@ -219,6 +231,7 @@ export function createPlay(ctx) {
   const applyPaper = () => { if (room && room.isHost) room.setBackground(store.background); setRoomPaper(room && mpMode === Mode.COOP ? room.background : ''); };
 
   const linkUi = {
+    isBlocked: isBlockedKey, // hosting, this phone tells players it blocked no (room-block.js; net.js and nearby.js ask)
     onLobby(r) {
       r.watchMax = tune('watch_max'); // how many friends may watch (room-watch.js)
       applyPaper();
@@ -255,6 +268,7 @@ export function createPlay(ctx) {
           startRound(p, same, performance.now() - hostNoteAt < 30000 ? '' : undefined);
         } break;
         case 'PING': {
+          if (seatBlocked(tie, msg.player)) break; // blocked here: their pings stay off this board (room-block.js)
           if (!(pingIn[msg.player] ||= new PingLimiter(0.7)).allow(performance.now())) break;
           const p = pingFrom(msg.kind, msg.pack); // the same feeling in the set they brought (an old drawing's key reads as its feeling)
           board.showPing(msg.vertex, colorOf(msg.player), msg.x, msg.y, p.kind, styleOf(msg.player), p.pack); play('ping');
@@ -413,7 +427,7 @@ export function createPlay(ctx) {
       // We hosted with the new map's picker open: it closes, and the note says who picks now (n6).
       const picked = !!mapD && pickingMap && !!ctx.game && ctx.mode === 'mp';
       if (mapD) mapD.close();
-      const msg = `${left}${r.names[to] || 'A friend'} is ${picked ? 'picking a new map' : 'hosting now'}.`;
+      const msg = `${left}${seatName(tie, r, to, 'A friend')} is ${picked ? 'picking a new map' : 'hosting now'}.`;
       if (left) toldLeft.add(from); // so their return says "… is back!" (audit 4, m3)
       noteHost = to;
       if (ctx.game && ctx.mode === 'mp') moveNote(msg); else { lobbyStatus = msg; fillLobby(); }
@@ -732,7 +746,7 @@ export function createPlay(ctx) {
         // a tap shows everyone again (with the host's ×).
         const first = [];
         for (const p of here.slice(0, 3)) { // as many of the first three as fit on the line
-          const n = star(p) + (p === r.me ? 'You' : (r.names[p] || '').slice(0, 10));
+          const n = star(p) + (p === r.me ? 'You' : seatName(tie, r, p).slice(0, 10));
           if (first.length && [...first, n].join(', ').length > 13) break;
           first.push(n);
         }
@@ -740,9 +754,11 @@ export function createPlay(ctx) {
           el('span', { class: 'plswatches', 'aria-hidden': 'true' }, ...here.map(p => pencilSwatch(r.pencils[p] || 0, theme.night, styleOf(p)))),
           el('span', { class: 'plfoldline' }, el('span', { class: 'plfoldnames', text: `${first.join(', ')} and ${here.length - first.length} more` }), el('span', { text: ' ▾' }))));
       } else kids.push(el('div', { class: 'plist' }, ...here.map(p => {
-        const line = dotLine(p, star(p) + (p === r.me ? `${r.names[p]} (you)` : r.names[p] || '') + (r.away[p] ? ' (away)' : ''));
+        const line = dotLine(p, star(p) + (p === r.me ? `${r.names[p]} (you)` : seatName(tie, r, p)) + (r.away[p] ? ' (away)' : ''));
+        // A tap on someone else's name: Report and Block (room-block.js).
+        if (p !== r.me) tapName(line, r, p);
         // The host can take someone out of the room (a stranger from Open rooms, say): a small × beside the name.
-        if (r.isHost && p !== r.me) line.append(el('button', { type: 'button', class: 'plx', 'aria-label': `Take ${r.names[p] || 'this player'} out`, onclick: () => { if (room && room.remove(p)) { board.dropFriend(p); play('leave'); } } }, '×'));
+        if (r.isHost && p !== r.me) line.append(el('button', { type: 'button', class: 'plx', 'aria-label': `Take ${seatName(tie, r, p) || 'this player'} out`, onclick: e => { e.stopPropagation(); if (room && room.remove(p)) { board.dropFriend(p); play('leave'); } } }, '×'));
         return line;
       })));
       if (r.isHost) kids.push(el('hr', { class: 'divider' }), ...lobbyPicks()); // (who's here stays near the top)
@@ -1038,7 +1054,7 @@ export function createPlay(ctx) {
       const racing = mpMode === Mode.VERSUS && (f || racers.has(p) || !racers.size); // someone let in mid-race waits: no %
       const line = dotLine(p, racing ? `${label} ${f && f[2] > 0 ? ordinal(f[2]) : `${pct(p)}%`}` : label);
       if (many) { line.setAttribute('aria-label', name + (r.away[p] ? ', away' : '')); line.classList.toggle('away', !!r.away[p]); }
-      if (p === r.me) line.dataset.me = '1';
+      if (p === r.me) line.dataset.me = '1'; else line.dataset.seat = String(p);
       return line;
     }));
     playersText.classList.toggle('many', many);

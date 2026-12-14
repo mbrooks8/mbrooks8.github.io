@@ -964,6 +964,14 @@ button.calday.sel.missed::before { display: none; } /* the box takes the dashed 
 .fcremove { align-items: center; gap: 8px; }
 .fcremove .btn-link { color: var(--inkSoft); }
 .fcremove .row > * { width: auto; min-width: 96px; }
+.safety { align-items: center; gap: 6px; padding-top: 6px; }
+.safety .safetybtns { justify-content: center; gap: 22px; }
+.safety .btn-link { color: var(--inkSoft); width: auto; }
+.safety .row > * { width: auto; min-width: 96px; }
+.safetyrule { max-width: 280px; }
+.playercard { align-items: center; gap: 10px; min-width: 240px; }
+.pcname { display: flex; align-items: center; gap: 8px; font-size: 24px; }
+.pltap { cursor: pointer; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: inherit; }
 /* Friends with Invite on an in-game card (invite-friends.js). */
 .invrows { gap: 10px; }
 .frtap { background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; align-items: flex-start; }
@@ -1223,6 +1231,12 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 /* The largest pack: the full width, picture on the left, with its flag on the top edge. */
 .pack.best { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; gap: 10px; padding: 14px 14px 8px; margin-top: 4px; }
 .pack.best .packnum { font-size: 31px; }
+/* The $1.99 pack (ADS-26): a slim row on top, so the 2x2 grid and the Best value row below stay as they were. */
+.packs .pack.small { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; gap: 10px; padding: 6px 14px; }
+.packs .pack.small .packpic { height: 34px; }
+.packs .pack.small .packwords { flex-direction: row; align-items: baseline; gap: 6px; flex: 1; }
+.packs .pack.small .packnum { font-size: 22px; }
+.packs .pack.small .packextra { display: none; }
 .packflag { position: absolute; top: -11px; left: 50%; transform: translateX(-50%) rotate(-2deg); background: var(--accent); color: var(--onAccent); font-size: 15px; font-weight: bold; padding: 1px 12px 2px; border-radius: 3px; white-space: nowrap; }
 .pack.adspack { flex-direction: row; justify-content: space-between; gap: 10px; padding: 10px 14px; }
 .adspack .packwords { align-items: flex-start; flex: 1; }

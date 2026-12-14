@@ -111,7 +111,14 @@ const STATS_FRESH_MS = 3600000;
 /** How many different people you finished games with, from the saved text (goals.js Social butterfly). */
 export const metCount = raw => Object.keys(parse(raw).met).length;
 
-const empty = () => ({ me: '', f: {}, out: {}, in: {}, met: {}, gone: {}, no: {}, gs: {}, kp: null });
+const empty = () => ({ me: '', f: {}, out: {}, in: {}, met: {}, gone: {}, no: {}, gs: {}, kp: null, bl: {}, ub: {} });
+/** Most players one phone keeps blocked (the oldest go first). */
+export const BLOCK_MAX = 200;
+/**
+ * A blocked player's id (block.js): their friend key, or '#' and a made puzzle's maker tag when that is all we know of
+ * them (a puzzle that came by link). Older phones' books have no blocks and keep none.
+ */
+export const validBlockId = v => validKey(v) || (typeof v === 'string' && /^#[a-z0-9]{6}$/.test(v));
 
 /** Reads the saved text (anything odd is dropped, never thrown). */
 export function parse(raw) {
@@ -142,6 +149,9 @@ export function parse(raw) {
   }
   // The public keys of friends this player removed, kept so the removal can be proven to their phone.
   if (o.gs && typeof o.gs === 'object') for (const [k, v] of Object.entries(o.gs)) if (validKey(k) && validPub(v)) d.gs[k] = v;
+  // Players blocked here (their name as it was then, and when), and when an unblock happened (so the cloud copy agrees).
+  if (o.bl && typeof o.bl === 'object') for (const [k, v] of Object.entries(o.bl)) if (validBlockId(k) && v && typeof v === 'object') d.bl[k] = { n: shownName(v.n), at: +v.at || 0 };
+  if (o.ub && typeof o.ub === 'object') for (const [k, v] of Object.entries(o.ub)) if (validBlockId(k)) d.ub[k] = +v || 0;
   return d;
 }
 
@@ -171,6 +181,11 @@ export function merge(rawA, rawB) {
     }
   }
   for (const d of [a, b]) for (const [k, v] of Object.entries(d.gs)) if (!out.gs[k]) out.gs[k] = v;
+  // Blocks from both copies; an unblock wins over an older block, a block over an older unblock.
+  for (const d of [a, b]) for (const [k, t] of Object.entries(d.ub)) out.ub[k] = Math.max(out.ub[k] || 0, t);
+  for (const d of [a, b]) for (const [k, v] of Object.entries(d.bl)) if (!out.bl[k] || out.bl[k].at < v.at) out.bl[k] = v;
+  for (const [k, v] of Object.entries(out.bl)) if ((out.ub[k] || 0) >= v.at) delete out.bl[k];
+  for (const k of Object.keys(out.bl)) if (validKey(k)) { delete out.f[k]; delete out.out[k]; delete out.in[k]; delete out.met[k]; }
   // A friendship removed after it began is over; an ask answered Not now is over.
   for (const [k, v] of Object.entries(out.f)) if ((out.gone[k] || 0) > v.at) delete out.f[k];
   for (const k of Object.keys(out.f)) { delete out.out[k]; delete out.in[k]; }
@@ -251,7 +266,7 @@ export function createFriends(io) {
       let fresh = 0;
       const t = now();
       for (const x of people) {
-        if (!x || !validKey(x.k) || x.k === d.me) continue;
+        if (!x || !validKey(x.k) || x.k === d.me || d.bl[x.k]) continue;
         const old = d.met[x.k];
         if (!old) fresh++;
         const m = { ...person(x, old), at: t, g: (old ? old.g : 0) + 1 };
@@ -324,6 +339,7 @@ export function createFriends(io) {
     meet(hi, proven = false) {
       const k = hi && hi.k;
       if (!validKey(k) || k === d.me) return '';
+      if (d.bl[k]) return ''; // blocked: no asks, invites or news from them (my answer still says we are not friends)
       const t = now();
       // Someone who once proved our secret has to prove it every time: without it this hi is not from them.
       const e = entry(k);
@@ -398,6 +414,28 @@ export function createFriends(io) {
     doorOf: k => (d.f[k] && d.f[k].dr) || '',
     /** A friend's push address no longer works (the worker said so): forget it until they send a new one. */
     dropHandle(k) { if (d.f[k] && d.f[k].ph) { const f = { ...d.f[k] }; delete f.ph; d.f[k] = f; save(); } },
+    /**
+     * Block a player (block.js): [id] is their friend key, or '#' and a maker tag. A friend stops being one (their phone
+     * hears it as a removal), an ask either way is dropped, and they leave Played with. False for an id that can't be.
+     */
+    block(id, n = '') {
+      if (!validBlockId(id) || id === d.me) return false;
+      if (validKey(id)) {
+        if (d.f[id]) book.remove(id);
+        delete d.out[id]; delete d.in[id]; delete d.met[id]; here.delete(id); playing.delete(id);
+      }
+      d.bl[id] = { n: shownName(n), at: now() };
+      delete d.ub[id];
+      const ids = Object.keys(d.bl).sort((x, y) => d.bl[y].at - d.bl[x].at);
+      for (const k of ids.slice(BLOCK_MAX)) delete d.bl[k];
+      save();
+      return true;
+    },
+    /** Take a block back (Settings). They are not friends again: that needs a new ask, as with anyone. */
+    unblock(id) { if (!d.bl[id]) return false; delete d.bl[id]; d.ub[id] = now(); save(); return true; },
+    isBlocked: id => !!id && !!d.bl[id],
+    /** Everyone blocked here, newest first: [{ id, n, at }]. */
+    blockedList: () => Object.entries(d.bl).map(([id, v]) => ({ id, ...v })).sort((x, y) => y.at - x.at),
     /** Test hooks. */
     get data() { return JSON.parse(JSON.stringify(d)); },
   };

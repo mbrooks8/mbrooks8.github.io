@@ -73,6 +73,7 @@ export class NearbyLink {
   makeRoom(isHost, name, pencil, id) {
     const room = new Room(isHost, name, pencil, id, (peer, text) => this.send(peer, text));
     const link = this;
+    room.blocked = (k) => !!this.emit('isBlocked', k); // players this phone blocked are told no when it hosts (play.js, room-block.js)
     room.listener = new Proxy({}, {
       get(_, key) {
         if (typeof key !== 'string' || !key.startsWith('on')) return undefined;

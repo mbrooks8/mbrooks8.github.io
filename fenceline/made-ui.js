@@ -12,6 +12,7 @@ import { friends, onFriendsChange, lookForFriends, startFriends } from './friend
 import { who } from './friends-ui.js';
 import { sendTo } from './made-send.js';
 import { onMadeNews } from './made-net.js';
+import { makerCard, madeBlocked } from './block-ui.js';
 
 /** Most friends on the send card; the link reaches everyone else. */
 const MOST = 8;
@@ -53,14 +54,16 @@ export function sendCard(m, { place = 'center', onClose = null } = {}) {
  * One row of the list: a name, a quiet line under it, one small button and an eraser. The eraser asks first, on the
  * row itself (Keep / Delete); [del]() deletes the puzzle.
  */
-function row(m, sub, label, run, del) {
+function row(m, sub, label, run, del, onName = null) {
   const btns = el('div', { class: 'frbtns' });
   const quiet = () => btns.replaceChildren(...(label ? [chip(label, false, run, { size: 15 })] : []),
     iconButton('eraser', '', ask, { size: 20, aria: `Delete ${m.name}`, cls: 'madedel' }));
   const ask = () => btns.replaceChildren(chip('Keep', false, quiet, { size: 15 }), chip('Delete', false, del, { size: 15 }));
   quiet();
+  const kids = [el('span', { class: 'madename', text: m.name }), text(sub, { size: 14, color: 'inkSoft' })];
+  // A friend's puzzle: a tap on it opens its maker's Report and Block (block-ui.js).
   return el('div', { class: 'frrow maderow' },
-    el('div', { class: 'frwho' }, el('span', { class: 'madename', text: m.name }), text(sub, { size: 14, color: 'inkSoft' })), btns);
+    onName ? el('button', { type: 'button', class: 'frwho frtap', 'aria-label': `${m.name} by ${m.by || 'a player'}: report or block`, onclick: onName }, ...kids) : el('div', { class: 'frwho' }, ...kids), btns);
 }
 
 /** The Puzzles list. Returns { el, stop }. */
@@ -68,13 +71,13 @@ export function puzzlesView() {
   const col = el('div', { class: 'col frcol madecol' });
   const del = m => { made.remove(m.id); fill(); };
   const fill = () => {
-    const { mine, got } = made.lists();
+    const { mine } = made.lists(), got = made.lists().got.filter(x => !madeBlocked(x)); // never a blocked maker's
     const kids = [el('div', { class: 'gap8' }, button('Make a puzzle', () => { closeAllDialogs(); openGame({ mode: 'make' }); }, { size: 21, kind: 'primary', icon: 'draw', cls: 'makebtn' }))];
     if (got.length) {
       kids.push(text('From friends', { size: 14, color: 'inkSoft', cls: 'madehead' }));
       for (const m of got) {
         const sub = [m.by, boardWords(m), m.secs ? `solved ${formatTime(m.secs * 1000)}` : ''].filter(Boolean).join(' · ');
-        kids.push(row(m, sub, m.secs ? '' : 'Play', () => { closeAllDialogs(); openGame({ mode: 'made', made: m }); }, () => del(m)));
+        kids.push(row(m, sub, m.secs ? '' : 'Play', () => { closeAllDialogs(); openGame({ mode: 'made', made: m }); }, () => del(m), () => makerCard(m, fill)));
       }
     }
     if (mine.length) {

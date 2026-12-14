@@ -13,8 +13,13 @@
 import { native, isApp, onNative } from './native.js';
 import { store } from './store.js';
 
-/** The five packs: Play product id, points, and how much extra that is over the smallest pack's rate (100 points a dollar). */
+/**
+ * The six packs: Play product id, points, and how much extra that is over the base rate (100 points a dollar).
+ * The $1.99 pack (ADS-26, Michael 2026-12-14: "a cheaper first buy") is the low spender's one small buy: plain points at
+ * the base rate, sold as often as any pack, no once-only bundle and no discount.
+ */
 export const POINT_PACKS = [
+  { id: 'points_2', points: 200, extra: 0 },
   { id: 'points_5', points: 500, extra: 0 },
   { id: 'points_10', points: 1100, extra: 100 },
   { id: 'points_25', points: 3000, extra: 500 },
@@ -23,7 +28,7 @@ export const POINT_PACKS = [
 ];
 export const REMOVE_ADS = 'remove_ads';
 export const packById = id => POINT_PACKS.find(p => p.id === id) || null;
-/** How much a pack gives on top of the smallest pack's rate, in whole percent (0, 10, 20, 30, 40). */
+/** How much a pack gives on top of the base rate, in whole percent (0, 0, 10, 20, 30, 40). */
 export const extraPercent = p => (p.extra ? Math.round((p.extra / (p.points - p.extra)) * 100) : 0);
 /** The pack that gives the most points for each dollar: the one the Buy page marks "Best value". */
 export const bestValue = () => POINT_PACKS.reduce((a, b) => (extraPercent(b) > extraPercent(a) ? b : a));
@@ -35,7 +40,7 @@ function call(name, ...args) {
 const json = (s, def) => { try { return JSON.parse(s || '') ?? def; } catch (e) { return def; } };
 
 /** The planned prices (docs/purchases.md), shown only in the testers' preview: real prices always come from Play. */
-export const PREVIEW_PRICES = Object.freeze({ points_5: '$4.99', points_10: '$9.99', points_25: '$24.99', points_50: '$49.99', points_100: '$99.99', remove_ads: '$4.99' });
+export const PREVIEW_PRICES = Object.freeze({ points_2: '$1.99', points_5: '$4.99', points_10: '$9.99', points_25: '$24.99', points_50: '$49.99', points_100: '$99.99', remove_ads: '$4.99' });
 /** The testers' build: the Buy page is there to look at, and buying does nothing yet (Michael, 2026-12-06). */
 export const preview = () => call('billingPreview') === true;
 

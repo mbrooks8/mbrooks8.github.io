@@ -118,6 +118,7 @@ export class Link {
       },
     });
     room.invited = (k) => wasInvited(room.roomId, k); // friends this phone invited walk into its private room
+    room.blocked = (k) => !!this.emit('isBlocked', k); // players this phone blocked are told no when it hosts (play.js, room-block.js)
     // Each friend this phone invites is told to the room, and told again when the people here change, so the host
     // of the moment (this phone or another, now or after hosting moved) lets them in without asking.
     const tell = (tag) => { if (this.room === room && room.me >= 0 && room.playerCount > 1) room.broadcast({ t: 'INV', player: room.me, tag }); };

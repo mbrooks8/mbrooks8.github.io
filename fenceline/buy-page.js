@@ -1,6 +1,6 @@
 // The Buy page's shelf (Me > Buy points, Play Store app): laid out the way mobile games lay out a paid shop
 // (Michael, 2026-12-06: "the page needs to look enticing"), in the game's own pencil look, all drawn here:
-// - the five packs as big cards, small to large, each with a pile of coins that grows with the pack, the points
+// - the six packs as big cards, small to large (the $1.99 one a slim row on top, ADS-26), each with a pile of coins that grows with the pack, the points
 //   in big numbers, what it gives on top ("+20% extra") and its price on a shaded tag;
 // - the largest pack runs the full width and says "Best value" (it is: the most points for each dollar);
 // - Remove ads under them, as one wide ticket (on a small phone the packs fill the page without scrolling).
@@ -13,7 +13,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const num = n => Math.round(n).toLocaleString('en-US');
 
 // Coins in each stack, pack by pack: the picture grows with what you get.
-const PILES = [[3], [3, 5], [4, 7, 5], [5, 9, 11, 6], [5, 8, 12, 15, 13, 9, 6]];
+const PILES = [[2], [3], [3, 5], [4, 7, 5], [5, 9, 11, 6], [5, 8, 12, 15, 13, 9, 6]];
 const svg = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
 /** A small repeatable wobble, so the coins look put down by hand and never jump between redraws. */
 const wob = (i, k) => (((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1) + 1) % 1 - 0.5;
@@ -44,8 +44,8 @@ export function coinPile(stacks) {
 const priceTag = price => sk(el('span', { class: 'packprice', text: price }), { kind: 'shaded', fill: 'accent', stroke: 'accent' });
 
 export function packCard(p, k, price, onBuy, picked) {
-  const best = p.id === bestValue().id, pct = extraPercent(p);
-  const b = el('button', { type: 'button', class: 'pack' + (best ? ' best' : '') + (picked ? ' picked' : ''), 'aria-label': `${num(p.points)} points, ${price}${pct ? `, ${pct}% extra` : ''}${best ? ', best value' : ''}` },
+  const best = p.id === bestValue().id, pct = extraPercent(p), small = k === 0;
+  const b = el('button', { type: 'button', class: 'pack' + (best ? ' best' : '') + (small ? ' small' : '') + (picked ? ' picked' : ''), 'aria-label': `${num(p.points)} points, ${price}${pct ? `, ${pct}% extra` : ''}${best ? ', best value' : ''}` },
     ...(best ? [el('span', { class: 'packflag', text: 'Best value' })] : []),
     el('span', { class: 'packpic' }, coinPile(PILES[k] || PILES[PILES.length - 1])),
     el('span', { class: 'packwords' },

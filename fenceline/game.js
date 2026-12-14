@@ -52,6 +52,7 @@ import { setSoloSource, soloWatching } from './solo-watch.js';
 import { showWatch } from './watch-game.js';
 import { showMake } from './make.js';
 import { readToken, puzzleOf, shareWords, makeBackWords } from './made.js';
+import { makerCard, madeBlocked } from './block-ui.js';
 import { made as madeBook } from './made-book.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
@@ -682,6 +683,8 @@ export function showGame(opts) {
     if (mode !== 'tutorial' && game && PuzzleCode.of(game.puzzle) && !(multi && mp.mpMode === Mode.COOP)) item('share', 'Share', () => sharePuzzle(null));
     // A solo board (not the daily, not a lesson) can become a co-op room with everything on it. Online only.
     if (mode === 'made' && madeNow) item('share', 'Share', () => { stats.track('share', { content_type: 'made_puzzle' }); shareText(shareWords(madeNow), setNote); });
+    // Someone else's puzzle: its maker's Report and Block (block-ui.js). Blocked, the puzzle goes and so do we.
+    if (mode === 'made' && madeNow && !madeBook.isMine(madeNow.id)) item('flag', 'Report or block', () => makerCard(madeNow, () => { leaveGame(); store.clearSlot('free'); }));
     if ((mode === 'free' || mode === 'code') && game && !game.isSolved()) item('invite', 'Invite friends', inviteFriends);
     if (mode === 'free') item('newp', 'New puzzle', () => {
       const p = game && game.puzzle;
@@ -964,7 +967,7 @@ export function showGame(opts) {
     if (g) resumeGuess = readGuess(saved.guess, g);
     if (g && saved.tint) resumeTint = readTint(saved.tint, g.grid.cellCount);
     mode = saved ? saved.mode : 'free';
-    if (mode === 'made') { madeNow = readToken(saved.made); if (!madeNow) g = null; } // a made puzzle keeps its name and maker
+    if (mode === 'made') { madeNow = readToken(saved.made); if (!madeNow || madeBlocked(madeNow)) g = null; } // a made puzzle keeps its name and maker (never a blocked maker's)
     if (mode === 'daily' && g && !isTodaysDaily(g.puzzle)) { mode = 'free'; staleDaily = slot === 'daily'; } // yesterday's daily doesn't count for today, and keeps its own place (s2)
     step = store.tutorialStep;
     const oldLesson = mode === 'tutorial' && (step < 0 || step >= Tutorial.steps.length || !g || g.puzzle.encode(false) !== Tutorial.puzzle(step).encode(false));
@@ -989,6 +992,7 @@ export function showGame(opts) {
     // Only the numbers came: the answer is worked out here, and a puzzle without exactly one is never opened (made.js).
     const p = madeNow ? puzzleOf(madeNow) : null;
     if (!p) { loading.textContent = "This puzzle wouldn't open. Ask your friend to send it again."; return; }
+    if (madeBlocked(madeNow)) { loading.textContent = 'You blocked the player who made this puzzle.'; return; }
     madeBook.addGot(madeNow.token);
     place.hold();
     freshLook();

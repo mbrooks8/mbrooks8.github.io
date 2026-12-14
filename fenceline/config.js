@@ -117,6 +117,7 @@ export const PARAMS = {
   // Settings' Send feedback (feedback.js): Michael's Google Form, as an https link; {version} in it becomes the game's
   // version (a pre-filled link). Empty = no Send feedback row (audit 6 l1).
   feedback_url: { def: '', text: 500 },
+  report_to: { def: 'michael@afropenguin.net', text: 120 }, // where Report sends its email (report.js): the player's own email app writes it
   // The unlock path for new players (unlocks.js, audit 6 u1): puzzles solved before each step opens (0 = open from
   // the start), and the day rules (the game opened on its 2nd / 3rd day opens it too; 0 = none).
   unlock_daily: { def: 1, min: 0, max: 1000 },

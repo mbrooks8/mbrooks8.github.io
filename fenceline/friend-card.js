@@ -13,6 +13,7 @@ import { pencilCanvas } from './pencil-canvas.js';
 import { whenText, sendLink, canWatch, watchFriend } from './friends-ui.js';
 import { stickerNode } from './stickers.js';
 import { playingText } from './playing-now.js';
+import { safetyFoot } from './block-ui.js';
 
 const num = n => (n || 0).toLocaleString('en-US');
 const cell = (n, k, s = '') => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
@@ -94,6 +95,8 @@ export function friendCard(f, invite, remove) {
         button('Remove', () => { remove(); if (d) d.close(); }, { size: 16 })));
     quiet();
     box.append(foot);
+    // Report and Block, with the one line of rules (block-ui.js; Michael, 2026-12-14). Blocking also ends the friendship.
+    box.append(safetyFoot({ n: f.n, id: f.k, where: 'friend' }, { onBlocked: () => { foot.replaceChildren(); const inv = box.querySelector('.fcinvite'); if (inv) inv.remove(); } }));
   }
   d = dialog(box, { onClose: () => box.stroke.live(false) });
   const card = box.closest('.card');

@@ -25,6 +25,8 @@ import { remindRows } from './remind-ui.js';
 import * as stats from './stats.js';
 import { rude } from './words.js';
 import { feedbackUrl, gameVersion } from './feedback.js';
+import { friends } from './friends-net.js';
+import { blockedDialog } from './block-ui.js';
 
 /** A hand-drawn tick box. */
 function tickBox(on) {
@@ -93,7 +95,9 @@ export function settingsDialog(onDone) {
         toggle('Show friends what I’m playing', 'sharePlaying'),
         // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
         // Holding it shows this phone's Messaging token, for the Firebase console's "Send test message" (Michael, 2026-12-01).
-        ...(canGetPush() ? [onHold(toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites), pushTokenDialog)] : [])),
+        ...(canGetPush() ? [onHold(toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites), pushTokenDialog)] : []),
+        // Players blocked from a name, a friend's card or a made puzzle (block-ui.js), only once there are any: Unblock is here.
+        ...(friends.blockedList().length ? [el('div', { class: 'gap8 center' }, button(`Blocked (${friends.blockedList().length})`, () => blockedDialog(build), { size: 16, kind: 'link' }))] : [])),
       // Android app: the opt-in daily reminder and its time (remind-ui.js, daily-remind.js).
       ...scrap(...remindRows(toggle, () => build())),
       ...scrap(el('div', { class: 'picks around' }, ...[['system', 'Auto'], ['day', 'Day'], ['night', 'Night']].map(([k, label]) =>
