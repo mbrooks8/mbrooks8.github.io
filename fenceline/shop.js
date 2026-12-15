@@ -31,7 +31,7 @@ import { canRoll, favChoices, LOOK_WORDS } from './any-look.js';
 import { winSample, winStage } from './shop-win.js';
 import { MOTIFS } from './stationery.js';
 import { pingMark, pingHolder } from './ping-art.js';
-import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, onPurchase } from './purchases.js';
+import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, restoreNote, onPurchase } from './purchases.js';
 import { buyPage } from './buy-page.js';
 import { pointsChip } from './points-chip.js';
 import { shortCard } from './points-short.js';
@@ -354,7 +354,11 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
       if (adsRemoved()) kids.push(text('No ads. Thank you!', { size: 15, color: 'inkSoft', cls: 'center' }));
       if (note) kids.push(text(note, { size: 15, color: 'inkSoft', cls: 'center' }));
       else if (tune('buy_note')) kids.push(text(tune('buy_note'), { size: 15, color: 'inkSoft', cls: 'center' }));
-      kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => { restore(); note = 'Asked Google Play again.'; update(); }, { size: 15, kind: 'link' })));
+      kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => {
+        if (note === 'Asking Google Play…') return;
+        note = 'Asking Google Play…'; update();
+        restore().then(r => { note = restoreNote(r); if (col.isConnected) update(); });
+      }, { size: 15, kind: 'link' })));
       // Signed in to Play Games, bought points ride in the saved game (cloud.js); else they are this phone's (audit 6 e2).
       kids.push(text(gamesSignedIn() ? 'Your points are saved with your game.' : 'Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
     } else if (g) {

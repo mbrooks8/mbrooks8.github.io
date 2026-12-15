@@ -103,13 +103,45 @@ export function buy(id) {
   });
 }
 
-/** Asks Play again for everything bought (Remove ads after a reinstall, points that never arrived). */
-export function restore() { call('billingRestore'); }
+let restoring = null;
+/**
+ * Restore purchases: asks Play again for everything bought (Remove ads after a reinstall or on a new phone, and packs
+ * or a pass paid for but never handed over). Resolves { ok, points, adsRemoved }: ok false when Play did not answer
+ * (offline, Play Store busy) within 20 s; points, the bought points that came back in this ask.
+ * Packs Play has already handed over are used up: Play forgets them, so they never come back from here (the points
+ * ride in the saved game instead, cloud.js).
+ */
+export function restore(s = store) {
+  if (!isApp || !native || typeof native.billingRestore !== 'function') return Promise.resolve({ ok: false, points: 0, adsRemoved: adsRemoved() });
+  if (restoring) return restoring.promise;
+  const before = s.boughtPoints;
+  let done;
+  const promise = new Promise(resolve => { done = resolve; });
+  const finish = ok => {
+    if (!restoring || restoring.promise !== promise) return;
+    clearTimeout(restoring.timer); restoring = null;
+    done({ ok, points: Math.max(0, s.boughtPoints - before), adsRemoved: adsRemoved() });
+  };
+  restoring = { promise, finish, timer: setTimeout(() => finish(false), 20000) };
+  call('billingRestore');
+  return promise;
+}
+
+/** The Buy page's line after Restore purchases, as a person would say it. */
+export function restoreNote(r) {
+  if (!r || !r.ok) return "Google Play didn't answer. Please try again in a moment.";
+  const pts = r.points > 0 ? `${r.points.toLocaleString('en-US')} points you had bought are back.` : '';
+  if (pts && r.adsRemoved) return pts + ' Remove ads is yours too.';
+  if (pts) return pts;
+  if (r.adsRemoved) return 'Google Play says Remove ads is yours, so there are no ads here.';
+  return 'Everything you bought is here already.';
+}
 
 if (isApp) {
   onNative('billing-purchase', p => { if (deliver(p)) changed(); });
   onNative('billing-done', r => { if (waiting) waiting(String(r.result || 'error')); changed(); });
   onNative('billing-changed', () => changed());
+  onNative('billing-restored', r => { if (restoring) restoring.finish(!!(r && r.ok)); changed(); });
   // Purchases Play sent before this page was listening.
   for (const p of json(call('billingPending'), [])) deliver(p);
 }
