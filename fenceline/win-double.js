@@ -43,7 +43,7 @@ export function createWinDouble(redraw, onEvents = null) {
           try { const ev = earnEvents(gain); if (onEvents) onEvents(ev); } catch (e) { /* an event never stops a result */ }
         } else if (!o.again) offer = null; // a web video can be shown once
         redraw();
-      }, { size: 17 });
+      }, { size: 17, icon: offer.free ? null : 'ad' }); // the video mark (ADS-35), as on the Shop's free points and the Hint row; none with no video
       b.disabled = busy;
       return b;
     },

@@ -1,5 +1,6 @@
 // Small Play together cards: lost connection (guest), Invite friends from a solo game, and the lobby's How points work page. (Asks to join are corner notes: knock-ui.js.)
 import { boardPicks } from './board-picks.js';
+import { keepSame } from './keep-dom.js';
 import { store } from './store.js';
 import { el, dialog, text, button, pick, nameField, needsName } from './ui.js';
 import { icon } from './icons.js';
@@ -84,14 +85,15 @@ export function nextBoardCard(now, onStart, { must = false, onLeave } = {}) {
   const board = { shape: now.shape, size: `${now.w}x${now.h}`, diff: now.diff, rand: { tiling: !!(now.rand && now.rand.tiling), outline: !!(now.rand && now.rand.outline) } };
   const col = el('div', { class: 'col' });
   const fill = () => {
-    col.replaceChildren(...boardPicks(board, now.coop, fill), el('div', { class: 'row gap16' },
+    // Only the picks that changed are drawn again (keep-dom.js); the Back / Start buttons read the board when tapped.
+    keepSame(col, [...boardPicks(board, now.coop, fill), el('div', { class: 'row gap16' },
       // The team voted for a new map: the card stays until a board is started (or the host leaves, and the next host picks).
       must ? button('Leave', () => onLeave && onLeave(), { size: 22, kind: 'outline' }) : button('Back', () => d.close(), { size: 22, kind: 'outline' }),
       button('Start', () => {
         d.close();
         const [w, h] = board.size.split('x').map(Number);
         onStart(board.shape, w, h, board.diff, { ...board.rand });
-      }, { size: 22, kind: 'primary' })));
+      }, { size: 22, kind: 'primary' }))]);
   };
   fill();
   d = dialog(col, { cancelable: !must });

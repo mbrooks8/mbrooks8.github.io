@@ -18,6 +18,11 @@ export function platform() { return isApp ? String(call('platform') || 'android'
 export function adsOn() { return isApp && call('ads') === true; }
 /** Can this app play a video the player asks for (2x points)? Also after Remove ads, which only ends the ads nobody asked for. An app from before this says nothing. */
 export function rewardsOn() { return isApp && call('adRewards') === true; }
+/**
+ * Milliseconds since the phone started, sleep included, which setting the phone's clock can't move (Bridge.bootMs:
+ * SystemClock.elapsedRealtime). It starts again from 0 when the phone restarts. null off the app and in apps from before it.
+ */
+export function bootMs() { const v = Number(call('bootMs')); return isApp && Number.isFinite(v) && v >= 0 ? v : null; }
 /** Google Play's own rating sheet (rating.js decides when; Play decides whether it shows). Older apps do nothing. */
 export function askReview() { if (isApp) call('askReview'); }
 

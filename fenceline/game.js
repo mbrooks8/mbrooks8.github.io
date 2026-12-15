@@ -573,10 +573,10 @@ export function showGame(opts) {
     if (mp.shared()) { sharedHints(); return Math.max(0, ads.AD_RULES.freeHints - game.hintsUsed); }
     return Math.max(0, ads.AD_RULES.freeHints + hintVideos - hintsTaken);
   };
-  /** The Hint row's free hints: a dot each, going out as they are used, and a small play mark once the next asks for a video. */
+  /** The Hint row's free hints: a dot each, going out as they are used, and the small video mark (icons.js ad) once the next asks for a video. */
   const hintDots = left => {
     const all = ads.AD_RULES.freeHints;
-    if (!left) return el('span', { class: 'hintdots video', 'aria-hidden': 'true' }, icon('play', 18, 'var(--inkSoft)'));
+    if (!left) return el('span', { class: 'hintdots video', 'aria-hidden': 'true' }, icon('ad', 18, 'var(--inkSoft)'));
     return el('span', { class: 'hintdots', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(all, left) }, (_, i) => el('i', { class: i < left ? 'on' : '' })));
   };
   const hint = async (voted = false) => {

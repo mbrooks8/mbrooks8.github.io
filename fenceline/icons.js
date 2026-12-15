@@ -47,6 +47,9 @@ const PATHS = {
   newp: 'M12 5 V19 M5 12 H19',
   download: 'M12 4 V15 M7 10.5 L12 15.5 L17 10.5 M5 20 H19',
   play: 'M8 5 L19 12 L8 19 Z',
+  // A video to watch for something (an ad's reward: the Shop's free points, 2x points, a hint): a little screen with a
+  // shaded play mark and its stand (Michael, 2026-12-15: "a symbol that more clearly shows that they can watch an ad").
+  ad: 'M4.5 4.5 H19.5 Q21.5 4.5 21.5 6.5 V15 Q21.5 17 19.5 17 H4.5 Q2.5 17 2.5 15 V6.5 Q2.5 4.5 4.5 4.5 Z M10 8.2 L15.4 10.75 L10 13.3 Z M9 20.5 H15 M12 17 V20.5',
   pause: 'M8.5 5.5 V18.5 M15.5 5.5 V18.5',
   pinch: 'M10 14 L4 20 M4 15.5 V20 H8.5 M14 10 L20 4 M15.5 4 H20 V8.5',
   paste: 'M9 4 H15 V7 H9 Z M7 5.5 H5 V21 H19 V5.5 H17 M8.5 13 H15.5 M8.5 17 H13',
@@ -65,5 +68,10 @@ export function icon(name, size = 24, color = 'currentColor', width = 1.8) {
   p.setAttribute('stroke-width', name === 'dots' ? 3.2 : width);
   p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
   s.append(p);
+  if (name === 'ad') { // the play mark shaded in, so it reads as "play a video" at a glance
+    const t = document.createElementNS(NS, 'path');
+    t.setAttribute('d', 'M10 8.2 L15.4 10.75 L10 13.3 Z'); t.setAttribute('fill', color); t.setAttribute('stroke', 'none');
+    s.append(t);
+  }
   return s;
 }

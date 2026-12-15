@@ -10,6 +10,7 @@
 // - now and then a video between puzzles, when you tap Next puzzle
 // - a video for each extra hint, after the free ones (Hint plays it with no question first)
 // - an optional video on a solo win card that doubles that win's points (after every win; Remote Config can cap it a day)
+// - an optional video in the Shop for more free points, once today's free ones are collected (shop-free.js)
 // A video that isn't ready never blocks anything: the hint is just given, the next puzzle just starts.
 // "Watch" is only offered once a video is ready, and rewards only come from a video watched to the end.
 import { native, isApp, adsOn as appAds, rewardsOn, onNative } from './native.js';
@@ -281,6 +282,24 @@ export async function watchForDouble(offer) {
   store.adDoubles = store.adDoubleDay === d ? store.adDoubles + 1 : 1;
   store.adDoubleDay = d;
   return true;
+}
+
+/**
+ * The Shop's video for more free points (shop-free.js says when): resolves the offer, or null when no video can play here
+ * (then no button). The same players as the 2x video; after Remove ads the offer pays at once with no video (ADS-34).
+ */
+export async function freeOffer() {
+  if (doubleFree()) { signal('free-offer'); return FREE_DOUBLE; } // Remove ads: pays at once with no video (ADS-34)
+  const p = chosenVideo();
+  const offer = p ? await p.offer('free-points') : null;
+  if (offer) event('ad_offer', { name: 'free-points' });
+  signal('free-offer'); // tests: the Shop knows now whether it shows the button
+  return offer;
+}
+/** Plays it. Resolves true when it was watched to the end (shop-free.js gives the points). */
+export async function watchForFree(offer) {
+  if (!offer) return false;
+  return !!(offer.free ? await offer.show() : await watch(offer, 'free_points')).earned;
 }
 
 /** EU/UK: a way to change the ad consent later (Settings shows it only when Google says it's needed). */

@@ -260,20 +260,18 @@ canvas.board {
 .iconlink .mecount { position: absolute; top: 0; right: -2px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--accentTint, var(--card)); color: var(--ink); border: 1.2px solid var(--inkSoft); }
 /* The Shop's free points (shop-free.js): the 7 day track at the top of the Shop. Stamped squares are shaded with a tick,
    today's is ringed with the coin (the gift on the seventh), the ones to come are faint. */
-.freetrack { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; padding: 2px 2px 6px; }
-.freetrack[hidden], .freetrack.off { display: none; }
-.freeday { position: relative; flex: 1 1 0; min-width: 0; height: 40px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); }
-.freeday.done { color: var(--onAccent); }
-.freeday.done svg { position: relative; }
-.freeday.todo { color: var(--inkSoft); opacity: .7; }
-.freeday.now { flex: 1.5 1 0; height: 46px; cursor: pointer; }
-.freeday.now:active { opacity: .6; }
-.freeday.now:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
-.freeday .freepic { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 15px; }
-.freeday.now .freepic { height: 20px; }
-.freeday .freepic .coinpile { height: 100%; width: auto; }
-.freeday .freenum { position: relative; font-size: 12px; line-height: 1; }
-.freeday.now .freenum { font-size: 16px; font-weight: bold; color: var(--accent); }
+.freerow { display: flex; align-items: center; justify-content: center; flex: none; padding: 2px 2px 6px; }
+.freerow[hidden], .freerow.off { display: none; }
+.freespot { position: relative; height: 44px; min-width: 96px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 18px; background: none; border: 0; font: inherit; color: var(--ink); }
+.freespot.now { cursor: pointer; }
+.freespot.now:active { opacity: .6; }
+.freespot.now:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
+.freespot.later { color: var(--inkSoft); opacity: .7; }
+.freespot .freead { position: relative; display: inline-flex; color: var(--accent); }
+.freespot .freepic { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 20px; }
+.freespot .freepic .coinpile { height: 100%; width: auto; }
+.freespot .freenum { position: relative; font-size: 16px; line-height: 1; }
+.freespot.now .freenum { font-weight: bold; color: var(--accent); }
 .homebar .iconlink.open { color: var(--accent); } /* the open card (audit 4 s8): its icon in the accent colour inside a pencil ring */
 
 /* home */
@@ -1567,7 +1565,7 @@ body.peeking .winshow { visibility: hidden; } /* a look at the board: the reward
   font-size: 12px; line-height: 1; padding: 2px 6px 3px; border-radius: 8px 10px 7px 9px; white-space: nowrap; pointer-events: none;
   color: var(--accent); background: var(--paper, var(--card)); border: 1.4px dashed var(--accent); }
 .daily.newtag::before, .btn.newtag::before { left: auto; right: 14px; transform: rotate(-4deg); }
-@media (max-height: 620px) { .freeday { height: 30px; } .freeday.now { height: 36px; } .freetrack { padding-bottom: 3px; } }
+@media (max-height: 620px) { .freespot { height: 36px; } .freerow { padding-bottom: 3px; } }
 /* Home's walkthrough (home-tour.js): the part being shown stays lit, the rest of home dims a little, a pencil ring draws
    itself round it, and a yellow taped note says one line with Next and Skip. */
 .overlay.place-tour { background: none; padding: 0; display: block; z-index: 12; } /* over home's bar (z-index 11), which it points at too */

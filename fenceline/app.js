@@ -13,6 +13,7 @@ import * as unlocks from './unlocks.js';
 import { markNew } from './unlock-marks.js';
 import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime, SLOTS, today } from './store.js';
+import { keepSame, lookOf } from './keep-dom.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes, quickly, dropBoxes, theme } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
@@ -87,8 +88,7 @@ function shopButton(rebuild, tab) {
 
 /** What home's [kids] show: their markup and the look they are drawn in. Left out: the boxes' drawn sizes, and the marks
  *  of something showing for the first time (a ticket sliding in, the daily's tick drawing itself), whose moment is over. */
-const homeLook = kids => [theme.night, theme.accent, theme.pal.paper, ...kids.map(n => n.outerHTML.replace(/<canvas[^>]*>/g, '<canvas>')
-  .replace(/ (arrive|unlocknew|draws|flick)(?=[ "])/g, ''))].join('\n');
+const homeLook = kids => [theme.night, theme.accent, theme.pal.paper, ...kids.map(lookOf)].join('\n');
 
 export function showMenu() {
   unlocks.homeVisit(); // the New marks of what the path opened stay for a few visits at most (unlock-marks.js)
@@ -151,7 +151,7 @@ export function showMenu() {
     ...(unlocks.isOpen('goals') ? [drop('goals', ringOpen('goals', goalsButton(build, tab)))] : []),
     ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('shop', shopButton(build, tab)))] : [])); markNew([foot]); };
   watchFree(() => { if (foot.isConnected) barNow(); }); // a coin taken in the Shop: the bag's count follows at once
-  let builtDay = '', shownLook = '';
+  let builtDay = '', shownLook = '', shownTheme = '';
   const tour = (key, node) => { node.dataset.tour = key; return node; }; // what home's walkthrough points at (home-tour.js)
   const buildNow = () => {
     builtDay = today();
@@ -189,11 +189,11 @@ export function showMenu() {
     // first launch (Michael, 2026-12-14; unlocks.js).
     const cur = store.lastShape;
     // The dice: a different shape / outline each game (Start drawing and Next puzzle), about the picked size.
-    const shapes = shapeRow(cur, store.randomTiling, sh => { store.lastShape = Shape.with(sh, cur.outline); store.randomTiling = false; build(); },
+    const shapes = shapeRow(cur, store.randomTiling, sh => { store.lastShape = Shape.with(sh, store.lastShape.outline); store.randomTiling = false; build(); },
       () => { store.randomTiling = !store.randomTiling; build(); });
     shapes.dataset.tour = 'shapes'; // what home's walkthrough points at (home-tour.js)
     kids.push(shapes);
-    kids.push(tour('outlines', outlineRow(cur.outline, o => { store.lastShape = Shape.with(cur.tiling, o); store.randomOutline = false; build(); },
+    kids.push(tour('outlines', outlineRow(cur.outline, o => { store.lastShape = Shape.with(store.lastShape.tiling, o); store.randomOutline = false; build(); },
       store.randomOutline, () => { store.randomOutline = !store.randomOutline; build(); })));
     kids.push(...sizePicks(Boards.sizes(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
       () => showAll, v => { showAll = v; build(); }).map(n => tour('sizes', n)));
@@ -235,7 +235,14 @@ export function showMenu() {
     // as it is: no new boxes to draw, nothing laid out again (speed, 2026-12-13).
     markNew(kids); // what the path opened wears a New mark until it is tapped (unlock-marks.js)
     const look = homeLook(kids);
-    if (look !== shownLook || !col.firstChild) { col.replaceChildren(...kids); shownLook = look; } else dropBoxes(kids);
+    // A new pick (shape, outline, size, level...) changes only what differs (keep-dom.js): the other rows, boxes and
+    // doodles stay on the page as they are drawn, so a tap does not redraw the whole screen (Michael, 2026-12-15).
+    // A new day or night look, or paper, draws everything anew.
+    const lookNow = [theme.night, theme.accent, theme.pal.paper].join('\n');
+    if (look === shownLook && col.firstChild) dropBoxes(kids);
+    else if (col.firstChild && lookNow === shownTheme) keepSame(col, kids);
+    else col.replaceChildren(...kids);
+    shownLook = look; shownTheme = lookNow;
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);
     nextRandom = soloBoard(null);

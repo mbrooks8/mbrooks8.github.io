@@ -45,8 +45,9 @@ export const PARAMS = {
   streak_cap: { def: 10, min: 0, max: 1000 },        // ...but never more than this a day
   welcome_days: { def: 7, min: 0, max: 365 },        // Welcome back: after this many days away (0: never)...
   welcome_points: { def: 20, min: 0, max: 1000 },    // ...this many points, once in 30 days
-  shop_free_day: { def: 5, min: 0, max: 1000 },      // free points a day on the Shop's 7 day track (shop-free.js; 0 = no track)
-  shop_free_last: { def: 15, min: 0, max: 1000 },    // ...and on its seventh square, the gift
+  shop_free_day: { def: 5, min: 0, max: 1000 },      // the Shop's free points once a day, no video (shop-free.js; 0 = none at all)
+  shop_free_video: { def: 5, min: 0, max: 1000 },    // ...then each video watched there for more gives this many (0 = no videos)
+  shop_free_gap_min: { def: 15, min: 0, max: 1440 }, // ...with this many minutes between them (0 = no wait)
   rain_spare_every: { def: 7, min: 0, max: 365 },    // a saved-up rain day for every this many dailies in a row (0: never)...
   rain_spare_max: { def: 1, min: 0, max: 5 },        // ...held at most this many, on top of the week's own rain day
   streak_gift_7: { def: 10, min: 0, max: 10000 },    // a gift on day 7 of a streak

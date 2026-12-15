@@ -35,7 +35,7 @@ import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy a
 import { buyPage } from './buy-page.js';
 import { pointsChip } from './points-chip.js';
 import { shortCard } from './points-short.js';
-import { freeTrackRow } from './shop-free-ui.js';
+import { freeRow } from './shop-free-ui.js';
 import { tune } from './config.js';
 import { isOpen } from './unlocks.js';
 import { paperFxOnCard } from './paperfx.js';
@@ -99,8 +99,8 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
   const subRow = el('div', { class: 'subtabs', hidden: true });
   const shelfBox = el('div', { class: 'shelfbox' });
   const foot = el('div', { class: 'col shopfoot' });
-  // The Shop's 7 day track of free points, above its words on every shelf (shop-free.js; Michael, 2026-12-12); not on the Buy page.
-  const trackRow = cardKind === 'shop' ? freeTrackRow(() => update()) : null;
+  // The Shop's free points, above its words on every shelf (shop-free.js: today's, then more for a video); not on the Buy page.
+  const trackRow = cardKind === 'shop' ? freeRow(() => update()) : null;
   const col = el('div', { class: 'col shopcol' }, ...(trackRow ? [trackRow] : []), tabsRow, stageBox, shadeBox, subRow, shelfBox, foot);
   let items = []; // { id, g, name, inUse(), node, price, trial } for the shelves on show
   let stage = null, glyphs = null, winBoard = null;

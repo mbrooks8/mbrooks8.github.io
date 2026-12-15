@@ -417,8 +417,8 @@ export const store = {
   get paidNow() { return (get('paidNow', '') || '').split(',').filter(Boolean); },
   /**
    * The Shop's free points (shop-free.js): spendable, never part of the total. What was collected today is `freeDay`,
-   * 'YYYY-MM-DD:track' (before the 7 day track, the shelves' names: 'YYYY-MM-DD:pencils,buy'); `freeVisits` counts the
-   * track's collects in all, so its place on the row of seven is right on every phone.
+   * 'YYYY-MM-DD:track' (the day's one collect; the name is from the 7 day track it was until 2026-12-15, and before that
+   * the shelves' names: 'YYYY-MM-DD:pencils,buy'); `freeVisits` counts those collects in all (it was the track's place).
    */
   get freePoints() { return int('freePoints', 0); },
   get freeVisits() { return int('freeVisits', 0); },
@@ -431,6 +431,11 @@ export const store = {
     if (spot === 'track') set('freeVisits', this.freeVisits + 1);
     return true;
   },
+  /** More free points for a video (shop-free.js): added to the free points, any number of times a day. */
+  addFreePoints(n) { if (n > 0) set('freePoints', this.freePoints + Math.round(n)); },
+  /** When the last free-points video was watched: the phone's clock (ms) and the time since the phone started (bootMs, or -1). */
+  get freeVideoAt() { const [w, b] = (get('freeVideoAt', '') || '').split(','); return { wall: Number(w) || 0, boot: b == null || b === '' ? -1 : Number(b) }; },
+  set freeVideoAt(v) { set('freeVideoAt', `${Math.round(v.wall || 0)},${v.boot == null || v.boot < 0 ? -1 : Math.round(v.boot)}`); },
   /**
    * Free points tester builds once gave (up to 10,000): spendable, never part of the leaderboard total. Nothing gives
    * them any more (Michael, 2026-12-12, audit 6 e3); what a tester still holds stays.
