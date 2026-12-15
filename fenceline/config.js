@@ -24,7 +24,7 @@ export const PARAMS = {
   // The switch itself is read by the app, not here (android/.../AdsSwitch.kt): 0 = no ads at all, the ads SDK never
   // starts and hints are unlimited; 1 = ads as the numbers below say. On from the launch (Michael, 2026-12-12, audit 6 a0).
   ads_on: { def: 1, min: 0, max: 1 },
-  ads_free_hints: { def: 3, min: 0, max: 20 },       // free hints per puzzle before Hint offers a video
+  ads_free_hints: { def: 2, min: 0, max: 20 },       // free hints per puzzle before Hint plays a video (2: Michael, 2026-12-14; it was 3)
   ads_video_every: { def: 0, min: 0, max: 50 },      // a video between puzzles (and rooms' rounds) after every Nth one (0 = never: off at launch, Michael 2026-12-12)...
   ads_video_gap_min: { def: 4, min: 0, max: 240 },   // ...and never two within this many minutes
   ads_grace_solves: { def: 10, min: 0, max: 200 },   // ...and none until a new player has solved this many puzzles

@@ -46,7 +46,7 @@ export function createRoomAds({ getRoom, getRound, onCard, inCoop }) {
     },
     /** Co-op, the team is past its free hints and this phone's ask passed: everyone's video. Resolves true when the hint may be given. */
     async teamHint(alone) {
-      if (alone) { const r = await ads.offerHintVideo(); return r !== 'no'; } // nobody voted: the usual question
+      if (alone) { const r = await ads.hintVideo(); return r !== 'no'; } // nobody voted: the video, as in a solo game
       say('hint');
       return (await watch(() => ads.teamHintVideo())) !== 'no';
     },

@@ -8,14 +8,13 @@
 //
 // No banner anywhere (Michael, 2026-12-07: while playing, only the ads a player opts into).
 // - now and then a video between puzzles, when you tap Next puzzle
-// - an optional video for an extra hint, after the free ones
+// - a video for each extra hint, after the free ones (Hint plays it with no question first)
 // - an optional video on a solo win card that doubles that win's points (after every win; Remote Config can cap it a day)
 // A video that isn't ready never blocks anything: the hint is just given, the next puzzle just starts.
 // "Watch" is only offered once a video is ready, and rewards only come from a video watched to the end.
 import { native, isApp, adsOn as appAds, rewardsOn, onNative } from './native.js';
 import { store } from './store.js';
 import * as stats from './stats.js';
-import { el, dialog, text, button } from './ui.js';
 import { tune } from './config.js';
 import { breadcrumb } from './crash.js';
 import { signal } from './testing.js';
@@ -25,7 +24,7 @@ import { createWebAds } from './ads-web.js';
 import { createMockAds, mockMode } from './ads-mock.js';
 
 /**
- * All the numbers in one place. All but waitMs come from config.js (defaults 3 / 0 / 4 / 10 / 5; Remote Config can tune them).
+ * All the numbers in one place. All but waitMs come from config.js (defaults 2 / 0 / 4 / 10 / 0; Remote Config can tune them).
  * The video between puzzles is off at launch (videoEvery 0, Michael 2026-12-12, audit 6 a0): only the videos a player asks for.
  * Whether the Play Store app has ads at all is Remote Config `ads_on`, which the app reads (AdsSwitch.kt): on unless the
  * console says 0; off, the bridge says there are no ads and nothing below is ever asked.
@@ -185,28 +184,17 @@ async function watch(offer, name) {
 }
 
 /**
- * After the free hints: asks whether to watch a video for one more.
- * Resolves 'earned' (watched it), 'none' (no video ready, so the hint is free) or 'no' (said no or closed it early).
+ * After the free hints: Hint plays a video for one more, with no question first (Michael, 2026-12-14: "get rid of that
+ * confirm popup to watch the ad for a hint"; the Hint row's play mark already says a video comes).
+ * Resolves 'earned' (watched to the end), 'none' (no video ready, so the hint is free) or 'no' (closed early).
  */
-export async function offerHintVideo() {
+export async function hintVideo() {
   const p = live();
   const offer = p ? await p.offer('extra-hint') : null;
   if (!offer) return 'none';
   event('ad_offer', { name: 'extra-hint' });
-  return new Promise(resolve => {
-    let d, answered = false;
-    const answer = v => { if (answered) return; answered = true; d.close(); resolve(v); };
-    d = dialog(el('div', { class: 'col' },
-      text('Watch a short video for another hint?', { size: 20, cls: 'center' }),
-      el('div', { class: 'row gap14' },
-        button('Not now', () => answer('no'), { size: 17 }),
-        button('Watch', async () => {
-          answered = true; d.close();
-          const r = await watch(offer, 'hint');
-          resolve(r.earned ? 'earned' : r.shown ? 'no' : 'none');
-        }, { size: 17, kind: 'primary' })),
-    ), { closeX: false, onClose: () => { if (!answered) { answered = true; resolve('no'); } } });
-  });
+  const r = await watch(offer, 'hint');
+  return r.earned ? 'earned' : r.shown ? 'no' : 'none';
 }
 
 const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };

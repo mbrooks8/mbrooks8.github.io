@@ -563,7 +563,7 @@ export function showGame(opts) {
     // them everyone with ads watches a video, and the hint comes when this phone's is over (ADS-22, room-ads.js).
     if (mp.shared()) return !game || !ads.teamHintsOut(game.hintsUsed) || (await mp.teamHint() && !disposed);
     if (ads.hintFree(hintsTaken, hintVideos)) return true;
-    const r = await ads.offerHintVideo();
+    const r = await ads.hintVideo();
     if (r === 'earned') hintVideos++;
     return r !== 'no' && !disposed;
   };
