@@ -7,7 +7,7 @@ import { store, formatTime, today } from './store.js';
 import { shareResult } from './share-daily.js';
 import { el, text } from './ui.js';
 import { icon } from './icons.js';
-import { SHARE_BASE, shareText, diffLabel, factory } from './common.js';
+import { shareText, puzzleShareText, diffLabel, factory } from './common.js';
 import { thumb } from './thumb.js';
 import { openGame } from './app.js';
 import { replayDialog } from './replay.js';
@@ -57,7 +57,7 @@ export function historyRows(close) {
       const r = { day: hh.date, ms: hh.ms, hints: hh.hints, clean: !!hh.clean, streak: hh.date === today() ? store.dailyStreak : 0 };
       shareResult(r, s => { note.textContent = s; });
     });
-    else share.addEventListener('click', () => shareText(`Try this ${board} Fenceline puzzle! I did it in ${formatTime(hh.ms)}.\n${SHARE_BASE}${code}\nCode: ${code}`, s => { note.textContent = s; }));
+    else share.addEventListener('click', () => shareText(puzzleShareText(code, `this ${board}`, hh.ms), s => { note.textContent = s; }));
     return el('div', { class: 'rowitem' }, pic,
       el('div', { class: 'grow' }, what, el('span', { class: 'sub', text: `${shortDate(hh.date)} · ${formatTime(hh.ms)}` }), el('span', { class: 'sub' }, hints, ...(hh.clean ? [cleanMini()] : []))),
       el('div', { class: 'acts' }, ...(watch ? [watch] : []), replay, share));

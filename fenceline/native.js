@@ -194,8 +194,8 @@ export async function saveFile(blob, name) {
 
 /** Can the app hand the video it just saved to the share sheet? Older app builds can't. */
 export const canShareSaved = () => canSaveFile() && typeof native.shareSaved === 'function';
-/** Opens the share sheet for the video saveFile just wrote. Returns true when it opened. */
-export function shareSaved() { return canShareSaved() && call('shareSaved') === true; }
+/** Opens the share sheet for the video saveFile just wrote, with [text] along with it. Returns true when it opened. */
+export function shareSaved(text = '') { return canShareSaved() && (text ? call('shareSaved', text) : call('shareSaved')) === true; }
 
 // ---- events from the app ----
 

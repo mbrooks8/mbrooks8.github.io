@@ -14,7 +14,7 @@ import { play } from './sound.js';
 import { pingWord } from './pings.js';
 import { pingMark, hasPingArt } from './ping-art.js';
 import { pingPackInUse } from './cosmetics.js';
-import { isTodaysDaily, SHARE_BASE, shareText, diffLabel, factory, isAndroid } from './common.js';
+import { isTodaysDaily, shareText, puzzleShareText, diffLabel, factory, isAndroid } from './common.js';
 import { createPlay } from './play.js';
 import { inviteSoloCard } from './play-cards.js';
 import { friendRows, inviteRoomCard } from './invite-friends.js';
@@ -648,8 +648,7 @@ export function showGame(opts) {
     const code = p && PuzzleCode.of(p);
     if (!code) return null;
     const what = mode === 'daily' ? "today's daily" : `this ${Boards.label(p.shape, p.width, p.height)} ${diffLabel(p.difficulty)}`;
-    const brag = timeMs != null ? ` I did it in ${formatTime(timeMs)}.` : '';
-    return `Try ${what} Fenceline puzzle!${brag}\n${SHARE_BASE}${code}\nCode: ${code}`;
+    return puzzleShareText(code, what, timeMs);
   };
   /** Today's daily, solved: its result as a few lines of text (share-daily.js). */
   const shareDaily = g => {

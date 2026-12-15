@@ -173,38 +173,44 @@ export async function makeVideo(frames, draw, opts = {}) {
   return blob && blob !== 'cancelled' ? { blob, ext: type.ext } : blob;
 }
 
-/** Puts the video where the player can keep it. Returns a short sentence for the note line. */
+/**
+ * Puts the video where the player can keep it. Resolves to {text, kept}: a short sentence for the note line, and
+ * where it was kept (the app's folder, or true for a download or the share sheet's Save), '' when it wasn't.
+ */
 export async function saveVideo(blob, name) {
   if (isApp) {
     const where = await saveFile(blob, name);
     stats.track('replay_saved', { how: 'save', ok: !!where, kind: String(blob.type || '').split(';')[0] });
-    return where ? `Saved to ${where}.` : "Couldn't save the video.";
+    return where ? { text: `Saved to ${where}.`, kept: where } : { text: "Couldn't save the video.", kept: '' };
   }
   const file = typeof File === 'function' ? new File([blob], name, { type: blob.type }) : null;
   const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
   // Phones: the share sheet has "Save Video"; computers: a normal download.
   if (touch && file && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return 'Video ready.'; } catch (e) { if (e && e.name === 'AbortError') return ''; }
+    try { await navigator.share({ files: [file] }); return { text: 'Video ready.', kept: true }; } catch (e) { if (e && e.name === 'AbortError') return { text: '', kept: '' }; }
   }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = name; a.hidden = true;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  return 'Video saved to your downloads.';
+  return { text: 'Video saved to your downloads.', kept: true };
 }
 
-/** Shares the video: the phone's share sheet with the file (app: saved first, then the sheet), else a download. */
-export async function shareVideo(blob, name) {
+/**
+ * Shares the video with [words] (the puzzle's "Try this" line and link): the phone's share sheet with the file
+ * (app: saved first, unless [kept] says it already is, then the sheet), else a download. Resolves like saveVideo.
+ */
+export async function shareVideo(blob, name, { words = '', kept = '' } = {}) {
   if (isApp) {
-    const where = await saveFile(blob, name);
-    stats.track('replay_saved', { how: 'share', ok: !!where, kind: String(blob.type || '').split(';')[0] });
-    if (!where) return "Couldn't save the video.";
-    return shareSaved() ? `Saved to ${where}.` : `Saved to ${where}, but sharing didn't open.`;
+    const where = kept || await saveFile(blob, name);
+    if (!kept) stats.track('replay_saved', { how: 'share', ok: !!where, kind: String(blob.type || '').split(';')[0] });
+    if (!where) return { text: "Couldn't save the video.", kept: '' };
+    return { text: shareSaved(words) ? (kept ? 'Shared.' : `Saved to ${where}.`) : `Saved to ${where}, but sharing didn't open.`, kept: where };
   }
   const file = typeof File === 'function' ? new File([blob], name, { type: blob.type }) : null;
   if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], text: 'My Fenceline timelapse' }); return 'Shared.'; } catch (e) { if (e && e.name === 'AbortError') return ''; }
+    try { await navigator.share({ files: [file], text: words || 'My Fenceline timelapse' }); return { text: 'Shared.', kept }; } catch (e) { if (e && e.name === 'AbortError') return { text: '', kept }; }
   }
-  return saveVideo(blob, name);
+  return kept ? { text: 'Already saved.', kept } : saveVideo(blob, name);
 }

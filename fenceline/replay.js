@@ -6,7 +6,7 @@ import { el, dialog, theme, sk, paperInUse } from './ui.js';
 import { icon } from './icons.js';
 import { BoardView } from './board.js';
 import { pencilColor, pencilStyle, pencilSwatch, pencilLine, pencilCircle, pencilFx, pencilAccent } from './sketch.js';
-import { factory, diffLabel } from './common.js';
+import { factory, diffLabel, puzzleShareText } from './common.js';
 import { Recorder, Kind, findTimelapse, playbackTimes, videoTimes, hintEvents } from './timelapse.js';
 import * as goals from './goals.js';
 import { canMakeVideo, canShareVideo, makeVideo as encodeVideo, drawVideoFrame, saveVideo, shareVideo, BOARD, FPS } from './replay-video.js';
@@ -44,7 +44,10 @@ export function replayDialog(entry, opts = {}) {
 
   let board = null, game = null, puzzle = null, rec = null, at = [], total = 0, hints = [], status = '', cap = null, paper = null, paperTimer = 0;
   let idx = 0, pos = 0, playing = false, ended = false, raf = 0, lastFrame = 0, closed = false;
-  const d = dialog(col, { onClose: () => { closed = true; clearInterval(paperTimer); cancelAnimationFrame(raf); if (board) board.destroy(); } });
+  // The video once it is made ({blob, name, kept}): Save and Share both use it, so it is made only once, and a saved one
+  // isn't saved again. Only this replay's, and let go when the card closes.
+  let made = null;
+  const d = dialog(col, { onClose: () => { closed = true; made = null; clearInterval(paperTimer); cancelAnimationFrame(raf); if (board) board.destroy(); } });
 
   const setIcon = name => { ring.querySelector('svg').replaceWith(icon(name, 26)); playBtn.setAttribute('aria-label', { play: 'Play', pause: 'Pause', restart: 'Watch again' }[name]); };
 
@@ -112,6 +115,7 @@ export function replayDialog(entry, opts = {}) {
   // The board on screen follows along (mirror), so the player watches the game while it saves.
   const makeVideo = async (kind = 'save') => {
     if (!game || cap) return;
+    if (made) { await deliver(kind); return; }
     cap = { kind };
     pause();
     if (saveBtn) saveBtn.disabled = true;
@@ -170,13 +174,27 @@ export function replayDialog(entry, opts = {}) {
     vb.destroy();
     if (closed || res === 'cancelled') return;
     if (idx < at.length) mirror(at.length, 1, true); // (a video that gave up early still leaves the finished board)
-    if (!res) status = "Couldn't make a video here.";
-    else {
-      status = 'Saving…'; showNote();
-      const name = `fenceline-${new Date().toISOString().slice(0, 10)}-${code.width}x${code.height}.${res.ext}`;
-      try { status = kind === 'share' ? await shareVideo(res.blob, name) : await saveVideo(res.blob, name); goals.note('video'); } catch (e) { status = "Couldn't save the video."; }
-    }
     cap = null; playBtn.disabled = false; if (saveBtn) saveBtn.disabled = false; if (shareBtn) shareBtn.disabled = false;
+    if (!res) { status = "Couldn't make a video here."; showNote(); return; }
+    made = { blob: res.blob, name: `fenceline-${new Date().toISOString().slice(0, 10)}-${code.width}x${code.height}.${res.ext}`, kept: '' };
+    await deliver(kind);
+  };
+  /** Saves or shares the video already made. Share goes with the puzzle's "Try this" words and link, like the puzzle's own Share. */
+  const deliver = async kind => {
+    if (!made || cap) return;
+    const v = made;
+    if (kind === 'save' && v.kept) { status = typeof v.kept === 'string' ? `Already saved to ${v.kept}.` : 'Already saved.'; showNote(); return; }
+    cap = { kind };
+    if (saveBtn) saveBtn.disabled = true;
+    if (shareBtn) shareBtn.disabled = true;
+    status = kind === 'share' ? 'Sharing…' : 'Saving…'; showNote();
+    const words = puzzleShareText(code.toString(), `this ${Boards.label(code.shape, code.width, code.height)} ${diffLabel(code.difficulty)}`, entry.ms || rec.lastT);
+    try {
+      const r = kind === 'share' ? await shareVideo(v.blob, v.name, { words, kept: v.kept }) : await saveVideo(v.blob, v.name);
+      status = r.text; v.kept = r.kept || v.kept;
+      if (!v.counted) { v.counted = true; goals.note('video'); } // one video, counted once however often it's shared
+    } catch (e) { status = "Couldn't save the video."; }
+    cap = null; if (saveBtn) saveBtn.disabled = false; if (shareBtn) shareBtn.disabled = false;
     if (!closed) showNote();
   };
   /**

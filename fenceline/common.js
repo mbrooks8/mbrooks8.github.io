@@ -1,7 +1,7 @@
 // Shared bits used across screens: links, device checks, labels, the puzzle factory (workers), sharing.
 import { share as nativeShare, isApp, keepScreenOn } from './native.js';
 import { dailySeed, PuzzleCode, Shape, Puzzle, PuzzleGenerator } from './core.js';
-import { store } from './store.js';
+import { store, formatTime } from './store.js';
 import { report } from './crash.js';
 import { startTrace, boardParams } from './stats.js';
 
@@ -113,6 +113,12 @@ export const factory = {
 // ---- keep the screen on while playing ----
 
 export const keepAwake = on => keepScreenOn(on);
+
+/** The words that go with a shared puzzle (and its replay video): "Try [what] Fenceline puzzle!", your time, its link and code. */
+export function puzzleShareText(code, what, ms) {
+  const brag = ms != null ? ` I did it in ${formatTime(ms)}.` : '';
+  return `Try ${what} Fenceline puzzle!${brag}\n${SHARE_BASE}${code}\nCode: ${code}`;
+}
 
 export async function shareText(textBody, note) {
   const how = await nativeShare(textBody);
