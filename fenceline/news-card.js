@@ -3,8 +3,7 @@
 // first time home is up with news the player has not had yet (news.js), a page almost as big as the screen shows it as
 // a picture, laid out like the packs in other games Michael showed (2026-12-07: Brawl Stars, then a Capybara Go pack):
 // the event's big scene breaking out over the page's top with its marks around it (its name is lettered in it), a
-// ribbon across with a clock and the days left (red in its last days; the points left to spend and a bag once it is
-// over), a framed box of its things with what each takes (a tick on the player's own), a box of its tasks' gifts with
+// ribbon across with a clock and the days left (red in its last days), a framed box of its things with what each takes (a tick on the player's own), a box of its tasks' gifts with
 // how many tasks each needs, one shaded Open, and a round × under the page. No sentence: the
 // sentences are on the Noticeboard's News (noticeboard.js), where every line goes, already seen. A line Michael wrote in
 // Remote Config's `news` has no picture, so its page is a big letter with his words. One page per event (its newest
@@ -68,10 +67,10 @@ function pageBody(n, openEvent) {
     return { art: null, body: el('div', { class: 'newspage col' }, el('div', { class: 'newsletter' }, icon('letter', 84)), el('p', { class: 'newsnote', text: n.words }),
       el('div', { class: 'newsgo' }, button('OK', null, { size: 24, kind: 'primary', cls: 'newsok' }))) };
   }
-  // The days on a ribbon across the page's top: a clock (red and dashed in the last days), or once it is over a bag and the points left.
+  // The days on a ribbon across the page's top: a clock (red and dashed in the last days).
   const left = events.daysLeft(ev);
   const ribbon = el('div', { class: 'newsribbon' + (kind === 'ends' ? ' soon' : '') },
-    ...(kind === 'over' ? [markPoints(ev.mark, events.wallet(ev.id), { size: 26 }), icon('bag', 26)] : [icon('clock', 26)]), el('span', { class: 'newsdays', text: daysWords(left) }));
+    icon('clock', 26), el('span', { class: 'newsdays', text: daysWords(left) }));
   const shelf = events.thingsOf(ev).slice(0, THINGS_MAX).map((t, i) => tile(picture(t.good), t.pay === 'points' ? coinPoints(t.cost, 13) : markPoints(ev.mark, t.cost, { size: 13 }), t.owned, 7 + i));
   const gifts = events.giftsOf(ev).map((g, i) => tile(g.good ? picture(goodById(g.good)) : el('span', { class: 'newsgiftpts', text: g.points.toLocaleString('en-US') }),
     el('span', { 'aria-label': `after ${g.at} tasks` }, icon('check', 13), String(g.at)), g.got, 21 + i));
@@ -90,7 +89,10 @@ function pageBody(n, openEvent) {
  */
 export function newsCardOnHome(rebuild, onHome = () => true) {
   if (!NEWS_CARD || !store.seenIntro || topDialog() || document.querySelector('.welcomenote')) return 0;
-  const fresh = freshNews().filter(n => !n.id.startsWith('tasks:')); // a season's new tasks are a quiet line: Noticeboard only, no page
+  // A season's new tasks and an event that is over are quiet lines: Noticeboard only, no page. An ended event's page came
+  // up as the next one began, so a player opening the game on Winter's first day was greeted by Autumn (Michael,
+  // 2026-12-15: "it shows me autumn in the popup announcement when the game opened"); its leftover points are on its ticket.
+  const fresh = freshNews().filter(n => !n.id.startsWith('tasks:') && !n.id.startsWith('over:'));
   if (!fresh.length) return 0;
   const ids = fresh.map(n => n.id);
   markShown(ids);

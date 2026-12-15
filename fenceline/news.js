@@ -35,7 +35,8 @@ export function newsOn(day = today()) {
     }
   } catch (e) { /* a typo in the console never breaks home */ }
   for (const ev of events.open(day)) {
-    if (daysBetween(ev.from, day) <= STARTED_DAYS) out.push({ id: 'start:' + ev.id, words: `${ev.name} has started, and it runs until ${dateWords(ev.to)}.`, day: ev.from, event: ev.id });
+    // Only while it runs: in its week to spend after the end, "has started" would greet a player with an event that is over.
+    if (events.isRunning(ev, day) && daysBetween(ev.from, day) <= STARTED_DAYS) out.push({ id: 'start:' + ev.id, words: `${ev.name} has started, and it runs until ${dateWords(ev.to)}.`, day: ev.from, event: ev.id });
     // A season's next tasks opened (events.js taskOpens): a line for a week from that day.
     if (events.isRunning(ev, day)) for (const d of [...new Set(Object.values(events.taskOpens(ev)))]) {
       if (d > ev.from && d <= day && daysBetween(d, day) < 7) out.push({ id: `tasks:${ev.id}:${d}`, words: `${ev.name} has new tasks for you this month.`, day: d, event: ev.id });
