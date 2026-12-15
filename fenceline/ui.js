@@ -9,6 +9,7 @@ import { play as playSound, applyVolumes } from './sound.js';
 import { pause } from './testing.js';
 import { rude, RULES } from './words.js';
 import { barsFor } from './edges.js';
+import { still } from './still-pic.js';
 
 export const theme = { night: false, pal: DAY, accent: pencilColor(0, false) };
 /** Your own pencil and paper right now, for drawing things in your line (ping-art.js). */
@@ -118,6 +119,7 @@ function drawSk(node, r = skSize(node)) {
       corner: 10, seed: o.seed, dpr,
     });
   }
+  still(c); // a picture from now on, not a layer of its own (still-pic.js)
 }
 
 /** Gives [node] a hand-drawn box behind its content. */

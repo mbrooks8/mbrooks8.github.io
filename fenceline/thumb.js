@@ -1,6 +1,7 @@
 // Small pencil pictures of a board: dots, the fence, and the inside shaded. Used by Learn and Stats.
 import { el, theme } from './ui.js';
 import { pencilLine, pencilHatch } from './sketch.js';
+import { still } from './still-pic.js';
 
 /** Cells inside the loop given by [lines] (one flag per edge): flood from the border through open edges. */
 export function insideCells(grid, lines) {
@@ -34,6 +35,7 @@ export function thumb(puzzle, { lines = null, shade = true, clues = false, color
     if (!L) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = c.height = Math.round(size * dpr);
+    queueMicrotask(() => still(c)); // drawn just below, then a picture (still-pic.js)
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const pad = 5, span = Math.max(g.maxX - g.minX, g.maxY - g.minY) || 1;

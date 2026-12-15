@@ -15,6 +15,10 @@ import { PingLimiter } from './pings.js';
 
 /** A board whose frames take this long (ms) slides a picture while it moves; REST_MS without a move draws it for real. */
 const SLOW_DRAW_MS = 8;
+// A board that keeps drawing slowly on a very sharp screen (above 2 dots a pixel) is drawn at 2 from then on: a fifth
+// fewer dots to fill each frame, and hardly a change to see (Michael, 2026-12-14, s2: the game lagged on a Samsung A19).
+// Papers are drawn at 2 already. Fast phones keep the full sharpness.
+const SLOW_DPR = 2, SLOW_DPR_FRAMES = 3;
 const REST_MS = 120;
 /**
  * A picture is stretched at most this much before the board is drawn for real again, and shrunk less (shrinking
@@ -85,6 +89,7 @@ export class BoardView {
     this.pointers = new Map();
     this.moving = false; this.snap = null; this.snapCanvas = null; this.snapAt = null; this.drawnAt = null;
     this.lastFullMs = 0; this.restTimer = 0; this.frameWasFull = false;
+    this.slowFrames = 0; this.lowDpr = false; // drawn at SLOW_DPR once it has drawn slowly a few times (dropDpr)
     this.layer = null; // the saved picture of the still parts (board-layers.js); [layers] false always draws it all
     this.layers = true;
     /** false draws every piece, on screen or not (the tests compare). */
@@ -124,7 +129,7 @@ export class BoardView {
     const r = this.canvas.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
     this.holdWin(); // mid-Show the board keeps its picture and shows it at the new size (board-win.js)
-    this.dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.dpr = Math.min(this.lowDpr ? SLOW_DPR : 3, window.devicePixelRatio || 1);
     const oldW = this.w, oldH = this.h;
     // Still showing the whole board? Then fit again. Zoomed or moved by the player? Keep their view
     // (same zoom, same spot in the middle) when the space changes: notes, the player list, the keyboard.
@@ -257,6 +262,18 @@ export class BoardView {
     this.drawnAt = { offX: this.offX, offY: this.offY, scale: this.scale };
     // A slow board keeps a picture of itself fully zoomed out, for pinching out (board-overview.js).
     if (!this.moving && this.lastFullMs >= SLOW_DRAW_MS) this.queueOverview();
+    if (this.frameWasFull && this.lastFullMs >= SLOW_DRAW_MS) this.dropDpr();
+  }
+
+  /**
+   * One more slow whole frame: after SLOW_DPR_FRAMES of them on a screen sharper than SLOW_DPR, the board is drawn at
+   * SLOW_DPR for the rest of its life. Never while it moves or wins: it changes the next time it is still.
+   */
+  dropDpr() {
+    if (this.lowDpr || this.dpr <= SLOW_DPR || this.manual || this.clock != null) return;
+    if (++this.slowFrames < SLOW_DPR_FRAMES || this.moving || this.solvedReveal) return;
+    this.lowDpr = true;
+    requestAnimationFrame(() => { if (this.game) { this.resize(); this.invalidate(); } });
   }
 
   /**

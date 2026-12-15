@@ -5,6 +5,7 @@ import { el, dialog, theme, chip } from './ui.js';
 import { pencilLine } from './sketch.js';
 import { TRICKS, TRICK_TABS, TRICK_SHAPES, trickPic } from './tricks.js';
 import { Grid, Shape } from './core.js';
+import { still } from './still-pic.js';
 
 const BOARD = 6; // every picture is a piece of a 6x6 square board
 /** 'H2,3' -> [x0, y0, x1, y1] in dots. */
@@ -22,6 +23,7 @@ export function trickArt(pic, after, size = 118) {
   const draw = () => {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    queueMicrotask(() => still(c)); // drawn just below, then a picture (still-pic.js)
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const X = (x) => pad + (x - c0) * k, Y = (y) => pad + (y - r0) * k;
@@ -73,6 +75,7 @@ function shapeArt(pic, after, size) {
   const draw = () => {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    queueMicrotask(() => still(c)); // drawn just below, then a picture (still-pic.js)
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const X = (v) => pad + (g.vx[v] - x0) * k, Y = (v) => pad + (g.vy[v] - y0) * k;

@@ -13,6 +13,7 @@ import { thumb } from './thumb.js';
 import { openGame } from './app.js';
 import { tricksRow } from './tricks-ui.js';
 import { idle, keepPic, warmPic } from './warm.js';
+import { still } from './still-pic.js';
 
 /** A small drawing for a rule, on a 54px canvas. */
 function ruleArt(kind) {
@@ -22,6 +23,7 @@ function ruleArt(kind) {
   requestAnimationFrame(() => {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = c.height = Math.round(S * dpr);
+    queueMicrotask(() => still(c)); // drawn just below, then a picture (still-pic.js)
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const dot = (x, y) => { ctx.fillStyle = theme.pal.ink; ctx.beginPath(); ctx.arc(x, y, 2, 0, 6.283); ctx.fill(); };

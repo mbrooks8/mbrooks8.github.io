@@ -4,6 +4,7 @@ import { OUTLINES } from './outlines.js';
 import { outlineLines } from './outline-lines.js';
 import { el, theme } from './ui.js';
 import { pencilLine, pencilCircle } from './sketch.js';
+import { still } from './still-pic.js';
 
 /** Draws a cell of that board shape in pencil, as a picker button. */
 export function shapeChip(shape, selected, onClick) {
@@ -30,6 +31,7 @@ export function shapeChip(shape, selected, onClick) {
     if (r.width < 2) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+    queueMicrotask(() => still(c)); // drawn just below, then a picture (still-pic.js)
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const size = Math.min(r.width, r.height) * 0.42;
@@ -66,6 +68,7 @@ export function outlineChip(outline, selected, onClick) {
     if (r.width < 2) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+    queueMicrotask(() => still(c)); // drawn just below, then a picture (still-pic.js)
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const size = Math.min(d.width, d.height) * 0.56;
@@ -90,6 +93,7 @@ export function diceChip(label, selected, onClick, small = false) {
     if (r.width < 2) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+    queueMicrotask(() => still(c)); // drawn just below, then a picture (still-pic.js)
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const m = Math.min(d.width, d.height), half = m * (small ? 0.27 : 0.2);

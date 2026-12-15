@@ -27,6 +27,7 @@ import { rude } from './words.js';
 import { feedbackUrl, gameVersion } from './feedback.js';
 import { friends } from './friends-net.js';
 import { blockedDialog } from './block-ui.js';
+import { still } from './still-pic.js';
 
 /** A hand-drawn tick box. */
 function tickBox(on) {
@@ -34,6 +35,7 @@ function tickBox(on) {
   requestAnimationFrame(() => {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = c.height = Math.round(24 * dpr);
+    queueMicrotask(() => still(c)); // drawn just below, then a picture (still-pic.js)
     const ctx = c.getContext('2d');
     drawBox(ctx, 24, 24, { fill: 'rgba(0,0,0,0)', stroke: theme.pal.inkSoft, width: 1.5, corner: 3, seed: 5, dpr });
     if (on) {

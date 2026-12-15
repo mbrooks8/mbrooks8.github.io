@@ -10,6 +10,7 @@ import { critterSpec } from './event-critters.js';
 import { poseEvery, painter } from './critters-draw.js';
 import { Swarm, hashText } from './critters.js';
 import { critterFill } from './event-critters.js';
+import { still, unstill } from './still-pic.js';
 
 /** How long a try-on's creatures stay at rest before its fence is drawn again (ms). */
 const REST_MS = 1500;
@@ -58,7 +59,14 @@ export function pencilCanvas(i, W, H, pts, { closed = false, dots = null, w = 3.
   };
   // Under moving creatures the dots and calm line stay the same from frame to frame: drawn once, then copied.
   let base = null, baseKey = '';
+  // A still line is kept as a picture, not a layer of its own (still-pic.js); a moving one stays a canvas.
   const draw = (t, live = false) => {
+    unstill(c);
+    const next = paint(t, live);
+    if (t == null) still(c);
+    return next;
+  };
+  const paint = (t, live) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     if (live && crit() && !drawingIn(t)) {
       const key = pencil + '|' + theme.night + '|' + theme.pal.inkSoft;
