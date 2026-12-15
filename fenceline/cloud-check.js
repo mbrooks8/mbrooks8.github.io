@@ -14,7 +14,7 @@ const VALUE_MAX = 1_500_000;
 const NUMBER_MAX = 1e14; // adLast is a time in ms
 
 /** Whole numbers that only grow or count something. */
-const NUMBERS = new Set(['points', 'boughtPoints', 'freePoints', 'freeVisits', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep', 'stepUp',
+const NUMBERS = new Set(['points', 'boughtPoints', 'boughtBefore', 'freePoints', 'freeVisits', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep', 'stepUp',
   'lessonsDone', 'dailyStreak', 'adDoubles', 'rainSpare']);
 const isNumberKey = (k) => NUMBERS.has(k) || /^(solved|time|best)_/.test(k);
 /** Saved as JSON objects. */
@@ -33,6 +33,7 @@ export function goodValue(k, v) {
   if (k === 'dailyTimes') return /^(\d{4}-\d{2}=[\d,]{1,250}(\n|$))*$/.test(v);
   // A bought shade is `pencil-vine~forest` (cosmetics.js), so owned ids may hold a ~.
   if (k === 'gifts') return v === '' || /^(\*|[\w~-]+)(,(\*|[\w~-]+))*$/.test(v); // what gift codes gave (store.js)
+  if (k === 'buyLog') return v === '' || /^\S+=\d{1,9}( \S+=\d{1,9})*$/.test(v); // receipts: token=points (store.js)
   if (k === 'owned' || k === 'tricks' || k === 'tricksSeen') return v === '' || /^[\w~-]+(,[\w~-]+)*$/.test(v);
   return true;
 }

@@ -442,13 +442,35 @@ export const store = {
    */
   get testPoints() { return int('testPoints', 0); },
   /** Points bought from Google Play (Play Store app only). */
-  get boughtPoints() { return int('boughtPoints', 0); },
+  /**
+   * Points bought from Google Play (Play Store app only): the sum of the receipt list (buyLog), plus what was bought
+   * before the list existed (boughtBefore). The saved game joins both phones' lists, so packs bought on two phones
+   * add up (ADS-37). Never less than the plain counter 'boughtPoints', which is still written for older releases.
+   */
+  get boughtPoints() {
+    const before = int('boughtBefore', null);
+    const fromLog = before === null ? 0 : before + this.buyLog.reduce((n, r) => n + r.points, 0);
+    return Math.max(int('boughtPoints', 0), fromLog);
+  },
+  /** The receipt list: one {token, points} for each pack Play sold this player, on any of their phones. */
+  get buyLog() {
+    const out = [], seen = new Set();
+    for (const x of String(get('buyLog', '') || '').split(' ')) {
+      const i = x.lastIndexOf('=');
+      const token = x.slice(0, i), points = parseInt(x.slice(i + 1), 10);
+      if (i > 0 && points > 0 && !seen.has(token)) { seen.add(token); out.push({ token, points }); }
+    }
+    return out;
+  },
   /** Play purchase tokens already turned into points, so a purchase Play sends twice only counts once. */
   get buyTokens() { return (get('buyTokens', '') || '').split(' ').filter(Boolean); },
   /** Adds [n] bought points for Play purchase [token]. Returns false when that purchase was already counted. */
   grantPoints(token, n) {
-    if (!(n > 0) || !this.useToken(token)) return false;
-    set('boughtPoints', this.boughtPoints + Math.round(n));
+    token = String(token || '');
+    if (!(n > 0) || this.buyLog.some(r => r.token === token) || !this.useToken(token)) return false;
+    if (int('boughtBefore', null) === null) set('boughtBefore', this.boughtPoints); // the first receipt: keep what came before it
+    set('buyLog', [...this.buyLog.map(r => `${r.token}=${r.points}`), `${token}=${Math.round(n)}`].join(' '));
+    set('boughtPoints', this.boughtPoints);
     return true;
   },
   /** Notes Play purchase [token] as used. Returns false when it was used before (or is no token at all). */
