@@ -16,8 +16,10 @@ export function createWinDouble(redraw, onEvents = null) {
     reset() { round++; asked = false; offer = null; got = 0; busy = false; },
     /** What the video added this round (0: not watched). */
     get got() { return got; },
+    /** The 2x came with no video (Remove ads, ADS-34): the lines say "bonus", not "video". */
+    get free() { return !!(offer && offer.free); },
     /** The results card's row, given what the round paid this player so far: the button, then what the video paid; null when there is nothing to show. */
-    row(own) { return got ? text(`Video: +${got} points`, { size: 16, color: 'inkSoft', cls: 'center' }) : this.button(own); },
+    row(own) { return got ? text(`${this.free ? 'Bonus' : 'Video'}: +${got} points`, { size: 16, color: 'inkSoft', cls: 'center' }) : this.button(own); },
     /** The button alone, given what the win paid ([own]); null before a video is ready, after it was watched, or with nothing to double. */
     button(own) {
       if (got || !(own > 0)) return null;
@@ -27,7 +29,7 @@ export function createWinDouble(redraw, onEvents = null) {
         ads.doubleOffer(own).then(o => { if (mine === round && o) { offer = o; redraw(); } });
       }
       if (!offer) return null;
-      const b = button(ads.doubleWords(own), async () => {
+      const b = button(ads.doubleWords(own, !!offer.free), async () => {
         if (busy) return;
         busy = true; b.disabled = true;
         const mine = round, o = offer, gain = ads.doubleGain(own);

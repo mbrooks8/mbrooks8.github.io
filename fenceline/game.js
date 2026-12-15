@@ -821,7 +821,7 @@ export function showGame(opts) {
           if (disposed || winCard !== d || !ptsText.isConnected) return;
           const gain = winDouble.got, dbl = winDouble.button(own);
           if (gain) { // watched: the line says so, and the event points and the pass row have the video's points in them
-            ptsText.textContent = gain > own ? `${pts(earned + gain)} · video +${gain}` : `${pts(earned + own)} · doubled`;
+            ptsText.textContent = gain > own ? `${pts(earned + gain)} · ${winDouble.free ? 'bonus' : 'video'} +${gain}` : `${pts(earned + own)} · doubled`;
             const now = winProgress.parts();
             for (const k of ['events', 'pass']) if (rows[k] && now[k] && now[k] !== rows[k] && rows[k].isConnected) rows[k].replaceWith(now[k]);
             rows = now;

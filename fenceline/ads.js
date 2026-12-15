@@ -252,10 +252,21 @@ export async function doubleOffer(earned) {
 /** What the 2x video adds to a win that paid [earned]: as much again, and never less than ads_double_min. */
 export const doubleGain = earned => (earned > 0 ? Math.max(Math.round(earned), AD_RULES.doubleMin) : 0);
 /** The button's words: "2x points", or "+10 points" when the win was too small for 2x to be worth a video. */
-export const doubleWords = earned => (doubleGain(earned) > earned ? `Watch a video for +${doubleGain(earned)} points` : 'Watch a video for 2× points');
+export const doubleWords = (earned, free = false) => (free
+  ? (doubleGain(earned) > earned ? `Get +${doubleGain(earned)} points` : 'Get 2× points')
+  : (doubleGain(earned) > earned ? `Watch a video for +${doubleGain(earned)} points` : 'Watch a video for 2× points'));
+/**
+ * Remove ads bought (the Play app, ads switch on): the 2x button stays, and a tap pays at once with no video
+ * (Michael, 2026-12-15: "I want the 2x button visible to remove ads players they just don't need to watch the ad to get
+ * the points"; ADS-34). The same daily cap, if Remote Config sets one.
+ */
+export const doubleFree = () => isApp && rewardsOn() && call('billingAdsRemoved') === true;
+const FREE_DOUBLE = Object.freeze({ again: true, free: true, show: () => Promise.resolve({ shown: false, earned: true }) });
 async function findDouble(earned) {
+  if (!(earned > 0) || !doublesLeft()) return null;
+  if (doubleFree()) return FREE_DOUBLE;
   const p = chosenVideo();
-  if (!p || !(earned > 0) || !doublesLeft()) return null;
+  if (!p) return null;
   const offer = await p.offer('double-points');
   if (offer) event('ad_offer', { name: 'double-points' });
   return offer;
@@ -264,7 +275,7 @@ async function findDouble(earned) {
 /** Plays the 2x points video. Resolves true when it was watched to the end (the caller adds the points). */
 export async function watchForDouble(offer) {
   if (!offer) return false;
-  const r = await watch(offer, 'double_points');
+  const r = offer.free ? await offer.show() : await watch(offer, 'double_points'); // Remove ads: no video (ADS-34)
   if (!r.earned) return false;
   const d = today();
   store.adDoubles = store.adDoubleDay === d ? store.adDoubles + 1 : 1;
