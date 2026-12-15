@@ -569,7 +569,7 @@ export function showGame(opts) {
   };
   /** Where hints are limited (ads on): the free hints this board has left, the team's in co-op (audit 6 a1). Else null. */
   const freeHintsLeft = () => {
-    if (mode === 'tutorial' || !game || !ads.adsOn()) return null;
+    if (mode === 'tutorial' || !game || !ads.hintsLimited()) return null;
     if (mp.shared()) { sharedHints(); return Math.max(0, ads.AD_RULES.freeHints - game.hintsUsed); }
     return Math.max(0, ads.AD_RULES.freeHints + hintVideos - hintsTaken);
   };

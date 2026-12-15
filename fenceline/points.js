@@ -37,8 +37,16 @@ export function basePoints({ tiling, cells, difficulty, scale = boardScale() }) 
   return Math.max(1, Math.round((cells | 0) * work(tiling, difficulty) * scale / 1800));
 }
 
+/**
+ * A board finished mostly by hints (Michael, 2026-12-15: "we can also do fewer points for heavy hinting"): more hints
+ * than `hint_heavy_pct` percent of its cells (15, about a quarter of the loop), and never fewer than 3, so the free hints
+ * alone never count. Such a board pays 1 instead of its points (the daily's +5 stays). Erasing wrong marks counts too.
+ */
+export const HEAVY_MIN = 3;
+export const heavyHints = (hints, cells) => (hints | 0) > Math.max(HEAVY_MIN, Math.ceil((cells | 0) * tune('hint_heavy_pct') / 100));
+
 export function winPoints({ tiling, cells, difficulty, hints, daily, scale = boardScale() }) {
-  const base = basePoints({ tiling, cells, difficulty, scale });
+  const base = heavyHints(hints, cells) ? 1 : basePoints({ tiling, cells, difficulty, scale });
   return base + (hints ? 0 : Math.ceil(base / 2)) + (daily ? DAILY_BONUS : 0);
 }
 

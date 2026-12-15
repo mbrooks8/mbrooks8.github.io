@@ -24,6 +24,7 @@ export const PARAMS = {
   // The switch itself is read by the app, not here (android/.../AdsSwitch.kt): 0 = no ads at all, the ads SDK never
   // starts and hints are unlimited; 1 = ads as the numbers below say. On from the launch (Michael, 2026-12-12, audit 6 a0).
   ads_on: { def: 1, min: 0, max: 1 },
+  ads_hint_wait_s: { def: 60, min: 0, max: 600 },    // past the free hints with no video to play, the hint comes after this many seconds (0 = at once; Michael 2026-12-15)
   ads_free_hints: { def: 2, min: 0, max: 20 },       // free hints per puzzle before Hint plays a video (2: Michael, 2026-12-14; it was 3)
   ads_video_every: { def: 0, min: 0, max: 50 },      // a video between puzzles (and rooms' rounds) after every Nth one (0 = never: off at launch, Michael 2026-12-12)...
   ads_video_gap_min: { def: 4, min: 0, max: 240 },   // ...and never two within this many minutes
@@ -31,6 +32,7 @@ export const PARAMS = {
   ads_doubles_per_day: { def: 0, min: 0, max: 50 },  // win-card videos for 2x points, per day (0 = no cap; Michael, 2026-12-14)
   ads_double_min: { def: 10, min: 0, max: 1000 },    // ...and the least such a video adds, so it is worth watching after a small board too
   // Scoring (docs/scoring.md). Percents.
+  hint_heavy_pct: { def: 15, min: 1, max: 100 },     // a board with more hints than this percent of its cells (and over 3) pays 1 point (points.js heavyHints; Michael 2026-12-15)
   board_points: { def: 150, min: 25, max: 1000 },    // every board's points (points.js basePoints) x this
   clean_cutoff: { def: 80, min: 1, max: 100 },       // % right that counts as clean
   clean_bonus: { def: 25, min: 0, max: 100 },        // the clean bonus, % of the board's points (rounded up)

@@ -136,10 +136,10 @@ export function createPlay(ctx) {
   const isHost = () => !!(room && room.isHost);
   const nameOf = p => (room && p === room.me) ? 'You' : (room && seatName(tie, room, p)) || 'Friend'; // a blocked player is "Player" (room-block.js)
   const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote, onPass: (kind) => { if (kind === 'map') newMap(true); },
+    // Never how many wrong marks a Hint would erase (Michael, 2026-12-15: it gives away that marks are wrong; MP-14).
     extra: kind => {
-      const g = coop && ctx.game, n = kind === 'clear' && g ? g.mistakes().length : 0; // Hint on wrong marks: they are what it erases (audit 6 a4)
-      return [n ? (n === 1 ? 'It will erase 1 wrong mark.' : `It will erase ${n} wrong marks.`) : '',
-        kind !== 'map' && g && roomAds.hintVideoNext(g.hintsUsed) ? 'Everyone watches a short video first.' : ''].filter(Boolean).join(' ');
+      const g = coop && ctx.game;
+      return kind !== 'map' && g && roomAds.hintVideoNext(g.hintsUsed) ? 'Everyone watches a short video first.' : '';
     } });
   // ⋯ New map: the team votes (alone: no vote), then the host picks the next board and the whole room goes to it.
   // The board left behind is not solved: nothing is paid, counted or kept in History.

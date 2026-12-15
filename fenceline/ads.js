@@ -16,8 +16,9 @@ import { native, isApp, adsOn as appAds, rewardsOn, onNative } from './native.js
 import { store } from './store.js';
 import * as stats from './stats.js';
 import { tune } from './config.js';
+import { el, dialog, text, button } from './ui.js';
 import { breadcrumb } from './crash.js';
-import { signal } from './testing.js';
+import { signal, pause } from './testing.js';
 import { adPause } from './sound.js';
 import { WEB_ADS } from './ads-config.js';
 import { createWebAds } from './ads-web.js';
@@ -31,6 +32,7 @@ import { createMockAds, mockMode } from './ads-mock.js';
  */
 export const AD_RULES = Object.freeze({
   get freeHints() { return tune('ads_free_hints'); },         // free hints per puzzle; after that Hint offers a short video
+  get hintWaitS() { return tune('ads_hint_wait_s'); },        // ...and when none can play, the hint comes after this many seconds (0 = at once)
   get videoEvery() { return tune('ads_video_every'); },       // a video between puzzles after every Nth finished puzzle...
   get videoGapMin() { return tune('ads_video_gap_min'); },    // ...and never two within this many minutes
   get graceSolves() { return tune('ads_grace_solves'); },     // ...and none at all until a new player has solved this many
@@ -160,18 +162,25 @@ export async function betweenRounds() {
 export const teamHintsOut = used => used >= AD_RULES.freeHints;
 /**
  * Co-op, past the team's free hints: the hint video with no question (the team's vote was the question).
- * Resolves 'earned', 'none' (no ads on this phone or no video ready) or 'no' (closed early).
+ * Resolves 'earned', 'none' (no ads on this phone, or no video ready on a phone that only watches along), 'waited'
+ * (the asker's phone had no video, so it waited instead: ADS-32) or 'no' (closed early, or Not now on the wait).
  */
-export async function teamHintVideo() {
+export async function teamHintVideo(asker = false) {
   const p = live();
   const offer = p ? await p.offer('extra-hint') : null;
-  if (!offer) return 'none';
+  if (!offer) return asker && isApp && hintsLimited() ? hintWait() : 'none';
   const r = await watch(offer, 'team_hint');
-  return r.earned ? 'earned' : r.shown ? 'no' : 'none';
+  return r.earned ? 'earned' : r.shown ? 'no' : asker ? noVideo() : 'none';
 }
 
+/**
+ * Are hints limited to the free ones (then a video, or the wait)? With ads on, and also after Remove ads in the Play app
+ * (Michael, 2026-12-15: "it also applies to the people who bought the no ads pack so they can spam abuse the hint"):
+ * those players never see a video, so past the free hints they always wait (ADS-33). The website and ads_on 0 don't.
+ */
+export const hintsLimited = () => adsOn() || (isApp && rewardsOn());
 /** Is this hint free? used = hints taken on this puzzle, earned = videos watched for it. */
-export const hintFree = (used, earned) => !adsOn() || used < AD_RULES.freeHints + earned;
+export const hintFree = (used, earned) => !hintsLimited() || used < AD_RULES.freeHints + earned;
 
 async function watch(offer, name) {
   playing = true;
@@ -186,15 +195,42 @@ async function watch(offer, name) {
 /**
  * After the free hints: Hint plays a video for one more, with no question first (Michael, 2026-12-14: "get rid of that
  * confirm popup to watch the ad for a hint"; the Hint row's play mark already says a video comes).
- * Resolves 'earned' (watched to the end), 'none' (no video ready, so the hint is free) or 'no' (closed early).
+ * Resolves 'earned' (watched to the end), 'waited' (no video could play, so the player waited for the hint: ADS-32)
+ * or 'no' (closed early, or Not now on the wait).
  */
 export async function hintVideo() {
   const p = live();
   const offer = p ? await p.offer('extra-hint') : null;
-  if (!offer) return 'none';
+  if (!offer) return noVideo();
   event('ad_offer', { name: 'extra-hint' });
   const r = await watch(offer, 'hint');
-  return r.earned ? 'earned' : r.shown ? 'no' : 'none';
+  return r.earned ? 'earned' : r.shown ? 'no' : noVideo();
+}
+/** No video could play: the Play app waits (ADS-32, ADS-33); the website's hints are just given, as before (ADS-02). */
+const noVideo = () => (isApp ? hintWait() : 'none');
+
+/**
+ * Past the free hints with no video to be had (none loaded, offline, an ad blocker, or it failed to play): a card counts
+ * down ads_hint_wait_s, then the hint comes ('waited'); Not now gives none ('no'). Each such hint waits again, so Hint
+ * can't be tapped through a board (Michael, 2026-12-15: "there's nothing stopping someone from spamming hints to
+ * complete the maps ... force the hint cooldown"). 0 seconds: at once, as before.
+ */
+function hintWait() {
+  const secs = AD_RULES.hintWaitS;
+  event('ad_hint_wait', { name: 'extra-hint' });
+  if (!(secs > 0)) return Promise.resolve('waited');
+  return new Promise(resolve => {
+    let d, left = secs, answered = false;
+    const count = el('span', { class: 'hintwait', style: { display: 'inline-block', minWidth: '2ch', textAlign: 'right' }, text: String(left) }); // (fixed width: the handwriting digits differ)
+    const end = v => { if (answered) return; answered = true; clearInterval(tick); d.close(); resolve(v); signal('hint-wait-done'); };
+    const tick = setInterval(() => { left--; count.textContent = String(left); if (left <= 0) end('waited'); }, pause(1000)); // (quicker in fast tests)
+    d = dialog(el('div', { class: 'col' },
+      text('No video is ready right now.', { size: 20, cls: 'center' }),
+      el('div', { class: 'txt center hintwaitline', style: { fontSize: '17px' } }, 'Your hint comes in ', count, ' seconds.'),
+      el('div', { class: 'row gap14' }, button('Not now', () => end('no'), { size: 17 })),
+    ), { closeX: false, onClose: () => { if (!answered) { answered = true; clearInterval(tick); resolve('no'); } } });
+    signal('hint-wait');
+  });
 }
 
 const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
