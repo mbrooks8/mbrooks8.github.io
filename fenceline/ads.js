@@ -9,12 +9,14 @@
 // No banner anywhere (Michael, 2026-12-07: while playing, only the ads a player opts into).
 // - now and then a video between puzzles, when you tap Next puzzle
 // - a video for each extra hint, after the free ones (Hint plays it with no question first)
-// - an optional video on a solo win card that doubles that win's points (after every win; Remote Config can cap it a day)
+// - an optional video on a solo win card that doubles that win's points (after every win; Remote Config can cap it a day;
+//   after one that paid only the least, ads_double_min, the next small win waits ads_double_gap_min minutes)
 // - an optional video in the Shop for more free points, once today's free ones are collected (shop-free.js)
 // A video that isn't ready never blocks anything: the next puzzle just starts, and past the free hints the Play app's
 // Hint row counts down a short cooldown instead (ADS-32, ADS-38; the website's hints are just given).
 // "Watch" is only offered once a video is ready, and rewards only come from a video watched to the end.
-import { native, isApp, adsOn as appAds, rewardsOn, onNative } from './native.js';
+import { native, isApp, adsOn as appAds, rewardsOn, onNative, bootMs } from './native.js';
+import { waitLeft, mendAt } from './shop-free.js';
 import { store } from './store.js';
 import * as stats from './stats.js';
 import { tune } from './config.js';
@@ -40,6 +42,7 @@ export const AD_RULES = Object.freeze({
   waitMs: 180000,                                             // give up on an ad that never says it's done
   get doublesPerDay() { return tune('ads_doubles_per_day'); }, // win-card videos for 2x points, per day (0 = no cap)
   get doubleMin() { return tune('ads_double_min'); },         // the least such a video adds
+  get doubleGapMin() { return tune('ads_double_gap_min'); },  // ...and minutes after one that paid that least before the next (ADS-39)
 });
 
 // ---- the log: every ad event goes to listeners (an analytics layer can subscribe) and the crash breadcrumbs ----
@@ -279,14 +282,30 @@ async function findDouble(earned) {
   return offer;
 }
 
-/** Plays the 2x points video. Resolves true when it was watched to the end (the caller adds the points). */
-export async function watchForDouble(offer) {
-  if (!offer) return false;
+/**
+ * The wait between small 2x videos (Michael, 2026-12-16: "a cooldown on the 2x points so that you can't spam 3x3 maps
+ * for 13 points each"; ADS-39). Only a win too small to double (it pays less than ads_double_min, so the video tops it
+ * up) waits, and only a video that topped one up starts the wait: a bigger board's real 2x was earned by playing it,
+ * so it never waits and never makes the next one wait. Timed like the Shop's free video (shop-free.js): the time since
+ * the phone started where the app has it, so setting the clock gains nothing. Ms left for a win that paid [earned].
+ */
+export function doubleWaitLeft(earned) {
+  const gapMs = AD_RULES.doubleGapMin * 60000;
+  if (!(gapMs > 0) || !(earned > 0) || doubleGain(earned) <= earned) return 0;
+  const wall = Date.now(), boot = bootMs(), m = mendAt(store.adDoubleAt, wall, boot);
+  if (m) store.adDoubleAt = m;
+  return waitLeft(store.adDoubleAt, wall, boot, gapMs);
+}
+
+/** Plays the 2x points video for a win that paid [earned]. Resolves true when it was watched to the end (the caller adds the points). */
+export async function watchForDouble(offer, earned = 0) {
+  if (!offer || doubleWaitLeft(earned) > 0) return false;
   const r = offer.free ? await offer.show() : await watch(offer, 'double_points'); // Remove ads: no video (ADS-34)
   if (!r.earned) return false;
   const d = today();
   store.adDoubles = store.adDoubleDay === d ? store.adDoubles + 1 : 1;
   store.adDoubleDay = d;
+  if (doubleGain(earned) > earned) store.adDoubleAt = { wall: Date.now(), boot: bootMs() ?? -1 }; // a top-up: the wait starts (ADS-39)
   return true;
 }
 

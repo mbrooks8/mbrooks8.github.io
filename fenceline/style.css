@@ -1543,6 +1543,9 @@ body.pilepaper .tool.rest > * { opacity: .55; }
 .results .plsub, .results .plparts { white-space: normal; text-wrap: balance; } /* the long points line wraps, never cut (w3) */
 .results .plist.center .plsub { text-align: center; }
 .btn.waiting { cursor: default; }
+/* The 2x button while its wait runs: faint, a clock and the time left (win-double.js, ADS-39). */
+.btn.dblwaiting { color: var(--inkSoft); opacity: .6; }
+.btn.dblwaiting .dblwait { margin-left: 8px; font-variant-numeric: tabular-nums; }
 body.peeking .winshow { visibility: hidden; } /* a look at the board: the reward's scrap hides with the card (w11) */
 /* A race's news, one quiet line under the names (race-note.js, w7). */
 .racenote { padding: 2px 14px 0; font-size: 15px; line-height: 1.25; color: var(--accent); -webkit-text-stroke: .3px currentColor; cursor: pointer; }

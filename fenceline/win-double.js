@@ -2,18 +2,22 @@
 // Play together's results card, play.js fillResults; Michael, 2026-12-06: the best way to earn points had no video a
 // player could choose in a room). After every win that paid points (no daily cap unless Remote Config sets one), never less than ads_double_min (ads.js). It is only ever a button:
 // nothing plays unless the player taps it. Each card says what the row looks like once it is watched.
+// After a video that only topped a small win up to ads_double_min, the next small win's button is faint with a clock and
+// the time left (ads.js doubleWaitLeft, ADS-39), like the Hint row's cooldown: no card, and nothing restarts it but a video.
 import * as ads from './ads.js';
 import { store } from './store.js';
 import { earn as earnEvents } from './events.js';
 import * as stats from './stats.js';
-import { text, button } from './ui.js';
+import { text, button, el } from './ui.js';
+import { pause, signal } from './testing.js';
 
 /** One per game screen. redraw(): the card draws itself again (a video became ready, or was watched). onEvents(list): what the video's points put into the running events. */
 export function createWinDouble(redraw, onEvents = null) {
-  let round = 0, asked = false, offer = null, got = 0, busy = false;
+  let round = 0, asked = false, offer = null, got = 0, busy = false, tick = 0;
+  const stop = () => { if (tick) clearInterval(tick); tick = 0; };
   return {
     /** A new round: its results start with nothing asked and nothing watched. */
-    reset() { round++; asked = false; offer = null; got = 0; busy = false; },
+    reset() { round++; asked = false; offer = null; got = 0; busy = false; stop(); },
     /** What the video added this round (0: not watched). */
     get got() { return got; },
     /** The 2x came with no video (Remove ads, ADS-34): the lines say "bonus", not "video". */
@@ -29,11 +33,13 @@ export function createWinDouble(redraw, onEvents = null) {
         ads.doubleOffer(own).then(o => { if (mine === round && o) { offer = o; redraw(); } });
       }
       if (!offer) return null;
+      stop();
+      if (ads.doubleWaitLeft(own) > 0) return waiting(own);
       const b = button(ads.doubleWords(own, !!offer.free), async () => {
         if (busy) return;
         busy = true; b.disabled = true;
         const mine = round, o = offer, gain = ads.doubleGain(own);
-        const ok = await ads.watchForDouble(o);
+        const ok = await ads.watchForDouble(o, own);
         if (mine !== round) return; // the next round began while the video played
         busy = false;
         if (ok) {
@@ -48,4 +54,27 @@ export function createWinDouble(redraw, onEvents = null) {
       return b;
     },
   };
+  /** The button while the wait runs: faint, a clock and the time left in place of the video mark, and no tap (ADS-39). */
+  function waiting(own) {
+    const words = ads.doubleWords(own, !!offer.free), num = el('span', { class: 'dblwait' });
+    const b = button(words, () => {}, { size: 17, icon: 'clock', cls: 'waiting dblwaiting' });
+    b.querySelector('.lbl').append(num);
+    b.disabled = true;
+    const show = ms => {
+      const s = Math.ceil(ms / 1000);
+      num.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      b.setAttribute('aria-label', `${words}, ready in ${s} seconds`);
+    };
+    show(ads.doubleWaitLeft(own));
+    signal('double-wait');
+    const mine = round;
+    tick = setInterval(() => {
+      if (mine !== round || !b.isConnected) { stop(); return; } // the card closed, or a new round began
+      const left = ads.doubleWaitLeft(own);
+      if (left > 0) { show(left); return; }
+      stop();
+      redraw(); // the wait is over: the button itself again
+    }, pause(1000));
+    return b;
+  }
 }

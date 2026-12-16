@@ -260,6 +260,9 @@ export const store = {
   get adLast() { return int('adLast', 0); }, set adLast(v) { set('adLast', v); },
   get adDoubles() { return int('adDoubles', 0); }, set adDoubles(v) { set('adDoubles', v); }, // 2x points videos on adDoubleDay
   get adDoubleDay() { return int('adDoubleDay', 0); }, set adDoubleDay(v) { set('adDoubleDay', v); },
+  /** When the last 2x video that paid the least (ads_double_min) was watched, as freeVideoAt: the phone's clock and bootMs (or -1). */
+  get adDoubleAt() { const [w, b] = (get('adDoubleAt', '') || '').split(','); return { wall: Number(w) || 0, boot: b == null || b === '' ? -1 : Number(b) }; },
+  set adDoubleAt(v) { set('adDoubleAt', `${Math.round(v.wall || 0)},${v.boot == null || v.boot < 0 ? -1 : Math.round(v.boot)}`); },
 
   /** Android app: how Play together connects, 'online' or 'nearby'. */
   /** Online rooms you host: shown in everyone's open-rooms list (default) or private (code only). */

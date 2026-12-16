@@ -31,6 +31,7 @@ export const PARAMS = {
   ads_grace_solves: { def: 10, min: 0, max: 200 },   // ...and none until a new player has solved this many puzzles
   ads_doubles_per_day: { def: 0, min: 0, max: 50 },  // win-card videos for 2x points, per day (0 = no cap; Michael, 2026-12-14)
   ads_double_min: { def: 10, min: 0, max: 1000 },    // ...and the least such a video adds, so it is worth watching after a small board too
+  ads_double_gap_min: { def: 5, min: 0, max: 1440 }, // ...and after one that paid that least (a small board), minutes before the next such one (0 = no wait; Michael, 2026-12-16)
   // Scoring (docs/scoring.md). Percents.
   hint_heavy_pct: { def: 15, min: 1, max: 100 },     // a board with more hints than this percent of its cells (and over 3) pays 1 point (points.js heavyHints; Michael 2026-12-15)
   board_points: { def: 150, min: 25, max: 1000 },    // every board's points (points.js basePoints) x this

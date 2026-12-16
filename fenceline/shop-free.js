@@ -50,14 +50,19 @@ export function spotState({ taken, day, video, left }) {
 }
 
 const on = () => shopOn() && !quiet();
-/** If the clock was set back past the last video, the wait starts again from now (so setting it forward again gains nothing). */
+/**
+ * Pure: the note [at] mended for a clock set back past it (null: nothing to mend). With the phone's start time still
+ * good, only the clock's note moves (the wait goes on as it was); else the wait starts again from now, so setting the
+ * clock forward again gains nothing. The 2x video's wait uses it too (ads.js doubleWaitLeft).
+ */
+export function mendAt(at, wall, boot) {
+  if (!(at.wall > wall)) return null;
+  if (boot != null && at.boot >= 0 && boot >= at.boot) return { wall: wall - (boot - at.boot), boot: at.boot };
+  return { wall, boot: boot ?? -1 };
+}
 function mendClock() {
-  const at = store.freeVideoAt, wall = Date.now();
-  if (!(at.wall > wall)) return;
-  const boot = bootMs();
-  // With the phone's start time still good, only the clock's note moves (the wait goes on as it was); else it starts again.
-  if (boot != null && at.boot >= 0 && boot >= at.boot) store.freeVideoAt = { wall: wall - (boot - at.boot), boot: at.boot };
-  else store.freeVideoAt = { wall, boot: boot ?? -1 };
+  const m = mendAt(store.freeVideoAt, Date.now(), bootMs());
+  if (m) store.freeVideoAt = m;
 }
 /** The spot as it stands (spotState), or null where there is none. */
 export function freeSpot() {
