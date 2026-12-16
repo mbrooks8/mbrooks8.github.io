@@ -47,13 +47,13 @@ const PICTURES = {
   STAR: (u, v) => polygonScore(STAR, u, v),
 };
 const LABELS = { ROUND: 'Round', DIAMOND: 'Diamond', PLUS: 'Plus', HEART: 'Heart', RING: 'Ring', STAR: 'Star' };
-const BIG = { HEART: true, STAR: true };
+const BIG = { STAR: true }; // the heart reads well small too (Michael, 2026-12-16: a 7x7 square heart)
 const make = (pic, code, fit, suffix) => ({ name: pic + suffix, code, label: LABELS[pic], big: !!BIG[pic], fit, score: PICTURES[pic] });
 
 /**
  * The outlines players pick. fit: the picture is grown until it reaches every side of the board, so a 10x10 heart is
  * 10 cells wide and 10 tall like the plain board. code: one letter in share codes (never H, T or C, the tiling letters).
- * big: skips the smallest size.
+ * big: skips the smallest size (the star: its points are one cell wide there).
  */
 export const OUTLINES = [
   make('ROUND', 'A', true, ''), make('DIAMOND', 'B', true, ''), make('PLUS', 'G', true, ''),

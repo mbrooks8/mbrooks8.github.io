@@ -5,6 +5,8 @@ import { OUTLINES } from './outlines.js';
 
 /** How much bigger than the picked size a rolled board may be, by level: Easy boards stay close to the pick. */
 export const GROW = { EASY: 1.5, MEDIUM: 2, HARD: 3 };
+/** A rolled board's size is at most this much bigger than the pick, when it has such a size. */
+export const OVER = 1.1;
 
 const cellCache = new Map();
 /** Number of cells on that board. */
@@ -22,7 +24,7 @@ export const smallestCells = shape => {
 
 /**
  * Rolls the next board. [tiling] / [outline]: which of the two are random (the other comes from [base]).
- * [cells]: about how many cells it should have (the picked size). [bigSizes(shape)]: extra sizes allowed (co-op big boards).
+ * [cells]: how many cells it should have at most (the picked size). [bigSizes(shape)]: extra sizes allowed (co-op big boards).
  * [prev]: the board just played, never picked again when there is any other choice.
  * [diff]: the level picked. It limits which boards can come up: a board whose smallest size has more than
  * GROW[diff] times the picked size's cells is left out (Michael, 2026-12-16: an Easy 5x5 rolled a 68-cell heart).
@@ -40,12 +42,15 @@ export function rollBoard({ base, tiling, outline, cells, diff = 'HARD', prev = 
   if (picks.length > 1 && prev) picks = picks.filter(s => s !== prev);
   const shape = picks[Math.min(picks.length - 1, Math.floor(random() * picks.length))];
   const sizes = Boards.sizes(shape).concat(shape.outline ? [] : bigSizes(shape) || []);
-  let best = sizes[0], bestGap = Infinity;
+  // The biggest size that is no bigger than the pick (OVER allows for boards that never match it exactly);
+  // only when every size is bigger, the smallest. Michael, 2026-12-16: a 7x7 pick rolled a 10x10 heart.
+  let best = null, bestCells = -1, small = null, smallCells = Infinity;
   for (const s of sizes) {
-    const [w, h] = s.split('x').map(Number);
-    const gap = Math.abs(Math.log(cellsOf(shape, w, h) / Math.max(1, cells)));
-    if (gap < bestGap) { best = s; bestGap = gap; }
+    const [w, h] = s.split('x').map(Number), n = cellsOf(shape, w, h);
+    if (n <= Math.max(1, cells) * OVER && n > bestCells) { best = s; bestCells = n; }
+    if (n < smallCells) { small = s; smallCells = n; }
   }
+  best = best || small;
   const [w, h] = best.split('x').map(Number);
   return { shape, w, h };
 }
