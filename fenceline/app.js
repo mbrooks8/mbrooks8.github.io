@@ -276,10 +276,10 @@ export function showMenu() {
 }
 
 /** With a die picked on home: the next solo board ({ shape, w, h }, never [prev] again), about the picked size. Else null. */
-export function soloBoard(prev) {
+export function soloBoard(prev, diff = store.lastDifficulty) {
   if (!store.randomTiling && !store.randomOutline) return null;
   const base = store.lastShape, [w, h] = store.lastSize.split('x').map(Number);
-  return rollBoard({ base, tiling: store.randomTiling, outline: store.randomOutline, cells: cellsOf(base, w, h), prev: prev || lastRolled });
+  return rollBoard({ base, tiling: store.randomTiling, outline: store.randomOutline, cells: cellsOf(base, w, h), diff, prev: prev || lastRolled });
 }
 let lastRolled = null; // the last random solo board, so Start drawing doesn't repeat it either
 /**
@@ -287,7 +287,7 @@ let lastRolled = null; // the last random solo board, so Start drawing doesn't r
  * With a die picked on home a different board each time (rolled), else one like [p]; no [p] (after the daily): home's picks.
  */
 export function nextSoloBoard(p) {
-  const b = soloBoard(p ? p.shape : null), [w, h] = p ? [p.width, p.height] : store.lastSize.split('x').map(Number);
+  const b = soloBoard(p ? p.shape : null, p ? p.difficulty || 'EASY' : store.lastDifficulty), [w, h] = p ? [p.width, p.height] : store.lastSize.split('x').map(Number);
   return { w: b ? b.w : w, h: b ? b.h : h, d: p ? p.difficulty || 'EASY' : store.lastDifficulty, shape: b ? b.shape : p ? p.shape : store.lastShape, rolled: !!b };
 }
 

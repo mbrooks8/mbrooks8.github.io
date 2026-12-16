@@ -600,7 +600,7 @@ export function createPlay(ctx) {
   const prepareNextPuzzle = () => {
     hostPuzzle = null;
     if (randomOn()) { // a different board from the one just played
-      const b = rollBoard({ base: mpShape, ...mpRand, cells: mpCells, prev: mpShape, bigSizes: sh => (mpMode === Mode.COOP && GROUP_SIZES[sh.name]) || [] });
+      const b = rollBoard({ base: mpShape, ...mpRand, cells: mpCells, diff: mpDiff, prev: mpShape, bigSizes: sh => (mpMode === Mode.COOP && GROUP_SIZES[sh.name]) || [] });
       mpShape = b.shape; mpW = b.w; mpH = b.h;
       if (room && room.isHost) room.setup = setupText();
     }
