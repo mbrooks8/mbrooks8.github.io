@@ -173,6 +173,7 @@ export class BoardInput {
     const edge = this.edgeAt(x, y);
     if (edge < 0) return;
     if (this.onlyGuided && !this.guideEdges.has(edge)) { this.onOffGuide && this.onOffGuide(); return; }
+    if (this.allowTap && !this.allowTap(edge, long)) return; // Doodle: only a right gap takes a tap (doodle.js)
     // A lesson that asks for an X: a quick tap would draw a fence on it, so say how instead.
     if (this.onlyGuided && this.guideCross && !long && !this.crossPen) { this.onGuideHold && this.onGuideHold(); return; }
     // Sketch: Guess: a tap sketches over the gap (or rubs the sketch out) and leaves the real board alone: no mark, no undo step.
@@ -214,6 +215,7 @@ export class BoardInput {
       for (const e of g.vertexEdges[atV]) if (g.edgeVertices[2 * e] === v || g.edgeVertices[2 * e + 1] === v) { edge = e; break; }
       if (edge < 0) return; // not next door; keep going until we reach a neighbour
       if (this.onlyGuided && !this.guideEdges.has(edge)) { atV = v; return; }
+      if (this.allowTap && !this.allowTap(edge, false)) { atV = v; return; }
       if (!stroked) { gm.beginStroke(); stroked = true; this.stroking = true; }
       if (trail.length && trail[trail.length - 1] === edge) {
         trail.pop();

@@ -56,6 +56,7 @@ import { readToken, puzzleOf, shareWords, makeBackWords } from './made.js';
 import { makerCard, madeBlocked } from './block-ui.js';
 import { made as madeBook } from './made-book.js';
 import * as playStats from './play-stats.js';
+import { doodleBoard, doodleGlow, doodleCard } from './doodle.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -287,7 +288,7 @@ export function showGame(opts) {
   // The tricks notebook (Learn): a right move of the player's own that is one of its tricks adds the page. Solo only.
   const trickWatch = trickWatcher();
   const newTricks = () => {
-    if (mode === 'tutorial' || mode === 'mp' || !game || board.stroking) return;
+    if (mode === 'tutorial' || mode === 'mp' || mode === 'doodle' || !game || board.stroking) return;
     const found = trickWatch.moved(game);
     if (!found.length || game.isSolved()) return;
     // Its page, for a moment, at the top; at most one every 20 s, the rest wait and come together (trick-pop.js).
@@ -304,7 +305,7 @@ export function showGame(opts) {
     if (hasPingArt(board.pingPack, board.pingKind)) setKind(board.pingKind); // the drawn ping on the button follows your pencil and the paper
     board.showErrors = store.showErrors;
     if (game) game.autoCross = store.autoCross;
-    timerText.hidden = !store.showTimer;
+    timerText.hidden = !store.showTimer || mode === 'doodle'; // Doodle: no timer (doodle.js)
   });
   const applySettings = setup.apply;
 
@@ -319,7 +320,7 @@ export function showGame(opts) {
   /** Writes down what changed on the board since last time (time = playing time, like the timer). */
   const track = (kind = Kind.MOVE) => { if (rec && game) { bankTime(); rec.sample(game, game.elapsedMs, kind); } };
   const save = () => {
-    if (!game || dropped) return;
+    if (!game || dropped || mode === 'doodle') return; // a doodle is never saved (doodle.js)
     bankTime();
     game.elapsedMs = Math.round(game.elapsedMs);
     if (mode === 'mp' && !(soloGame && game === soloGame)) { saveRoomSketch(); return; }
@@ -368,6 +369,8 @@ export function showGame(opts) {
     bar.classList.toggle('five', !sketchBtn.hidden && !pingBtn.hidden);
     pingBtn.classList.toggle('on', board.pingArmed);
     board.invalidate();
+    bar.hidden = mode === 'doodle'; // Doodle: no tools at all
+    if (mode === 'doodle') doodleGlow(board, game); // the next piece glows (doodle.js)
     if (mode === 'mp') mp.sendProgress(game);
     if (over && !winShown) onSolved(false);
   };
@@ -380,7 +383,7 @@ export function showGame(opts) {
     game = g;
     hintsTaken = mode === 'mp' ? 0 : g.hintsUsed || 0; hintVideos = 0; // a continued board has had its free hints (s3); a room's hints are the team's
     watchTaps(g); // taps, credit and % right for the clean bonus and the finish screens (taps.js)
-    tapHooks.placed = n => { if (mode !== 'tutorial') goals.note('fence', n); }; // "Draw 500 fence pieces" (goals.js)
+    tapHooks.placed = n => { if (mode !== 'tutorial' && mode !== 'doodle') goals.note('fence', n); }; // "Draw 500 fence pieces" (goals.js)
     clearClean();
     clearTrickPop();
     winShow.clear();
@@ -400,6 +403,7 @@ export function showGame(opts) {
     g.autoCross = store.autoCross;
     applySettings();
     board.setGame(g);
+    if (mode === 'doodle') doodleBoard(board, g); else board.allowTap = null;
     trickWatch.look(g);
     if (mode === 'mp' && !resumeGuess && !resumeTint) loadRoomSketch(g);
     board.guess = resumeGuess || new Set(); resumeGuess = null;
@@ -450,8 +454,9 @@ export function showGame(opts) {
   let asked = 0; // newest puzzle asked for
   /** The solo board after puzzle [p] (app.js nextSoloBoard; no p: home's picks). */
   const nextBoard = p => { const n = nextSoloBoard(p); newPuzzle(n.w, n.h, n.d, null, n.shape); };
-  const newPuzzle = (w, h, d, seed, shape) => {
-    mode = 'free'; staleDaily = false;
+  /** [kind]: 'free', or 'doodle' for a Doodle board (an Easy puzzle: doodle.js). */
+  const newPuzzle = (w, h, d, seed, shape, kind = 'free') => {
+    mode = kind; staleDaily = false;
     endWin();
     showLoading();
     loading.replaceChildren(...sharpening());
@@ -701,16 +706,17 @@ export function showGame(opts) {
     const multi = mode === 'mp';
     // Hint erases any wrong marks, else draws the next piece; either way it is one hint.
     // With "No hints" on it is Check, which only circles mistakes (its note has Erase them).
-    const hintRow = item(hintsOff() ? 'check' : 'bulb', hintsOff() ? 'Check' : 'Hint', () => hintsOff() ? check() : hint(), 'var(--hint)', 'shows the next move');
-    if (!hintsOff()) { const left = freeHintsLeft(); if (left != null) { hintRow.append(hintDots(left)); if (!left) hintCountdown(hintRow); } }
+    const doodle = mode === 'doodle'; // Doodle's menu: New doodle and the sliders (doodle.js)
+    const hintRow = doodle ? null : item(hintsOff() ? 'check' : 'bulb', hintsOff() ? 'Check' : 'Hint', () => hintsOff() ? check() : hint(), 'var(--hint)', 'shows the next move');
+    if (hintRow && !hintsOff()) { const left = freeHintsLeft(); if (left != null) { hintRow.append(hintDots(left)); if (!left) hintCountdown(hintRow); } }
     // The tricks notebook over the board, on the board's own shape; the game under it goes on (Michael, 2026-12-11). Not in a lesson.
-    if (mode !== 'tutorial' && game) item('book', 'Tricks', () => tricksDialog((game.puzzle.shape.tiling || game.puzzle.shape).name));
+    if (mode !== 'tutorial' && !doodle && game) item('book', 'Tricks', () => tricksDialog((game.puzzle.shape.tiling || game.puzzle.shape).name));
     // A finished daily stays finished: no starting it over for another go.
-    if (!multi && !(game && dailyLocked(game.puzzle))) item('restart', 'Start over', confirmReset, undefined, 'wipes the board');
+    if (!multi && !doodle && !(game && dailyLocked(game.puzzle))) item('restart', 'Start over', confirmReset, undefined, 'wipes the board');
     col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }));
     if (multi && mp.room && !mp.nearby && mp.room.roomId) item('invite', 'Invite friends', () => inviteRoomCard(mp.room.roomId, setNote)); // your friends with Invite, then the link (invite-friends.js)
     // Share sends the puzzle to play alone: not in co-op, where Invite friends is what's meant (audit 3).
-    if (mode !== 'tutorial' && game && PuzzleCode.of(game.puzzle) && !(multi && mp.mpMode === Mode.COOP)) item('share', 'Share', () => sharePuzzle(null));
+    if (mode !== 'tutorial' && !doodle && game && PuzzleCode.of(game.puzzle) && !(multi && mp.mpMode === Mode.COOP)) item('share', 'Share', () => sharePuzzle(null));
     // A solo board (not the daily, not a lesson) can become a co-op room with everything on it. Online only.
     if (mode === 'made' && madeNow) item('share', 'Share', () => { stats.track('share', { content_type: 'made_puzzle' }); shareText(shareWords(madeNow), setNote); });
     // Someone else's puzzle: its maker's Report and Block (block-ui.js). Blocked, the puzzle goes and so do we.
@@ -720,6 +726,7 @@ export function showGame(opts) {
       const p = game && game.puzzle;
       if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); nextBoard(p); }
     });
+    if (doodle) item('newp', 'New doodle', () => { if (game) nextDoodle(game.puzzle); });
     if (multi && mp.canNewMap()) item('newp', 'New map', () => mp.askNewMap()); // a team vote, then the host picks the next board (play.js)
     // The host hands hosting to a friend in the game and plays on (pass-host.js; Michael, 2026-12-16).
     if (multi && mp.passTargets().length) item('people', 'Pass host', () => passHostCard(mp));
@@ -808,6 +815,7 @@ export function showGame(opts) {
 
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
   const showWin = (g, res) => {
+    if (mode === 'doodle') { showDoodleCard(g); return; }
     const { best: newBest, earned, tlEntry, repeat, clean, streak } = res, { rained = false, dailyInfo = {}, quicker = false } = res.way;
     if (streak) play('streak'); // today's daily, first time: the streak grew
     let d;
@@ -931,6 +939,18 @@ export function showGame(opts) {
     makeRoom();
   };
 
+  /** The next Doodle board, like [p]'s (or a rolled one, with a die picked on home). */
+  const nextDoodle = p => { const n = nextSoloBoard(p); newPuzzle(n.w, n.h, 'EASY', null, n.shape, 'doodle'); };
+  /** After a doodle: a small card with a moon, Next doodle and Home (doodle.js). Nothing paid, counted or kept. */
+  const showDoodleCard = g => {
+    let d;
+    const c = doodleCard({ next: () => { d.close(); nextDoodle(g.puzzle); }, home: () => { d.close(); leaveGame(); } });
+    d = dialog(c.node, { place: 'bottom', closeX: false, onClose: () => roomBack(root) });
+    c.shown();
+    winCard = d;
+    makeRoom();
+  };
+
   // Play together (lobby, rounds, co-op sync, joining, host moves) lives in play.js.
   const ctx = {
     opts, root, board, title, loading, noteText, playersText, setNote, showLoading, refresh, start,
@@ -948,7 +968,7 @@ export function showGame(opts) {
   // Friends who are on see what this is (playing-now.js; Settings' Show friends what I'm playing).
   const stopPlayingNow = setPlayingSource(() => describePlaying({ mode, game, today: !!game && isTodaysDaily(game.puzzle), room: mp.room, mpMode: mp.mpMode, online: !mp.nearby }));
   const stopWatchRoom = setWatchRoom(() => (mode === 'mp' && !mp.nearby ? mp.room : null)); // a friend may ask this phone for a ticket to watch (room-watch.js)
-  const stopSoloWatch = setSoloSource(() => (mode !== 'mp' && mode !== 'tutorial' && store.sharePlaying && game && game.puzzle ? game : null)); // friends watching this solo board (solo-watch.js)
+  const stopSoloWatch = setSoloSource(() => (mode !== 'mp' && mode !== 'tutorial' && mode !== 'doodle' && store.sharePlaying && game && game.puzzle ? game : null)); // friends watching this solo board (solo-watch.js)
   if (window.__fenceline) window.__fenceline.mp = mp; // tests wait for mp.countingDown instead of a fixed pause
 
   setScreen('game', root, () => {
@@ -1029,6 +1049,8 @@ export function showGame(opts) {
     place.hold();
     freshLook();
     requestAnimationFrame(() => requestAnimationFrame(() => { if (disposed) return; try { start(new Game(p)); } catch (e) { console.error(e); showTrouble(e); } }));
+  } else if (mode === 'doodle') {
+    newPuzzle(opts.w, opts.h, 'EASY', null, opts.shape, 'doodle'); // (doodle.js)
   } else if (mode === 'code') {
     const code = PuzzleCode.find(opts.code || '');
     if (!code) { showMenu(); return; }

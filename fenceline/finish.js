@@ -165,6 +165,13 @@ export function createFinish(s) {
    */
   const solved = (g, alreadyDone) => {
     const mode = s.mode, room = mode === 'mp', mp = s.mp;
+    // Doodle (doodle.js): the Trace and Fill, then its own small card. Nothing is paid, counted or kept.
+    if (mode === 'doodle') {
+      const ms = alreadyDone ? 0 : Math.max(1300, board.playSolved({ show: false }));
+      if (!alreadyDone) board.buzz(40);
+      stopWait = winWait(ms, board, s.area, () => { stopWait = null; if (!s.disposed) s.card(g, null); });
+      return null;
+    }
     // Co-op: a board this phone only got after its loop was closed (back by link, or let in after the solve) counts
     // nothing here: no win, History, task or points (audit 4 p1). Its results card still comes.
     const late = room && !alreadyDone && !mp.inRound();

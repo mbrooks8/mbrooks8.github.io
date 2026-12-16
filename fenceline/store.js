@@ -233,6 +233,8 @@ export const store = {
     return sizes.includes(v) ? v : (Boards.defaultSize ? Boards.defaultSize(sh) : sizes[1]);
   },
   set lastSize(v) { const sh = this.lastShape; set(sh === Shape.SQUARE ? 'lastSize' : 'lastSize_' + sh.name, v); },
+  /** Home's Doodle pick (doodle.js): Start drawing opens a Doodle board instead of a puzzle at the picked level. */
+  get doodle() { return bool('doodle', false); }, set doodle(v) { set('doodle', v); },
   get lastDifficulty() { const d = get('lastDiff', 'EASY'); return DIFFS.includes(d) ? d : 'EASY'; },
   set lastDifficulty(v) { set('lastDiff', v); },
   get tutorialStep() { return int('tutorialStep', 0); }, set tutorialStep(v) { set('tutorialStep', v); },

@@ -197,12 +197,15 @@ export function showMenu() {
       store.randomOutline, () => { store.randomOutline = !store.randomOutline; build(); })));
     kids.push(...sizePicks(Boards.sizes(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
       () => showAll, v => { showAll = v; build(); }).map(n => tour('sizes', n)));
+    // Doodle sits with the levels as a fourth word (Michael, 2026-12-16: a no-thinking way to play; doodle.js).
     kids.push(el('div', { class: 'picks around gap16', 'data-tour': 'levels' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>
-      pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); }))));
+      pick(cap(d), !store.doodle && store.lastDifficulty === d, () => { store.lastDifficulty = d; store.doodle = false; build(); })),
+    pick('Doodle', store.doodle, () => { store.doodle = true; build(); })));
     const startNew = () => {
       const [w, h] = store.lastSize.split('x').map(Number);
       const b = nextRandom || { shape: store.lastShape, w, h };
       if (nextRandom) lastRolled = nextRandom.shape;
+      if (store.doodle) { openGame({ mode: 'doodle', w: b.w, h: b.h, shape: b.shape }); return; }
       openGame({ mode: 'free', w: b.w, h: b.h, d: store.lastDifficulty, shape: b.shape });
     };
     // Continue, the main button while a game is saved (Michael, 2026-12-04: as a quiet line under the daily, people didn't
@@ -218,7 +221,7 @@ export function showMenu() {
       cont.querySelector('.lbl').append(el('span', { class: 'what', text: `${label} · ${formatTime(last.game.elapsedMs)}` }));
       kids.push(el('div', { class: 'gap26' }, cont));
     }
-    kids.push(el('div', { class: last ? 'gap14' : 'gap26', 'data-tour': 'start' }, button('Start drawing', () => askPutAway(startNew, () => openGame({ mode: 'continue', slot: 'free' })) || startNew(),
+    kids.push(el('div', { class: last ? 'gap14' : 'gap26', 'data-tour': 'start' }, button('Start drawing', () => (!store.doodle && askPutAway(startNew, () => openGame({ mode: 'continue', slot: 'free' }))) || startNew(), // (a doodle never takes Continue's place)
       { size: 23, kind: last ? 'outline' : 'primary' })));
     if (unlocks.isOpen('together')) kids.push(drop('together', el('div', { class: 'gap14', 'data-tour': 'together' }, button('Play together', timedCard('play_together', () => playTogetherDialog()), { size: 23, kind: 'outline', icon: 'people' }))));
     if (isIOS && !standalone) {
@@ -245,9 +248,10 @@ export function showMenu() {
     shownLook = look; shownTheme = lookNow;
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);
-    nextRandom = soloBoard(null);
-    if (nextRandom) factory.prefetch(nextRandom.w, nextRandom.h, store.lastDifficulty, nextRandom.shape);
-    else factory.prefetch(w, h, store.lastDifficulty, store.lastShape);
+    const level = store.doodle ? 'EASY' : store.lastDifficulty; // (a doodle is an Easy board)
+    nextRandom = soloBoard(null, level);
+    if (nextRandom) factory.prefetch(nextRandom.w, nextRandom.h, level, nextRandom.shape);
+    else factory.prefetch(w, h, level, store.lastShape);
   };
   const onTheme = () => build();
   onThemeChange.add(onTheme);
