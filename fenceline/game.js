@@ -28,7 +28,7 @@ import { stickerNode } from './stickers.js';
 import { leaveGame, setScreen, showMenu, nextSoloBoard, openGame } from './app.js';
 import { createPlace } from './put-away.js';
 import * as ads from './ads.js';
-import { pause } from './testing.js';
+import { pause, signal } from './testing.js';
 import { createFinish } from './finish.js';
 import { sharpening } from './loading-note.js';
 import { trickPop, clearTrickPop } from './trick-pop.js';
@@ -561,11 +561,13 @@ export function showGame(opts) {
     if (mode === 'tutorial') return true;
     // Co-op: the free hints are the team's, counted on the shared board (hints and Clear mistakes anyone took). Past
     // them everyone with ads watches a video, and the hint comes when this phone's is over (ADS-22, room-ads.js).
-    if (mp.shared()) return !game || !ads.teamHintsOut(game.hintsUsed) || (await mp.teamHint() && !disposed);
-    if (ads.hintFree(hintsTaken, hintVideos)) return true;
+    // Every hint this phone takes starts the cooldown that follows the free hints when no video can play (ADS-38).
+    const ok = v => { if (v) ads.noteHint(); return v; };
+    if (mp.shared()) return ok(!game || !ads.teamHintsOut(game.hintsUsed) || (await mp.teamHint() && !disposed));
+    if (ads.hintFree(hintsTaken, hintVideos)) return ok(true);
     const r = await ads.hintVideo();
     if (r === 'earned') hintVideos++;
-    return r !== 'no' && !disposed;
+    return ok(r !== 'no' && !disposed);
   };
   /** Where hints are limited (ads on): the free hints this board has left, the team's in co-op (audit 6 a1). Else null. */
   const freeHintsLeft = () => {
@@ -578,6 +580,31 @@ export function showGame(opts) {
     const all = ads.AD_RULES.freeHints;
     if (!left) return el('span', { class: 'hintdots video', 'aria-hidden': 'true' }, icon('ad', 18, 'var(--inkSoft)'));
     return el('span', { class: 'hintdots', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(all, left) }, (_, i) => el('i', { class: i < left ? 'on' : '' })));
+  };
+  /**
+   * No free hint left and no video to play: the Hint row counts down the cooldown in place of the video mark, and can't be
+   * tapped until it runs out (Michael, 2026-12-16: no card, "just put the timer straight there"; ADS-38). Opening the menu
+   * again shows the same count: only a hint starts it.
+   */
+  const hintCountdown = row => {
+    if (!ads.hintWaitShown(false)) return;
+    const mark = row.querySelector('.hintdots');
+    const num = el('span', { class: 'hintwait' });
+    const wait = el('span', { class: 'hintdots wait', 'aria-hidden': 'true' }, icon('clock', 18, 'var(--inkSoft)'), num);
+    mark.replaceWith(wait);
+    const show = s => { num.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; row.setAttribute('aria-label', `Hint, ready in ${s} seconds`); };
+    row.disabled = true;
+    show(ads.hintWaitLeft());
+    signal('hint-wait');
+    const tick = setInterval(() => {
+      const s = ads.hintWaitLeft();
+      if (!row.isConnected) { clearInterval(tick); return; } // the menu closed
+      if (s > 0) { show(s); return; }
+      clearInterval(tick);
+      row.disabled = false; row.removeAttribute('aria-label');
+      wait.replaceWith(mark); // the video mark again: the next tap gives the hint (or plays a video, if one has loaded)
+      signal('hint-wait-done');
+    }, pause(250));
   };
   const hint = async (voted = false) => {
     if (!game || game.isSolved() || mp.countingDown) return; // versus: nobody starts before Go
@@ -674,7 +701,7 @@ export function showGame(opts) {
     // Hint erases any wrong marks, else draws the next piece; either way it is one hint.
     // With "No hints" on it is Check, which only circles mistakes (its note has Erase them).
     const hintRow = item(hintsOff() ? 'check' : 'bulb', hintsOff() ? 'Check' : 'Hint', () => hintsOff() ? check() : hint(), 'var(--hint)', 'shows the next move');
-    if (!hintsOff()) { const left = freeHintsLeft(); if (left != null) hintRow.append(hintDots(left)); }
+    if (!hintsOff()) { const left = freeHintsLeft(); if (left != null) { hintRow.append(hintDots(left)); if (!left) hintCountdown(hintRow); } }
     // The tricks notebook over the board, on the board's own shape; the game under it goes on (Michael, 2026-12-11). Not in a lesson.
     if (mode !== 'tutorial' && game) item('book', 'Tricks', () => tricksDialog((game.puzzle.shape.tiling || game.puzzle.shape).name));
     // A finished daily stays finished: no starting it over for another go.

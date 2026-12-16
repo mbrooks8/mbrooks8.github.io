@@ -48,7 +48,7 @@ export function createRoomAds({ getRoom, getRound, onCard, inCoop }) {
     async teamHint(alone) {
       if (alone) { const r = await ads.hintVideo(); return r !== 'no'; } // nobody voted: the video, as in a solo game
       say('hint');
-      return (await watch(() => ads.teamHintVideo(true))) !== 'no'; // the asker's phone: no video means the wait (ADS-32)
+      return (await watch(() => ads.teamHintVideo(true))) !== 'no'; // the asker's phone: no video means the cooldown (ADS-32; its Hint row counts it down, ADS-38)
     },
     /** Will this phone watch when the team takes a hint now? (the vote card says so) */
     hintVideoNext: used => ads.adsOn() && ads.teamHintsOut(used),

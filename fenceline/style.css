@@ -338,6 +338,11 @@ body.withbar .overlay.place-splash { z-index: 12; } /* the news pages (news-card
 .noteitem .hintdots { margin-left: auto; display: flex; gap: 5px; align-items: center; padding-right: 2px; }
 .noteitem .hintdots i { width: 9px; height: 9px; border-radius: 50%; border: 1.6px solid var(--hint); box-sizing: border-box; }
 .noteitem .hintdots i.on { background: var(--hint); }
+/* No video to play: the cooldown counts down where the play mark was, and the row waits (ADS-38). */
+.noteitem:disabled { cursor: default; color: var(--inkSoft); }
+.noteitem:disabled > svg { opacity: .5; }
+.noteitem .hintdots.wait { gap: 4px; font-size: 17px; color: var(--inkSoft); }
+.noteitem .hintwait { display: inline-block; min-width: 3.2ch; text-align: right; } /* fixed width: the handwriting digits differ */
 .field { padding: 4px 2px 8px; }
 .field .codein { padding: 4px 0; }
 

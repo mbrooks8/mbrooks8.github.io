@@ -11,13 +11,13 @@
 // - a video for each extra hint, after the free ones (Hint plays it with no question first)
 // - an optional video on a solo win card that doubles that win's points (after every win; Remote Config can cap it a day)
 // - an optional video in the Shop for more free points, once today's free ones are collected (shop-free.js)
-// A video that isn't ready never blocks anything: the hint is just given, the next puzzle just starts.
+// A video that isn't ready never blocks anything: the next puzzle just starts, and past the free hints the Play app's
+// Hint row counts down a short cooldown instead (ADS-32, ADS-38; the website's hints are just given).
 // "Watch" is only offered once a video is ready, and rewards only come from a video watched to the end.
 import { native, isApp, adsOn as appAds, rewardsOn, onNative } from './native.js';
 import { store } from './store.js';
 import * as stats from './stats.js';
 import { tune } from './config.js';
-import { el, dialog, text, button } from './ui.js';
 import { breadcrumb } from './crash.js';
 import { signal, pause } from './testing.js';
 import { adPause } from './sound.js';
@@ -164,12 +164,12 @@ export const teamHintsOut = used => used >= AD_RULES.freeHints;
 /**
  * Co-op, past the team's free hints: the hint video with no question (the team's vote was the question).
  * Resolves 'earned', 'none' (no ads on this phone, or no video ready on a phone that only watches along), 'waited'
- * (the asker's phone had no video, so it waited instead: ADS-32) or 'no' (closed early, or Not now on the wait).
+ * (the asker's phone had no video and its cooldown was over: ADS-32) or 'no' (closed early, or the cooldown still running).
  */
 export async function teamHintVideo(asker = false) {
   const p = live();
   const offer = p ? await p.offer('extra-hint') : null;
-  if (!offer) return asker && isApp && hintsLimited() ? hintWait() : 'none';
+  if (!offer) return asker && isApp && hintsLimited() ? noVideo() : 'none';
   const r = await watch(offer, 'team_hint');
   return r.earned ? 'earned' : r.shown ? 'no' : asker ? noVideo() : 'none';
 }
@@ -196,8 +196,8 @@ async function watch(offer, name) {
 /**
  * After the free hints: Hint plays a video for one more, with no question first (Michael, 2026-12-14: "get rid of that
  * confirm popup to watch the ad for a hint"; the Hint row's play mark already says a video comes).
- * Resolves 'earned' (watched to the end), 'waited' (no video could play, so the player waited for the hint: ADS-32)
- * or 'no' (closed early, or Not now on the wait).
+ * Resolves 'earned' (watched to the end), 'waited' (no video could play, and the cooldown was over: ADS-32)
+ * or 'no' (closed early, or the cooldown still running: the Hint row shows it, ADS-38).
  */
 export async function hintVideo() {
   const p = live();
@@ -207,32 +207,38 @@ export async function hintVideo() {
   const r = await watch(offer, 'hint');
   return r.earned ? 'earned' : r.shown ? 'no' : noVideo();
 }
-/** No video could play: the Play app waits (ADS-32, ADS-33); the website's hints are just given, as before (ADS-02). */
-const noVideo = () => (isApp ? hintWait() : 'none');
+/** No video could play: in the Play app the hint comes only once the cooldown is over (ADS-32, ADS-33); the website's hints are just given, as before (ADS-02). */
+const noVideo = () => {
+  if (!isApp) return 'none';
+  if (hintWaitLeft() > 0) { signal('hint-wait'); return 'no'; } // the Hint row shows the count (ADS-38)
+  event('ad_hint_wait', { name: 'extra-hint' });
+  return 'waited';
+};
 
 /**
- * Past the free hints with no video to be had (none loaded, offline, an ad blocker, or it failed to play): a card counts
- * down ads_hint_wait_s, then the hint comes ('waited'); Not now gives none ('no'). Each such hint waits again, so Hint
- * can't be tapped through a board (Michael, 2026-12-15: "there's nothing stopping someone from spamming hints to
- * complete the maps ... force the hint cooldown"). 0 seconds: at once, as before.
+ * The hint cooldown (Michael, 2026-12-15: "if they can't get ads then do the 60 second cooldown"; 2026-12-16: "instead of
+ * having the popup let's just put the timer straight there"): past the free hints with no video to be had, a hint comes
+ * only ads_hint_wait_s after the last hint this phone took, and until then the ⋯ menu's Hint row counts down in place of
+ * its video mark (ADS-38). Nothing a player taps starts it again: it runs from the last hint, on the page's own clock
+ * (not the phone's, which can be set), so hints can't be tapped through a board. 0 seconds: no cooldown.
  */
-function hintWait() {
+let lastHint = -Infinity;
+/** A hint was taken on this phone (free, after a video, or after the cooldown): the cooldown runs from now. */
+export function noteHint() { lastHint = performance.now(); }
+/** Seconds left of the cooldown (0 = none); quicker in fast tests, like every pause. */
+export function hintWaitLeft() {
   const secs = AD_RULES.hintWaitS;
-  event('ad_hint_wait', { name: 'extra-hint' });
-  if (!(secs > 0)) return Promise.resolve('waited');
-  return new Promise(resolve => {
-    let d, left = secs, answered = false;
-    const count = el('span', { class: 'hintwait', style: { display: 'inline-block', minWidth: '2ch', textAlign: 'right' }, text: String(left) }); // (fixed width: the handwriting digits differ)
-    const end = v => { if (answered) return; answered = true; clearInterval(tick); d.close(); resolve(v); signal('hint-wait-done'); };
-    const tick = setInterval(() => { left--; count.textContent = String(left); if (left <= 0) end('waited'); }, pause(1000)); // (quicker in fast tests)
-    d = dialog(el('div', { class: 'col' },
-      text('No video is ready right now.', { size: 20, cls: 'center' }),
-      el('div', { class: 'txt center hintwaitline', style: { fontSize: '17px' } }, 'Your hint comes in ', count, ' seconds.'),
-      el('div', { class: 'row gap14' }, button('Not now', () => end('no'), { size: 17 })),
-    ), { closeX: false, onClose: () => { if (!answered) { answered = true; clearInterval(tick); resolve('no'); } } });
-    signal('hint-wait');
-  });
+  if (!(secs > 0)) return 0;
+  const left = lastHint + pause(secs * 1000) - performance.now();
+  return left > 0 ? Math.ceil(left / pause(1000)) : 0;
 }
+/** Is a video ready to play this moment? The app knows (the bridge's adReady: AdMob loads one ahead); elsewhere only by asking. */
+const hintVideoReady = () => { const p = live(); return !!p && p.ready('reward'); };
+/**
+ * Should the Hint row show the cooldown now? [nextFree]: the next hint is a free one. Only in the Play app, where hints
+ * are limited, when no video is loaded and the cooldown is still running.
+ */
+export const hintWaitShown = nextFree => isApp && hintsLimited() && !nextFree && !hintVideoReady() && hintWaitLeft() > 0;
 
 const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 /** Any 2x videos left today? No cap at launch (0; Michael, 2026-12-14: one after every win); Remote Config can set one. */
