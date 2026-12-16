@@ -1300,6 +1300,7 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .trickpopnew { font-size: 14px; color: var(--accent); }
 .trickpoppics { display: flex; align-items: center; gap: 6px; }
 .trickpoppics .trickto { font-size: 20px; color: var(--inkSoft); }
+.trickpopwords { max-width: min(250px, 78vw); margin-top: 2px; font-size: 14px; line-height: 1.25; text-align: center; }
 @keyframes trickpopin { 0% { opacity: 0; transform: rotate(4deg) scale(.3); } 30% { opacity: 1; transform: rotate(-2deg) scale(1.03); } 42% { transform: rotate(-2deg); } 54% { transform: rotate(1.2deg); } 66% { transform: rotate(-4.6deg); } 78% { transform: rotate(.2deg); } 90% { transform: rotate(-3deg); } 100% { opacity: 1; transform: rotate(-2deg); } }
 @media (prefers-reduced-motion: reduce) { .trickpop { animation: none; } .trickpop.fold { transition: none; } }
 /* A bar that grows from where it was last seen (bar-grow.js). */

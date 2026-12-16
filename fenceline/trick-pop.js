@@ -7,6 +7,8 @@
 // top, under the top bar (and under the game's note when that is up there too), and one comes at most every
 // tip_gap_s seconds (20). Tricks found in between are not lost: they wait, and when the gap is over one page comes for
 // all of them ("You found 3 new tricks.", showing the newest one's picture). They are in the notebook with ★ New already.
+// Under the pictures it says the trick in its page's own plain sentence (Michael, 2026-12-15: "use my new trick warning
+// with common language"), the same line the notebook has, so the player learns it right there.
 import { el } from './ui.js';
 import { TRICKS, trickPic } from './tricks.js';
 import { trickArt, tricksDialog } from './tricks-ui.js';
@@ -42,9 +44,10 @@ function show(ids, shape, place) {
   lastAt = performance.now();
   const pic = trickPic(t, shape);
   const words = ids.length > 1 ? `You found ${ids.length} new tricks.` : 'You found a new trick.';
-  const node = el('button', { type: 'button', class: 'trickpop', 'aria-label': words + ' Open the Tricks notebook.' },
+  const node = el('button', { type: 'button', class: 'trickpop', 'aria-label': words + ' ' + t.words + ' Open the Tricks notebook.' },
     el('span', { class: 'trickpopnew', text: '★ ' + words }),
-    el('span', { class: 'trickpoppics' }, trickArt(pic, false, 70), el('span', { class: 'trickto', text: '→' }), trickArt(pic, true, 70)));
+    el('span', { class: 'trickpoppics' }, trickArt(pic, false, 70), el('span', { class: 'trickto', text: '→' }), trickArt(pic, true, 70)),
+    el('span', { class: 'trickpopwords', text: t.words }));
   node.style.top = topOf(place) + 'px';
   const me = up = { node, timer: 0 };
   const gone = () => { if (up === me) up = null; node.remove(); signal('trickpop-gone'); };
