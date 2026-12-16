@@ -13,6 +13,7 @@ import { pencilColor, pencilSwatch, seatStyles, seatLooks } from './sketch.js';
 import { Mode, Msg, CoopBoard, SEATS, parsePuzzle as roomParse } from './room.js';
 import { tune } from './config.js';
 import { Link } from './net.js';
+import { canPass, passHost } from './host-handoff.js';
 import { UNLISTED } from './openrooms.js';
 import { NearbyLink } from './nearby.js';
 import { play } from './sound.js';
@@ -1279,12 +1280,17 @@ export function createPlay(ctx) {
     get soonRunning() { return rematch.started || !!soonTimer; },
     /** Versus host: an older app's finish from [seat] would be taken now, once it says 99% or more (race-finish.js; tests wait for it). */
     oldFinishReady: seat => raceEnd.oldReady(seat, { game: ctx.game, goAt: raceGoAt, counting: countingDown }),
+    /** ⋯ Pass host: the seats this host can hand hosting to now (online rooms; a Nearby room moves hosting its own way). */
+    passTargets: () => (link && !nearby && ctx.mode === 'mp' && ctx.game ? canPass(link) : []),
+    passHost: seat => (link && !nearby ? passHost(link, seat) : false),
     ask: votes.ask, askNewMap, canNewMap, teamHint: () => roomAds.teamHint(!room || room.here.length <= 1),
     /** Co-op: this phone had the board before its loop closed, so its solve counts (p1). Versus: always. */
     inRound: () => mpMode !== Mode.COOP || openSeen,
     others: tookPart,
     get fromSolo() { return fromSolo; },
-    nearby, shared, colorOf, sendProgress, mpSolved, startMultiplayer, hostFromSolo,
+    nearby, shared, colorOf, sendProgress,
+    /** A seat's pencil line and name, as on the names row (pass-host.js). */
+    seatTag: p => dotLine(p, nameOf(p)), mpSolved, startMultiplayer, hostFromSolo,
     /** The game screen is closing. */
     dispose() {
       document.removeEventListener('visibilitychange', onWake);

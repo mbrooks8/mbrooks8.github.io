@@ -18,6 +18,7 @@ import { isTodaysDaily, shareText, puzzleShareText, diffLabel, factory, isAndroi
 import { createPlay } from './play.js';
 import { inviteSoloCard } from './play-cards.js';
 import { friendRows, inviteRoomCard } from './invite-friends.js';
+import { passHostCard } from './pass-host.js';
 import { showGoal } from './learn.js';
 import { nextStep } from './step-up.js';
 import { QUICKER_WORDS } from './usual.js';
@@ -720,6 +721,8 @@ export function showGame(opts) {
       if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); nextBoard(p); }
     });
     if (multi && mp.canNewMap()) item('newp', 'New map', () => mp.askNewMap()); // a team vote, then the host picks the next board (play.js)
+    // The host hands hosting to a friend in the game and plays on (pass-host.js; Michael, 2026-12-16).
+    if (multi && mp.passTargets().length) item('people', 'Pass host', () => passHostCard(mp));
     if (multi) item('leave', 'Leave game', () => leaveGame());
     // Friends looking on (room-watch.js): only here, as a quiet line with how many; nothing announces them (Michael, 2026-12-04).
     const lookers = multi ? (mp.room ? mp.room.watching.length : 0) : soloWatching(); // a solo board's watchers: solo-watch.js

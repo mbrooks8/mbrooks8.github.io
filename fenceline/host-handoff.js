@@ -1,5 +1,5 @@
-// Handing hosting on (net.js uses this): a host whose app goes off screen mid-game steps down at once, and the
-// helpers that tell a host that closed from one that only slept.
+// Handing hosting on (net.js uses this): a host whose app goes off screen mid-game steps down at once, a host can
+// pass hosting to a friend from ⋯ Pass host, and the helpers that tell a host that closed from one that only slept.
 //
 // A phone that is closed (swiped away, the tab shut) can't be counted on to say goodbye: the page is gone before
 // anything is sent. But it always goes off screen first, and that moment is reliable. So the host of a game in
@@ -25,12 +25,34 @@ export function shouldStepDown(link) {
  */
 export async function stepDown(link) {
   if (!shouldStepDown(link)) return false;
-  const room = link.room;
-  const others = [...new Set(room.peerPlayer.values())].filter((p) => p !== room.me && !room.away[p]);
+  const others = canPass(link);
   if (!others.length) return false;
-  link.stepping = true; link.stepped = true;
+  link.stepped = true;
+  return handOver(link, others[0]);
+}
+
+/** The seats the host of a started online game can hand hosting to: players here now and reached by it, lowest first. */
+export function canPass(link) {
+  const room = link && link.room;
+  if (!room || link.closed || link.stepping || !link.hostPeer || !room.isHost || !room.started || !room.current) return [];
+  return [...new Set(room.peerPlayer.values())].filter((p) => p !== room.me && !room.away[p]).sort((a, b) => a - b);
+}
+
+/**
+ * ⋯ Pass host (Michael, 2026-12-16: "while in game I need a way to pass being the host to someone else"): the host
+ * hands hosting to [seat] and plays on, the same step as going off screen. Phones that know YIELD's seat follow it;
+ * older ones dial the next host's id all the same, so they reach it too.
+ */
+export async function passHost(link, seat) {
+  if (!canPass(link).includes(seat)) return false;
+  return handOver(link, seat);
+}
+
+async function handOver(link, next) {
+  const room = link.room;
+  link.stepping = true;
   try {
-    const next = Math.min(...others), me = room.me;
+    const me = room.me;
     for (const pp of [...room.knockIds.keys()]) room.endKnock(pp); // our own asks to join die with our hosting
     room.broadcast({ t: 'YIELD', player: me, to: next }); // (and who is next, so everyone who reached us agrees, n8) newer phones: "I am still here, only not hosting" (older ones ignore it)
     room.broadcast({ t: 'LEFT', player: me });  // every phone: the next seat hosts now

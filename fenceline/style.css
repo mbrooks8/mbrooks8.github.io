@@ -610,6 +610,8 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .frbtns { flex: none; display: flex; align-items: center; gap: 6px; }
 .frbtns > * { flex: none; width: auto; }
 .frbtns .chip { padding: 8px 12px; white-space: nowrap; }
+.hostwho { flex: 1; font-size: 19px; }
+.hostrow { width: 100%; padding: 4px 0; }
 .frwho { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .frname { font-size: 17px; white-space: normal; overflow-wrap: anywhere; }
 .frhere { font-size: 14px; color: var(--accent); font-weight: bold; }
