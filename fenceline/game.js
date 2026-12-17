@@ -56,7 +56,7 @@ import { readToken, puzzleOf, shareWords, makeBackWords } from './made.js';
 import { makerCard, madeBlocked } from './block-ui.js';
 import { made as madeBook } from './made-book.js';
 import * as playStats from './play-stats.js';
-import { doodleBoard, doodleGlow, doodleCard } from './doodle.js';
+import { doodleBoard, doodleNudge, doodleCard, breakLoop } from './doodle.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -370,7 +370,7 @@ export function showGame(opts) {
     pingBtn.classList.toggle('on', board.pingArmed);
     board.invalidate();
     bar.hidden = mode === 'doodle'; // Doodle: no tools at all
-    if (mode === 'doodle') doodleGlow(board, game); // the next piece glows (doodle.js)
+    if (mode === 'doodle') doodleNudge(board, game); // after a quiet while, one thing to fix glows (doodle.js)
     if (mode === 'mp') mp.sendProgress(game);
     if (over && !winShown) onSolved(false);
   };
@@ -465,7 +465,7 @@ export function showGame(opts) {
     const ask = ++asked;
     setTimeout(() => { if (!disposed && ask === asked && !loading.hidden) loading.replaceChildren(...sharpening('Big board! This one takes a little while to draw…')); }, 3000);
     freshLook(); // a new board: the Shop's dice put on another look of yours (any-look.js)
-    factory.request(w, h, d, seed, shape).then(p => start(new Game(p)), err => {
+    factory.request(w, h, d, seed, shape).then(p => { const g = new Game(p); if (kind === 'doodle') breakLoop(g); start(g); }, err => { // a doodle opens mostly drawn (doodle.js)
       loading.textContent = "Oops, that puzzle wouldn't draw. Go back and try again.";
       console.error(err);
     });
@@ -988,6 +988,7 @@ export function showGame(opts) {
     clearClean();
     clearTrickPop();
     winShow.clear();
+    clearTimeout(board.doodleTimer); // (doodle.js)
     board.destroy();
     setup.stop();
   });
