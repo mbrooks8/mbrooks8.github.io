@@ -1,17 +1,13 @@
 // Doodle (Michael, 2026-12-16: "something that requires very little thinking", to play before bed; 2026-12-17: "it's
 // mostly solved but then you need to fix some stuff that is wrong"): an Easy board that opens with its loop drawn and a
 // few things wrong, some pieces missing and some stray fences. A tap on a stray fence erases it, a tap on a missing gap
-// draws it, and every other tap does nothing, so it never gets worse. After a quiet while one thing to fix glows.
+// draws it, and every other tap does nothing, so it never gets worse. Nothing glows (Michael, 2026-12-17: "don't glow that's not needed").
 // No timer, tools, points, Clean, ads, History, tasks or saved game: the loop's Trace, then a small card with Next doodle
 // and Home. Home's level row has it as a fourth word (app.js). docs/doodle.md.
 import { Edge } from './core.js';
 import { el, button } from './ui.js';
 import { icon } from './icons.js';
 import { footCard, footed } from './card-foot.js';
-import { pause } from './testing.js';
-
-/** How long the board waits, untouched, before one thing to fix glows. */
-export const NUDGE_MS = 20000;
 
 /** How many things are wrong on a loop of [n] pieces: 2 to 6, about one for every 10 pieces. */
 export const faultCount = n => Math.max(2, Math.min(6, Math.round(n / 10)));
@@ -60,18 +56,6 @@ export function doodleBoard(board, g) {
   g.autoCross = false;
   board.crossPen = false; board.drawPen = false; board.guessPen = false; board.tintPen = false;
   board.allowTap = (edge, long) => doodleTap(g, edge, long);
-}
-
-/** After each change: nothing glows, and after a quiet while one thing to fix does. */
-export function doodleNudge(board, g) {
-  clearTimeout(board.doodleTimer);
-  board.setGuide([], false);
-  if (!g || g.isSolved()) return;
-  board.doodleTimer = setTimeout(() => {
-    if (board.game !== g || g.isSolved()) return;
-    const f = faults(g);
-    if (f.length) board.setGuide([f[0]], false);
-  }, pause(NUDGE_MS));
 }
 
 /** The card after a doodle: a moon, the shaded Next doodle and a quiet Home. No numbers. */

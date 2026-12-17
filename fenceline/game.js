@@ -56,7 +56,7 @@ import { readToken, puzzleOf, shareWords, makeBackWords } from './made.js';
 import { makerCard, madeBlocked } from './block-ui.js';
 import { made as madeBook } from './made-book.js';
 import * as playStats from './play-stats.js';
-import { doodleBoard, doodleNudge, doodleCard, breakLoop } from './doodle.js';
+import { doodleBoard, doodleCard, breakLoop } from './doodle.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -370,7 +370,6 @@ export function showGame(opts) {
     pingBtn.classList.toggle('on', board.pingArmed);
     board.invalidate();
     bar.hidden = mode === 'doodle'; // Doodle: no tools at all
-    if (mode === 'doodle') doodleNudge(board, game); // after a quiet while, one thing to fix glows (doodle.js)
     if (mode === 'mp') mp.sendProgress(game);
     if (over && !winShown) onSolved(false);
   };
@@ -988,7 +987,6 @@ export function showGame(opts) {
     clearClean();
     clearTrickPop();
     winShow.clear();
-    clearTimeout(board.doodleTimer); // (doodle.js)
     board.destroy();
     setup.stop();
   });
