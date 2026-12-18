@@ -56,7 +56,7 @@ import { readToken, puzzleOf, shareWords, makeBackWords } from './made.js';
 import { makerCard, madeBlocked } from './block-ui.js';
 import { made as madeBook } from './made-book.js';
 import * as playStats from './play-stats.js';
-import { doodleBoard, doodleCard, breakLoop } from './doodle.js';
+import { doodleCard, breakLoop } from './doodle.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -369,7 +369,6 @@ export function showGame(opts) {
     bar.classList.toggle('five', !sketchBtn.hidden && !pingBtn.hidden);
     pingBtn.classList.toggle('on', board.pingArmed);
     board.invalidate();
-    bar.hidden = mode === 'doodle'; // Doodle: no tools at all
     if (mode === 'mp') mp.sendProgress(game);
     if (over && !winShown) onSolved(false);
   };
@@ -402,7 +401,6 @@ export function showGame(opts) {
     g.autoCross = store.autoCross;
     applySettings();
     board.setGame(g);
-    if (mode === 'doodle') doodleBoard(board, g); else board.allowTap = null;
     trickWatch.look(g);
     if (mode === 'mp' && !resumeGuess && !resumeTint) loadRoomSketch(g);
     board.guess = resumeGuess || new Set(); resumeGuess = null;
@@ -464,7 +462,7 @@ export function showGame(opts) {
     const ask = ++asked;
     setTimeout(() => { if (!disposed && ask === asked && !loading.hidden) loading.replaceChildren(...sharpening('Big board! This one takes a little while to draw…')); }, 3000);
     freshLook(); // a new board: the Shop's dice put on another look of yours (any-look.js)
-    factory.request(w, h, d, seed, shape).then(p => { const g = new Game(p); if (kind === 'doodle') breakLoop(g); start(g); }, err => { // a doodle opens mostly drawn (doodle.js)
+    factory.request(w, h, d, seed, shape).then(p => { const g = new Game(p); if (kind === 'doodle') breakLoop(g); start(g); }, err => { // a doodle opens with a wrong loop drawn (doodle.js)
       loading.textContent = "Oops, that puzzle wouldn't draw. Go back and try again.";
       console.error(err);
     });

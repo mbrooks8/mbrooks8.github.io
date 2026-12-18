@@ -4,6 +4,7 @@ import { rgba, rng, pencilCircle } from './sketch.js';
 import { EV_WINFX } from './event-packs.js';
 import { eventTrace } from './winfx-events.js';
 import { EV_TRACE_MAP } from './event-trace-map.js';
+import { TRICKS, wave, hopAt, rise, leap } from './winfx-trace-end.js';
 
 /** How long the trace's light takes to fade once it is all the way round. */
 export const GLOW_FADE_MS = 1400;
@@ -109,7 +110,7 @@ const TRACES = {
     for (let i = 0; i <= Math.min(n - 1, Math.floor(upto)); i += vs) {
       const k = pop(env.ago(i) / 5);
       if (k <= 0) continue;
-      const [x, y] = pt(i), [dx, dy] = dirAt(pt, i), side = i % 2 ? 1 : -1, L = lineW * 3.1 * k;
+      const [x, y] = pt(i), [dx, dy] = dirAt(pt, i), side = i % 2 ? 1 : -1, L = lineW * 3.1 * k * env.swell(i, 0.9);
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(dy, dx) + side * 1.15);
       if ((i / vs) % 4 === 2) { // a little flower on a short stalk
         ctx.strokeStyle = '#5E9A58'; ctx.lineWidth = lineW * 0.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L * 0.9, 0); ctx.stroke();
@@ -132,7 +133,7 @@ const TRACES = {
     const { pt, n, f, fade, lineW } = env, col = env.night ? '#F29BB8' : '#D9648A';
     line(ctx, pt, 0, upto, rgba(col, 0.9 * fade), Math.min(env.lineFull, 7) * 2.6);
     line(ctx, pt, 0, upto, rgba('#FFFFFF', 0.4 * fade), env.lineFull * 0.7);
-    for (let i = 1; i <= Math.min(n - 1, Math.floor(upto)); i += every(env, 1)) { const [x, y] = pt(i); dot(ctx, x, y, lineW * 0.75, rgba('#8E2F52', 0.45 * fade)); }
+    for (let i = 1; i <= Math.min(n - 1, Math.floor(upto)); i += every(env, 1)) { const [x, y] = pt(i), sw = env.swell(i, 1.4); dot(ctx, x, y, lineW * 0.75 * sw, rgba(sw > 1.05 ? '#FFFFFF' : '#8E2F52', (sw > 1.05 ? 0.85 : 0.45) * fade)); } // (the wave: a glint runs round the satin)
     if (f < 1) return void along(ctx, pt, upto, () => { // the end of the ribbon, cut to two points
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -lineW * 1.3); ctx.lineTo(lineW * 2.4, -lineW * 1.3); ctx.lineTo(lineW * 1.2, 0); ctx.lineTo(lineW * 2.4, lineW * 1.3); ctx.lineTo(0, lineW * 1.3); ctx.fill();
     });
@@ -156,8 +157,9 @@ const TRACES = {
       const [x, y] = pt(i), k = pop(env.ago(i) / 5);
       twinkle(ctx, x, y, lineW * 1.7 * k, rgba(env.night ? '#FFE9A8' : '#E3A32D', fade), Math.max(1, lineW * 0.45));
     }
-    if (f >= 1) return;
-    along(ctx, pt, upto, () => {
+    // Once round, it blasts off: nose up, straight off the board (winfx-trace-end.js draws its smoke and stars).
+    const off = f >= 1 ? fn => { const [x, y] = pt(n); ctx.save(); ctx.globalAlpha = Math.min(1, fade * 3); ctx.translate(x, y - rise(env.since, big(lineW))); ctx.rotate(-Math.PI / 2); ctx.scale(1.25, 1.25); fn(); ctx.restore(); } : fn => along(ctx, pt, upto, fn);
+    off(() => {
       const m = big(lineW) * 1.3, lit = Math.floor(env.ms / 90) % 2;
       ctx.fillStyle = lit ? '#F2B134' : '#E8793A'; // the flame flickers
       ctx.beginPath(); ctx.moveTo(-m * 1.6, -m * 0.6); ctx.lineTo(-m * (3 + lit), 0); ctx.lineTo(-m * 1.6, m * 0.6); ctx.fill();
@@ -210,7 +212,7 @@ const TRACES = {
     });
     ctx.globalAlpha = fade;
     along(ctx, pt, Math.min(upto, n - 0.001), () => { // the cat, seen from above
-      const m = B * 1.7, step = Math.sin(env.ms * 0.035), col = '#E39A4B';
+      const m = B * 1.7 * (1 + 0.45 * hopAt(env.since)), step = Math.sin(env.ms * 0.035), col = '#E39A4B'; // (once round, it jumps)
       ctx.strokeStyle = col; ctx.lineWidth = m * 0.5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-m * 1.5, 0); ctx.quadraticCurveTo(-m * 2.6, step * m * 0.9, -m * 3.3, -step * m * 0.5); ctx.stroke(); // tail
       ctx.fillStyle = col;
@@ -230,7 +232,7 @@ const TRACES = {
     for (let i = 0; i < Math.min(n, Math.ceil(upto)); i++) {
       const col = BOW[((Math.floor((i - shift) / 4) % BOW.length) + BOW.length) % BOW.length], u1 = Math.min(i + 1, upto);
       line(ctx, pt, i, u1, rgba(col, 0.18 * fade), Math.min(env.lineFull, 7) * 2.4);
-      line(ctx, pt, i, u1, rgba(col, 0.85 * fade), env.lineFull * 1.3);
+      line(ctx, pt, i, u1, rgba(col, 0.85 * fade), env.lineFull * 1.3 * env.swell(i, 1));
     }
     if (f < 1) { const [hx, hy] = posAt(pt, upto); dot(ctx, hx, hy, lineW * 1.3, '#FFFFFF'); twinkle(ctx, hx, hy, lineW * 3, rgba('#FFFFFF', 0.9), Math.max(1, lineW * 0.4)); }
   },
@@ -251,8 +253,8 @@ const TRACES = {
       const u = upto - k * apart;
       if (u <= 0) continue;
       along(ctx, pt, Math.min(u, n - 0.001), () => {
-        const m = B * (1.25 - k * 0.07), wig = Math.sin(env.ms * 0.012 + k * 1.3);
-        ctx.translate(0, wig * B * 0.45);
+        const up = leap(env.since, k), m = B * (1.25 - k * 0.07) * (1 + up * 0.35), wig = Math.sin(env.ms * 0.012 + k * 1.3);
+        ctx.translate(0, wig * B * 0.45 - up * B * 5); ctx.rotate(-up * 0.5); // (once round, they leap out of the line, one after another)
         ctx.fillStyle = k % 2 ? '#6E94D6' : '#E8943A';
         ctx.beginPath(); ctx.ellipse(0, 0, m * 1.3, m * 0.75, 0, 0, 6.2832);
         ctx.moveTo(-m * 1.1, 0); ctx.lineTo(-m * 2.2, -m * (0.8 + wig * 0.25)); ctx.lineTo(-m * 2.2, m * (0.8 - wig * 0.25)); ctx.closePath(); ctx.fill();
@@ -268,6 +270,8 @@ const TRACES = {
     for (let i = 0; i <= Math.min(n - 1, Math.floor(upto)); i += every(env, 1)) {
       const a = 1 - env.ago(i) / 12;
       if (a > 0) { const [x, y] = pt(i); dot(ctx, x, y, lineW * 0.75, rgba('#F6C453', a * fade)); }
+      const w = env.swell(i, 1) - 1; // the wave: every ember crackles once more
+      if (w > 0) { const [x, y] = pt(i); dot(ctx, x, y, lineW * (0.6 + w), rgba('#FFF3C4', w)); twinkle(ctx, x, y, lineW * 2.6 * w, rgba(env.night ? '#FFE9A8' : '#E89A1C', w), Math.max(1, lineW * 0.3)); }
     }
     if (f >= 1) return;
     const [hx, hy] = posAt(pt, upto), r = rng(Math.floor(env.ms / 70) * 31 + env.seed), B = big(lineW);
@@ -285,7 +289,7 @@ const TRACES = {
     const { pt, n, fade, lineW } = env;
     line(ctx, pt, 0, upto, rgba(env.night ? '#D8CDBD' : '#8A7A66', 0.55 * fade), Math.max(1, env.lineFull * 0.4));
     for (let i = 0; i <= Math.min(n - 1, Math.floor(upto)); i += every(env, 1)) {
-      const [x, y] = pt(i), r = lineW * 1.3 * pop(env.ago(i) / 5), col = BEADS[i % BEADS.length];
+      const [x, y] = pt(i), r = lineW * 1.3 * pop(env.ago(i) / 5) * env.swell(i, 0.7), col = BEADS[i % BEADS.length];
       dot(ctx, x, y, r, rgba(col, 0.92 * fade));
       ctx.strokeStyle = rgba('#000000', 0.22 * fade); ctx.lineWidth = Math.max(0.6, lineW * 0.2); ctx.stroke();
       dot(ctx, x - r * 0.3, y - r * 0.35, r * 0.25, rgba('#FFFFFF', 0.7 * fade));
@@ -317,12 +321,12 @@ const TRACES = {
     for (let i = 0; i < Math.min(n, Math.ceil(upto)); i += step) {
       if (upto < i + 0.5) continue;
       const [ax, ay] = pt(i), [bx, by] = pt(i + 1), d = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / d, uy = (by - ay) / d;
-      const mx = (ax + bx) / 2, my = (ay + by) / 2, s2 = Math.min(d * 0.18, H);
+      const mx = (ax + bx) / 2, my = (ay + by) / 2, s2 = Math.min(d * 0.18, H), H0 = H * env.swell(i, 1.4);
       ctx.lineCap = 'round';
       ctx.strokeStyle = rgba(env.night ? '#3B2A20' : '#FFF6E5', 0.7 * fade); ctx.lineWidth = Math.max(1.4, lineW * 0.55);
-      ctx.beginPath(); ctx.moveTo(mx - ux * s2 - uy * H, my - uy * s2 + ux * H); ctx.lineTo(mx + ux * s2 + uy * H, my + uy * s2 - ux * H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx - ux * s2 - uy * H0, my - uy * s2 + ux * H0); ctx.lineTo(mx + ux * s2 + uy * H0, my + uy * s2 - ux * H0); ctx.stroke();
       ctx.strokeStyle = rgba(col, fade); ctx.lineWidth = Math.max(1, lineW * 0.35);
-      ctx.beginPath(); ctx.moveTo(mx - ux * s2 - uy * H, my - uy * s2 + ux * H); ctx.lineTo(mx + ux * s2 + uy * H, my + uy * s2 - ux * H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx - ux * s2 - uy * H0, my - uy * s2 + ux * H0); ctx.lineTo(mx + ux * s2 + uy * H0, my + uy * s2 - ux * H0); ctx.stroke();
     }
     if (f >= 1) return;
     const full = Math.floor(upto), [ax, ay] = pt(full), [bx, by] = pt(full + 1), d = Math.hypot(bx - ax, by - ay) || 1;
@@ -337,7 +341,7 @@ const TRACES = {
     line(ctx, pt, 0, upto, rgba('#6FA36A', 0.35 * fade), env.lineFull * 1.3);
     ctx.globalAlpha = fade;
     for (let i = 0; i <= Math.min(n - 1, Math.floor(upto)); i += every(env, 2)) {
-      const [x, y] = pt(i), m = lineW * 2.7 * pop(env.ago(i) / 5);
+      const [x, y] = pt(i), m = lineW * 2.7 * pop(env.ago(i) / 5) * env.swell(i, 0.8);
       if (m <= 0) continue;
       ctx.fillStyle = '#F4EBD8'; ctx.beginPath(); ctx.rect(x - m * 0.22, y - m * 0.75, m * 0.44, m * 0.8); ctx.fill();
       ctx.fillStyle = CAPS[(i >> 1) % CAPS.length];
@@ -369,10 +373,12 @@ export function drawTrace(ctx, id, env) {
     const ms = env.ms == null ? env.f * env.traceMs + (env.f >= 1 ? (1 - env.fade) * 1400 : 0) : env.ms;
     // When the tip passed dot i of this stretch (ms), from the easing; ago(i) is in "5x5 dots" (20 dots a second).
     const msAt = i => traceTimeAt(Math.min(1, i / len)) * env.traceMs;
-    const sub = { ...env, pt, n: len, N, heads: k, ms, ago: u => (ms - msAt(u)) / 50, gap: gapOf(env.pt), lineW: Math.min(env.lineW, THING_W), lineFull: env.lineW };
+    const since = env.f >= 1 ? ms - env.traceMs : -1; // ms since the loop closed: the Trace's ending plays from here (winfx-trace-end.js)
+    const sub = { ...env, pt, n: len, N, heads: k, ms, since, swell: (i, by) => 1 + by * wave(since, i, len), ago: u => (ms - msAt(u)) / 50, gap: gapOf(env.pt), lineW: Math.min(env.lineW, THING_W), lineFull: env.lineW };
     if (travel && k > 4 && j % Math.ceil(k / 4)) { line(ctx, pt, 0, env.f * len, rgba(env.hint, 0.35 * env.fade), env.lineW * 1.6); continue; }
     if (ev) eventTrace(ctx, sub, env.f * len, id, { line, posAt, along });
     else (TRACES[id] || TRACES.glow)(ctx, sub, env.f * len, id);
+    if (since > 0 && TRICKS[id]) { const [x, y] = pt(len); ctx.save(); ctx.globalAlpha = Math.min(1, env.fade * 3); TRICKS[id](ctx, x, y, since, big(sub.lineW), env.night); ctx.restore(); }
   }
   ctx.restore();
 }

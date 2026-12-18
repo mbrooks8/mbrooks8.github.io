@@ -42,7 +42,6 @@ export class BoardView {
     this.onError = null; // a frame that couldn't be drawn (game.js says so on screen)
     this.guideEdges = new Set();
     this.onlyGuided = false;
-    this.allowTap = null; // (edge, long) => may this gap take a tap? (Doodle, doodle.js)
     this.onOffGuide = null;
     this.guideCross = false; this.guideCell = -1; this.guideVertex = -1;
     this.onGuideHold = null; // a lesson asked for an X and got a plain tap

@@ -5,6 +5,7 @@ import { rng, rgba, blend } from './sketch.js';
 import { SCENES } from './winfx-scenes.js';
 import { EV_WINFX } from './event-packs.js';
 import { eventShowBit, eventShowScene } from './winfx-events.js';
+import { PEAK_MOVE, PEAK_PRE, PEAK_TOSS, PEAK_STILL, RISE_MS, BURST_MS, STREAK_MS, STAR_MS, popAt, jump, part, pop } from './winfx-peaks.js';
 
 /** How long each show runs, and the moment that makes its still picture (reduced motion). */
 const SHOWS = {
@@ -26,6 +27,7 @@ const SHOWS = {
   fireflies: { ms: 7000, still: 3400 },
   starshower: { ms: 7000, still: 2600 },
 };
+for (const [id, still] of Object.entries(PEAK_STILL)) SHOWS[id].still = still; // a Show with a peak is shown at it
 /** The events' Shows that are scenes of their own (event-scenes.js), by id. */
 const EV_SCENES = {};
 const sceneOf = id => SCENES[id] || EV_SCENES[id];
@@ -71,7 +73,7 @@ function bits(env, { topOnly = false, count = 1, slow = 1, spread = 3000 } = {})
     const y = fromTop ? -unit * (1 + r() * 6) : h + unit;
     const ang = -Math.PI / 2 + 0.12 + r() * 0.45, speed = fromTop ? 0 : (0.9 + r() * 0.5) * Math.sqrt(h) / 23;
     out.push({
-      x, y, vx: fromTop ? (r() - 0.5) * 0.04 : Math.cos(ang) * speed * (side === 0 ? 1 : -1), vy: fromTop ? (0.03 + r() * 0.04) * slow : Math.sin(ang) * speed,
+      i, x, y, vx: fromTop ? (r() - 0.5) * 0.04 : Math.cos(ang) * speed * (side === 0 ? 1 : -1), vy: fromTop ? (0.03 + r() * 0.04) * slow : Math.sin(ang) * speed,
       rot: r() * 6.28, vr: (r() - 0.5) * 0.012, flip: r() * 6.28, vf: 0.006 + r() * 0.01,
       w: unit * (0.6 + r() * 0.7), h: unit * (0.3 + r() * 0.35), kind: Math.floor(r() * 4),
       color: colors[Math.floor(r() * colors.length)], seed: Math.floor(r() * 1e6),
@@ -93,12 +95,6 @@ const HEARTS = ['#E26D5A', '#F08FB0', '#D94F6B', '#F4A3A8'], GOLDS = ['#F2B134',
 const LEAVES = ['#D9773A', '#C4553F', '#E0A53A', '#8A9A4B'], STICKERS = ['#E26D5A', '#5FA8A0', '#8E7CC3', '#F08FB0', '#6E94D6'];
 const WINGS = ['#F2A03D', '#F08FB0', '#7FB6E0', '#B58BD9'];
 const FIRE = ['#D9503F', '#E8943A', '#5B8FD9', '#8E7CC3', '#5FA8A0', '#F08FB0'], FISH = ['#E8943A', '#E26D5A', '#F2C84B', '#6E94D6'];
-const RISE_MS = 600, BURST_MS = 1300; // a firework: up, then open
-/** One fish's jump: how long, how high, how far along. */
-const jump = (p, env) => ({ T: 1200 + part(p, 1) * 500, H: env.h * (0.22 + part(p, 2) * 0.3), span: env.w * (0.12 + part(p, 3) * 0.15) });
-const STREAK_MS = 1100; // how long one shooting star crosses the sky
-/** When a bubble pops (ms after it set off). */
-const popAt = p => 2400 + (p.seed % 3000);
 const DRAW = {
   confetti(ctx, p, age, alpha) {
     ctx.rotate(p.rot + p.vr * age); ctx.scale(1, Math.max(0.3, Math.abs(Math.cos(p.flip + p.vf * age)))); // tumbling paper
@@ -178,8 +174,7 @@ const DRAW = {
     ctx.beginPath(); ctx.arc(0, 0, u * 0.6, 3.6, 4.5); ctx.stroke();
   },
   planes(ctx, p, age, alpha, env) {
-    const u = p.w * 1.6, dir = p.seed % 2 ? 1 : -1;
-    ctx.scale(dir, 1); ctx.rotate(Math.cos(age / 500 + p.flip) * 0.22 - 0.08);
+    const u = p.w * 1.6; // (its nose along x: the move turns it the way it flies)
     ctx.globalAlpha = 0.4 * alpha; ctx.strokeStyle = p.color; ctx.lineWidth = 1.2; ctx.setLineDash([u * 0.35, u * 0.35]);
     ctx.beginPath(); ctx.moveTo(-u * 1.3, u * 0.1); ctx.lineTo(-u * 4.2, u * 0.25); ctx.stroke(); ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(u * 1.5, 0); ctx.lineTo(-u, -u * 0.6); ctx.lineTo(-u * 0.55, 0); ctx.lineTo(-u, u * 0.38); ctx.closePath();
@@ -190,7 +185,7 @@ const DRAW = {
   dandelion(ctx, p, age, alpha, env) {
     const u = p.w * 0.85;
     ctx.rotate(0.35 + Math.sin(age / 800 + p.flip) * 0.3);
-    ctx.globalAlpha = 0.85 * alpha; ctx.strokeStyle = ctx.fillStyle = env.night ? '#F1EEE4' : '#8C8576'; ctx.lineWidth = Math.max(0.8, u * 0.07); ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.85 * alpha; ctx.strokeStyle = ctx.fillStyle = p.seed % 3 ? (env.night ? '#F1EEE4' : '#8C8576') : (env.night ? '#F5D98A' : '#C9A34A'); // one in three is gold ctx.lineWidth = Math.max(0.8, u * 0.07); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, u * 1.3);
     for (let k = 0; k < 9; k++) { const a = -Math.PI * (0.08 + k * 0.105); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * u, Math.sin(a) * u); }
     ctx.stroke();
@@ -225,12 +220,18 @@ const DRAW = {
       ctx.beginPath(); ctx.moveTo(-q, 0); ctx.lineTo(q, 0); ctx.moveTo(0, -q); ctx.lineTo(0, q); ctx.stroke();
       return;
     }
-    const k = age / STREAK_MS, a = Math.min(1, k * 5, (1 - k) * 2.5) * alpha; // quickly there, fading as it goes
-    if (a <= 0) return;
+    const k = age / STREAK_MS;
+    if (k > 1) { // where it ended: a gold star pops, with a ring of sparks, and fades
+      const g = age - STREAK_MS, a = Math.max(0, 1 - g / STAR_MS) * alpha, r = u * 1.15 * pop(g / 240);
+      if (g < 380) { ctx.globalAlpha = (1 - g / 380) * alpha; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, u * 0.14); ctx.lineCap = 'round'; ctx.beginPath(); for (let j = 0; j < 8; j++) { const an = j * 0.7854, c = Math.cos(an), q = Math.sin(an); ctx.moveTo(c * u * (1.3 + g / 150), q * u * (1.3 + g / 150)); ctx.lineTo(c * u * (1.9 + g / 90), q * u * (1.9 + g / 90)); } ctx.stroke(); }
+      ctx.rotate(0.2); ctx.beginPath(); star(ctx, r);
+      return void cut(ctx, GOLDS[p.seed % GOLDS.length], a);
+    }
+    const a = Math.min(1, k * 6) * alpha; // quickly there
     ctx.rotate(Math.atan2(env.h * 0.3, -env.w * 0.45));
     ctx.lineCap = 'round'; ctx.strokeStyle = col;
-    for (let j = 0; j < 3; j++) { ctx.globalAlpha = a * (0.2 + j * 0.25); ctx.lineWidth = Math.max(1, u * (0.34 - j * 0.09)); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-u * (9 - j * 2.5), 0); ctx.stroke(); }
-    ctx.globalAlpha = a; ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); star(ctx, u * 0.5); ctx.fill();
+    for (let j = 0; j < 3; j++) { ctx.globalAlpha = a * (0.3 + j * 0.3); ctx.lineWidth = Math.max(1.2, u * (0.5 - j * 0.13)); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-u * (8 - j * 2.2), 0); ctx.stroke(); }
+    ctx.globalAlpha = a; ctx.fillStyle = env.night ? '#FFFFFF' : '#F5CF55'; ctx.beginPath(); star(ctx, u * 0.7); ctx.fill();
   },
   butterfly(ctx, p, age, alpha) {
     const u = p.w * 1.45, flap = Math.max(0.15, Math.abs(Math.cos(age / 95 + p.flip))), col = p.seed % 5 ? WINGS[p.seed % WINGS.length] : p.color;
@@ -250,20 +251,20 @@ const DRAW = {
     const u = p.w, col = FIRE[p.seed % FIRE.length], b = (age - RISE_MS) / BURST_MS;
     ctx.lineCap = 'round';
     if (b < 0) { // going up: a short pencil streak
-      ctx.globalAlpha = 0.8 * alpha; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, u * 0.14);
-      return void (ctx.beginPath(), ctx.moveTo(0, 0), ctx.lineTo(0, u * 1.8), ctx.stroke());
+      ctx.globalAlpha = 0.9 * alpha; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, u * 0.2);
+      return void (ctx.beginPath(), ctx.moveTo(0, 0), ctx.lineTo(0, u * 2.2), ctx.stroke());
     }
-    const R = u * (4.4 + part(p, 3) * 3) * (env.small ? 0.6 : 1), k = 1 - Math.pow(1 - b, 3), a = Math.pow(1 - b, 1.3) * alpha;
-    // (Fuller since 2026-12-02: more rockets, thicker sparks, and a ring of short sparks inside the long ones.)
+    const R = u * (4.4 + part(p, 3) * 3) * (env.small ? 0.6 : 1), k = 1 - Math.pow(1 - b, 3), a = Math.min(1, (1 - b) * 1.7) * alpha;
+    // (Bold since 2026-12-17: full colour until late in the burst, thick sparks; a ring of short sparks inside the long ones.)
     for (let i = 0; i < 22; i++) {
       const inner = i >= 14, ang = (inner ? (i - 14) * 0.7854 + 0.3 : i * 0.4488) + p.rot, c = Math.cos(ang), q = Math.sin(ang);
       const far = R * k * (inner ? 0.42 : i % 2 ? 1 : 0.72), sag = b * b * u * 1.2; // the sparks droop as they go out
       const ink = inner ? '#FFF3C4' : i % 2 ? col : GOLDS[i % GOLDS.length];
-      ctx.globalAlpha = a; ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.2, u * 0.14);
+      ctx.globalAlpha = a; ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.8, u * 0.22);
       ctx.beginPath(); ctx.moveTo(c * far * 0.5, q * far * 0.5 + sag * 0.5); ctx.lineTo(c * far, q * far + sag); ctx.stroke();
-      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(c * far * 1.08, q * far * 1.08 + sag, u * 0.11, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(c * far * 1.08, q * far * 1.08 + sag, u * 0.16, 0, 6.2832); ctx.fill();
     }
-    if (b < 0.15) { ctx.globalAlpha = (1 - b / 0.15) * 0.8 * alpha; ctx.fillStyle = '#FFF3C4'; ctx.beginPath(); ctx.arc(0, 0, u * 0.9, 0, 6.2832); ctx.fill(); }
+    if (b < 0.2) { ctx.globalAlpha = (1 - b / 0.2) * 0.85 * alpha; ctx.fillStyle = '#FFF3C4'; ctx.beginPath(); ctx.arc(0, 0, u * 1.5, 0, 6.2832); ctx.fill(); }
   },
   fishjump(ctx, p, age, alpha, env) {
     const u = p.w * 1.15, j = jump(p, env), k = age / j.T, dir = p.seed % 2 ? 1 : -1;
@@ -276,7 +277,7 @@ const DRAW = {
     ctx.globalAlpha = alpha; ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(u * 0.85, -u * 0.15, u * 0.24, 0, 6.2832); ctx.fill();
     ctx.fillStyle = '#2B2B2B'; ctx.beginPath(); ctx.arc(u * 0.9, -u * 0.15, u * 0.12, 0, 6.2832); ctx.fill();
     // Drops flung off on the way up.
-    ctx.fillStyle = env.night ? '#CFE6F5' : '#7FB6E0'; ctx.globalAlpha = Math.max(0, 1 - k * 2.5) * 0.8 * alpha;
+    ctx.fillStyle = env.night ? '#CFE6F5' : '#7FB6E0'; ctx.globalAlpha = Math.max(0, 1 - k * 2.5, (k - 0.75) * 4) * 0.8 * alpha;
     for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-u * (2.6 + i * 0.9 + k * 3), (i % 2 ? 1 : -1) * u * (0.4 + i * 0.25 + k * 2), u * 0.16, 0, 6.2832); ctx.fill(); }
   },
   lanterns(ctx, p, age, alpha, env) {
@@ -290,65 +291,29 @@ const DRAW = {
     ctx.globalAlpha = 0.7 * alpha; ctx.strokeStyle = '#8A4A24'; ctx.lineWidth = Math.max(1, u * 0.1); ctx.beginPath(); ctx.moveTo(-u * 0.55, u * 0.8); ctx.lineTo(u * 0.55, u * 0.8); ctx.stroke();
   },
   fireflies(ctx, p, age, alpha, env) {
-    const u = p.w * 0.5, lit = Math.pow(0.5 + 0.5 * Math.sin(age / (260 + part(p, 4) * 240) + p.flip), 2); // each blinks in its own time
+    const flash = Math.sin(Math.PI * Math.max(0, Math.min(1, (age - 1500) / 800))); // all together once, when the heart is made
+    const u = p.w * 0.5 * (1 + flash * 0.5), lit = Math.max(flash, Math.pow(0.5 + 0.5 * Math.sin(age / (260 + part(p, 4) * 240) + p.flip), 2)); // else each blinks in its own time
     ctx.fillStyle = env.night ? '#E9F58A' : '#D3DE3A';
     for (let i = 0; i < 3; i++) { ctx.globalAlpha = 0.2 * lit * alpha; ctx.beginPath(); ctx.arc(0, 0, u * (2.4 - i * 0.7), 0, 6.2832); ctx.fill(); }
     ctx.globalAlpha = (0.45 + 0.55 * lit) * alpha; ctx.fillStyle = env.night ? '#FBFFD0' : '#8A8F1E'; ctx.beginPath(); ctx.arc(0, 0, u * 0.45, 0, 6.2832); ctx.fill();
   },
 };
 const TOSS = {
-  stars: { topOnly: true, count: 0.45 }, starshower: { count: 0.45, spread: 3600 }, snow: { topOnly: true, count: 0.4, slow: 0.7 }, hearts: { count: 0.55 }, confetti: { count: 0.75 },
-  bubbles: { topOnly: true, count: 0.28, spread: 3400 }, leaves: { topOnly: true, count: 0.3 }, balloons: { topOnly: true, count: 0.1, spread: 2400 },
-  planes: { topOnly: true, count: 0.06, spread: 3000 }, dandelion: { topOnly: true, count: 0.28, spread: 3400 }, stickers: { topOnly: true, count: 0.13, spread: 2800 },
-  shooting: { topOnly: true, count: 0.5, spread: 4600 }, butterfly: { topOnly: true, count: 0.11, spread: 2800 },
-  lanterns: { topOnly: true, count: 0.1, spread: 3200 }, fireflies: { topOnly: true, count: 0.3, spread: 900 },
-  fireworks: { topOnly: true, count: 0.12, spread: 3700 }, fishjump: { topOnly: true, count: 0.1, spread: 3900 },
+  stars: { topOnly: true, count: 0.45 }, starshower: { count: 0.45, spread: 3600 }, hearts: { count: 0.55 }, confetti: { count: 0.75 },
+  balloons: { topOnly: true, count: 0.1, spread: 2400 },
+  stickers: { topOnly: true, count: 0.13, spread: 2800 },
+  lanterns: { topOnly: true, count: 0.1, spread: 3200 },
+  ...PEAK_TOSS, // the Shows that open with a peak (winfx-peaks.js)
 };
-/** A number from 0 to 1 that belongs to the bit (for where it starts, how fast it is). */
-const part = (p, k) => ((p.seed * (k * 2 + 1)) % 997) / 997;
 /**
  * Where a bit is [age] ms after it set off, for the shows that don't toss paper. [x, y], or null while it isn't there.
  * (Bits start with x anywhere across the board.)
  */
 const MOVE = {
-  snow: (p, age, env) => [paperAt(p, age)[0], p.y + p.vy * age * Math.max(0.6, env.h / 420)], // snow never speeds up
-  // A leaf swings like a pendulum as it falls: quickest through the bottom of each swing, nearly still at either end.
-  leaves: (p, age, env) => [p.x + Math.sin(age / 700 + p.flip) * p.w * 2.4,
-    p.y + p.vy * Math.max(0.7, env.h / 300) * (age + 245 * (Math.sin(2 * (age / 700 + p.flip)) - Math.sin(2 * p.flip)))],
-  bubbles: (p, age, env) => [p.x + Math.sin(age / 500 + p.flip) * p.w * 0.9, env.h + p.w * 2 - age * env.h / (4200 + part(p, 1) * 2600)],
   balloons: (p, age, env) => [p.x + Math.sin(age / 900 + p.flip) * p.w, env.h + p.w * 2.5 - age * (env.h + p.w * 8) / (3600 + part(p, 1) * 1600)],
-  planes: (p, age, env) => {
-    const far = (env.w + p.w * 12) * age / (2400 + part(p, 1) * 1400) - p.w * 6;
-    return [p.seed % 2 ? far : env.w - far, env.h * (0.14 + part(p, 2) * 0.66) + Math.sin(age / 500 + p.flip) * env.h * 0.035 - age * 0.012];
-  },
-  dandelion: (p, age, env) => [p.x * 0.6 - env.w * 0.1 + age * env.w / (5200 + part(p, 1) * 3000) + Math.sin(age / 600 + p.flip) * p.w,
-    env.h * (0.45 + part(p, 2) * 0.65) - age * env.h / (8000 + part(p, 3) * 5000)],
   stickers: (p, age, env) => [env.w * 0.08 + p.x * 0.84, env.h * (0.08 + part(p, 2) * 0.84)],
-  shooting: (p, age, env) => {
-    const y0 = env.h * part(p, 2) * 0.6;
-    if (p.seed % 3 === 0) return [p.x, y0 * 1.5];
-    const k = age / STREAK_MS;
-    return k > 1 ? null : [p.x * 1.1 + env.w * 0.2 - env.w * 0.45 * k, y0 + env.h * 0.3 * k];
-  },
-  fireworks: (p, age, env) => {
-    if (age > RISE_MS + BURST_MS) return null;
-    const top = env.h * (0.12 + part(p, 2) * 0.42), k = Math.min(1, age / RISE_MS);
-    return [env.w * 0.1 + p.x * 0.8, env.h - (env.h - top) * (1 - Math.pow(1 - k, 2))];
-  },
-  fishjump: (p, age, env) => {
-    const j = jump(p, env), k = age / j.T;
-    return k > 1 ? null : [p.x + (p.seed % 2 ? 1 : -1) * j.span * (k - 0.5), env.h + p.w - (j.H + p.w) * 4 * k * (1 - k)];
-  },
   lanterns: (p, age, env) => [p.x + Math.sin(age / 1300 + p.flip) * p.w * 1.2 + age * 0.004 * (part(p, 3) - 0.5) * p.w, env.h + p.w * 3 - age * (env.h * 0.9) / (5200 + part(p, 1) * 2600)],
-  fireflies: (p, age, env) => {
-    // Scattered at first, they drift together into a ring over the board, hold it, and wander off again.
-    const m = Math.min(env.w, env.h), a = part(p, 1) * 6.2832, ring = [env.w / 2 + Math.cos(a) * m * 0.3, env.h * 0.45 + Math.sin(a) * m * 0.3];
-    const home = [p.x, env.h * (0.08 + part(p, 2) * 0.84)], t = age + p.delay; // (the show's own time: they gather together)
-    const g = Math.max(0, Math.min(1, (t - 1300) / 1700)) * (1 - Math.max(0, Math.min(1, (t - 4800) / 1500))), k = g * g * (3 - 2 * g);
-    const wob = p.w * (1.6 - k * 1.1);
-    return [home[0] + (ring[0] - home[0]) * k + Math.sin(age / 500 + p.flip) * wob, home[1] + (ring[1] - home[1]) * k + Math.cos(age / 430 + p.rot) * wob];
-  },
-  butterfly: (p, age, env) => [p.x + Math.sin(age / 1100 + p.flip) * env.w * 0.12, env.h + p.w * 2 - age * (env.h + p.w * 4) / (4800 + part(p, 1) * 2400) + Math.sin(age / 400 + p.flip) * p.w * 0.7],
+  ...PEAK_MOVE, // the Shows that open with a peak (winfx-peaks.js): they may also give the age their drawing goes by, and a turn
 };
 
 // The events' own shows (winfx-events.js): a scene of its own where it has one, otherwise one of the ways of moving
@@ -379,16 +344,17 @@ export function drawShow(ctx, id, e, env) {
   const cache = env.cache || {};
   const key = `${draw}|${env.w}|${env.h}|${env.seed}|${env.light ? 1 : 0}${env.small ? 's' : ''}|${env.colors.join()}`;
   if (cache.key !== key) { cache.key = key; cache.bits = bits(env, TOSS[draw]); }
+  if (PEAK_PRE[draw]) { ctx.save(); PEAK_PRE[draw](ctx, at, env, fade); ctx.restore(); } // its wand, its stalk, its snowballs
   for (const p of cache.bits) {
     const age = at - p.delay;
     if (age < 0) continue;
     const at2 = MOVE[draw] ? MOVE[draw](p, age, env) : paperAt(p, age);
     if (!at2) continue;
-    const [x, y] = at2;
+    const [x, y, own = age, turn = 0] = at2;
     if (y > env.h + 80 || y < -80) continue;
     ctx.save();
-    ctx.translate(x, y);
-    DRAW[draw](ctx, p, age, fade, env);
+    ctx.translate(x, y); if (turn) ctx.rotate(turn);
+    DRAW[draw](ctx, p, own, fade, env);
     ctx.restore();
   }
   return true;
@@ -403,7 +369,7 @@ export function showIcon(ctx, id, w, h, colors, night) {
   [[0.24, 0.62, 0.3, 0], [0.52, 0.34, -0.4, 1], [0.78, 0.66, 0.9, 3]].forEach(([x, y, rot, kind], i) => {
     ctx.save();
     ctx.translate(w * x, h * y);
-    DRAW[draw](ctx, { rot, vr: 0, flip: 0.5, vf: 0, w: u * (ICON_SIZE[draw] || 1.1), h: u * 0.6, kind, color: colors[i % colors.length], seed: i * 7 + 1 }, draw === 'fireworks' ? 1150 : 400, 1, { night, w, h, small: true });
+    DRAW[draw](ctx, { rot, vr: 0, flip: 0.5, vf: 0, w: u * (ICON_SIZE[draw] || 1.1), h: u * 0.6, kind, color: colors[i % colors.length], seed: i * 7 + 1 }, draw === 'fireworks' ? 1000 : draw === 'shooting' ? 300 : 400, 1, { night, w, h, small: true });
     ctx.restore();
   });
 }
