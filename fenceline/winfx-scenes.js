@@ -4,6 +4,7 @@
 // Each has a peak in its first second or two (Michael, 2026-12-17: a win should hit the way Paper confetti does).
 import { rng, rgba, blend } from './sketch.js';
 import { loopOf, fling } from './winfx-peaks.js';
+import { bird, perched, land } from './winfx-kit.js';
 
 const clamp = k => Math.max(0, Math.min(1, k));
 const ease = k => 1 - Math.pow(1 - clamp(k), 3);
@@ -90,7 +91,9 @@ export const SCENES = {
       const hop = Math.sin(Math.PI * clamp((t - 1350) / 340)) * u * 1.1; // all together, as the hearts go up
       spray(ctx, t - 1500, { x, y: h - u * 2.2, n: env.small ? 3 : 5, seed: env.seed + i * 7, wide: 1.2, v: 0.62, u, cols: HEARTS, size: 0.7, fade }, heart);
       const cw = u * 1.7, ch = u * 1.45, cy = h + ch - up * ch * 1.9 - hop, dark = col === '#4A443E', ink = dark ? '#F1E3C8' : '#3B2A20';
-      ctx.save(); ctx.translate(x, cy); ctx.rotate(Math.sin(t / 600 + ph) * 0.06);
+      // Tall and thin on the way up, a little too far, wide and low as it lands (winfx-kit.js land); the same again round the hop.
+      const [lx, ly] = land((t - delay) / 460), hk = (t - 1350) / 340, sq = hk > 1 && hk < 1.6 ? Math.sin(Math.PI * (hk - 1) / 0.6) * 0.14 : hk > 0 && hk <= 1 ? -Math.sin(Math.PI * hk) * 0.1 : 0;
+      ctx.save(); ctx.translate(x, cy + ch); ctx.scale(lx * (1 + sq), ly * (1 - sq)); ctx.translate(0, -ch); ctx.rotate(Math.sin(t / 600 + ph) * 0.06);
       ctx.globalAlpha = fade; ctx.fillStyle = col; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.ellipse(0, 0, cw, ch, 0, 0, 6.2832);
       for (const s of [-1, 1]) { ctx.moveTo(s * cw * 0.95, -ch * 0.3); ctx.lineTo(s * cw * 0.82, -ch * 1.5); ctx.lineTo(s * cw * 0.2, -ch * 0.9); ctx.closePath(); }
@@ -124,6 +127,9 @@ export const SCENES = {
       const k = pop((t - i * 560 / n) / 240);
       if (k <= 0) continue;
       const col = colors[i % colors.length], x = x0 + i * sp, y = y0 + bob(i);
+      // Each one squashes a little as it comes down from its jump, feet on the ground.
+      const k1 = (t - 1400 - i * 520 / n) / 360, k2 = (t - 2650) / 480, down = k2 > 1 && k2 < 1.5 ? (k2 - 1) / 0.5 : k1 > 1 && k1 < 1.6 ? (k1 - 1) / 0.6 : -1, sq = down >= 0 ? Math.sin(Math.PI * down) * 0.16 : 0, feet = y + u * 1.1;
+      ctx.save(); ctx.translate(x, feet); ctx.scale(1 + sq, 1 - sq); ctx.translate(-x, -feet);
       ctx.globalAlpha = 0.95 * fade; ctx.strokeStyle = col; ctx.lineWidth = u * 0.24;
       ctx.beginPath();
       for (const s of [-1, 1]) { // arms out to where the next one's hand is; legs
@@ -135,6 +141,7 @@ export const SCENES = {
       ctx.fillStyle = col;
       ctx.beginPath(); ctx.moveTo(x, y - u * 0.95); ctx.lineTo(x + u * 0.6 * k, y + u * 0.5); ctx.lineTo(x - u * 0.6 * k, y + u * 0.5); ctx.closePath(); ctx.fill(); edge(ctx, col, 0.95 * fade);
       ctx.beginPath(); ctx.arc(x, y - u * 1.3, u * 0.42 * k, 0, 6.2832); ctx.fill(); edge(ctx, col, 0.95 * fade);
+      ctx.restore();
     }
   } },
   /** Birds are sitting on the fence. When the Show starts they all take off at once, and a few feathers float down. */
@@ -143,15 +150,13 @@ export const SCENES = {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = ink;
     for (let i = 0; i < n; i++) {
       const [px, py] = L.at((i + r() * 0.7) / n), a = t - 750 - i * 38, s = u * (1.25 + r() * 0.5), climb = h * (0.16 + r() * 0.22), drift = (r() - 0.35) * w * 0.5, ph = r() * 6;
-      if (a < 0) { // sitting: a round little bird, popping in, with a tail
+      if (a < 0) { // sitting: a round little bird with a tail and a beak, popping in
         const k = pop((t - i * 30) / 220) * u * 0.42;
-        ctx.globalAlpha = 0.9 * fade; ctx.beginPath(); ctx.ellipse(px, py - k * 0.9, k * 1.15, k, 0, 0, 6.2832); ctx.fill();
-        ctx.lineWidth = Math.max(1.2, u * 0.14); ctx.beginPath(); ctx.moveTo(px - k, py - k * 0.9); ctx.lineTo(px - k * 2, py - k * 1.5); ctx.stroke();
+        ctx.save(); ctx.translate(px, py); ctx.globalAlpha = 0.9 * fade; perched(ctx, k, i % 2 ? 1 : -1); ctx.restore();
         continue;
       }
       const g = ease(a / 2400), x = px + drift * g + Math.sin(a / 420 + ph) * u * 0.5, y = py - u * 0.4 - climb * g - a * 0.02 * u / 12, flap = Math.sin(a / 105 + ph);
-      ctx.globalAlpha = 0.92 * fade; ctx.lineWidth = Math.max(1.6, u * 0.22);
-      ctx.beginPath(); ctx.moveTo(x - s, y - flap * s * 0.55); ctx.quadraticCurveTo(x - s * 0.45, y - s * 0.35 - flap * s * 0.2, x, y); ctx.quadraticCurveTo(x + s * 0.45, y - s * 0.35 - flap * s * 0.2, x + s, y - flap * s * 0.55); ctx.stroke();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(a / 420 + ph) * 0.18); ctx.globalAlpha = 0.92 * fade; bird(ctx, s, flap); ctx.restore();
       if (i % 3 === 0 && a < 3200) { // a feather left behind, swinging down
         ctx.save(); ctx.translate(px + Math.sin(a / 520 + ph) * u, py + a * 0.03 * u / 12); ctx.rotate(Math.sin(a / 520 + ph) * 0.8);
         ctx.globalAlpha = 0.7 * fade * (1 - a / 3200); ctx.beginPath(); ctx.ellipse(0, 0, u * 0.5, u * 0.16, 0, 0, 6.2832); ctx.fill(); ctx.restore();
@@ -175,8 +180,7 @@ export const SCENES = {
     spray(ctx, t - 620, { x: cx, y: cy - R * 0.9, n: env.small ? 6 : 14, seed: env.seed + 8, wide: 2.7, v: 0.75, u: unit(env), cols: GOLDS, size: 0.5, life: 2800, fade }, star);
     for (let i = 0; i < 3; i++) { // three birds across the sun
       const x = cx - R * 1.6 + (t / 6000) * R * 3 + i * R * 0.55, y = cy - R * 1.5 + i * R * 0.22 + Math.sin(t / 700 + i) * R * 0.05, s = R * 0.16, flap = Math.sin(t / 150 + i * 2);
-      ctx.globalAlpha = 0.85 * Math.min(1, up) * fade;
-      ctx.beginPath(); ctx.moveTo(x - s, y - flap * s * 0.5); ctx.quadraticCurveTo(x - s * 0.45, y - s * 0.4, x, y); ctx.quadraticCurveTo(x + s * 0.45, y - s * 0.4, x + s, y - flap * s * 0.5); ctx.stroke();
+      ctx.save(); ctx.translate(x, y); ctx.globalAlpha = 0.85 * Math.min(1, up) * fade; ctx.fillStyle = env.night ? '#E9E6DE' : '#4A443E'; bird(ctx, s * 1.25, flap); ctx.restore();
     }
   } },
   /** The finish ribbon is stretched across the board, breaks in the middle, and its two halves swing away. */

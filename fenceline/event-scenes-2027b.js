@@ -72,7 +72,7 @@ export const SCENES_2027B = {
     };
     const speeds = [1, 1.18, 0.9];
     for (let i = 0; i < 3; i++) {
-      const y0 = lerp(box.t + u, box.b - u, i / 2), looper = i === 2, P = seg(f, 0.05 + i * 0.02, 0.05 + i * 0.02 + 0.6 / speeds[i]);
+      const y0 = lerp(box.t + u, box.b - u, i / 2), looper = i === 2, P0 = seg(f, 0.05 + i * 0.02, 0.05 + i * 0.02 + 0.6 / speeds[i]), P = 1 - Math.pow(1 - P0, 1.6); // thrown: quick, then slower
       const straight = p => [lerp(-u * 2, w + u * 2, p), y0, 0], pos = looper ? path : straight, trail = [];
       for (let k = 0; k <= 14; k++) { const q = P - 0.18 + k * 0.18 / 14; if (q >= 0) trail.push(pos(q, y0).slice(0, 2)); }
       ctx.save(); ctx.setLineDash([u * 0.3, u * 0.3]); ctx.globalAlpha = 0.6; stroke(ctx, trail, cols[i], Math.max(1, u * 0.08), i); ctx.restore();
@@ -105,7 +105,7 @@ export const SCENES_2027B = {
 
   /** Crows (Scatter): crows sit along the top of the loop looking about, then all take off at once. */
   crows(ctx, s) {
-    const { w, unit: u, t, f, g, cols, loop: { box } } = s, [crow] = s.gs, n = Math.max(3, Math.min(6, Math.round((box.r - box.l) / (u * 1.5)))), go = 0.45;
+    const { w, unit: u, t, f, g, cols, loop: { box } } = s, [crow] = s.gs, n = Math.max(3, Math.min(6, Math.round((box.r - box.l) / (u * 1.5)))), go = 0.3;
     for (let i = 0; i < n; i++) {
       const x0 = lerp(box.l + u * 0.5, box.r - u * 0.5, n > 1 ? i / (n - 1) : 0.5), y0 = box.t - u * 0.45, land = ease(seg(f, i * 0.025, 0.12 + i * 0.025));
       const d = t - (go + hash(i, 1) * 0.02) * s.ms, col = s.night ? '#B8AAA0' : cols[i % cols.length];
@@ -114,9 +114,16 @@ export const SCENES_2027B = {
         at(ctx, lerp(x0 + (i % 2 ? 1 : -1) * w * 0.4, x0, land), lerp(-u * 2, y0, land) - hop, 0, look, land < 1 ? 0.6 + 0.4 * Math.abs(Math.sin(t / 90)) : 0.7, () => g(crow, 0, 0, u * 2.1, col, col));
         continue;
       }
-      const a = -Math.PI / 2 + (i - (n - 1) / 2) / n * 2.2 + (hash(i, 2) - 0.5) * 0.4, sp = d * u / 520;
-      const x = x0 + Math.cos(a) * sp, y = y0 + Math.sin(a) * sp - d * d * u * 1e-6;
-      at(ctx, x, y, 0, Math.cos(a) > 0 ? 1 : -1, 0.5 + 0.5 * Math.sin(d / 70 + i), () => g(crow, 0, 0, u * 2.1, col, col));
+      // Up off the fence, once round over the board, and down again to sit, one after the other (Michael's pick q8,
+      // 2026-12-17: the last third of the Show was an empty board).
+      const lap = 2300 + i * 170, q = d / lap, side = i % 2 ? 1 : -1, rx = Math.min(w * 0.36, (box.r - box.l) * 0.42), ry = (box.b - box.t) * 0.34;
+      if (q >= 1) { // back on the fence
+        const look = hash(i, Math.floor(t / 650)) > 0.5 ? 1 : -1, hop = bump((d - lap) / 260) * u * 0.22;
+        at(ctx, x0, y0 - hop, 0, look, 0.7, () => g(crow, 0, 0, u * 2.1, col, col));
+        continue;
+      }
+      const th = q * TAU, e2 = ease(q * 1.6) * (1 - ease((q - 0.72) / 0.28)), x = x0 + Math.sin(th) * rx * side * e2, y = y0 + (1 - Math.cos(th)) * ry * e2 - bump(q) * u * 0.6;
+      at(ctx, x, y, Math.cos(th) * 0.25 * side, Math.cos(th) * side > 0 ? 1 : -1, 0.5 + 0.5 * Math.sin(d / 70 + i), () => g(crow, 0, 0, u * 2.1, col, col));
       if (d < 400) for (let j = 0; j < 2; j++) { // a feather or two left behind
         const q = d / 400;
         ctx.save(); ctx.globalAlpha = 1 - q; stroke(ctx, [[x0 + (j - 0.5) * u * 0.6, y0 + q * u], [x0 + (j - 0.5) * u * 0.6 + u * 0.25, y0 + q * u + u * 0.12]], col, Math.max(1, u * 0.1), i * 3 + j); ctx.restore();

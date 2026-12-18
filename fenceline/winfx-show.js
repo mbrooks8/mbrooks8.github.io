@@ -1,6 +1,7 @@
 // The win's Show (wins.js WIN_SHOWS): what plays over the board once the loop is traced. Every show is drawn from the
 // clock alone (no step-by-step state), so a replay video shows the same picture at the same moment, and a still
 // picture of it (reduced motion) is just one chosen moment.
+import { firefly, leave, LEAVE_MS } from './winfx-kit.js';
 import { rng, rgba, blend } from './sketch.js';
 import { SCENES } from './winfx-scenes.js';
 import { EV_WINFX } from './event-packs.js';
@@ -192,7 +193,8 @@ const DRAW = {
     ctx.beginPath(); ctx.ellipse(0, u * 1.4, u * 0.1, u * 0.22, 0, 0, 6.2832); ctx.fill(); // the seed
   },
   stickers(ctx, p, age, alpha, env) {
-    const k = Math.min(1, age / 220), u = p.w * 1.25 * (k < 1 ? k * (1 + 0.5 * Math.sin(k * Math.PI)) : 1), col = STICKERS[p.seed % STICKERS.length];
+    const k = Math.min(1, age / 220), set = age > 220 && age < 520 ? Math.sin((age - 220) / 300 * Math.PI * 2) * 0.1 * (1 - (age - 220) / 300) : 0; // slapped on, then it settles
+    const u = p.w * 1.25 * (k < 1 ? k * (1 + 0.5 * Math.sin(k * Math.PI)) : 1 - set), col = STICKERS[p.seed % STICKERS.length];
     ctx.rotate((p.rot - 3.14) * 0.14);
     const shape = () => {
       ctx.beginPath();
@@ -290,14 +292,15 @@ const DRAW = {
     ctx.globalAlpha = 0.85 * flick * alpha; ctx.fillStyle = '#FFE9A8'; ctx.beginPath(); ctx.ellipse(0, u * 0.2, u * 0.36, u * 0.5, 0, 0, 6.2832); ctx.fill(); // the flame showing through
     ctx.globalAlpha = 0.7 * alpha; ctx.strokeStyle = '#8A4A24'; ctx.lineWidth = Math.max(1, u * 0.1); ctx.beginPath(); ctx.moveTo(-u * 0.55, u * 0.8); ctx.lineTo(u * 0.55, u * 0.8); ctx.stroke();
   },
+  /** Glowing as on the Fireflies paper (winfx-kit.js firefly): each blinks in its own time, and all light up once, together. */
   fireflies(ctx, p, age, alpha, env) {
     const flash = Math.sin(Math.PI * Math.max(0, Math.min(1, (age - 1500) / 800))); // all together once, when the heart is made
-    const u = p.w * 0.5 * (1 + flash * 0.5), lit = Math.max(flash, Math.pow(0.5 + 0.5 * Math.sin(age / (260 + part(p, 4) * 240) + p.flip), 2)); // else each blinks in its own time
-    ctx.fillStyle = env.night ? '#E9F58A' : '#D3DE3A';
-    for (let i = 0; i < 3; i++) { ctx.globalAlpha = 0.2 * lit * alpha; ctx.beginPath(); ctx.arc(0, 0, u * (2.4 - i * 0.7), 0, 6.2832); ctx.fill(); }
-    ctx.globalAlpha = (0.45 + 0.55 * lit) * alpha; ctx.fillStyle = env.night ? '#FBFFD0' : '#8A8F1E'; ctx.beginPath(); ctx.arc(0, 0, u * 0.45, 0, 6.2832); ctx.fill();
+    const lit = Math.max(flash, Math.pow(0.5 + 0.5 * Math.sin(age / (260 + part(p, 4) * 240) + p.flip), 2)); // else each blinks in its own time
+    firefly(ctx, p.w * (1.7 + flash * 0.7), lit, env.night, alpha);
   },
 };
+/** How long the bits of a Show take to leave, all told (ms). */
+export const LEAVE_SPAN = 1500;
 const TOSS = {
   stars: { topOnly: true, count: 0.45 }, starshower: { count: 0.45, spread: 3600 }, hearts: { count: 0.55 }, confetti: { count: 0.75 },
   balloons: { topOnly: true, count: 0.1, spread: 2400 },
@@ -345,16 +348,21 @@ export function drawShow(ctx, id, e, env) {
   const key = `${draw}|${env.w}|${env.h}|${env.seed}|${env.light ? 1 : 0}${env.small ? 's' : ''}|${env.colors.join()}`;
   if (cache.key !== key) { cache.key = key; cache.bits = bits(env, TOSS[draw]); }
   if (PEAK_PRE[draw]) { ctx.save(); PEAK_PRE[draw](ctx, at, env, fade); ctx.restore(); } // its wand, its stalk, its snowballs
+  // The bits leave one by one over the Show's last second and a half, each with a small swell (winfx-kit.js leave),
+  // instead of all fading together like a curtain. (A still picture, and a video that ends early, still fade.)
+  const each = !env.still, own = each ? (env.fade == null ? 1 : env.fade) : fade, out0 = sh.ms - LEAVE_SPAN;
   for (const p of cache.bits) {
     const age = at - p.delay;
     if (age < 0) continue;
+    const size = each ? leave((e - out0 - (p.seed % 997) / 997 * (LEAVE_SPAN - LEAVE_MS)) / LEAVE_MS) : 1;
+    if (size <= 0) continue;
     const at2 = MOVE[draw] ? MOVE[draw](p, age, env) : paperAt(p, age);
     if (!at2) continue;
-    const [x, y, own = age, turn = 0] = at2;
+    const [x, y, own2 = age, turn = 0] = at2;
     if (y > env.h + 80 || y < -80) continue;
     ctx.save();
-    ctx.translate(x, y); if (turn) ctx.rotate(turn);
-    DRAW[draw](ctx, p, own, fade, env);
+    ctx.translate(x, y); if (turn) ctx.rotate(turn); if (size !== 1) ctx.scale(size, size);
+    DRAW[draw](ctx, p, own2, own, env);
     ctx.restore();
   }
   return true;

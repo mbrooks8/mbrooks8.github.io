@@ -1,7 +1,7 @@
 // The peak of an event Show's scene (docs/event-packs.md, Show scenes; WIN-28): an event scene tells a small story, and
 // a story that builds slowly is no cheer. Each scene keeps its story and gets one of four ways to land it:
-//   tada  the story runs quicker at first, and near its end the whole scene hops as its own things spray up over the board
-//   row   the row is hung up at once, then the whole row swings together and a few of its things shake loose
+//   tada  the story runs quicker at first, and near its end its things hop one after the other as their own things spray up over the board
+//   row   the row is hung up at once, then each thing swings on its own string, a beat after its neighbour, and a few shake loose
 //   sky   the flight is quick off the mark and a size bigger (never past the cap on a small board)
 //   toss  a handful of the scene's own things are tossed up from both corners as it starts, the way the confetti is
 // Drawn from the clock alone, like the scenes; a few things each, so the calm budget holds (tools/show-measure.js).
@@ -24,7 +24,7 @@ export const SWING_AT = 0.3, SWING_MS = 1900;
 export const TOSS_MS = 1700;
 
 /** The sky scenes whose flock flew along the top edge only. */
-const HIGH = new Set(['gulls', 'crows', 'skein']);
+const HIGH = new Set(['gulls', 'skein']); // (the crows wheel over the board themselves)
 
 const clamp = x => Math.max(0, Math.min(1, x));
 /** The scene's own story, [pow] quicker at first: the same scene with its clock moved. */
@@ -44,26 +44,61 @@ function throwUp(s, a, { x, y, n, dir, wide, far, life, seed }) {
   }
 }
 
+/** The canvas's own placing as the scene starts (null where the canvas can't say: a test's stand-in). */
+const base = c => { const m = typeof c.getTransform === 'function' ? c.getTransform() : null; return m && typeof m.a === 'number' && m.a ? m : null; };
+/**
+ * Draws one thing of a scene moved by itself: [how](wx) says, from how far across the page the thing is, how far to
+ * shift it ([dx, dy] on the page, whichever way the scene has turned or flipped its own drawing) and how far to turn
+ * it about its own middle. Scenes place a thing either by its (x, y) or by moving the canvas first, so the page's x
+ * is read off the canvas.
+ */
+function moved(c, m0, x, y, how, draw) {
+  const m = m0 ? c.getTransform() : null, wx = m ? (m.e + m.a * x + m.c * y - m0.e) / m0.a : x, [dx, dy, turn] = how(wx);
+  if (!dx && !dy && !turn) return draw();
+  c.save();
+  if (m) c.setTransform(m.a, m.b, m.c, m.d, m.e + dx * m0.a, m.f + dy * m0.d); else c.translate(dx, dy);
+  if (turn) { c.translate(x, y); c.rotate(turn); c.translate(-x, -y); }
+  draw();
+  c.restore();
+}
+
+/** The tada scenes whose things are drawn as one piece with their props (a cup with its tea): these hop as a whole. */
+const WHOLE = new Set(['teaparty', 'summertreats']);
+/** How far along the row a thing is, for a beat after its neighbour (ms). */
+const BEAT = 380;
+
 const PLAY = {
+  // Each thing hops on its own, a beat after the one beside it (Michael's pick q6, 2026-12-17: the scene hopped as one block).
   tada(c, s, scene) {
-    const since = s.t - s.ms * TADA_AT, hop = since > 0 && since < HOP_MS ? Math.sin((since / HOP_MS) * Math.PI) : 0;
-    c.save(); c.translate(0, -hop * s.unit * 0.4);
-    scene(c, sooner(s, 0.7));
-    c.restore();
+    const since = s.t - s.ms * TADA_AT, s2 = sooner(s, 0.7);
+    if (WHOLE.has(s.id)) {
+      const hop = since > 0 && since < HOP_MS ? Math.sin((since / HOP_MS) * Math.PI) : 0;
+      c.save(); c.translate(0, -hop * s.unit * 0.4); scene(c, s2); c.restore();
+    } else {
+      const m0 = base(c);
+      const g = (key, x, y, size, fill, stroke, turn = 0, alpha = 1) => moved(c, m0, x, y, wx => {
+        const a = since - clamp(wx / s.w) * BEAT, k = a / HOP_MS, hop = k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0;
+        return [0, -hop * Math.min(s.unit * 0.55, size * 0.5), hop * 0.12 * (wx < s.w / 2 ? -1 : 1)];
+      }, () => s.g(key, x, y, size, fill, stroke, turn, alpha));
+      scene(c, { ...s2, g });
+    }
     const { box } = s.loop, y = Math.min(s.h - s.unit * 0.5, box.b + s.unit * 0.6), far = Math.min(s.h * 0.55, (box.b - box.t) * 0.85 + s.unit);
-    for (const side of [0, 1]) throwUp(s, since - HOP_MS * 0.4, { x: s.w * (side ? 0.74 : 0.26), y, n: s.small ? 3 : 6, dir: -Math.PI / 2 + (side ? -0.22 : 0.22), wide: 0.9, far, life: SPRAY_MS, seed: 31 + side });
+    for (const side of [0, 1]) throwUp(s, since - HOP_MS * 0.4 - side * BEAT * 0.6, { x: s.w * (side ? 0.74 : 0.26), y, n: s.small ? 3 : 6, dir: -Math.PI / 2 + (side ? -0.22 : 0.22), wide: 0.9, far, life: SPRAY_MS, seed: 31 + side });
   },
+  // The row is hung at once, then each thing swings on its own string, a beat after its neighbour, and settles.
   row(c, s, scene) {
-    const since = s.t - s.ms * SWING_AT, k = clamp(since / SWING_MS), { box } = s.loop;
-    const turn = since > 0 && k < 1 ? Math.sin(since / 150) * 0.07 * (1 - k) * Math.min(1, since / 150) : 0;
-    c.save(); c.translate(s.w / 2, box.t - s.unit); c.rotate(turn); c.translate(-s.w / 2, -(box.t - s.unit));
-    scene(c, sooner(s, 0.5));
-    c.restore();
-    // What shakes loose falls from the row, a little way, spread along it.
+    const since = s.t - s.ms * SWING_AT, { box } = s.loop;
+    const m0 = base(c);
+    const g = (key, x, y, size, fill, stroke, turn = 0, alpha = 1) => moved(c, m0, x, y, wx => {
+      const a = since - clamp(wx / s.w) * BEAT, sw = a > 0 && a < SWING_MS ? Math.sin(a / 135) * 0.5 * Math.pow(1 - a / SWING_MS, 1.6) : 0, L = size * 0.8;
+      return [Math.sin(sw) * L, -(1 - Math.cos(sw)) * L, -sw];
+    }, () => s.g(key, x, y, size, fill, stroke, turn, alpha));
+    scene(c, { ...sooner(s, 0.5), g });
+    // What shakes loose falls from the row, a little way, each as its own thing swings past.
     const n = s.small ? 4 : 8, life = 1500;
-    if (since > 120 && since - 120 < life && s.gs && s.gs.length) for (let i = 0; i < n; i++) {
-      const a = since - 120 - hash(s.seed + 5, i) * 300; if (a <= 0 || a >= life - 300) continue;
-      const x = s.w * (0.1 + 0.8 * ((i + hash(s.seed + 6, i)) / n)), y = box.t + s.unit * 0.3 + (a / 1000) ** 2 * s.unit * 5 + a * 0.02 * s.unit / 20;
+    if (since > 120 && s.gs && s.gs.length) for (let i = 0; i < n; i++) {
+      const x = s.w * (0.1 + 0.8 * ((i + hash(s.seed + 6, i)) / n)), a = since - 120 - clamp(x / s.w) * BEAT - hash(s.seed + 5, i) * 200; if (a <= 0 || a >= life - 300) continue;
+      const y = box.t + s.unit * 0.3 + (a / 1000) ** 2 * s.unit * 5 + a * 0.02 * s.unit / 20;
       s.g(s.gs[i % s.gs.length], x + Math.sin(a / 260 + i) * s.unit * 0.25, y, s.unit * 0.65, s.cols[i % s.cols.length], undefined, a / 400 * (i % 2 ? 1 : -1), clamp((life - 300 - a) / 400) * 0.9);
     }
   },

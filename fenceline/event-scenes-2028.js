@@ -6,6 +6,8 @@
 // s = { t, ms, f, w, h, night, cols, gs, unit, loop: { box, pts }, g(key, x, y, size, fill, stroke, turn, alpha), rnd, ... }
 // The kit around them fades each Show out at its end.
 
+import { halo, FIREFLY } from './winfx-kit.js';
+
 const c01 = k => (k < 0 ? 0 : k > 1 ? 1 : k);
 const lerp = (a, b, k) => a + (b - a) * k;
 const eo = k => 1 - (1 - c01(k)) ** 3;
@@ -265,7 +267,7 @@ export const SCENES = {
       const sx = jx + Math.sin(i * 2.1) * 0.4 * u * up, sy = top - up * 1.2 * u, k = eio((q - 0.2) / 0.8);
       const x = lerp(sx, tx, k) + Math.sin(t / 400 + i) * 0.3 * u * k, y = lerp(sy, ty, k) + Math.cos(t / 330 + i) * 0.3 * u * k;
       const blink = 0.45 + 0.55 * Math.abs(Math.sin(t / 260 + i * 1.7));
-      G(ctx, s, 'summer28_glow', x, y, 1.2 * u, cols[i % 2], 0, (s.night ? 0.6 : 0.4) * blink);
+      halo(ctx, x, y, 0.95 * u, FIREFLY[s.night ? 'night' : 'day'].light, (s.night ? 0.95 : 0.85) * blink); // the Fireflies paper's glow (winfx-kit.js)
       G(ctx, s, 'summer28_firefly', x, y, 0.6 * u, cols[2], Math.sin(t / 300 + i) * 0.5);
     }
   },

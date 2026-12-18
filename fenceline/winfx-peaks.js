@@ -99,11 +99,17 @@ export const PEAK_MOVE = {
     }
     return null;
   },
-  // Launched together in a fan from the foot of the board, quick off the hand and then gliding.
+  // Launched together in a fan from the foot of the board: quick off the hand, then gliding slower and slower along a
+  // long curve, nose along the path (Michael's pick q5, 2026-12-17: nothing flies in a straight line at one speed).
   planes: (p, age, env) => {
     const a = age - 120 - part(p, 1) * 320; if (a < 0) return null;
-    const [fx, fy] = foot(env), d = -Math.PI / 2 + (part(p, 2) - 0.5) * 2, far = ease(a / 1700) * Math.min(env.w, env.h) * 0.62 + a * 0.035 * sc(env), sw = Math.sin(a / 300 + p.flip) * p.w * 0.6;
-    return [fx + Math.cos(d) * far - Math.sin(d) * sw, fy + p.w + Math.sin(d) * far + Math.cos(d) * sw, a, d + Math.cos(a / 300 + p.flip) * 0.12];
+    const [fx, fy] = foot(env), d0 = -Math.PI / 2 + (part(p, 2) - 0.5) * 2, bend = (part(p, 5) - 0.5) * 2.2;
+    const at = q => {
+      const far = ease(q / 1700) * Math.min(env.w, env.h) * 0.62 + q * 0.035 * sc(env), d = d0 + bend * ease(q / 3200), sw = Math.sin(q / 300 + p.flip) * p.w * 0.5;
+      return [fx + Math.cos(d) * far - Math.sin(d) * sw, fy + p.w + Math.sin(d) * far + Math.cos(d) * sw];
+    };
+    const [x, y] = at(a), [bx, by] = at(Math.max(0, a - 40));
+    return [x, y, a, a < 45 ? d0 : Math.atan2(y - by, x - bx)];
   },
   // From all over the board they rush into a heart round the loop, glow together once, and wander off.
   fireflies: (p, age, env) => {
