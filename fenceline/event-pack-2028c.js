@@ -81,7 +81,7 @@ export const PACKS_2028C = [
     papers: [
       { id: 'applerows', name: 'Apple rows', rarity: 'epic', hue: 78, sat: 0.45, tile: ['apple', 'leaf', 'tree', 'apple', 'bucket', 'core'], anim: 'fall' },
       { id: 'orchardbreeze', name: 'Orchard breeze', rarity: 'legendary', hue: 6, sat: 0.36, tile: ['tree', 'apple', 'ladder', 'jug', 'apple', 'tree'],
-        live: [{ g: 'leaf', n: 26000, size: 10, vx: 22, vy: 26, sway: 22, spin: 1.3, flip: 1.4, cols: { day: ['#C6E08A', '#6E962E'], night: ['#86AE4A', '#D6ECA6'] } },
+        live: [{ g: 'leaf', n: 26000, deep: true, size: 10, vx: 22, vy: 26, sway: 22, spin: 1.3, flip: 1.4, cols: { day: ['#C6E08A', '#6E962E'], night: ['#86AE4A', '#D6ECA6'] } },
           { g: 'apple', n: 150000, size: 13, vx: 0, vy: 70, sway: 2, spin: 0.4, cols: { day: ['#F28A7E', '#B02E2E'], night: ['#D0564E', '#FFB0A6'] } }] },
     ],
     pencils: [{ n: 351, name: 'Apple branch', day: '#7A4E2E', night: '#D6A884', rarity: 'epic', accent: '#F27A6E', accentDay: '#D43A34', line: { base: 'line', g: 'apple', every: 3.6, size: 1.15, side: 'hang', grow: true } }],
@@ -115,7 +115,7 @@ export const PACKS_2028C = [
     stickers: [['squirrel', 'Squirrel', 'rare'], ['lamp', 'Lantern', 'uncommon'], ['husk', 'Chestnut husk', 'uncommon'], ['nut', 'Chestnut', 'common'], ['boot', 'Walking boot', 'common'], ['flask', 'Flask', 'common', 5], ['hay', 'Hay bale', 'common', 12]],
     papers: [
       { id: 'geeseflying', name: 'Geese flying south', rarity: 'legendary', hue: 268, sat: 0.26, tile: ['fog', 'wheat', 'feather', 'fog', 'elm', 'wheat'],
-        live: [{ g: 'goose', n: 180000, size: 12, vx: 34, vy: -8, flock: 5, flip: 2.6, cols: { day: ['#FFFFFF', '#6E5A86'], night: ['#4A3E5E', '#D6C6EC'] } },
+        live: [{ g: 'goose', n: 150000, size: 17, vx: 34, vy: -8, flock: 5, flip: 2.6, cols: { day: ['#FFFFFF', '#6E5A86'], night: ['#4A3E5E', '#D6C6EC'] } },
           { g: 'elm', n: 46000, size: 9, vx: 10, vy: 30, sway: 22, spin: 1.2, flip: 1.4, cols: { day: ['#E6B86A', '#A8742A'], night: ['#C4903E', '#F2D49A'] } }] },
       { id: 'wheatfield', name: 'Wheat field', rarity: 'epic', hue: 42, sat: 0.55, tile: ['wheat', 'hay', 'wheat', 'goose', 'wheat', 'hay'], anim: 'drift' },
       { id: 'conkers', name: 'Chestnuts', rarity: 'rare', hue: 18, sat: 0.42, tile: ['husk', 'nut', 'elm', 'nut', 'husk', 'elm'] },

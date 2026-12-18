@@ -23,7 +23,7 @@ export const PACKS_2027D = [
     papers: [
       { id: 'hauntedhouse', name: 'Haunted house', rarity: 'epic', hue: 268, dark: { paper: '#2A2240', paperShade: '#332A4C', card: '#382F54', ruling: 'rgba(190,170,240,0.13)' }, tile: ['ghost', 'web', 'candle', 'bat', 'jack', 'ghost'], anim: 'rise' },
       { id: 'ghostparade', name: 'Ghost parade', rarity: 'legendary', hue: 284, dark: { paper: '#261C38', paperShade: '#2F2444', card: '#34284C', ruling: 'rgba(210,170,240,0.13)' }, tile: ['web', 'candle', 'hat', 'web', 'sweet', 'jack'],
-        live: [{ g: 'ghost', n: 34000, size: 16, vx: 10, vy: -16, sway: 22, a: 0.75, cols: { day: ['#F4EEFF', '#B79AE8'], night: ['#F4EEFF', '#B79AE8'] } },
+        live: [{ g: 'ghost', n: 34000, deep: true, size: 16, vx: 10, vy: -16, sway: 22, a: 0.75, cols: { day: ['#F4EEFF', '#B79AE8'], night: ['#F4EEFF', '#B79AE8'] } },
           { g: 'bat', n: 80000, size: 12, vx: -44, vy: -6, sway: 12, cols: { day: ['#6A558F', '#C9B2F2'], night: ['#6A558F', '#C9B2F2'] } }] },
     ],
     pencils: [{ n: 324, name: 'Cobweb', day: '#6E6680', night: '#D6CEE8', rarity: 'epic', accent: '#F4F0FA', accentDay: '#B8AED0', line: { base: 'thin', g: 'web', every: 3.6, size: 1.35, side: 'hang', grow: true } }],
@@ -110,7 +110,7 @@ export const PACKS_2027D = [
     stickers: [['snowman', 'Snowman', 'rare'], ['igloo', 'Igloo', 'uncommon'], ['sled', 'Sled', 'uncommon'], ['skate', 'Ice skate', 'common'], ['bobble', 'Bobble hat', 'common'], ['fox', 'Arctic fox', 'common', 5], ['pine', 'Snowy pine', 'common', 12]],
     papers: [
       { id: 'starrysnow', name: 'Starry snow', rarity: 'legendary', hue: 222, dark: { paper: '#1C2644', paperShade: '#243052', card: '#283558', ruling: 'rgba(170,190,240,0.13)' }, tile: ['flake', 'sparkle', 'flake', 'pine', 'flake', 'cabin'],
-        live: [{ g: 'flake', n: 9000, size: 9, vx: 8, vy: 40, sway: 18, spin: 0.8, cols: { day: ['#FFFFFF', '#DCE8FF'], night: ['#FFFFFF', '#DCE8FF'] } },
+        live: [{ g: 'flake', n: 9000, size: 9, vx: 8, vy: 40, sway: 18, spin: 0.8, deep: true, cols: { day: ['#FFFFFF', '#6F8FBA'], night: ['#FFFFFF', '#DCE8FF'] } },
           { g: 'sparkle', n: 40000, size: 6, vx: 1, vy: -2, sway: 3, a: 0.7, cols: { day: ['#F7E3A0', '#C9B466'], night: ['#F7E3A0', '#C9B466'] } }] },
       { id: 'wintercabin', name: 'Winter cabin', rarity: 'epic', hue: 214, sat: 0.5, tile: ['cabin', 'pine', 'snowman', 'flake', 'pine', 'sled'], anim: 'fall' },
       { id: 'icerink', name: 'Ice rink', rarity: 'rare', hue: 196, sat: 0.5, tile: ['skate', 'flake', 'penguin', 'skate', 'flake', 'ball'] },

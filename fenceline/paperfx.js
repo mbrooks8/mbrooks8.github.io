@@ -8,75 +8,21 @@
 // it that often (a picture costing over SLOW_MS) gets one every other frame, about 30 a second, evenly spaced, so the
 // board never waits on the paper. Nothing while the app is hidden, and a still picture for players who ask for less motion.
 import { EV_LIVE } from './event-packs.js';
-import { drawGlyph } from './event-canvas.js';
+import { drift } from './paperfx-drift.js';
+import { TAU, clamp, smooth, lerp, mod, hash, count, sprite, glow, stamp, pencil, LOW, solid, quietness, bump } from './paperfx-kit.js';
+import { FIREFLY } from './winfx-kit.js';
 import { answerFor, paintAnswer, answerStale, showPaperAnswer } from './paper-answer.js';
 import { pileFx } from './pile-draw.js';
 import { watchDown } from './tilt.js';
-import { winIsBusy } from './win-pace.js';
-
-const TAU = Math.PI * 2;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
-const lerp = (a, b, u) => a + (b - a) * u;
-const mod = (v, m) => ((v % m) + m) % m;
-/** A number from 0 to 1 that only depends on (a, b): where a firefly lands on its [b]th blink, and so on. */
-export function hash(a, b) {
-  let h = Math.imul(a | 0, 0x9E3779B1) ^ Math.imul((b | 0) + 0x7F4A7C15, 0x85EBCA77);
-  h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D); h = Math.imul(h ^ (h >>> 12), 0x297A2D39);
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
-}
-
-// ---- little pictures, made once per look and reused every frame ----
-
-const sprites = {};
-function canvasOf(w, h) {
-  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w, h);
-  const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
-}
-/** A [size] x [size] CSS-pixel picture drawn twice as sharp (enough for any phone once it is on screen). */
-function sprite(key, size, draw) {
-  if (sprites[key]) return sprites[key];
-  const c = canvasOf(size * 2, size * 2), ctx = c.getContext('2d');
-  ctx.scale(2, 2); ctx.translate(size / 2, size / 2);
-  draw(ctx, size);
-  return (sprites[key] = c);
-}
-/** A soft round light: [color] in the middle fading to nothing at the edge. */
-const glow = (key, size, color, core = 0.18) => sprite(key, size, ctx => {
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, size / 2);
-  g.addColorStop(0, color); g.addColorStop(core, color); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, size / 2, 0, TAU); ctx.fill();
-});
-/**
- * Stamps a glow [size] CSS pixels across at (x, y), pixel for pixel: the picture is made once at the very size it is
- * shown (sizes go in steps of STEP screen pixels, so a handful of pictures cover them all) and put down without being
- * stretched, which costs a slow phone much less than stretching one big picture every time (2026-12-02: Fireflies and
- * Lanterns took over SLOW_MS a picture on slow phones).
- */
-const STEP = 16;
-function stamp(ctx, key, size, color, core, x, y) {
-  const k = ctx._k || 1, px = Math.max(STEP, Math.round(size * k / STEP) * STEP);
-  const img = sprites[key + px] || (sprites[key + px] = (() => {
-    const c = canvasOf(px, px), g2 = c.getContext('2d'), g = g2.createRadialGradient(px / 2, px / 2, 0, px / 2, px / 2, px / 2);
-    g.addColorStop(0, color); g.addColorStop(core, color); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
-    g2.fillStyle = g; g2.fillRect(0, 0, px, px);
-    return c;
-  })());
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(img, Math.round(x * k - px / 2), Math.round(y * k - px / 2)); ctx.setTransform(k, 0, 0, k, 0, 0);
-}
-/** Colored pencil: the path stroked once, then again a hair over and lighter. */
-function pencil(ctx, path, color, width = 1.2, a = 0.85) {
-  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.globalAlpha *= a; ctx.stroke(path);
-  ctx.translate(0.45, 0.35); ctx.globalAlpha *= 0.45; ctx.stroke(path); ctx.restore();
-}
+import { winIsBusy, winBegan } from './win-pace.js';
 
 // ---- each legendary paper: [make] scatters its creatures over w x h, [draw] draws them at time t (seconds) ----
 
 /** Colours per paper, day and night. */
 const LOOK = {
-  fireflies: { day: { halo: 'rgba(255,200,40,.8)', core: 'rgba(255,248,190,1)', body: '#6E6420' },
-    night: { halo: 'rgba(222,240,110,.7)', core: 'rgba(255,255,215,1)', body: '#3E4418' } },
+  // The firefly's colours are the Shows' own (winfx-kit.js FIREFLY), so Firefly gathering and this paper match.
+  fireflies: { day: { halo: `rgba(${FIREFLY.day.light},.8)`, core: 'rgba(255,248,190,1)', body: FIREFLY.day.body },
+    night: { halo: `rgba(${FIREFLY.night.light},.7)`, core: 'rgba(255,255,215,1)', body: FIREFLY.night.body } },
   koi: { day: { ink: '#7A4A30', fish: ['#E8804A', '#F2A65A', '#E06850'], spot: '#FFF6EA', shadow: 'rgba(40,80,90,.13)', ring: '#4E8C96', pad: '#7FAF6A' },
     night: { ink: '#2A1A12', fish: ['#F09A6A', '#F6BC7A', '#EE8A72'], spot: '#FFF2E2', shadow: 'rgba(0,0,0,.25)', ring: '#9CCAD0', pad: '#5E8E52' } },
   petals: { day: { fill: '#F6B8C8', edge: '#C86E88', vein: '#E592AA' }, night: { fill: '#E9A3B8', edge: '#FFD2DE', vein: '#C77A92' } },
@@ -89,7 +35,6 @@ const LOOK = {
     night: { halo: 'rgba(255,170,90,.75)', paper: '#F5A55A', light: '#FFF0C0', ink: '#5A2E14' } },
 };
 
-const count = (w, h, per, lo, hi) => clamp(Math.round((w * h) / per), lo, hi);
 
 const fireflies = {
   make(w, h) {
@@ -98,13 +43,15 @@ const fireflies = {
       w1: 0.5 + 0.7 * hash(i, 5), w2: 0.4 + 0.6 * hash(i, 6), ph: TAU * hash(i, 7), big: 0.7 + 0.7 * hash(i, 8),
     }));
   },
-  draw(ctx, list, w, h, t, night, quiet) {
+  draw(ctx, list, w, h, t, night, quiet, rect, cheer = Infinity) {
     const L = LOOK.fireflies[night ? 'night' : 'day'], k = night ? 'n' : 'd';
     const core = glow('ffc' + k, 14, L.core, 0.4);
+    // The cheer: every firefly, the resting ones too, lights up together, twice.
+    const flash = Math.max(bump(cheer, 0.12, 0.8), bump(cheer - 0.75, 0.12, 1.5));
     for (const f of list) {
       const c = t / f.P + f.off, n = Math.floor(c), u = c - n;
       // Each blink: fade in, glow with a little flicker, fade out, then a dark rest before it lights somewhere new.
-      const lit = smooth(0, 0.2, u) * (1 - smooth(0.6, 0.85, u));
+      const lit = Math.max(smooth(0, 0.2, u) * (1 - smooth(0.6, 0.85, u)), flash);
       if (lit < 0.01) continue;
       const x = hash(f.id, n) * w + f.ax * Math.sin(f.w1 * t + f.ph);
       const y = hash(f.id + 3, n) * h + f.ay * Math.sin(f.w2 * t + f.ph * 1.3) - 24 * u;
@@ -143,8 +90,8 @@ const koi = {
     }));
     return { fish, rings, pads };
   },
-  draw(ctx, { fish, rings, pads }, w, h, t, night, quiet) {
-    const L = LOOK.koi[night ? 'night' : 'day'];
+  draw(ctx, { fish, rings, pads }, w, h, t, night, quiet, rect, cheer = Infinity) {
+    const L = LOOK.koi[night ? 'night' : 'day'], flick = bump(cheer, 0.15, 1.6);
     for (const p of pads) {
       const x = p.x * w + 10 * Math.sin(t * 0.05 + p.turn), y = p.y * h + 8 * Math.cos(t * 0.04 + p.turn);
       ctx.save(); ctx.translate(x, y); ctx.rotate(p.turn + p.spin * t); ctx.globalAlpha = 0.55 * quiet(x, y, p.r);
@@ -161,16 +108,27 @@ const koi = {
         ctx.globalAlpha = 0.5 * (1 - v) * q; ctx.beginPath(); ctx.ellipse(x, y, 4 + 34 * v, (4 + 34 * v) * 0.55, 0, 0, TAU); ctx.stroke();
       }
     }
-    for (const f of fish) {
-      // Each trip: a gentle S across the pond on a new lane, then back the other way.
-      const c = t / f.P + f.off, n = Math.floor(c), u = c - n;
+    // Where a koi is at [at] seconds, and which way it points. Each trip: a gentle S across the pond on a new lane, then back the other way.
+    const where = (f, at) => {
+      const c = at / f.P + f.off, n = Math.floor(c), u = c - n;
       const dir = hash(f.id, n) < 0.5 ? 1 : -1, lane = (0.08 + 0.84 * hash(f.id + 1, n)) * h;
       const amp = 24 + 50 * hash(f.id + 2, n), waves = 0.8 + 1.4 * hash(f.id + 3, n), span = w + 2 * f.L + 40;
       const x = dir > 0 ? lerp(-f.L - 20, w + f.L + 20, u) : lerp(w + f.L + 20, -f.L - 20, u);
-      const y = lane + amp * Math.sin(TAU * waves * u + f.ph);
-      const ang = Math.atan2(amp * TAU * waves * Math.cos(TAU * waves * u + f.ph) / f.P, dir * span / f.P);
+      return [x, lane + amp * Math.sin(TAU * waves * u + f.ph), Math.atan2(amp * TAU * waves * Math.cos(TAU * waves * u + f.ph) / f.P, dir * span / f.P)];
+    };
+    // The cheer: every koi flicks its tail and leaves two rings where it was when the loop closed.
+    if (cheer < 1.8) for (const f of fish) {
+      const [x, y] = where(f, t - cheer), q = quiet(x, y, 44);
+      ctx.strokeStyle = L.ring; ctx.lineWidth = 1.3;
+      for (const lag of [0, 0.3]) {
+        const v = (cheer - lag) / 1.5; if (v <= 0 || v >= 1) continue;
+        ctx.globalAlpha = 0.7 * (1 - v) * q; ctx.beginPath(); ctx.ellipse(x, y, 8 + 46 * v, (8 + 46 * v) * 0.55, 0, 0, TAU); ctx.stroke();
+      }
+    }
+    for (const f of fish) {
+      const [x, y, ang] = where(f, t);
       // Over the board a koi sinks deeper (fainter still), as if swimming under the paper.
-      const wag = 0.32 * Math.sin(t * 5.5 + f.ph), body = koiPath(f.L, wag), q = quiet(x, y, f.L * 0.5) ** 1.4;
+      const wag = (0.32 + 0.4 * flick) * Math.sin(t * (5.5 + 9 * flick) + f.ph), body = koiPath(f.L, wag), q = quiet(x, y, f.L * 0.5) ** 1.4;
       ctx.save(); ctx.translate(x + 5, y + 7); ctx.rotate(ang); ctx.globalAlpha = q; ctx.fillStyle = L.shadow; ctx.fill(body); ctx.restore();
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.globalAlpha = 0.92 * q;
       ctx.fillStyle = L.fish[f.c]; ctx.fill(body);
@@ -197,15 +155,17 @@ const petals = {
       sw: 0.5 + 0.9 * hash(i, 6), ph: TAU * hash(i, 7), spin: (hash(i, 8) - 0.5) * 2.4, flip: 0.8 + 2 * hash(i, 9), s: 0.6 + 0.6 * hash(i, 10),
     }));
   },
-  draw(ctx, list, w, h, t, night, quiet) {
+  draw(ctx, list, w, h, t, night, quiet, rect, cheer = Infinity) {
     const img = petal(night ? 'n' : 'd', LOOK.petals[night ? 'night' : 'day']);
-    const gust = 60 * Math.sin(t * 0.13) + 25 * Math.sin(t * 0.31 + 1);
+    // The cheer: a puff of wind lifts every petal and sets it turning, and lets it down again.
+    const puff = bump(cheer, 0.35, 2.6);
+    const gust = 60 * Math.sin(t * 0.13) + 25 * Math.sin(t * 0.31 + 1) + 70 * puff;
     for (const p of list) {
-      const y = mod(p.y * (h + 60) + p.vy * t, h + 60) - 30;
+      const y = mod(p.y * (h + 60) + p.vy * t - 46 * puff * p.s, h + 60) - 30;
       const x = mod(p.x * (w + 60) + p.vx * t + p.A * Math.sin(p.sw * t + p.ph) + gust * p.s, w + 60) - 30;
       const f = Math.cos(p.flip * t + p.ph), s = 17 * p.s;
       ctx.globalAlpha = 0.9 * quiet(x, y, s);
-      ctx.setTransform(ctx._k, 0, 0, ctx._k, x * ctx._k, y * ctx._k); ctx.rotate(p.spin * t + p.ph); ctx.scale(1, 0.25 + 0.75 * Math.abs(f));
+      ctx.setTransform(ctx._k, 0, 0, ctx._k, x * ctx._k, y * ctx._k); ctx.rotate(p.spin * (t + 2.2 * puff) + p.ph); ctx.scale(1, 0.25 + 0.75 * Math.abs(f));
       ctx.drawImage(img, -s, -s, 2 * s, 2 * s);
     }
     ctx.setTransform(ctx._k, 0, 0, ctx._k, 0, 0);
@@ -233,9 +193,11 @@ const snowfall = {
     }));
     return { far: layer(4000, 50, 220, [16, 26], [1.4, 2.3], 1), mid: layer(11000, 20, 80, [32, 48], [2.8, 4], 20), near: layer(30000, 8, 26, [52, 72], [0.8, 1.25], 40) };
   },
-  draw(ctx, { far, mid, near }, w, h, t, night, quiet) {
+  draw(ctx, { far, mid, near }, w, h, t, night, quiet, rect, cheer = Infinity) {
     const L = LOOK.snowfall[night ? 'night' : 'day'], img = flake(night ? 'n' : 'd', L);
-    const wind = 18 * Math.sin(t * 0.17);
+    // The cheer: a swirl of wind takes the snow sideways and the big flakes grow and spin, then it falls as before.
+    const swirl = bump(cheer, 0.3, 2.4);
+    const wind = 18 * Math.sin(t * 0.17) + 55 * swirl;
     const at = (f, depth) => [mod(f.x * (w + 40) + f.A * Math.sin(f.sw * t + f.ph) + wind * depth, w + 40) - 20, mod(f.y * (h + 40) + f.v * t, h + 40) - 20];
     for (const [list, depth, a] of [[far, 0.4, 0.7], [mid, 0.8, 0.95]]) {
       for (const f of list) {
@@ -246,9 +208,9 @@ const snowfall = {
       }
     }
     for (const f of near) {
-      const [x, y] = at(f, 1.3), s = 26 * f.r;
+      const [x, y] = at(f, 1.3), s = 26 * f.r * (1 + 0.35 * swirl);
       ctx.globalAlpha = 0.95 * quiet(x, y, s / 2);
-      ctx.setTransform(ctx._k, 0, 0, ctx._k, x * ctx._k, y * ctx._k); ctx.rotate(f.spin * t + f.ph);
+      ctx.setTransform(ctx._k, 0, 0, ctx._k, x * ctx._k, y * ctx._k); ctx.rotate(f.spin * (t + 3 * swirl) + f.ph);
       ctx.drawImage(img, -s / 2, -s / 2, s, s);
     }
     ctx.setTransform(ctx._k, 0, 0, ctx._k, 0, 0);
@@ -270,17 +232,19 @@ const lanterns = {
       id: i * 17 + 3, P: 22 + 16 * hash(i, 1), off: hash(i, 2), ph: TAU * hash(i, 3), s: 0.9 + 0.8 * hash(i, 4),
     }));
   },
-  draw(ctx, list, w, h, t, night, quiet) {
+  draw(ctx, list, w, h, t, night, quiet, rect, cheer = Infinity) {
     const L = LOOK.lanterns[night ? 'night' : 'day'], k = night ? 'n' : 'd';
     const body = lanternBody(k, L);
+    // The cheer: every lantern lifts a little and burns brighter, then sinks back to its slow climb.
+    const lift = bump(cheer, 0.45, 3);
     for (const l of list) {
       const c = t / l.P + l.off, n = Math.floor(c), u = c - n;
       const x = (0.06 + 0.88 * hash(l.id, n)) * w + 22 * Math.sin(t * 0.45 + l.ph) + 30 * u * (hash(l.id + 1, n) - 0.5);
-      const y = lerp(h + 50, -60, u), s = l.s * (1 - 0.4 * u);
+      const y = lerp(h + 50, -60, u) - 30 * lift * l.s, s = l.s * (1 - 0.4 * u) * (1 + 0.12 * lift);
       // Over the board the lantern itself goes fainter than its glow, so its outline never sits on a clue.
       const q = quiet(x, y, 40 * s), a = smooth(0, 0.06, u) * (1 - smooth(0.7, 1, u)) * q;
       if (a < 0.01) continue;
-      const flicker = 0.75 + 0.15 * Math.sin(t * 7.3 + l.ph) + 0.1 * Math.sin(t * 12.1 + l.ph * 2);
+      const flicker = Math.min(1, 0.75 + 0.15 * Math.sin(t * 7.3 + l.ph) + 0.1 * Math.sin(t * 12.1 + l.ph * 2) + 0.3 * lift);
       ctx.globalAlpha = a * flicker; stamp(ctx, 'lh' + k, 110 * s, L.halo, 0.1, x, y + 4 * s);
       ctx.globalAlpha = a * q ** 0.6; ctx.drawImage(body, x - 20 * s, y - 20 * s, 40 * s, 40 * s);
     }
@@ -295,12 +259,14 @@ const candles = {
     const sparks = Array.from({ length: count(w, h, 50000, 4, 12) }, (_, i) => ({ id: i * 19 + 2, P: 7 + 6 * hash(i, 6), off: hash(i, 7), ph: TAU * hash(i, 8) }));
     return { stand, sparks };
   },
-  draw(ctx, { stand, sparks }, w, h, t, night, quiet) {
+  draw(ctx, { stand, sparks }, w, h, t, night, quiet, rect, cheer = Infinity) {
     const L = LOOK.candles[night ? 'night' : 'day'], k = night ? 'n' : 'd';
+    // The cheer: every flame leaps up tall and bright together, then settles.
+    const leap = bump(cheer, 0.15, 1.6);
     for (const c of stand) {
       const x = c.x * w, top = h - c.hgt, q = quiet(x, top - 8, 26);
-      const fl = 0.8 + 0.12 * Math.sin(t * c.sp + c.ph) + 0.08 * Math.sin(t * c.sp * 2.3 + c.ph * 2), lean = 1.8 * Math.sin(t * 1.3 + c.ph);
-      ctx.globalAlpha = 0.85 * fl * q; stamp(ctx, 'ch' + k, 84, L.halo, 0.08, x, top - 9);
+      const fl = 0.8 + 0.12 * Math.sin(t * c.sp + c.ph) + 0.08 * Math.sin(t * c.sp * 2.3 + c.ph * 2) + 0.7 * leap, lean = 1.8 * Math.sin(t * 1.3 + c.ph);
+      ctx.globalAlpha = Math.min(1, 0.85 * fl) * q; stamp(ctx, 'ch' + k, 84, L.halo, 0.08, x, top - 9);
       const body = new Path2D(); body.rect(x - c.wd / 2, top, c.wd, c.hgt + 2);
       body.moveTo(x - c.wd * 0.2, top + 3); body.quadraticCurveTo(x - c.wd * 0.12, top + 9, x - c.wd * 0.2, top + 12); // a drip of wax
       body.moveTo(x, top); body.lineTo(x, top - 3); // the wick
@@ -328,11 +294,11 @@ const space = {
     const shots = [0, 1].map(i => ({ id: i * 29 + 6, P: 5 + 4 * hash(i, 10), off: hash(i, 11) }));
     return { stars, planets, shots, ships: [{ id: 41, P: 34, off: 0.2 }] };
   },
-  draw(ctx, { stars, planets, shots, ships }, w, h, t, night, quiet) {
-    const L = LOOK.space;
+  draw(ctx, { stars, planets, shots, ships }, w, h, t, night, quiet, rect, cheer = Infinity) {
+    const L = LOOK.space, shine = bump(cheer, 0.15, 1.8); // the cheer: every star shines its brightest together
     ctx.fillStyle = L.star; ctx.strokeStyle = L.star; ctx.lineCap = 'round';
     for (const s of stars) {
-      const x = s.x * w, y = s.y * h, tw = 0.5 + 0.5 * Math.sin(t * s.sp + s.ph), q = solid(quiet(x, y, s.r + 2));
+      const x = s.x * w, y = s.y * h, tw = Math.max(0.5 + 0.5 * Math.sin(t * s.sp + s.ph), shine), q = solid(quiet(x, y, s.r + 2));
       if (q < 0.01) continue;
       ctx.globalAlpha = (0.3 + 0.7 * tw) * q;
       if (s.big) { const k = s.r * (2 + 1.6 * tw); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - k, y); ctx.lineTo(x + k, y); ctx.moveTo(x, y - k); ctx.lineTo(x, y + k); ctx.stroke(); }
@@ -369,63 +335,8 @@ const space = {
 };
 
 /** The legendary papers that come alive, by motif (stationery.js MOTIFS). */
-/**
- * An event's living paper (event-packs.js EV_LIVE): layers of the event's own little drawings drifting over the page.
- * A layer: { g (the drawing), n (one per this many square px), size, vx, vy (px a second), sway, spin, flip (wing beats
- * or tumbling; flipX: across, a butterfly seen from above), bob (px: rises and dips, butterflies), inch (pulls a second: an inchworm), flock (that many in a V; file: in single file, ants),
- * a (how strong), cols: { day: [fill, edge], night } }.
- */
-function drift(motif, layers) {
-  return {
-    make(w, h) {
-      return Object.fromEntries(layers.map((l, k) => [k, Array.from({ length: count(w, h, l.n, 2, 70) }, (_, i) => ({ x: hash(i, k * 16 + 1), y: hash(i, k * 16 + 2), v: 0.7 + 0.6 * hash(i, k * 16 + 3),
-        ph: TAU * hash(i, k * 16 + 4), s: 0.75 + 0.5 * hash(i, k * 16 + 5), spin: hash(i, k * 16 + 6) - 0.5 }))]));
-    },
-    draw(ctx, lists, w, h, t, night, quiet) {
-      layers.forEach((l, k) => {
-        const [fill, edge] = l.cols[night ? 'night' : 'day'], M = l.size * 2 + 24;
-        const img = sprite(`ev${motif}${k}${night ? 'n' : 'd'}`, 48, c => drawGlyph(c, l.g, 42, fill, edge, 1.5));
-        const n = l.flock || 1, head = Math.atan2(l.vy || 0, l.vx || 1), hx = Math.cos(head), hy = Math.sin(head);
-        for (const p of lists[k]) {
-          // An inchworm (inch, steps a second) goes in pulls: still, then a stretch forward; its x is the pulls added up.
-          const th = l.inch ? TAU * l.inch * p.v * t + p.ph : 0, go = l.inch ? p.v * t - Math.sin(th) / (TAU * l.inch) : p.v * t;
-          const x0 = mod(p.x * (w + M) + (l.vx || 0) * go + (l.sway || 0) * Math.sin(0.6 * p.v * t + p.ph), w + M) - M / 2;
-          // A butterfly (bob) never flies straight: it rises and dips on two slow waves at once.
-          const bob = l.bob ? l.bob * (Math.sin(1.1 * p.v * t + p.ph * 1.7) + 0.5 * Math.sin(2.9 * p.v * t + p.ph)) : 0;
-          const y0 = mod(p.y * (h + M) + (l.vy || 0) * p.v * t, h + M) - M / 2 + bob, s = l.size * p.s;
-          for (let i = 0; i < n; i++) {
-            // A flock flies in a V behind its leader: each row a little further back and out to either side.
-            const row = l.file ? i : Math.ceil(i / 2), side = i % 2 ? 1 : -1, back = row * s * 2.2, out = l.file ? 0 : row * s * 1.7 * side;
-            const x = x0 - hx * back - hy * out, y = y0 - hy * back + hx * out;
-            ctx.globalAlpha = (l.a || 0.9) * quiet(x, y, s);
-            ctx.setTransform(ctx._k, 0, 0, ctx._k, x * ctx._k, y * ctx._k);
-            if (l.spin) ctx.rotate(l.spin * p.spin * t + p.ph); else if (l.sway) ctx.rotate(0.25 * Math.sin(0.6 * p.v * t + p.ph));
-            if (l.flip) { const f = 0.3 + 0.7 * Math.abs(Math.cos(l.flip * t + p.ph + i * 0.7)); if (l.flipX) ctx.scale(f, 1); else ctx.scale(1, f); }
-            if (l.inch) ctx.scale(0.85 + 0.15 * (1 - Math.cos(th)), 1);
-            ctx.drawImage(img, -s, -s, 2 * s, 2 * s);
-          }
-        }
-      });
-      ctx.setTransform(ctx._k, 0, 0, ctx._k, 0, 0);
-    },
-  };
-}
-
 export const FX = { fireflies, koi, petals, snowfall, lanterns, candles, space, leafpile: pileFx('leaves'), snowdrift: pileFx('snow'), sprinklejar: pileFx('sprinkles'), ...Object.fromEntries(Object.entries(EV_LIVE).map(([motif, layers]) => [motif, drift(motif, layers)])) };
 export const FX_MOTIFS = Object.keys(FX);
-
-const LOW = 0.14;
-/** Small round bits (a firefly's bright middle, snow dots) could pass for the board's dots, so over the board they go. */
-const solid = q => Math.max(0, (q - LOW) / (1 - LOW));
-
-/** How much a creature at (x, y), [r] across, still shows: right down over the board ([rect], CSS px), full away from it. */
-export function quietness(rect, fade = 28, low = LOW) {
-  if (!rect || rect.width < 4) return () => 1;
-  return (x, y, r = 0) => {
-    const d = Math.max(rect.left - x, x - rect.right, rect.top - y, y - rect.bottom) - r;
-    return d >= fade ? 1 : d <= 0 ? low : low + (1 - low) * (d / fade);
-  };
-}
 
 /** Scatters [motif]'s creatures over [w] x [h] CSS pixels (null if the paper doesn't come alive). */
 export function fxScene(motif, w, h) {
@@ -433,14 +344,15 @@ export function fxScene(motif, w, h) {
   return f ? { motif, w, h, list: f.make(w, h) } : null;
 }
 
-/** Draws [scene] at [t] seconds on [ctx], where one CSS pixel is [k] canvas pixels. [rect] = the board, to keep quiet over. */
-export function drawFx(ctx, scene, t, { night = false, k = 1, rect = null } = {}) {
+/** Draws [scene] at [t] seconds on [ctx], where one CSS pixel is [k] canvas pixels. [rect] = the board, to keep quiet over.
+ *  [cheer] = seconds since a loop closed on the board (the living Shop papers join the win for a moment), else Infinity. */
+export function drawFx(ctx, scene, t, { night = false, k = 1, rect = null, cheer = Infinity } = {}) {
   if (!scene) return;
   ctx.save();
   ctx._k = k; ctx.setTransform(k, 0, 0, k, 0, 0);
   if (night) ctx.globalCompositeOperation = 'lighter';
   if (scene.motif === 'koi' || scene.motif === 'petals' || scene.motif === 'space' || EV_LIVE[scene.motif] || FX[scene.motif].over) ctx.globalCompositeOperation = 'source-over';
-  FX[scene.motif].draw(ctx, scene.list, scene.w, scene.h, t, night, quietness(rect), rect);
+  FX[scene.motif].draw(ctx, scene.list, scene.w, scene.h, t, night, quietness(rect), rect, cheer);
   ctx.restore();
 }
 
@@ -528,7 +440,7 @@ export function showPaperFx(motif, night) {
     if (now - rectAt > 500) { rect = boardRect(); rectAt = now; c.dataset.board = rect ? 'yes' : 'no'; }
     c.dataset.paints = (+c.dataset.paints || 0) + 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
-    drawFx(ctx, scene, reduced() ? STILL_AT : now / 1000, { night, k: dpr, rect });
+    drawFx(ctx, scene, reduced() ? STILL_AT : now / 1000, { night, k: dpr, rect, cheer: reduced() ? Infinity : (now - winBegan()) / 1000 });
     if (answer) paintAnswer(answer, ctx, now, { night, k: dpr, rect, w: scene.w, h: scene.h, still: reduced() });
     copyToCard(c, dpr, now);
   };
@@ -565,3 +477,4 @@ export function showPaperFx(motif, night) {
     },
   };
 }
+export { hash, quietness };

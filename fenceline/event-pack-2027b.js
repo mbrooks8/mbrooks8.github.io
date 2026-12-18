@@ -26,7 +26,7 @@ export const PACKS_2027B = [
     papers: [
       { id: 'allotment', name: 'Allotment', rarity: 'epic', hue: 104, sat: 0.45, tile: ['pot', 'carrot', 'can', 'seeds', 'radish', 'trowel'], anim: 'rise' },
       { id: 'growinggarden', name: 'Growing garden', rarity: 'legendary', hue: 84, sat: 0.36, tile: ['pot', 'leaf', 'worm', 'leaf', 'seeds', 'pot'],
-        live: [{ g: 'leaf', n: 30000, size: 10, vx: 12, vy: 22, sway: 20, spin: 1.2, flip: 1.3, cols: { day: ['#BFE0A0', '#5E9A46'], night: ['#6FA35A', '#C6ECAE'] } },
+        live: [{ g: 'leaf', n: 30000, deep: true, size: 10, vx: 12, vy: 22, sway: 20, spin: 1.2, flip: 1.3, cols: { day: ['#BFE0A0', '#5E9A46'], night: ['#6FA35A', '#C6ECAE'] } },
           { g: 'worm', n: 110000, size: 15, vx: 9, vy: 0, inch: 0.8, cols: { day: ['#F2B7A8', '#B56A5A'], night: ['#C98A7C', '#F2C6BA'] } }] },
     ],
     pencils: [{ n: 308, name: 'Twig', day: '#6E4B2E', night: '#CFA982', rarity: 'epic', accent: '#B9E08C', accentDay: '#7FB84E', line: { base: 'line', g: 'twig', every: 3.6, size: 1.5, side: 'alt', grow: true } }],
@@ -119,8 +119,8 @@ export const PACKS_2027B = [
     stickers: [['crab', 'Crab', 'rare'], ['icepop', 'Ice pop', 'uncommon'], ['sunny', 'Sunshine', 'uncommon'], ['flipflop', 'Flip-flop', 'common'], ['ball', 'Beach ball', 'common'], ['starfish', 'Starfish', 'common', 5], ['palm', 'Palm tree', 'common', 12]],
     papers: [
       { id: 'tidepool', name: 'Tide pool', rarity: 'legendary', hue: 186, sat: 0.4, tile: ['shell', 'bubble', 'starfish', 'bubble', 'wave', 'fish'],
-        live: [{ g: 'bubble', n: 16000, size: 9, vx: 3, vy: -34, sway: 12, cols: { day: ['#EAFBFF', '#6FB6C6'], night: ['#2E5A66', '#A6E2F0'] } },
-          { g: 'fish', n: 60000, size: 16, vx: -26, vy: 0, sway: 6, cols: { day: ['#F7B08A', '#C4623A'], night: ['#D98A66', '#FFD0B8'] } }] },
+        live: [{ g: 'bubble', n: 16000, deep: true, size: 9, vx: 3, vy: -34, sway: 12, cols: { day: ['#EAFBFF', '#6FB6C6'], night: ['#2E5A66', '#A6E2F0'] } },
+          { g: 'fish', n: 60000, deep: true, size: 16, vx: -26, vy: 0, sway: 6, cols: { day: ['#F7B08A', '#C4623A'], night: ['#D98A66', '#FFD0B8'] } }] },
       { id: 'seaside', name: 'Seaside', rarity: 'epic', hue: 192, sat: 0.55, tile: ['shell', 'wave', 'starfish', 'boat', 'wave', 'crab'], anim: 'drift' },
       { id: 'beachtowel', name: 'Beach towel', rarity: 'rare', hue: 26, sat: 0.6, tile: ['flipflop', 'sunny', 'icepop', 'ball', 'sunny', 'flipflop'] },
       { id: 'seabreeze', name: 'Sea breeze', rarity: 'uncommon', hue: 168, sat: 0.36, tile: ['gull', 'wave', 'gull', 'boat', 'wave', 'gull'] },

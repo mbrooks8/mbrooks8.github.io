@@ -112,8 +112,8 @@ export const PACKS_2027C = [
     stickers: [['hog', 'Hedgehog', 'rare'], ['pumpkin', 'Pumpkin', 'uncommon'], ['shroom', 'Toadstool', 'uncommon'], ['acorn', 'Acorn', 'common'], ['pie', 'Pie', 'common'], ['scarf', 'Scarf', 'common', 5], ['corn', 'Corn', 'common', 12]],
     papers: [
       { id: 'leaffall', name: 'Falling leaves', rarity: 'legendary', hue: 30, sat: 0.5, tile: ['maple', 'acorn', 'oak', 'maple', 'shroom', 'oak'],
-        live: [{ g: 'maple', n: 24000, size: 12, vx: 14, vy: 38, sway: 24, spin: 1.4, flip: 1.2, cols: { day: ['#F2A04E', '#B8501E'], night: ['#D9783A', '#FFC08A'] } },
-          { g: 'oak', n: 42000, size: 11, vx: -8, vy: 30, sway: 18, spin: 1, flip: 1.6, cols: { day: ['#E6C04E', '#A87A1E'], night: ['#C99A3A', '#F7DC8A'] } }] },
+        live: [{ g: 'maple', n: 24000, deep: true, size: 12, vx: 14, vy: 38, sway: 24, spin: 1.4, flip: 1.2, cols: { day: ['#F2A04E', '#B8501E'], night: ['#D9783A', '#FFC08A'] } },
+          { g: 'oak', n: 42000, deep: true, size: 11, vx: -8, vy: 30, sway: 18, spin: 1, flip: 1.6, cols: { day: ['#E6C04E', '#A87A1E'], night: ['#C99A3A', '#F7DC8A'] } }] },
       { id: 'forestfloor', name: 'Forest floor', rarity: 'epic', hue: 24, sat: 0.5, tile: ['acorn', 'shroom', 'oak', 'berry', 'maple', 'acorn'], anim: 'fall' },
       { id: 'harvest', name: 'Harvest', rarity: 'rare', hue: 42, sat: 0.6, tile: ['pumpkin', 'corn', 'pie', 'pumpkin', 'corn', 'pie'] },
       { id: 'mistymorning', name: 'Misty morning', rarity: 'uncommon', hue: 216, sat: 0.18, tile: ['crow', 'tree', 'crow', 'oak', 'crow', 'tree'] },

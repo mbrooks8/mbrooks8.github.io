@@ -49,7 +49,7 @@ export const PACKS_2028B = [
     stickers: [['bike', 'Bicycle', 'uncommon'], ['bell', 'Bike bell', 'common'], ['helmet', 'Helmet', 'common', 10]],
     // Bike ride is the legendary since Freewheel was dropped (Michael, 2026-12-08): flowers blow across it.
     papers: [{ id: 'bikeride', name: 'Bike ride', rarity: 'legendary', hue: 88, sat: 0.42, tile: ['bike', 'flower', 'wheel', 'sign', 'basket', 'bell'],
-      live: [{ g: 'flower', n: 26000, size: 9, vx: 22, vy: 16, sway: 20, spin: 1.1, flip: 1.3, cols: { day: ['#F7C6D4', '#C2417A'], night: ['#D9708E', '#FFC6D8'] } }] }],
+      live: [{ g: 'flower', n: 26000, deep: true, size: 9, vx: 22, vy: 16, sway: 20, spin: 1.1, flip: 1.3, cols: { day: ['#F7C6D4', '#C2417A'], night: ['#D9708E', '#FFC6D8'] } }] }],
     pencils: [
       { n: 341, name: 'Bike chain', day: '#5A6672', night: '#C2CCD6', rarity: 'epic', accent: '#E6ECF2', accentDay: '#A6B2BE', line: { base: 'thin', g: 'link', every: 2, size: 1.1, side: 'on', grow: true } },
       // (Freewheel, 342, was dropped before it went on sale, Michael 2026-12-08; the paper Bike ride is the legendary now. Its number is never reused.)
@@ -114,8 +114,8 @@ export const PACKS_2028B = [
     stickers: [['dragonfly', 'Dragonfly', 'rare'], ['sunflower', 'Sunflower', 'uncommon'], ['lemon', 'Lemon', 'uncommon'], ['tomato', 'Tomato', 'common'], ['hat', 'Sun hat', 'common'], ['jar', 'Firefly jar', 'common', 5], ['pea', 'Pea pod', 'common', 12]],
     papers: [
       { id: 'fireflydusk', name: 'Firefly dusk', rarity: 'legendary', hue: 236, dark: { paper: '#222A44', paperShade: '#2A3350', card: '#2F3856', ruling: 'rgba(180,190,240,0.13)' }, tile: ['jar', 'firefly', 'sunflower', 'firefly', 'hammock', 'firefly'],
-        live: [{ g: 'glow', n: 14000, size: 6, vx: 6, vy: -8, sway: 26, a: 0.9, cols: { day: ['#FBF2A0', '#E6D05E'], night: ['#FBF2A0', '#E6D05E'] } },
-          { g: 'firefly', n: 60000, size: 11, vx: -12, vy: -4, sway: 18, cols: { day: ['#F7E08A', '#8A8EC6'], night: ['#F7E08A', '#8A8EC6'] } }] },
+        live: [{ g: 'glow', n: 14000, size: 6, vx: 6, vy: -8, sway: 26, a: 0.9, light: true, bare: true, deep: true, cols: { day: ['#FBF2A0', '#E6D05E'], night: ['#FBF2A0', '#E6D05E'] } },
+          { g: 'firefly', n: 60000, size: 11, light: true, vx: -12, vy: -4, sway: 18, cols: { day: ['#F7E08A', '#8A8EC6'], night: ['#F7E08A', '#8A8EC6'] } }] },
       { id: 'sunflowerfield', name: 'Sunflower field', rarity: 'epic', hue: 48, sat: 0.7, tile: ['sunflower', 'petal', 'sunflower', 'dragonfly', 'petal', 'sunflower'], anim: 'fall' },
       { id: 'veggiepatch', name: 'Veggie patch', rarity: 'rare', hue: 100, sat: 0.42, tile: ['tomato', 'pea', 'can', 'tomato', 'snail', 'pea'] },
       { id: 'lemonade', name: 'Lemonade', rarity: 'uncommon', hue: 58, sat: 0.55, tile: ['lemon', 'hat', 'lemon', 'jar', 'lemon', 'hat'] },

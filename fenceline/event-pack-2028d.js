@@ -52,7 +52,7 @@ export const PACKS_2028D = [
     papers: [
       { id: 'hootwood', name: 'Hoot wood', rarity: 'epic', hue: 248, dark: { paper: '#26223E', paperShade: '#2E2A4A', card: '#332E50', ruling: 'rgba(190,180,240,0.13)' }, tile: ['owl', 'crescent', 'hollow', 'twinkle', 'owlet', 'plume'], anim: 'drift' },
       { id: 'moonlitowls', name: 'Moonlit owls', rarity: 'legendary', hue: 232, dark: { paper: '#1E2238', paperShade: '#262A44', card: '#2A2F4A', ruling: 'rgba(180,186,240,0.13)' }, tile: ['crescent', 'hollow', 'twinkle', 'eyes', 'twinkle', 'mouse'],
-        live: [{ g: 'plume', n: 46000, size: 13, vx: -8, vy: 22, sway: 26, spin: 0.9, flip: 1.2, cols: { day: ['#F4EAD0', '#B89A6A'], night: ['#F4EAD0', '#B89A6A'] } },
+        live: [{ g: 'plume', n: 46000, deep: true, size: 13, vx: -8, vy: 22, sway: 26, spin: 0.9, flip: 1.2, cols: { day: ['#F4EAD0', '#B89A6A'], night: ['#F4EAD0', '#B89A6A'] } },
           { g: 'eyes', n: 150000, size: 12, vx: 0, vy: 0, sway: 1, a: 0.85, cols: { day: ['#FBF2B8', '#C9B466'], night: ['#FBF2B8', '#C9B466'] } }] },
     ],
     // (No pencil: Night watch, 358, was dropped before it went on sale, Michael 2026-12-08. Its number is never reused.)
@@ -114,8 +114,8 @@ export const PACKS_2028D = [
     stickers: [['deer', 'Reindeer', 'rare'], ['globe', 'Snow globe', 'uncommon'], ['hare', 'Snow hare', 'uncommon'], ['mitt', 'Woolly mitt', 'common'], ['bauble', 'Bauble', 'common'], ['hut', 'Fishing hut', 'common', 5], ['candle', 'Candle', 'common', 12]],
     papers: [
       { id: 'northernlights', name: 'Northern lights', rarity: 'legendary', hue: 160, dark: { paper: '#14263A', paperShade: '#1C3046', card: '#20364E', ruling: 'rgba(150,230,210,0.13)' }, tile: ['fir', 'glint', 'crystal', 'hut', 'glint', 'fir'],
-        live: [{ g: 'ribbon', n: 60000, size: 30, vx: 10, vy: -2, sway: 14, a: 0.55, cols: { day: ['#7FE6C2', '#7FE6C2'], night: ['#7FE6C2', '#7FE6C2'] } },
-          { g: 'ribbon', n: 90000, size: 24, vx: -7, vy: -1, sway: 10, a: 0.5, cols: { day: ['#C89AF2', '#C89AF2'], night: ['#C89AF2', '#C89AF2'] } },
+        live: [{ g: 'ribbon', band: true, n: 110000, size: 30, vx: 10, a: 0.55, cols: { day: ['#7FE6C2', '#7FE6C2'], night: ['#7FE6C2', '#7FE6C2'] } },
+          { g: 'ribbon', band: true, n: 160000, size: 24, vx: -7, a: 0.5, cols: { day: ['#C89AF2', '#C89AF2'], night: ['#C89AF2', '#C89AF2'] } },
           { g: 'crystal', n: 14000, size: 7, vx: 5, vy: 32, sway: 14, spin: 0.8, cols: { day: ['#FFFFFF', '#DCE8FF'], night: ['#FFFFFF', '#DCE8FF'] } }] },
       { id: 'reindeertrail', name: 'Reindeer trail', rarity: 'epic', hue: 200, sat: 0.45, tile: ['deer', 'fir', 'crystal', 'hare', 'fir', 'deer'], anim: 'fall' },
       { id: 'icefishing', name: 'Ice fishing', rarity: 'rare', hue: 184, sat: 0.4, tile: ['hole', 'icefish', 'hut', 'icefish', 'hole', 'crystal'] },
