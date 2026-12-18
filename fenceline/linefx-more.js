@@ -4,7 +4,7 @@
 // ux, uy, nx, ny (along and across), at(p, o) -> point p of the way along and o across, grow(i, n), wave(k) }.
 // A look that moves is named in MORE_ANIMATED (and MORE_ON_TOP when its line itself stays still); one that draws in, in MORE_DRAWS_IN.
 import { pencilLine, rng, blend } from './sketch.js';
-import { seg, dot, star, strokePath, shaped } from './linefx.js';
+import { seg, dot, star, dayStar, strokePath, shaped } from './linefx.js';
 
 export const MORE_ANIMATED = ['gilded', 'yarn'];
 export const MORE_ON_TOP = ['gilded', 'yarn'];
@@ -37,7 +37,7 @@ export const MORE_FX = {
     const p = t == null ? 0.6 : ((clock / 1500 + (seed % 9) * 0.11) % 1.6); // the glint: across in a second, then a rest
     if (p < 1) seg(ctx, ...at(Math.max(0, p - 0.16), -w * 0.12), ...at(p, -w * 0.12), '#FFFFFF', w * 0.4, 0.9 * Math.sin(p * Math.PI));
     const s = t == null ? 0.8 : Math.pow((Math.sin(clock / 700 + seed * 1.7) + 1) / 2, 2), [x, y] = at(0.3 + ((seed * 7) % 40) / 100, -w * 0.85);
-    star(ctx, x, y, w * (0.5 + 0.9 * s), accent, 0.4 + 0.6 * s);
+    (night ? star : dayStar)(ctx, x, y, w * (0.5 + 0.9 * s), accent, 0.4 + 0.6 * s);
   },
   // ---- The 2026-12-02 pencils (Michael's picks from the cosmetics audit) ----
   /** Pine: a brown twig with green needles fanning off both sides. */
@@ -137,12 +137,17 @@ export const MORE_FX = {
     // so it never covers a number (Michael, 2026-12-02: the paw that reached in from the side did).
     const u = t == null ? (seed % 4 ? 1 : 0.5) : ((clock / 3600 + (seed % 13) / 13) % 1) / 0.45;
     if (u >= 1) return;
-    const r = Math.min(w * 0.95, L * 0.2), fade = Math.min(1, u * 6, (1 - u) * 6), p = 0.1 + 0.8 * (seed % 2 ? u : 1 - u), [cx, cy] = at(p, 0);
+    const r = Math.min(w * 1.15, L * 0.22), fade = Math.min(1, u * 6, (1 - u) * 6), dir = seed % 2 ? 1 : -1, p = 0.1 + 0.8 * (dir > 0 ? u : 1 - u), [cx, cy] = at(p, 0);
+    const wrapCol = blend(accent, night ? '#1E1B18' : '#5A4632', 0.55);
+    // A loose end trails behind the ball, the way the Yarn pencil's ball has one (pencil review, 2026-12-18).
+    ctx.save(); ctx.globalAlpha = 0.9 * fade; ctx.strokeStyle = accent; ctx.lineWidth = Math.max(0.8, r * 0.22); ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.moveTo(...at(p, r * 0.6)); ctx.quadraticCurveTo(...at(p - dir * r * 1.6 / L, r * 1.3), ...at(p - dir * r * 2.6 / L, r * 0.5)); ctx.stroke(); ctx.restore();
     dot(ctx, cx, cy, r, accent, 0.98 * fade);
-    // The wraps on the ball turn as it rolls.
+    // The wraps on the ball turn as it rolls: a wound ball, not a plain dot.
     const spin = (p * L) / r;
-    ctx.save(); ctx.globalAlpha = 0.85 * fade; ctx.strokeStyle = blend(accent, night ? '#1E1B18' : '#5A4632', 0.45); ctx.lineWidth = Math.max(0.7, r * 0.16); ctx.lineCap = 'round';
-    for (const k of [0, 1, 2]) { const a = spin + k * 1.05; ctx.beginPath(); ctx.ellipse(cx, cy, r * 0.92, r * (0.28 + 0.2 * k), a, 0.3, Math.PI - 0.3); ctx.stroke(); }
+    ctx.save(); ctx.globalAlpha = 0.9 * fade; ctx.strokeStyle = wrapCol; ctx.lineWidth = Math.max(0.8, r * 0.2); ctx.lineCap = 'round';
+    for (const k of [0, 1, 2, 3]) { const a = spin + k * 0.8; ctx.beginPath(); ctx.ellipse(cx, cy, r * 0.9, r * (0.22 + 0.18 * k), a, 0.25, Math.PI - 0.25); ctx.stroke(); }
+    ctx.lineWidth = Math.max(0.8, r * 0.14); ctx.beginPath(); ctx.arc(cx, cy, r * 0.96, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   },
 };

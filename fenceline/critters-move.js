@@ -349,7 +349,7 @@ const walk = {
       }
       // A teapot tips forward while it pours.
       const tip = S.pour && w.pour != null ? bump(clamp01((P.t - w.pour) / POUR_MS)) ** 0.6 * 0.5 * (flip ? -1 : 1) : 0;
-      P.paint(S.g, tx, ty, s * grow * big, turn + rock + tip, 1, flip && !S.turn);
+      P.paint(S.g2 && Math.sin(w.went * 22) > 0 ? S.g2 : S.g, tx, ty, s * grow * big, turn + rock + tip, 1, flip && !S.turn); // g2: legs that step
       if (S.carry) P.paint(S.carry, tx + (flip ? -1 : 1) * s * U * 0.25, ty - s * U * 0.45, s * 0.45 * grow, 0, 1, false);
     }
   },

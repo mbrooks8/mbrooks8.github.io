@@ -11,11 +11,13 @@ const sprites = new Map();
 const MAX_SPRITES = 160;
 /** A sprite is this much bigger than its glyph's box, so wide lines aren't cut off. */
 const PAD = 1.3;
+/** How wide a creature's paper-coloured rim is, as a share of its size. */
+const HALO = 0.06;
 
 /** Glyph [g] about [dpx] device pixels across, in [fill] with [edge] lines, as a canvas [B * PAD] across ({ c, B }). */
-function sprite(g, dpx, fill, edge, dpr) {
+function sprite(g, dpx, fill, edge, dpr, halo = null) {
   const B = Math.max(4, Math.round(2 ** (Math.round(Math.log2(Math.max(1, dpx)) * 4) / 4))); // sizes in steps of about a fifth
-  const key = g + '|' + B + '|' + fill + '|' + edge + '|' + dpr;
+  const key = g + '|' + B + '|' + fill + '|' + edge + '|' + dpr + '|' + halo;
   let s = sprites.get(key);
   if (s) { sprites.delete(key); sprites.set(key, s); return s; }
   const n = Math.ceil(B * PAD), c = document.createElement('canvas');
@@ -23,7 +25,16 @@ function sprite(g, dpx, fill, edge, dpr) {
   const x = c.getContext('2d');
   x.translate(n / 2, n / 2);
   drawGlyph(x, g, B, fill, edge, Math.max(1.3, 24 / (B / dpr)));
-  s = { c, B };
+  if (halo) {
+    // A thin rim in the paper's colour all round the creature (its own shape, in [halo], behind it on every side).
+    const rim = document.createElement('canvas'); rim.width = rim.height = n;
+    const r = rim.getContext('2d'); r.drawImage(c, 0, 0); r.globalCompositeOperation = 'source-in'; r.fillStyle = halo; r.fillRect(0, 0, n, n);
+    const out = document.createElement('canvas'); out.width = out.height = n;
+    const o = out.getContext('2d'), d = Math.max(1, Math.round(B * HALO));
+    for (let i = 0; i < 8; i++) o.drawImage(rim, Math.round(Math.cos(i * Math.PI / 4) * d), Math.round(Math.sin(i * Math.PI / 4) * d));
+    o.drawImage(c, 0, 0);
+    s = { c: out, B };
+  } else s = { c, B };
   sprites.set(key, s);
   if (sprites.size > MAX_SPRITES) sprites.delete(sprites.keys().next().value);
   return s;
@@ -32,9 +43,9 @@ function sprite(g, dpx, fill, edge, dpr) {
 /**
  * The P an engine draws with, on [ctx] (whose transform is the board's dpr scale): [ox, oy, k] place board units on
  * the screen (css px = o + v * k), [U] is the board's edge length, [lw] the fence's width (css px), [fill]/[edge]/[accent]
- * the look's colours, [seen(e)] whether piece e is on screen. Leaves the transform and alpha as it found them.
+ * the look's colours, [halo] the paper's colour for a rim round each creature (null: none), [seen(e)] whether piece e is on screen. Leaves the transform and alpha as it found them.
  */
-export function painter(ctx, { ox, oy, k, U, dpr, t, lw, fill, edge, accent, seen }) {
+export function painter(ctx, { ox, oy, k, U, dpr, t, lw, fill, edge, accent, seen, halo = null }) {
   const d = dpr, base = () => { ctx.setTransform(d, 0, 0, d, 0, 0); ctx.globalAlpha = 1; };
   return {
     t, k, lw, seen,
@@ -42,7 +53,7 @@ export function painter(ctx, { ox, oy, k, U, dpr, t, lw, fill, edge, accent, see
     paint(g, x, y, size, rot = 0, alpha = 1, flip = false, sy = 1, sx = 1) {
       const px = size * U * k;
       if (px < 1.5 || alpha <= 0.01) return;
-      const s = sprite(g, px * d, fill, edge, d), w = px * PAD, c = Math.cos(rot), n = Math.sin(rot), f = flip ? -sx : sx;
+      const s = sprite(g, px * d, fill, edge, d, halo), w = px * PAD, c = Math.cos(rot), n = Math.sin(rot), f = flip ? -sx : sx;
       ctx.globalAlpha = Math.min(1, alpha);
       ctx.setTransform(d * c * f, d * n * f, -d * n * sy, d * c * sy, d * (ox + x * k), d * (oy + y * k));
       ctx.drawImage(s.c, -w / 2, -w / 2, w, w);

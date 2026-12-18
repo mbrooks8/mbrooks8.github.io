@@ -4,12 +4,12 @@
 // as its pieces are drawn, one after another, and keep up their idle moves for as long as it is on show (Michael,
 // 2026-12-13: "there's no preview animation for a lot of the newer moving pencils"). Shelf pictures stay still.
 import { el, theme } from './ui.js';
-import { pencilColor, pencilLine, pencilFx, pencilAccent, blend } from './sketch.js';
-import { drawFx, isAnimated, drawsIn, DRAW_IN_MS } from './linefx.js';
+import { pencilColor, pencilLine, pencilFx, pencilAccent } from './sketch.js';
+import { drawFx, isAnimated, drawsIn, followsFence, DRAW_IN_MS } from './linefx.js';
 import { critterSpec } from './event-critters.js';
 import { poseEvery, painter } from './critters-draw.js';
 import { Swarm, hashText } from './critters.js';
-import { critterFill } from './event-critters.js';
+import { critterLook } from './event-critters.js';
 import { still, unstill } from './still-pic.js';
 
 /** How long a try-on's creatures stay at rest before its fence is drawn again (ms). */
@@ -47,7 +47,7 @@ export function pencilCanvas(i, W, H, pts, { closed = false, dots = null, w = 3.
     swarm.lastChange = Math.max(swarm.lastChange, t); // a try-on is always lively: the idle moves never stop
     const col = pencilColor(pencil, theme.night), accent = pencilAccent(pencil, theme.night) || '#FFFFFF';
     const P = painter(ctx, { ox: 0, oy: 0, k: 1, U: grid.edgeLength, dpr, t, lw: w, seen: () => true,
-      fill: critterFill(C, col, accent), edge: blend(col, theme.night ? '#FFFFFF' : '#000000', 0.18), accent });
+      ...critterLook(C, col, accent, theme.night, theme.pal.paper) });
     swarm.draw(P); P.end();
     // Creatures that only answer a piece put down (hangers swing, stamps grow) come to rest: after a short while at
     // rest the little fence is drawn again, so its animation plays again and again.
@@ -93,7 +93,7 @@ export function pencilCanvas(i, W, H, pts, { closed = false, dots = null, w = 3.
       // so a shelf's one piece always has its creature; the pieces between are its calm line.
       // While its creatures are out (herd), the line is the board's calm line under them.
       const C = fx && critterSpec(fx), part = C ? (live && C === crit() ? 'calm' : k % poseEvery(C) === 0 ? 'pose' : 'calm') : null;
-      if (fx) drawFx(ctx, fx, ax, ay, bx, by, col, w, pencil * 9 + k, t, accent, theme.night, age, part);
+      if (fx) drawFx(ctx, fx, ax, ay, bx, by, col, w, pencil * 9 + k, t, accent, theme.night, age, part, followsFence(fx) && n > 1 ? { k, n, fwd: true, closed } : null);
       else pencilLine(ctx, ax, ay, bx, by, col, w, pencil * 9 + k, 2);
     }
   };

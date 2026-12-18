@@ -4,7 +4,7 @@
 //   perch: g (the flier), n (how many, at most 8 a board), fly 'flap' (bounding birds) | 'glide' | 'hover' (a weaving
 //          bee) | 'flutter' (a bobbing butterfly) | 'dart' (a dragonfly) | 'flit' (a bat), under (hangs under the line),
 //          calm (an owl: no hops, it looks round), roam / flock / soar (critters-fly.js)
-//   walk:  g, n, speed (edge lengths a second), turn (faces along the line), roll (rolls), flat (only on flat pieces),
+//   walk:  g, n, g2 (its other step: legs that move), speed (edge lengths a second), turn (faces along the line), roll (rolls), flat (only on flat pieces),
 //          grows (bigger the further it rolls), hop (bounces), glide (runs
 //          smooth), float (hangs over the line), waddle, sail, pour, carry (a glyph it holds up), follow + followers
 //          (little ones in a row behind it)
@@ -13,7 +13,7 @@
 //   hang:  the line's own glyph hangs and swings; mode 'swing' (under) | 'sway' (over) | 'wobble' (on the line) |
 //          'drip' (drops swell and fall) | 'yoyo' | 'spider' (on a thread), extra 'steam'
 //   grow:  the line's own stamps grow: gs (small, bud, full glyphs; default the line's), at (ms to bud, to full), drop
-//   spark: the line keeps its stamps, a wave brightens them
+//   spark: the line keeps its stamps, a wave brightens them; glow (lights): at night each stamp has a soft light always
 // Every spec has keep: the line still stamps its own drawing (hang, grow and walkers or fliers that are the stamp
 // itself don't), and size (edge lengths, creatures that travel). Glyph names are the pack's (`pack_name`); the few
 // creatures a pack has no drawing for are drawn here, in the packs' style (CRITTER_GLYPHS).
@@ -25,6 +25,10 @@ export const CRITTER_GLYPHS = {
   critter_wren: ['FM5 13 Q5 7.5 11 7.5 Q15.5 7.5 16.5 11 L20.5 12.4 L16.4 13.6 Q15 18 10.5 18 Q5 18 5 13 Z', 'FM6 11 L2.6 5.6 L4.6 12.6 Z', 'D' + C(14, 10, 0.9), 'LM8 13.4 Q10.6 15.4 13 13.4', 'LM9.5 18 L9 21 M12 18 L12.4 21'],
   critter_chickadee: ['FM5 13.5 Q5 7.5 11 7.5 Q16 7.5 17 11.5 L20.5 12.6 L16.6 13.8 Q15 18.4 10.5 18.4 Q5 18.4 5 13.5 Z', 'DM9.6 7.8 Q15 7 16.8 11 L11 11 Z', 'FM5.4 12 L2 15 L5.6 15.4 Z', 'D' + C(14.2, 12.4, 0.8), 'LM9.5 18.4 L9 21 M12 18.4 L12.4 21'],
   critter_butterfly: ['F' + E(8, 9, 4.5, 3.6), 'F' + E(16, 9, 4.5, 3.6), 'F' + E(8.6, 15, 3.4, 2.8), 'F' + E(15.4, 15, 3.4, 2.8), 'LM12 7 L12 18 M12 7 L10.4 4.4 M12 7 L13.6 4.4'],
+  // Ant trail's ant (pencil review, 2026-12-18: the pack's ant looked like a spider): three body parts, six legs, feelers;
+  // critter_ant2 is the other step, legs swapped, so it walks.
+  critter_ant: ['LM9 12 L6 7.5 M9 12 L6.5 16.5 M12.5 12 L13.5 7 M12.5 12 L11.5 17 M15 12 L18 8 M15 12 L17.5 16.5', 'F' + E(6.5, 12, 4.2, 3.1), 'F' + E(12, 12, 2.4, 1.8), 'F' + C(16.4, 12, 2.4), 'LM18 10.6 Q20 8.4 22 8.2 M18 13.4 Q20 15.6 22 15.8'],
+  critter_ant2: ['LM9 12 L7 7 M9 12 L5.5 16 M12.5 12 L11.5 7 M12.5 12 L13.5 17 M15 12 L17.5 7.5 M15 12 L18 16', 'F' + E(6.5, 12, 4.2, 3.1), 'F' + E(12, 12, 2.4, 1.8), 'F' + C(16.4, 12, 2.4), 'LM18 10.6 Q20 8.4 22 8.2 M18 13.4 Q20 15.6 22 15.8'],
   critter_spider: ['F' + C(12, 14.4, 4), 'F' + C(12, 9, 2.4), 'LM8.4 12.4 L4 9 M8.2 14.8 L3.5 14.8 M8.6 17 L4.5 20.4 M15.6 12.4 L20 9 M15.8 14.8 L20.5 14.8 M15.4 17 L19.5 20.4', 'D' + C(11.1, 8.8, 0.6), 'D' + C(12.9, 8.8, 0.6)],
 };
 
@@ -47,13 +51,13 @@ export const CRITTERS = {
   307: drift('spring27_blossom', { n: 6, dir: 'down', flutter: true }), // Cherry branch
   308: perch('critter_wren', { keep: true, n: 3 }), // Twig: a wren
   309: spark(), // Tablecloth
-  310: walk('picnic_ant', { n: 5, turn: true, speed: 0.55, carry: 'picnic_crumb', size: 0.44 }), // Ant trail
+  310: walk('critter_ant', { g2: 'critter_ant2', n: 5, turn: true, speed: 0.55, carry: 'picnic_crumb', size: 0.56 }), // Ant trail: g2 = the other step
   311: perch('bees_bee', { keep: true, fly: 'hover', n: 3, size: 0.44 }), // Honey drip: bees
   312: spark(), // Wave crest
   313: hang(), // Shell string
   314: walk('summer27_boat', { n: 3, speed: 0.35, sail: true }), // Sailboats
   315: hang({ mode: 'wobble' }), // Starfish
-  316: spark(), // Constellation
+  316: spark({ glow: true }), // Constellation: a soft light round each stamp at night
   317: hang({ mode: 'wobble' }), // Rope
   318: hang({ mode: 'wobble' }), // Paperclip chain
   319: perch('school_plane', { fly: 'glide', roam: true, view: 'top', nose: -0.35, n: 2, size: 0.6 }), // Paper plane
@@ -86,7 +90,7 @@ export const CRITTERS = {
   346: perch('summer28_dragonfly', { fly: 'dart', n: 3 }), // Dragonfly dash
   347: hang({ mode: 'wobble' }), // Lemon slices
   348: hang({ mode: 'wobble' }), // Mooring rope
-  349: spark(), // Beacon
+  349: spark({ glow: true }), // Beacon: a soft light round each stamp at night
   350: hang(), // Awning stripe
   351: grow({ at: [3000, 9000] }), // Apple branch
   352: hang({ mode: 'sway' }), // Wheat ears
@@ -94,7 +98,7 @@ export const CRITTERS = {
   354: perch('autumn28_goose', { fly: 'glide', roam: true, flock: true, n: 5 }), // Flying south
   355: spark(), // Tartan
   356: grow(), // Fairy ring
-  357: spark(), // Glow caps
+  357: spark({ glow: true }), // Glow caps: a soft light round each stamp at night
   // 358 Night watch: dropped before sale (Michael, 2026-12-08).
   359: walk('toys_train', { n: 1, speed: 0.6, size: 0.58, glide: true }), // Train track
   360: spark(), // Polar lights
@@ -123,7 +127,7 @@ export const CRITTERS = {
   383: grow(), // Berry string
   384: drift('orchard_blossom', { n: 6, dir: 'down', flutter: true }), // Blossom
   385: walk('shrooms_snail', { n: 3, speed: 0.15, glide: true }), // Snail trail
-  386: spark(), // Twinkle
+  386: spark({ glow: true }), // Twinkle: a soft light round each stamp at night
   387: hang({ mode: 'yoyo', gyro: true }), // Yo-yo: one drops and winds back up, and they hang the way the phone is tipped
   388: spark(), // Parcel string
   389: walk('wrap26_ginger', { n: 3, hop: true, speed: 0.5 }), // Gingerbread men
@@ -139,6 +143,23 @@ export function critterFill(S, col, accent) {
   return S.line.fill === 'col' ? col : accent;
 }
 const HEX = /^#[0-9a-f]{6}$/i;
+/** How light a #rrggbb colour looks, 0 (black) to 1 (white); 0.5 for anything else. */
+export const lightness = c => (!HEX.test(c) ? 0.5 : (0.299 * parseInt(c.slice(1, 3), 16) + 0.587 * parseInt(c.slice(3, 5), 16) + 0.114 * parseInt(c.slice(5, 7), 16)) / 255);
+/**
+ * The edge of a look's stamps in [fill] on a line in [col]: a shade of the line, and by day a much darker one round a
+ * pale stamp, which nearly vanished on cream paper (Lemon slices, Starfish; pencil review, 2026-12-18).
+ */
+export const stampEdge = (col, fill, night) => mix(col, night ? '#FFFFFF' : '#000000', night ? 0.18 : lightness(fill) > 0.72 ? 0.5 : 0.18);
+/**
+ * The colours the board draws a look's creatures in ([S] its spec, on paper [paper]): fill, edge, accent and halo. A
+ * creature that travels (flies, walks, drifts) has an edge clearly darker than its line by day and a thin rim of the
+ * paper's own colour round it, so it sits on the line instead of melting into it (a yellow duck on a yellow line;
+ * pencil review, 2026-12-18). Stamps that stay on the line keep the line's edge (stampEdge) and no rim.
+ */
+export function critterLook(S, col, accent, night, paper) {
+  const fill = critterFill(S, col, accent), travels = S.eng === 'perch' || S.eng === 'walk' || S.eng === 'drift';
+  return { fill, edge: travels ? mix(col, night ? '#FFFFFF' : '#000000', night ? 0.18 : 0.45) : stampEdge(col, fill, night), accent, halo: travels && paper && HEX.test(paper) ? paper : null };
+}
 const mix = (a, b, k) => !HEX.test(a) || !HEX.test(b) ? a : '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 
 const byFx = new Map();

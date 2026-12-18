@@ -11,7 +11,7 @@ import { pencilLine, blend } from './sketch.js';
 import { seg, dot, strokePath, shaped, pop } from './linefx.js';
 import { EV_LINES } from './event-packs.js';
 import { drawGlyph } from './event-canvas.js';
-import { critterSpec, critterFill } from './event-critters.js';
+import { critterSpec, critterFill, stampEdge } from './event-critters.js';
 import { stillPose } from './critters-draw.js';
 
 function base(ctx, kind, { ax, ay, bx, by, col, w, seed, L, at, night }) {
@@ -41,9 +41,14 @@ export function eventFx(ctx, fx, P) {
   const moving = !!move && move !== 'slide';
   const stamps = C ? C.keep : !S.only && (part == null || (part === 'line' ? !moving : moving));
   const gs = w * (S.size || 1.5) * 1.7, n = Math.max(1, Math.round(L / (w * (S.every || 4))));
-  const fill = S.fill === 'col' ? col : accent, edge = blend(col, night ? '#FFFFFF' : '#000000', 0.18), ang = Math.atan2(uy, ux);
+  const fill = S.fill === 'col' ? col : accent, edge = stampEdge(col, fill, night), ang = Math.atan2(uy, ux);
   const still = t == null;
-  const stamp = (x, y, size, turn, a = 0.96) => { ctx.save(); ctx.translate(x, y); if (turn) ctx.rotate(turn); ctx.globalAlpha = a; drawGlyph(ctx, S.g, size, fill, edge, Math.max(1.3, 24 / size)); ctx.restore(); };
+  // A look of lights (spec glow) at night: a soft light round each stamp all the time, not only when a wave passes.
+  const halo = C && C.glow && night && part !== 'over';
+  const stamp = (x, y, size, turn, a = 0.96) => {
+    if (halo) dot(ctx, x, y, size * 0.46, accent, 0.16 * a);
+    ctx.save(); ctx.translate(x, y); if (turn) ctx.rotate(turn); ctx.globalAlpha = a; drawGlyph(ctx, S.g, size, fill, edge, Math.max(1.3, 24 / size)); ctx.restore();
+  };
   if (stamps) {
     for (let i = 0; i < n; i++) {
       const g = S.grow ? pop(grow(i, n)) : 1;

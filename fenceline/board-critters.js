@@ -6,8 +6,7 @@
 import { Edge } from './core.js';
 import { Swarm, hashText, cavesOf } from './critters.js';
 import { painter } from './critters-draw.js';
-import { critterSpec, critterFill } from './event-critters.js';
-import { blend } from './sketch.js';
+import { critterSpec, critterLook } from './event-critters.js';
 import { watchTilt, tiltNow } from './tilt.js';
 
 /** The board's own seed for its creatures: from its numbers, so a replay of the same board gives the same picture. */
@@ -71,8 +70,7 @@ export class BoardCritters {
       if (i >= 0) { col = (this.ownerColors && this.ownerColors[i]) || col; accent = (this.ownerAccents && this.ownerAccents[i]) || accent; }
     }
     accent = accent || '#FFFFFF';
-    const C = critterSpec(fx);
-    return { fill: critterFill(C, col, accent), edge: blend(col, this.night ? '#FFFFFF' : '#000000', 0.18), accent };
+    return critterLook(critterSpec(fx), col, accent, this.night, this.palette && this.palette.paper);
   }
 
   /** Moves the creatures on to now and draws them on [ctx] (the layer over the board, or the board in a full frame). */

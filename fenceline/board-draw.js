@@ -3,7 +3,8 @@ import { Edge } from './core.js';
 import { pingGlyph, pingSize, EMOJI_FILL } from './pings.js';
 import { hasPingArt, pingImage } from './ping-art.js';
 import { rgba, blend, pencilLine, pencilCircle } from './sketch.js';
-import { drawFx, isAnimated, drawsIn, hasCritters, DRAW_IN_MS } from './linefx.js';
+import { drawFx, isAnimated, drawsIn, hasCritters, followsFence, DRAW_IN_MS } from './linefx.js';
+import { fencePaths, pathOf } from './fence-path.js';
 import { tintSides, INSIDE } from './tint.js';
 
 const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -121,7 +122,8 @@ export class BoardDraw {
       if (fx) {
         const age = this.pieceAge(e);
         // A look with creatures draws a calm line here; the creatures are the board's own (board-critters.js).
-        drawFx(ctx, fx, ax, ay, bx, by, col, lineW, e * 7919 + 3, fxClock, (who >= 0 && this.ownerAccents && this.ownerAccents[who]) || this.pencilAccent || '#FFFFFF', this.night, age, hasCritters(fx) && part !== 'over' ? 'calm' : part);
+        drawFx(ctx, fx, ax, ay, bx, by, col, lineW, e * 7919 + 3, fxClock, (who >= 0 && this.ownerAccents && this.ownerAccents[who]) || this.pencilAccent || '#FFFFFF', this.night, age, hasCritters(fx) && part !== 'over' ? 'calm' : part,
+          followsFence(fx) ? this.fencePathOf(gm, e) : null);
         const settling = drawsIn(fx) && age < DRAW_IN_MS && fxClock != null;
         if (settling) this.settling = true;
         moving = (isAnimated(fx) || settling) && fxClock != null;
@@ -163,17 +165,23 @@ export class BoardDraw {
   notePieces(gm) {
     const n = gm.marks.length, seen = this.seenMarks;
     if (this.seenGame !== gm || !seen || seen.length !== n) {
-      this.seenGame = gm; this.seenMarks = gm.marks.slice(); this.bornAt = new Float64Array(n).fill(-Infinity);
+      this.seenGame = gm; this.seenMarks = gm.marks.slice(); this.bornAt = new Float64Array(n).fill(-Infinity); this.paths = null;
       return;
     }
     const fresh = [];
     for (let e = 0; e < n; e++) {
       const m = gm.marks[e];
       if (m === seen[e]) continue;
-      seen[e] = m;
+      seen[e] = m; this.paths = null;
       if (m === Edge.LINE) fresh.push(e); else this.bornAt[e] = -Infinity;
     }
     if (fresh.length && fresh.length <= MAX_FRESH) { const now = this.now(); for (const e of fresh) this.bornAt[e] = now; }
+  }
+
+  /** Where piece [e] sits along its fence (fence-path.js), for pencils that move along the whole fence; worked out again after any change. */
+  fencePathOf(gm, e) {
+    if (!this.paths || this.pathsGame !== gm) { this.pathsGame = gm; this.paths = fencePaths(gm.grid, f => gm.marks[f] === Edge.LINE); }
+    return pathOf(this.paths, e);
   }
 
   /** Ms since fence piece [e] was put down (Infinity: long ago, or never seen arriving). */
