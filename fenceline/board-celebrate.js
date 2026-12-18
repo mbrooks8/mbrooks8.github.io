@@ -13,6 +13,8 @@ import { showMs, showBurstMs, STILL_SHOW_MS } from './winfx-show.js';
 export const ZOOM_OUT_MS = 650;
 /** The Fill starts when the Trace is this far through its time. */
 export const FILL_AT = 0.7;
+/** A board whose whole picture takes this long (ms) to draw gets the plain sweep for a Shop Fill (fillWipe). */
+const FILL_WIPE_MS = 40;
 /** The win card comes this long after the Trace ends; the Show plays on behind it (Michael, 2026-12-06: was 2200). */
 export const CARD_WAIT_MS = 1400;
 const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -42,6 +44,9 @@ export class BoardCelebrate {
     this.traceStart = n ? now : 0;
     this.solvedReveal = 0.0001;
     this.revealStart = now + this.traceMs * FILL_AT;
+    // A Shop Fill on a board that is slow to draw (a 30x30 on a phone) keeps the sweep that paints only its new rows:
+    // its motion would draw every square of the loop each frame (winfx-shop-fill.js). A replay always moves.
+    this.fillWipe = this.clock == null && this.lastFullMs >= FILL_WIPE_MS;
     this.showStart = celebrate && show ? now + this.traceMs : 0;
     this.showEnd = celebrate && endAfter ? now + endAfter : 0; // (a video: the Show fades out here)
     this.showStill = calm;
@@ -162,8 +167,10 @@ export class BoardCelebrate {
     const fill = (this.winLook || PLAIN_WIN).fill;
     if (!st.hatch || st.fxClock == null || !fillMoves(fill)) return false;
     const { g, gm } = st, inside = this.insideCells(gm), limit = g.minY + (g.maxY - g.minY) * this.solvedReveal;
+    // A Fill that moves has every cell from the start, each part waiting for its own cell (winfx-shop-fill.js liveShown).
+    const moving = this.fillMovesNow(fill), since = this.revealStart ? this.now() - this.revealStart : Infinity;
     for (let c = 0; c < g.cellCount; c++) {
-      if (inside[c] && g.cellCenterY[c] <= limit + 0.5 && view.cellSeen(c)) fillLive(ctx, fill, this.cx(g, c), this.cy(g, c), st.inr, st.fxClock, c * 131, this.night);
+      if (inside[c] && (moving || g.cellCenterY[c] <= limit + 0.5) && view.cellSeen(c)) fillLive(ctx, fill, this.cx(g, c), this.cy(g, c), st.inr, st.fxClock, c * 131, this.night, since);
     }
     return true;
   }

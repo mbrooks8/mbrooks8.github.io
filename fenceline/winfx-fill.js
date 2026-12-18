@@ -5,6 +5,7 @@ import { rng, blend, pencilHatch } from './sketch.js';
 import { EV_WINFX } from './event-packs.js';
 import { eventFill } from './winfx-events.js';
 import { FILL_MOTIONS } from './event-fill-map.js';
+import { SHOP_FILL_MOTIONS, drawShopFillMotion, liveShown, fishDrop } from './winfx-shop-fill.js';
 
 const BLOOMS = ['#F08FB0', '#6E94D6', '#F2B134'];
 /** A spot in the cell that keeps clear of its middle (where the number is): [x, y]. */
@@ -15,8 +16,11 @@ const offMiddle = (rnd, l, t, w, h) => {
 
 /** How long a Fill takes (ms): board-draw.js shades the loop in over this long. */
 export const FILL_MS = 2000;
-/** True for a Fill that moves while it fills (an event's, event-fill-map.js): every cell is drawn from the start, by its time. */
-export const fillHasMotion = id => !!(FILL_MOTIONS[id] && EV_WINFX.fill[id]);
+/**
+ * True for a Fill that moves while it fills (an event's, event-fill-map.js, and since 2026-12-18 every Shop Fill,
+ * winfx-shop-fill.js): every cell is drawn from the start, by its time.
+ */
+export const fillHasMotion = id => !!((FILL_MOTIONS[id] && EV_WINFX.fill[id]) || SHOP_FILL_MOTIONS[id]);
 
 /**
  * Where a moving Fill is, [ms] after it began, for each cell of the loop: [g] the board, [inside] its cells inside the
@@ -57,7 +61,17 @@ export function fillFrame(g, inside, ms, cx, cy, inr, from) {
  * (fillFrame; none: finished).
  */
 const BLOCKED = new Set(['cross', 'dots', 'gingham', 'bloom', 'mosaic', 'yarn', 'meadow', 'pond', 'pine', 'nightsky', 'goldfish', 'sunbeam']);
-export function fillCell(ctx, id, box, color, gap, seed, night = false, at = null) {
+export function fillCell(ctx, id, box, color, gap, seed, night = false, at = null, pic = null) {
+  // A Shop Fill coming in: its finished cell, shown as far as its motion has come (winfx-shop-fill.js). [pic]: the
+  // finished Fill as a picture of the screen ({ c, d }, board-win.js finishedFill), copied from instead of drawn again.
+  if (at && SHOP_FILL_MOTIONS[id]) {
+    const finished = pic ? () => {
+      const { l, t, r, b } = box, d = pic.d;
+      ctx.drawImage(pic.c, (l - 1) * d, (t - 1) * d, (r - l + 2) * d, (b - t + 2) * d, l - 1, t - 1, r - l + 2, b - t + 2);
+    } : () => fillCell(ctx, id, box, color, gap, seed, night, null);
+    if (drawShopFillMotion(ctx, id, box, color, seed, night, at, rng(seed), finished)) return;
+    at = null;
+  }
   // on small cells the pattern is drawn for a block of cells about 26 px across, so it keeps its size.
   const cw = box.r - box.l;
   if (cw < 20 && !at && (BLOCKED.has(id) || EV_WINFX.fill[id]) && !box.block) {
@@ -203,9 +217,12 @@ export const fillMoves = id => LIVE.has(id);
 /**
  * The moving part of one cell of fill [id], at [clock] ms: it stays inside the circle of radius [inr] round the
  * cell's middle (cx, cy), so nothing has to be cut to the cell's shape. With reduced motion the caller hands over a
- * clock of 0 and draws it once.
+ * clock of 0 and draws it once. [since] is how long ago the Fill began coming in (Infinity: it is in), so a cell's
+ * part waits for its cell (winfx-shop-fill.js liveShown).
  */
-export function fillLive(ctx, id, cx, cy, inr, clock, seed, night = false) {
+export function fillLive(ctx, id, cx, cy, inr, clock, seed, night = false, since = Infinity) {
+  const shown = liveShown(id, seed, since, FILL_MS);
+  if (shown <= 0) return;
   const rnd = rng(seed + 17);
   ctx.save();
   if (id === 'nightsky') {
@@ -213,13 +230,13 @@ export function fillLive(ctx, id, cx, cy, inr, clock, seed, night = false) {
     for (let i = 0; i < 2; i++) {
       const a = rnd() * 6.2832, d = inr * (0.55 + rnd() * 0.3), tw = 0.5 + 0.5 * Math.sin(clock / (500 + rnd() * 500) + rnd() * 6.28), q = inr * (0.08 + 0.15 * tw);
       const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
-      ctx.globalAlpha = 0.35 + 0.65 * tw;
+      ctx.globalAlpha = (0.35 + 0.65 * tw) * shown;
       ctx.beginPath(); ctx.moveTo(x - q, y); ctx.lineTo(x + q, y); ctx.moveTo(x, y - q); ctx.lineTo(x, y + q); ctx.stroke();
     }
   } else if (id === 'goldfish') {
     if (rnd() < 0.42) { // a fish in about two cells of five, each circling its number
       const dir = rnd() < 0.5 ? 1 : -1, a = dir * clock / (900 + rnd() * 500) + rnd() * 6.28, R = inr * 0.66, s = inr * 0.2, white = rnd() < 0.4;
-      ctx.translate(cx + Math.cos(a) * R, cy + Math.sin(a) * R * 0.85); ctx.rotate(a + dir * 1.5708);
+      ctx.translate(cx + Math.cos(a) * R, cy + Math.sin(a) * R * 0.85 - fishDrop(shown) * inr); ctx.rotate(a + dir * 1.5708 + (1 - shown) * dir * 0.8); // plops in from above (winfx-shop-fill.js)
       const wag = Math.sin(clock / 130 + seed) * 0.4;
       ctx.globalAlpha = 0.95; ctx.fillStyle = '#F08A2E';
       ctx.beginPath(); ctx.ellipse(0, 0, s * 1.4, s * 0.75, 0, 0, 6.2832);
@@ -231,12 +248,12 @@ export function fillLive(ctx, id, cx, cy, inr, clock, seed, night = false) {
     // A slow wave of light from the top left, and two specks of dust floating up.
     const glow = Math.pow(Math.max(0, Math.sin((cx * 0.9 + cy * 0.5) / (inr * 7) - clock / 900)), 2);
     ctx.fillStyle = night ? '#FFC98A' : '#FFC83D';
-    for (let i = 0; i < 3 && glow > 0.02; i++) { ctx.globalAlpha = (night ? 0.06 : 0.11) * glow; ctx.beginPath(); ctx.arc(cx, cy, inr * (0.95 - i * 0.25), 0, 6.2832); ctx.fill(); }
+    for (let i = 0; i < 3 && glow > 0.02; i++) { ctx.globalAlpha = (night ? 0.06 : 0.11) * glow * shown; ctx.beginPath(); ctx.arc(cx, cy, inr * (0.95 - i * 0.25), 0, 6.2832); ctx.fill(); }
     ctx.fillStyle = '#FFFFFF';
     for (let i = 0; i < 2; i++) {
       const life = (clock / (3600 + rnd() * 2400) + rnd()) % 1, off = (rnd() - 0.5) * 1.3;
       const x = cx + inr * off + Math.sin(clock / 700 + i * 2 + seed) * inr * 0.08, y = cy + inr * (0.75 - life * 1.5);
-      ctx.globalAlpha = 0.85 * Math.sin(life * Math.PI);
+      ctx.globalAlpha = 0.85 * Math.sin(life * Math.PI) * shown;
       ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, inr * 0.055), 0, 6.2832); ctx.fill();
     }
   }

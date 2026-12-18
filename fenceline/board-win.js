@@ -17,6 +17,7 @@
 import { PLAIN_WIN } from './wins.js';
 import { drawTrace, traceEase, GLOW_FADE_MS } from './winfx-trace.js';
 import { fillCell, fillMoves, fillLive, fillHasMotion, fillFrame } from './winfx-fill.js';
+import { SHOP_FILL_MOTIONS } from './winfx-shop-fill.js';
 import { drawShow } from './winfx-show.js';
 import { FX_STEP_MS, CRITTER_STEP_MS } from './board-draw.js';
 import { winBusy } from './win-pace.js';
@@ -104,6 +105,37 @@ export class BoardWin {
     return !!this.showStart;
   }
 
+  /** Does Fill [id] move as it comes in on this win (not a Shop Fill on a board slow to draw: board-celebrate.js fillWipe)? */
+  fillMovesNow(id) { return fillHasMotion(id) && !(this.fillWipe && SHOP_FILL_MOTIONS[id]); }
+
+  /**
+   * The finished Fill as one picture of the screen, made once a win (a Shop Fill's motion shows parts of it each
+   * frame, winfx-shop-fill.js, instead of drawing every pattern again): { c, d }, the canvas and its device pixels.
+   */
+  finishedFill(st, view, inside, fill) {
+    const { g, unit } = st, d = this.dpr, W = this.canvas.width, H = this.canvas.height;
+    const key = [fill, W, H, d, this.scale, this.offX, this.offY, this.pencilColor, this.night, st.gm].join('|');
+    const F = this.fillPic;
+    if (F && F.key === key && F.gm === st.gm) return F;
+    const c = (F && F.c) || document.createElement('canvas');
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const x = c.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.setTransform(d, 0, 0, d, 0, 0);
+    for (let k = 0; k < g.cellCount; k++) {
+      if (!inside[k] || !view.cellSeen(k)) continue;
+      const vs = g.cellVertices[k];
+      x.save(); x.beginPath();
+      vs.forEach((v, i) => i === 0 ? x.moveTo(this.sx(g, v), this.sy(g, v)) : x.lineTo(this.sx(g, v), this.sy(g, v)));
+      x.closePath(); x.clip();
+      let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+      for (const v of vs) { const px = this.sx(g, v), py = this.sy(g, v); l = Math.min(l, px); r = Math.max(r, px); t = Math.min(t, py); b = Math.max(b, py); }
+      fillCell(x, fill, { l, t, r, b }, this.pencilColor, unit / 6, k * 131, this.night);
+      x.restore();
+    }
+    this.fillPaints = (this.fillPaints || 0) + 1; // for the tests
+    return (this.fillPic = { key, gm: st.gm, c, d });
+  }
+
   /** Solved: fills the inside of the loop (winfx-fill.js; pencil shading unless the player picked another), as far down as it has come. */
   drawFill(ctx, st, view) {
     const { g, gm, unit } = st;
@@ -111,7 +143,9 @@ export class BoardWin {
     const limit = g.minY + (g.maxY - g.minY) * this.solvedReveal;
     const fill = (this.winLook || PLAIN_WIN).fill;
     // A Fill that moves (an event's) draws every cell from the start, each by its own time (winfx-fill.js fillFrame).
-    const at = this.revealStart && st.fxClock != null && fillHasMotion(fill) ? fillFrame(g, inside, this.now() - this.revealStart, c => this.cx(g, c), c => this.cy(g, c), st.inr, this.lastPieceAt(gm)) : null;
+    const at = this.revealStart && st.fxClock != null && this.fillMovesNow(fill) ? fillFrame(g, inside, this.now() - this.revealStart, c => this.cx(g, c), c => this.cy(g, c), st.inr, this.lastPieceAt(gm)) : null;
+    const pic = at && SHOP_FILL_MOTIONS[fill] ? this.finishedFill(st, view, inside, fill) : null;
+    if (!at) this.fillPic = null;
     for (let c = 0; c < g.cellCount; c++) {
       if (!inside[c] || (!at && g.cellCenterY[c] > limit + 0.5) || !view.cellSeen(c)) continue;
       const vs = g.cellVertices[c];
@@ -122,7 +156,7 @@ export class BoardWin {
       ctx.clip();
       let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
       for (const v of vs) { const x = this.sx(g, v), y = this.sy(g, v); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
-      fillCell(ctx, fill, { l, t, r, b }, this.pencilColor, unit / 6, c * 131, this.night, at && at(c));
+      fillCell(ctx, fill, { l, t, r, b }, this.pencilColor, unit / 6, c * 131, this.night, at && at(c), pic);
       // Nothing moves (reduced motion, the small overview): a fill's moving part is simply drawn once, here.
       if (st.fxClock == null && fillMoves(fill)) fillLive(ctx, fill, this.cx(g, c), this.cy(g, c), st.inr, 0, c * 131, this.night);
       ctx.restore();
@@ -136,7 +170,7 @@ export class BoardWin {
   drawWinLayered(ctx, st) {
     if (this.zoomStart || !this.topCanvas()) return false;
     // A Fill that moves: for its two seconds the fences come off the saved picture, so the cells can move under them.
-    const motion = st.hatch && !!this.revealStart && st.fxClock != null && fillHasMotion((this.winLook || PLAIN_WIN).fill);
+    const motion = st.hatch && !!this.revealStart && st.fxClock != null && this.fillMovesNow((this.winLook || PLAIN_WIN).fill);
     let held = this.winHeld;
     if (held && (held.game !== st.gm || held.dpr !== this.dpr || motion || this.moving || this.scale !== this.fitScale)) held = this.winHeld = null;
     const wst = { ...st, win: true, cut: motion ? 2 : 1, noFill: motion, held: !!held };
