@@ -302,6 +302,7 @@ export function dialog(content, { cancelable = true, onClose, place = 'center', 
       if (!openDialogs.length) onDialogsClosed.forEach(f => f());
     },
     cancelable,
+    overlay, // its dimming layer, for a look of its own (app.js: the bar's pages; Join's sheet)
   };
   if (cancelable && closeX && place !== 'note') {
     const x = el('button', { type: 'button', class: 'closex', 'aria-label': 'Close' }, icon('x', 20));

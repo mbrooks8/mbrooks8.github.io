@@ -43,7 +43,8 @@ export function moreStats(month = null) {
   const words = dailyWords();
   const kids = [
     marksScrap(st), // mastery marks (marks-ui.js): a tap opens them all
-    scrap('Solving', [pair('easy', num(store.solved('EASY'))), pair('medium', num(store.solved('MEDIUM'))), pair('hard', num(store.solved('HARD'))), pair('clean', num(c.clean || 0)), pair('no hints', num(store.noHintWins))]),
+    // No easy / medium / hard counts (Michael, 2026-12-19: "not a good stat"; the Marks count solves by board).
+    scrap('Solving', [pair('clean', num(c.clean || 0)), pair('no hints', num(store.noHintWins))]),
     scrap('Daily', [pair('dailies', num(c.dailies || 0)), pair('streak', num(store.dailyStreak)), pair('best', num(store.bestStreak)), ...(words ? [el('div', { class: 'scrapnote', text: words })] : [])]),
     scrap('Together', [pair('co-op', num(c.coop || 0)), pair('races won', num(c.raceWins || 0)), pair('played with', num((st.s.friends || []).length))]),
   ];

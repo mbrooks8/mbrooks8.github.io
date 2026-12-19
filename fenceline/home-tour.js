@@ -31,6 +31,7 @@ export function tourNotNeeded() { store.tourDue = false; }
 
 /** Home's parts the walkthrough can point at, in order, with what each step says. [root]: home's page. */
 export function tourSteps(root) {
+  const cap = t => t[0].toUpperCase() + t.slice(1);
   const q = s => [...root.querySelectorAll(`[data-tour="${s}"]`)].filter(n => n.offsetParent !== null || n.getClientRects().length);
   const steps = [];
   // Each step finds its part again when it shows (home may have been drawn again in between).
@@ -51,9 +52,10 @@ export function tourSteps(root) {
   const bar = q('bar')[0];
   if (bar) {
     const has = w => !!bar.querySelector(`[aria-label^="${w}"]`);
-    const parts = [['Learn', 'Learn has the lessons and tricks'], ['Me', 'Me has your numbers'], ['Goals', 'Goals has tasks'], ['Shop', 'the Shop has pencils and paper']]
+    // The bar's pages (Michael, 2026-12-19); Together has a step of its own above.
+    const parts = [['Shop', 'the Shop has pencils and paper'], ['Events', 'Events has the month\'s things'], ['Me', 'Me has your numbers and goals']]
       .filter(([w]) => has(w)).map(p => p[1]);
-    const line = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || 'Learn has the lessons and tricks';
+    const line = parts.length ? 'Play is this page. ' + cap(parts.length > 1 ? parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1] : parts[0]) : 'Play is this page, with the puzzles';
     add('bar', line + '.');
   }
   return steps;

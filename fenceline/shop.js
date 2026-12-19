@@ -6,7 +6,7 @@
 //   behind small words under the try-on (shop-win.js); the web has no Wins (only free goods there, and the win has one).
 // The shelves are the store and the wardrobe in one: spend points on paper, ping feelings and pencils, and tap one you
 // own to use it. Solo and co-op use your pencil; co-op uses the host's paper; versus your own.
-// The tasks and achievements have their own card (goals-ui.js goalsDialog, the Goals icon).
+// The tasks and achievements are Me's Goals word (goals-ui.js goalsSection; Michael, 2026-12-19).
 // In the Play Store app only, the points with a + at the top left of both cards, beside the × (points-chip.js; Michael,
 // 2026-12-08: "front and center"), open the Buy page (points packs and Remove ads through Google Play, purchases.js);
 // it has no word of its own in the row (a fifth won't fit a small phone with large text).
@@ -43,7 +43,8 @@ import { play } from './sound.js';
 import { friendsView } from './friends-ui.js';
 import { moreStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
-import { goalsDialog } from './goals-ui.js';
+import { goalsSection } from './goals-ui.js';
+import { passOffer } from './shop-offer.js';
 import { lazyPics } from './lazy-pic.js';
 import { keepShop, takeShop, shopStamp } from './shop-keep.js';
 import { shelfPages } from './shop-pages.js';
@@ -60,7 +61,8 @@ const num = n => n.toLocaleString('en-US');
 export const FIRST = 16, FIRST_PINGS = 5;
 
 /** Which card a tab lives on, and each card's words. */
-const ME_TABS = [['me', 'Me'], ['history', 'History'], ['friends', 'Friends']];
+// Goals is one of Me's words (Michael, 2026-12-19, "W1 + W3": the bar has no Goals of its own any more).
+const ME_TABS = [['me', 'Me'], ['goals', 'Goals'], ['history', 'History'], ['friends', 'Friends']];
 const shopTabs = () => [['pencils', 'Pencils'], ['paper', 'Paper'], ...(shopOn() ? [['wins', 'Wins']] : []), ['pings', 'Pings']];
 /** The Wins tab's shelves: the win's three parts, then the sticker for your win card and friend card (stickers.js). */
 const WIN_SHELVES = [...WIN_SLOTS, ['sticker', 'Sticker', STICKERS]];
@@ -343,7 +345,8 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
 
   // Points to spend with a + for the Buy page, at the card's top left beside the × (Play Store app only).
   const chipBox = el('div', { class: 'ptsbox' });
-  const fillChip = () => { if (canBuyPoints) chipBox.replaceChildren(pointsChip(spendable(), () => { if (tab !== 'buy') openTab('buy'); })); };
+  // Beside the points on the Shop's shelves, the month's pass while it is not yours (shop-offer.js, Michael's W3).
+  const fillChip = () => { if (canBuyPoints) { const offer = cardKind === 'shop' ? passOffer() : null; chipBox.replaceChildren(pointsChip(spendable(), () => { if (tab !== 'buy') openTab('buy'); }), ...(offer ? [offer] : [])); } };
   const fillFoot = g => {
     fillChip();
     const kids = [];
@@ -517,6 +520,7 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
     loose.stop(); pics = loose; made = 0; drawnAs = lookKey();
     if (fv) { fv.stop(); fv = null; }
     if (tab === 'me') shelfBox.replaceChildren(...meTab());
+    else if (tab === 'goals') shelfBox.replaceChildren(el('div', { class: 'col metab' }, goalsSection(() => { if (done) done(); })));
     else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
     else if (tab === 'friends') { fv = friendsView(null); shelfBox.replaceChildren(fv.el); }
     else if (tab === 'buy') { const pg = build(loose); ({ items, looks } = pg); shelfBox.replaceChildren(...pg.nodes); } // built each time: its cards change
@@ -547,14 +551,15 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
     // Before the first solve, one line instead of a page of zeros (audit 3, finding 8).
     const more = solvedAny() ? moreStats(month) : text('Solve a puzzle, and your numbers will start to show up here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
     const all = goals.achievements(), done = all.filter(r => r.done).length;
-    const badges = button(`${done} of ${all.length} achievements`, () => { d.close(); goalsDialog(onDone); }, { size: 15, kind: 'link' });
+    const badges = button(`${done} of ${all.length} achievements`, () => openTab('goals'), { size: 15, kind: 'link' });
     return [el('div', { class: 'col metab' }, ...(leaderboardsOn() ? [lbTop] : []), tag, more, ...(!solvedAny() && month ? [month] : []), ...(leaderboardsOn() ? [lb] : []),
     el('div', { class: 'center megoals' }, badges))];
   };
   // Ringed words; the Buy page counts as Me (you get there from Me).
   const drawTabs = () => {
     const on = tab === 'buy' ? 'me' : tab;
-    const tabs = cardKind === 'me' ? ME_TABS.filter(([k]) => k !== 'friends' || tab === 'friends' || isOpen('together')) : shopTabs(); // Friends comes with Play together on a new player's path (unlocks.js)
+    // Friends comes with Play together on a new player's path, Goals with the 8th solve (unlocks.js).
+    const tabs = cardKind === 'me' ? ME_TABS.filter(([k]) => (k !== 'friends' || tab === 'friends' || isOpen('together')) && (k !== 'goals' || tab === 'goals' || isOpen('goals'))) : shopTabs();
     tabsRow.replaceChildren(el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([key, label]) => {
       const c = chip(label, on === key, () => { if (tab !== key) openTab(key); }, { size: 15 });
       c.setAttribute('aria-pressed', on === key ? 'true' : 'false');

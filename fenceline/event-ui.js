@@ -157,7 +157,7 @@ function giftBar(ev, redraw) {
  * The event's page. [tab]: 'things' | 'tasks' | 'pass'. [onDone] runs when it closes. Returns the dialog (null when the event
  * is not open any more).
  */
-export function eventDialog(id, onDone, tab = 'things') {
+export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
   const ev = events.eventById(id);
   if (!ev || !events.eventsOn() || !events.isOpen(ev)) return null;
   if (tab === 'pass' && !ev.pass) tab = 'things';
@@ -170,7 +170,8 @@ export function eventDialog(id, onDone, tab = 'things') {
   const tabs = el('div', { class: 'subtabs evtabs' });
   const shelfBox = el('div', { class: 'shelfbox' });
   const foot = el('div', { class: 'col shopfoot' });
-  const col = el('div', { class: 'col shopcol eventpage' }, sceneBox, head, tabs, shelfBox, foot);
+  // [top]: the Events page's picks between the open events (app.js), above the scene.
+  const col = el('div', { class: 'col shopcol eventpage' }, ...(top ? [top] : []), sceneBox, head, tabs, shelfBox, foot);
   col.dataset.event = ev.id;
   stats.track('event_opened', { event: ev.id, tab });
 

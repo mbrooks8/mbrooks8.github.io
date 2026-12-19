@@ -1,4 +1,4 @@
-// The Goals card (the Goals icon on home, Michael 2026-12-01; before that this sat on the Me tab; sketch picked
+// Goals, one of Me's words (W1, Michael 2026-12-19; its own icon on home from 2026-12-01, before that on the Me tab; sketch picked
 // 2026-11-30; every group on its own taped scrap, like the scraps on Me, Michael 2026-12-05;
 // docs/goals.md): Ready to collect (only while something is), Today (four tasks, new at midnight), This week (three, new on Monday; neither header says when, Michael 2026-11-30), then a short shelf of achievements with "see all". Each row is the
 // task's words, a thin pencil bar and, on the right, its points, a shaded Collect button, or a tick once collected.

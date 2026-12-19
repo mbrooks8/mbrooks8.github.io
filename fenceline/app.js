@@ -1,7 +1,6 @@
 // Fenceline: start-up, the main menu, and moving between screens (menu <-> game, with the Back button).
 // The game screen is game.js, play together is play.js, dialogs are dialogs.js, shared helpers are common.js.
 // native.js comes first: inside the Android app it restores the player's progress copy before anything reads it.
-import { dailyTickFresh } from './daily-tick.js';
 import * as goals from './goals.js';
 import * as events from './events.js';
 import './compat.js';
@@ -17,7 +16,6 @@ import { keepSame, lookOf } from './keep-dom.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes, quickly, dropBoxes, theme } from './ui.js';
 import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
-import { icon } from './icons.js';
 import { cleanCode } from './net.js';
 import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
 import { settingsDialog, playTogetherDialog, sizePicks } from './dialogs.js';
@@ -28,7 +26,11 @@ import { idle } from './warm.js';
 import { warmEventPics } from './event-pics.js';
 import { freeCount, watchFree } from './shop-free.js';
 import { bubble } from './shop-free-ui.js';
-import { goalsDialog } from './goals-ui.js';
+import { pointsChip } from './points-chip.js';
+import { buyOn } from './purchases.js';
+import { homeTickets, dailyTicket, homeEvents } from './home-tickets.js';
+import { eventDialog } from './event-ui.js';
+import { setPassOpener } from './shop-offer.js';
 import { showGame } from './game.js';
 import { offerApp, tryApp } from './openapp.js';
 import { startFriendNotes } from './friends-ui.js';
@@ -38,7 +40,7 @@ import { startAds } from './ads.js';
 import { pause, signal } from './testing.js';
 import { startReminders, reminderTapped } from './daily-remind.js';
 import { noteVisit } from './visits.js';
-import { letterButton, eventTickets } from './noticeboard.js';
+import { letterButton } from './noticeboard.js';
 import { welcomeBack } from './welcome.js';
 import { newsCardOnHome } from './news-card.js';
 import { remindOnHome } from './remind-ui.js';
@@ -60,7 +62,7 @@ let screen = null; // { name, dispose }
 export function setScreen(name, node, dispose) {
   if (screen && screen.dispose) screen.dispose();
   closeAllDialogs();
-  document.body.classList.remove('withbar'); // home puts it back (showMenu): cards then stop above the Learn / Me / Goals / Shop bar
+  document.body.classList.remove('withbar'); // home puts it back (showMenu): cards then stop above the Shop / Events / Play / Together / Me bar
   app.replaceChildren(node);
   screen = { name, dispose };
   crashKeys({ screen: name }); breadcrumb('screen ' + name); webScreen(name);
@@ -68,20 +70,29 @@ export function setScreen(name, node, dispose) {
 }
 
 /**
- * Goals on the home row (Michael, 2026-12-01): tasks and achievements. Its little bubble counts the things waiting for
- * you there (finished tasks and achievements to collect, goals.js). Me and Shop sit beside it.
+ * Me on the bar: your numbers, Goals, History and Friends (Michael, 2026-12-19: Goals is one of Me's words). Its little
+ * bubble counts the things waiting in Goals (finished tasks and achievements to collect, goals.js).
  */
-function goalsButton(rebuild, tab) {
-  const n = goals.readyCount(); // event tasks, gifts and pass levels wait on the event's own page and its ticket (Michael, 2026-12-09)
-  const b = iconButton('star', 'Goals', tab('goals', () => goalsDialog(rebuild)), { aria: n ? `Goals, ${n} to collect` : 'Goals' });
+function meButton(open) {
+  const n = unlocks.isOpen('goals') ? goals.readyCount() : 0; // event tasks, gifts and pass levels wait on the event's own page and its ticket (Michael, 2026-12-09)
+  const b = iconButton('me', 'Me', open);
+  if (n) b.setAttribute('aria-description', `${n} to collect`); // the name stays Me; the count is said after it
   if (n) b.prepend(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) }));
   return b;
 }
 
+/** Events on the bar: its bubble counts what waits on the open events' pages (tasks, pass levels, today's points). */
+function eventsButton(open) {
+  const n = events.open().reduce((t, ev) => t + events.readyCount(ev) + (events.dailyWaits(ev) ? 1 : 0), 0);
+  const b = iconButton('flag', 'Events', open, { aria: n ? `Events, ${n} to collect` : 'Events' });
+  if (n) b.prepend(bubble(n));
+  return b;
+}
+
 /** Shop on the home row: its bubble counts today's free points still waiting there (shop-free.js; Michael, 2026-12-11). */
-function shopButton(rebuild, tab) {
+function shopButton(open) {
   const n = freeCount();
-  const b = iconButton('bag', 'Shop', tab('shop', () => shopDialog(rebuild)), { aria: n ? `Shop, ${n} to collect` : 'Shop' });
+  const b = iconButton('bag', 'Shop', open, { aria: n ? `Shop, ${n} to collect` : 'Shop' });
   if (n) b.prepend(bubble(n));
   return b;
 }
@@ -93,35 +104,56 @@ const homeLook = kids => [theme.night, theme.accent, theme.pal.paper, ...kids.ma
 export function showMenu() {
   unlocks.homeVisit(); // the New marks of what the path opened stay for a few visits at most (unlock-marks.js)
   const col = el('div', { class: 'menu home' });
-  // The Learn / Me / Goals / Shop bar is pinned to the bottom of the screen (Michael, 2026-12-08): only the part above it
-  // scrolls when home is taller than the screen, and the cards it opens stop just above it, so it stays in view and a tap
-  // on another icon swaps the card.
+  // The bar is pinned to the bottom of the screen (Michael, 2026-12-08): only the part above it scrolls when home is
+  // taller than the screen. Since 2026-12-19 (Michael's "W1 + W3") it holds five pages, Shop / Events / Play / Together /
+  // Me: Play is home, and the others are the bar's cards made pages above it (.barpage), so a tap on another word swaps
+  // the page. Continue and Start drawing sit fixed just above the bar, by the thumb.
   const foot = el('div', { class: 'homefoot', 'data-tour': 'bar' });
   const bar = el('div', { class: 'homebar' }, foot);
-  const wrap = el('div', { class: 'homewrap' }, el('div', { class: 'scroll' }, col), bar);
+  const btns = el('div', { class: 'homebtns' });
+  const scroll = el('div', { class: 'scroll' }, col);
+  const wrap = el('div', { class: 'homewrap' }, scroll, btns, bar);
+  // Under a page of the bar, Play's own rows can't be tapped or read out (they are hidden behind it).
+  const under = on => { for (const n of [scroll, btns]) { n.inert = on; if (on) n.setAttribute('aria-hidden', 'true'); else n.removeAttribute('aria-hidden'); } };
   // A tap on the bar swaps cards. The card going away asks for home to be drawn again (its onDone): only the bar is,
   // at once (Goals' count), and the rest of home, hidden under the cards, once the last card is closed. Drawing all of
   // home behind the new card made every swap wait (speed, 2026-12-08).
   // The open card's icon is ringed in the accent colour, like a pick (audit 4 s8), until the last card closes.
   let swapping = false, owed = false, openTab = null;
   // A tap on the open card's own icon puts it away, with anything opened from it, and home is back (Michael, 2026-12-11).
+  // A page of the bar: [open] puts its card up, made a page. A swap from one page to another is instant: no fade out,
+  // no fade in (ui.js quickly); a page opened from Play still fades in.
+  const page = (name, open) => timedCard(name, () => (topDialog() ? quickly : f => f())(() => {
+    swapping = true;
+    try { closeAllDialogs(); } finally { swapping = false; }
+    openTab = name;
+    under(true);
+    barNow();
+    const d = open();
+    const top = (d && d.overlay ? d : null) || topDialog();
+    if (top && top.overlay) top.overlay.classList.add('barpage');
+  }));
   const tab = (name, open) => {
-    // A swap from one card to another is instant: no fade out, no fade in (ui.js quickly); a card opened from home still fades in.
-    const show = timedCard(name, () => (topDialog() ? quickly : f => f())(() => {
-      swapping = true;
-      try { closeAllDialogs(); } finally { swapping = false; }
-      openTab = name;
-      barNow();
-      open();
-    }));
+    const show = page(name, open);
     return () => {
       const top = topDialog(); if (top && !top.cancelable) return; // a card that must be answered first stays
       if (top && openTab === name) closeAllDialogs(); else show();
     };
   };
+  // The Events page: the event's own page, with the open events' names as picks on top when there is more than one.
+  const eventsPage = (id = '', t = 'things') => {
+    const list = homeEvents();
+    if (!list.length) return null;
+    const ev = list.find(e => e.id === id) || list.find(e => e.kind === 'month' && events.isRunning(e)) || list[0];
+    const top = list.length > 1 ? el('div', { class: 'picks around evswitch' }, ...list.map(e => pick(e.name, e.id === ev.id, () => { if (e.id !== ev.id) page('events', () => eventsPage(e.id))(); }))) : null;
+    return eventDialog(ev.id, build, t, { top });
+  };
+  const openEvent = (id, t) => page('events', () => eventsPage(id, t))();
+  setPassOpener(id => openEvent(id, 'pass')); // the Shop's pass offer opens the Pass page on Events (shop-offer.js)
   const allClosed = () => {
     if (swapping) return;
     const was = openTab; openTab = null;
+    under(false);
     if (owed && col.isConnected) build(); else if (was && col.isConnected) barNow();
     if (col.isConnected) warm();
   };
@@ -145,11 +177,17 @@ export function showMenu() {
   // A new player's path (unlocks.js): Me and Shop come with the 3rd solve, Goals with the 8th; each drops in once (audit 6 u1).
   let opened = new Set();
   const drop = (step, node) => { if (opened.has(step)) node.classList.add('unlocknew'); return node; };
-  const barNow = () => { foot.replaceChildren(
-    ringOpen('learn', iconButton('book', 'Learn', tab('learn', () => learnDialog()))),
-    ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('me', iconButton('me', 'Me', tab('me', () => meDialog(build)))))] : []),
-    ...(unlocks.isOpen('goals') ? [drop('goals', ringOpen('goals', goalsButton(build, tab)))] : []),
-    ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('shop', shopButton(build, tab)))] : [])); markNew([foot]); };
+  const barNow = () => {
+    const evs = unlocks.isOpen('events') && homeEvents().length > 0;
+    const play = iconButton('hash', 'Play', () => { const top = topDialog(); if (top && !top.cancelable) return; closeAllDialogs(); });
+    foot.replaceChildren(
+      ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('shop', shopButton(tab('shop', () => shopDialog(build)))))] : []),
+      ...(evs ? [drop('events', ringOpen('events', eventsButton(tab('events', () => eventsPage()))))] : []),
+      openTab ? play : (() => { play.classList.add('open'); play.setAttribute('aria-current', 'page'); return sk(play, { kind: 'ring', stroke: 'accent' }); })(),
+      ...(unlocks.isOpen('together') ? [drop('together', ringOpen('together', tour('together', iconButton('people', 'Together', tab('together', () => playTogetherDialog()), { aria: 'Play together' }))))] : []),
+      ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('me', meButton(tab('me', () => meDialog(build)))))] : []));
+    markNew([foot]);
+  };
   watchFree(() => { if (foot.isConnected) barNow(); }); // a coin taken in the Shop: the bag's count follows at once
   let builtDay = '', shownLook = '', shownTheme = '';
   const tour = (key, node) => { node.dataset.tour = key; return node; }; // what home's walkthrough points at (home-tour.js)
@@ -160,30 +198,20 @@ export function showMenu() {
     // Settings is a small gear beside the name (the home row keeps room for more).
     // Beside it, while there is an event, something to collect or news: a letter that opens the Noticeboard (noticeboard.js).
     // On a new player's path the events come last (unlocks.js).
+    // Your points take the name's place where they can be bought, with the + that opens the Buy page (Michael's W3,
+    // 2026-12-19); Learn is a book beside the letter and the gear.
     const letter = unlocks.isOpen('events') ? letterButton(build) : null;
-    kids.push(el('div', { class: 'titlerow' }, el('h1', { class: 'title', text: 'Fenceline' }),
-      el('span', { class: 'titleicons' }, ...(letter ? [letter] : []),
+    const head = unlocks.isOpen('shop') && buyOn() ? pointsChip(store.balance, page('shop', () => meDialog(build, 'buy'))) : el('h1', { class: 'title', text: 'Fenceline' });
+    kids.push(el('div', { class: 'titlerow' }, head,
+      el('span', { class: 'titleicons' }, iconButton('book', '', timedCard('learn', () => learnDialog()), { aria: 'Learn', size: 24, cls: 'titlegear' }),
+        ...(letter ? [letter] : []),
         iconButton('gear', '', timedCard('settings', () => settingsDialog(build)), { aria: 'Settings', size: 24, cls: 'titlegear' }))));
 
-    // Daily, with the streak as a little flame and its days ("4 days"). Done today: just the tick and the flame, on one
-    // line (no arrow), and a tap says what the streak is (streak-note.js).
-    // The day after a missed daily that a rain day covers (store.rainCovers), a little umbrella sits by the flame: today's
-    // daily is the one that keeps the streak. Just a fact on the row, no words or nudges.
-    const streak = store.dailyStreak, done = store.dailyDoneToday;
-    const rain = !done && streak > 0 && store.rainCovers;
-    const fresh = done && dailyTickFresh(today()); // the first look after today's daily: the tick draws in, the flame flickers once
-    const daily = el('button', { type: 'button', class: 'daily' + (done ? ' done' : '') + (streak > 0 ? ' hasstreak' : '') + (rain ? ' rainy' : ''),
-      'aria-label': 'Daily puzzle' + (streak ? `, ${streak} day${streak === 1 ? '' : 's'} in a row` : '') + (rain ? ', rain day' : '') + (done ? ', done today' : '') },
-      icon('sun', 30, 'var(--hint)', 1.7),
-      el('span', { class: 'grow', text: 'Daily puzzle' }),
-      done ? el('span', { class: 'dailytick' + (fresh ? ' draws' : '') }, icon('check', 20, 'var(--done)', 2.2)) : '',
-      streak > 0 ? el('span', { class: 'streak' },
-        rain ? el('span', { class: 'rain', title: 'Rain day' }, icon('umbrella', 20, 'var(--hint)')) : '',
-        el('span', { class: 'dailyflame' + (fresh ? ' flick' : '') }, icon('flame', 18, 'var(--hint)')), el('span', {}, String(streak), el('span', { class: 'w', text: streak === 1 ? ' day' : ' days' }))) : '',
-      done ? '' : el('span', { class: 'go' }, icon('arrow', 22, 'var(--accent)')));
-    daily.addEventListener('click', () => { if (!store.dailyDoneToday) openGame({ mode: 'daily' }); else if (store.dailyStreak > 0) streakNote(); }); // done: locked until tomorrow, and a tap explains the streak
-    // The Daily row comes with the first solve on a new player's path (unlocks.js).
-    if (unlocks.isOpen('daily')) kids.push(drop('daily', el('div', { class: 'gap22', 'data-tour': 'daily' }, sk(daily, { stroke: 'inkSoft', width: 1.8 }))));
+    // The Daily, the month's event and its pass as three tickets of one shape (home-tickets.js; Michael, 2026-12-19).
+    // The Daily comes with the first solve on a new player's path, the events with the 15th (unlocks.js).
+    const daily = unlocks.isOpen('daily') ? drop('daily', tour('daily', dailyTicket(() => openGame({ mode: 'daily' }), () => { if (store.dailyStreak > 0) streakNote(); }))) : null;
+    const tickets = homeTickets(daily, unlocks.isOpen('events'), openEvent);
+    if (tickets) { [...tickets.children].forEach(t => { if (t !== daily) drop('events', t); }); kids.push(tickets); }
 
     // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves. Every board is open from the
     // first launch (Michael, 2026-12-14; unlocks.js).
@@ -212,6 +240,7 @@ export function showMenu() {
     // Continue, the main button while a game is saved (Michael, 2026-12-04: as a quiet line under the daily, people didn't
     // see it): the newest of the saved games (the daily, a free puzzle, a lesson), with what it is and its time in small
     // words. Start drawing then sits right under it as the quieter, outlined button. Nothing saved: Start drawing is the main one.
+    const buttons = [];
     const last = newestSave();
     if (last) {
       const p = last.game.puzzle;
@@ -220,17 +249,13 @@ export function showMenu() {
       const cont = button('Continue', () => openGame({ mode: 'continue', slot: last.slot }),
         { size: 23, kind: 'primary', cls: 'continue', aria: `Continue ${label}` });
       cont.querySelector('.lbl').append(el('span', { class: 'what', text: `${label} · ${formatTime(last.game.elapsedMs)}` }));
-      kids.push(el('div', { class: 'gap26' }, cont));
+      buttons.push(el('div', {}, cont));
     }
-    kids.push(el('div', { class: last ? 'gap14' : 'gap26', 'data-tour': 'start' }, button('Start drawing', () => askPutAway(startNew, () => openGame({ mode: 'continue', slot: 'free' })) || startNew(),
+    buttons.push(el('div', { 'data-tour': 'start' }, button('Start drawing', () => askPutAway(startNew, () => openGame({ mode: 'continue', slot: 'free' })) || startNew(),
       { size: 23, kind: last ? 'outline' : 'primary' })));
-    if (unlocks.isOpen('together')) kids.push(drop('together', el('div', { class: 'gap14', 'data-tour': 'together' }, button('Play together', timedCard('play_together', () => playTogetherDialog()), { size: 23, kind: 'outline', icon: 'people' }))));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
     }
-    // The open events as small taped pictures above the icon row (Michael's pick, 2026-12-06): a tap opens the event's page.
-    const tickets = unlocks.isOpen('events') ? eventTickets(build) : null;
-    if (tickets) kids.push(drop('events', tickets));
     col.classList.toggle('hastickets', !!tickets);
     wrap.classList.toggle('hastickets', !!tickets);
     barNow();
@@ -238,14 +263,14 @@ export function showMenu() {
     // A build that would put the very same home on the page (a card closed and nothing it shows changed) leaves the page
     // as it is: no new boxes to draw, nothing laid out again (speed, 2026-12-13).
     markNew(kids); // what the path opened wears a New mark until it is tapped (unlock-marks.js)
-    const look = homeLook(kids);
+    const look = homeLook([...kids, ...buttons]);
     // A new pick (shape, outline, size, level...) changes only what differs (keep-dom.js): the other rows, boxes and
     // doodles stay on the page as they are drawn, so a tap does not redraw the whole screen (Michael, 2026-12-15).
     // A new day or night look, or paper, draws everything anew.
     const lookNow = [theme.night, theme.accent, theme.pal.paper].join('\n');
-    if (look === shownLook && col.firstChild) dropBoxes(kids);
-    else if (col.firstChild && lookNow === shownTheme) keepSame(col, kids);
-    else col.replaceChildren(...kids);
+    if (look === shownLook && col.firstChild) { dropBoxes(kids); dropBoxes(buttons); }
+    else if (col.firstChild && lookNow === shownTheme) { keepSame(col, kids); keepSame(btns, buttons); }
+    else { col.replaceChildren(...kids); btns.replaceChildren(...buttons); }
     shownLook = look; shownTheme = lookNow;
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);

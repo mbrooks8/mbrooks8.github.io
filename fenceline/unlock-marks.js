@@ -12,8 +12,8 @@ const TARGETS = {
   daily: b => b.classList.contains('daily'),
   shop: b => name(b) === 'Me' || (b.classList.contains('iconlink') && /^Shop\b/.test(name(b))),
   together: b => name(b) === 'Play together',
-  goals: b => b.classList.contains('iconlink') && /^Goals\b/.test(name(b)),
-  events: b => b.classList.contains('evticket') || b.classList.contains('titleletter'),
+  goals: b => name(b) === 'Me', // Goals is one of Me's words since W1 (2026-12-19)
+  events: b => (b.classList.contains('evticket') && !b.classList.contains('daily')) || b.classList.contains('titleletter') || (b.classList.contains('iconlink') && /^Events\b/.test(name(b))),
 };
 
 /**

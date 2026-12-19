@@ -134,7 +134,7 @@ export function settingsDialog(onDone) {
  * One box for any code a friend sent (Play together's Join; home has no Code button, puzzles arrive as links): a puzzle code (F1-…) opens that puzzle, a 4-letter room code joins that game
  * (then your name shows too, and the button says Join). [rooms]: also list the open rooms (Play together's Join).
  */
-export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
+export function codeDialog(prefill = '', { rooms: withRooms = false, sheet = false } = {}) {
   let d;
   const input = el('input', { class: 'codein', type: 'text', placeholder: 'Code', 'aria-label': 'Code from a friend', autocapitalize: 'characters', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
   input.style.textAlign = 'center'; input.style.fontSize = '22px';
@@ -184,32 +184,40 @@ export function codeDialog(prefill = '', { rooms: withRooms = false } = {}) {
   kids.push(el('div', { class: 'gap14' }, goBtn));
   if (withRooms) {
     warmUp(); // the Join card (or an invite link): get connected now, for the list and for Join
-    // Open rooms: hosts who left "Open room" on show up here (private rooms never do).
-    const list = el('div', { class: 'col' });
-    let scanning = false;
-    const roomButton = r => button(`${r.coop ? 'Co-op' : 'Versus'} · ${r.board} · ${r.host} (${r.players}${r.playing ? ', playing' : ''})`, () => join(r.code, true, r.term), { size: 16, kind: 'outline' });
-    const look = () => {
-      if (scanning) return;
-      scanning = true;
-      const found = [];
-      const note = text('Looking for open rooms…', { size: 15, color: 'inkSoft', cls: 'center' });
-      const draw = () => list.replaceChildren(...found.map(roomButton), note);
-      draw();
-      Link.findOpen({ signal: stop.signal, onRoom: r => { if (!stop.signal.aborted) { found.push(r); draw(); } } }).then(() => {
-        note.textContent = found.length ? '' : 'No open rooms right now.';
-      }, e => { note.textContent = (e && e.message) || "Couldn't look for rooms."; }).finally(() => {
-        scanning = false;
-        if (stop.signal.aborted) return;
-        note.after(button('Look again', look, { size: 15, kind: 'outline' }));
-      });
-    };
-    kids.push(el('hr', { class: 'divider' }), list);
-    look();
+    kids.push(el('hr', { class: 'divider' }), roomList(r => join(r.code, true, r.term), stop.signal));
   }
   d = dialog(el('div', { class: 'col' }, ...kids), { onClose: () => stop.abort() });
+  if (sheet) d.overlay.classList.add('sheet'); // Together's Join: at the bottom of the screen, by the thumb (Michael, 2026-12-19)
   shape();
   // Join (rooms) doesn't pop the keyboard up: most people pick an open room or paste a link (Michael 2026-11-30).
-  if (!withRooms) setTimeout(() => (roomCode() ? name : input).focus(), 50);
+  if (!withRooms && !sheet) setTimeout(() => (roomCode() ? name : input).focus(), 50);
+}
+
+/**
+ * The open rooms (hosts who left "Open room" on; private rooms never show), found as they answer, with Look again at the
+ * end. [onJoin](room) joins one; [signal] stops the looking (the card closed).
+ */
+function roomList(onJoin, signal) {
+  const list = el('div', { class: 'col roomlist' });
+  let scanning = false;
+  const roomButton = r => button(`${r.coop ? 'Co-op' : 'Versus'} · ${r.board} · ${r.host} (${r.players}${r.playing ? ', playing' : ''})`, () => onJoin(r), { size: 16, kind: 'outline' });
+  const look = () => {
+    if (scanning) return;
+    scanning = true;
+    const found = [];
+    const note = text('Looking for open rooms…', { size: 15, color: 'inkSoft', cls: 'center' });
+    const draw = () => list.replaceChildren(...found.map(roomButton), note);
+    draw();
+    Link.findOpen({ signal, onRoom: r => { if (!signal.aborted) { found.push(r); draw(); } } }).then(() => {
+      note.textContent = found.length ? '' : 'No open rooms right now.';
+    }, e => { note.textContent = (e && e.message) || "Couldn't look for rooms."; }).finally(() => {
+      scanning = false;
+      if (signal.aborted) return;
+      note.after(button('Look again', look, { size: 15, kind: 'outline' }));
+    });
+  };
+  look();
+  return list;
 }
 
 /** Joining a game (Play together's Join): the code box with the open rooms under it. (Invite links go straight into the room.) */
@@ -223,17 +231,20 @@ export const PRIVATE_TEXT = 'Your link lets friends in. A typed code asks you fi
 
 export function playTogetherDialog() {
   let d;
-  const col = el('div', { class: 'col' });
+  const col = el('div', { class: 'col togetherpage' });
   let open = store.mpOpen;
   let fv = null; // the Friends page, while it shows in this card
+  let looking = null; // stops the open rooms' looking when the pick changes or the card closes
   // In the Android app, also offer same-room play over Nearby (no internet).
   let via = isApp ? store.mpVia : 'online';
   // The name lives on the Me tab; asked here only until one is set (what's shown at first is kept on close).
   const nameRow = needsName() ? nameField(defaultName()) : null;
   const saveName = () => { if (nameRow && !store.playerName) store.playerName = defaultName(); };
   // Friends shows in this same card; its back arrow comes back here (× closes it all).
-  const showFriends = () => { saveName(); fv = friendsView(() => { fv.stop(); fv = null; fill(); }); col.replaceChildren(fv.el); };
+  const showFriends = () => { saveName(); stopLooking(); fv = friendsView(() => { fv.stop(); fv = null; fill(); }); col.replaceChildren(fv.el); };
+  const stopLooking = () => { if (looking) looking.abort(); looking = null; };
   const fill = () => {
+    stopLooking();
     const kids = [];
     if (isApp) {
       kids.push(el('div', { class: 'choices' },
@@ -248,26 +259,34 @@ export function playTogetherDialog() {
       pick('Private', !open, () => { open = false; store.mpOpen = false; fill(); })),
       // What the pick does, always shown (audit 2026-11-30).
       text(open ? OPEN_TEXT : PRIVATE_TEXT, { size: 14, color: 'inkSoft', cls: 'center roomwhat' }));
+    // With Open room picked, the open rooms are right here, and a tap joins one (Michael, 2026-12-19: "if we are in open
+    // room it should by default just show the open rooms"); Join is then only the code box.
+    if (via === 'online' && open) {
+      warmUp();
+      looking = new AbortController();
+      kids.push(roomList(r => { saveName(); stopLooking(); d.close(); openGame({ mode: 'mp', role: 'join', code: r.code, fromList: true, term: r.term }); }, looking.signal));
+    }
     const go = role => {
       saveName();
+      if (role === 'join' && via !== 'nearby') { codeDialog('', { sheet: true }); return; } // the code box, at the bottom, over this page
+      stopLooking();
       d.close();
-      if (role === 'join') {
-        if (via === 'nearby') openGame({ mode: 'mp', role: 'join', via });
-        else joinDialog('');
-        return;
-      }
+      if (role === 'join') { openGame({ mode: 'mp', role: 'join', via }); return; }
       // The room starts as co-op on your last home picks; the host changes them on the waiting page.
       const [w, h] = store.lastSize.split('x').map(Number);
       openGame({ mode: 'mp', role: 'host', mpMode: Mode.COOP, w, h, d: store.lastDifficulty, shape: store.lastShape, rand: { tiling: store.randomTiling, outline: store.randomOutline }, via, open: via === 'online' && open });
     };
-    kids.push(el('div', { class: 'row gap16' },
-      button('Host', () => go('host'), { size: 22, kind: 'primary' }),
-      button('Join', () => go('join'), { size: 22, kind: 'outline' })));
-    if (via === 'online') kids.push(el('div', { class: 'center' }, friendsButton(showFriends)));
+    // Friends, then Host and Join, at the bottom of the page, by the thumb (Michael, 2026-12-19).
+    kids.push(el('div', { class: 'togetherfoot' },
+      ...(via === 'online' ? [el('div', { class: 'center' }, friendsButton(showFriends))] : []),
+      el('div', { class: 'row gap16' },
+        button('Host', () => go('host'), { size: 22, kind: 'primary' }),
+        button('Join', () => go('join'), { size: 22, kind: 'outline' }))));
     col.replaceChildren(...kids);
   };
   fill();
-  d = dialog(col, { onClose: () => { saveName(); if (fv) fv.stop(); } });
+  d = dialog(col, { onClose: () => { saveName(); stopLooking(); if (fv) fv.stop(); } });
+  return d;
 }
 
 

@@ -1198,13 +1198,13 @@ button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-heigh
 .titleletter .mecount { position: absolute; top: 0; right: -4px; }
 .evtickets { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
 .evtickets.one { grid-template-columns: minmax(0, 60%); justify-content: center; }
-.evticket { display: flex; flex-direction: column; gap: 5px; padding: 8px 8px 6px; border: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
-.evticket .tape { width: 46px; height: 15px; margin-left: -23px; top: -8px; }
+.evticket, .hometicket { display: flex; flex-direction: column; gap: 5px; padding: 8px 8px 6px; border: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.evticket .tape, .hometicket .tape { width: 46px; height: 15px; margin-left: -23px; top: -8px; }
 .evticket .evscenebox { display: block; margin: 0; }
-.evticket > .goalbar { margin: 0; height: 6px; }
+.evticket > .goalbar, .hometicket > .goalbar { margin: 0; height: 6px; }
 .evticketrow { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 14px; line-height: 1.1; color: var(--inkSoft); white-space: nowrap; }
 .evticketthings { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.evticket:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
+.evticket:focus-visible, .hometicket:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
 .noticeboard { gap: 2px; width: 100%; padding: 2px 2px 10px; }
 .noticehead { font-size: 19px; color: var(--inkSoft); margin: 12px 0 2px; }
 .noticerow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 52px; padding: 2px 0; }
@@ -1469,8 +1469,8 @@ button.passcell:focus-visible { outline: 2px dashed var(--hint); outline-offset:
 .evscenebox.drawin svg { animation: scenedraw 1.1s ease-out both; }
 @keyframes scenedraw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 /* Home's tickets: a count of what waits, the points to spend in the week after, a new event dropping in. */
-.evticket { position: relative; }
-.evticket > .mecount { position: absolute; top: -8px; right: -6px; font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 10px; background: var(--accentTint, var(--card)); color: var(--ink); border: 1.2px solid var(--inkSoft); }
+.evticket, .hometicket { position: relative; }
+.evticket > .mecount, .hometicket > .mecount { position: absolute; top: -8px; right: -6px; font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 10px; background: var(--accentTint, var(--card)); color: var(--ink); border: 1.2px solid var(--inkSoft); }
 .evticketspend { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); }
 .evtickets.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .evtickets.three .evticketrow { font-size: 12px; }
@@ -1600,3 +1600,75 @@ body.peeking .winshow { visibility: hidden; } /* a look at the board: the reward
 @media (prefers-reduced-motion: reduce) { .tourring.draw path { animation: none; stroke-dashoffset: 0; } .tournote.dropin { animation: none; } .tourhole { transition: none; } }
 .tournote.popnote { background: none; filter: drop-shadow(0 5px 7px var(--shadow)) drop-shadow(0 1px 1px var(--shadow)); }
 .tourbtns .tournext { width: auto; flex: none; padding-left: 26px; padding-right: 26px; }
+
+/* ---- The five pages (Michael, 2026-12-19, "W1 + W3"): the bar's Shop / Events / Play / Together / Me. Play is home; the
+   others are the bar's cards made pages: as tall and wide as the space above the bar, no tape, no tilt, no ×, no dim
+   (the bar switches between them; app.js marks them .barpage). A card opened from a page is an ordinary card on it. */
+body.withbar .overlay.barpage { background: none; padding: calc(8px + var(--sat)) 8px 6px; align-items: stretch; }
+.overlay.barpage > .card { max-width: 480px; height: 100%; margin: 0 auto; transform: none; }
+@media (min-aspect-ratio: 6/5) and (max-height: 500px) { .overlay.barpage > .card.paper.shopcard { max-width: 760px; } }
+@media (max-height: 600px) { body.withbar .overlay.barpage { padding-top: calc(4px + var(--sat)); padding-bottom: 2px; } } /* short screens: every pixel to the page */ /* sideways: the try-on beside the shelf */
+.overlay.barpage > .card > .tape, .overlay.barpage > .card > .closex { display: none; }
+/* Join's code box: a sheet at the bottom, just above the bar, by the thumb (Michael, 2026-12-19). */
+.overlay.sheet { align-items: flex-end; }
+/* Play's top row: your points where the name was, then Learn, the letter and the gear. */
+.titlerow .ptschip { margin: 0; }
+.titlerow .hometitle { font-size: 30px; }
+/* Play's three tickets: one shape each (home-tickets.js). */
+.hometickets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.hometickets.n1 { grid-template-columns: minmax(0, 34%); justify-content: center; }
+.hometickets.n2 { grid-template-columns: repeat(2, minmax(0, 34%)); justify-content: center; }
+.hometicket { position: relative; align-items: center; gap: 3px; padding: 14px 6px 10px; text-align: center; min-height: 140px; }
+.hometicket .tpic { height: 54px; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.hometicket .tpic .evscenebox { width: auto; height: 54px; margin: 0; }
+.hometicket .tpic .evscenebox svg { width: auto; max-width: 100%; height: 54px; aspect-ratio: 150 / 116; }
+.hometicket .tword { font-size: 20px; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hometicket .tline { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 14px; color: var(--inkSoft); white-space: nowrap; }
+.hometicket > .goalbar, .hometicket > .tnobar { width: 80%; height: 6px; margin: 3px 0 0; }
+.hometicket .mecount { position: absolute; top: -6px; right: -6px; }
+.hometicket.ending .tline { color: var(--error); }
+/* Continue and Start drawing sit fixed above the bar, by the thumb; only the picks above them scroll. */
+.homebtns { flex: none; width: 100%; max-width: 480px; margin: 0 auto; padding: 6px calc(24px + var(--sar)) 4px calc(24px + var(--sal)); display: flex; flex-direction: column; gap: 10px; }
+.homebtns > div { margin: 0; }
+/* Together: the open rooms under Open room; Friends and then Host / Join at the bottom of the page (Michael, 2026-12-19). */
+.togetherpage { min-height: 100%; }
+.togetherpage .roomlist { gap: 10px; margin-top: 8px; }
+.togetherpage .togetherfoot { margin-top: auto; padding-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+.card:has(.togetherpage) .card-inner { display: flex; flex-direction: column; }
+/* Events with two running: their names as picks on top of the page. */
+.evswitch { margin-bottom: 6px; }
+/* The Shop's pass offer, in the same line as the points (shop-offer.js): small, so the shelves keep their room. */
+.ptsbox:has(.offerstrip) { right: 14px; display: flex; gap: 8px; align-items: center; }
+.offerstrip { flex: 1; min-width: 0; height: 40px; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 3px 8px; border: 0; font: inherit; color: var(--ink); cursor: pointer; }
+.offerstrip .evscenebox { width: 52px; height: 34px; margin: 0; overflow: hidden; }
+.offerstrip .evscenebox svg { width: 52px; height: 34px; aspect-ratio: auto; }
+.offerdays, .offerpass { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; white-space: nowrap; }
+.offerdays { color: var(--inkSoft); }
+/* Play's tickets on narrow phones (a ticket under 100 px wide): the line's words and marks a little smaller, so a long streak
+   with its tick still fits on one line. */
+.hometicket { container-type: inline-size; }
+@container (max-width: 100px) {
+  .hometicket .tline { font-size: 12px; gap: 1px; }
+  .hometicket .tline svg { width: 12px; height: 12px; }
+}
+/* Short screens: the tickets and the pinned buttons come down a little, so Play has no scrolling at 360x640, and at 320x568
+   with a game saved (two buttons over the bar). Each button stays 48 px or more to tap. */
+@media (max-height: 760px) {
+  .hometickets { margin-top: 6px; }
+  .hometicket { min-height: 112px; padding: 10px 4px 6px; }
+  .hometicket .tpic, .hometicket .tpic .evscenebox, .hometicket .tpic .evscenebox svg { height: 44px; }
+  .hometicket .tpic svg.ic { width: 34px; height: 34px; }
+  .homebtns { gap: 6px; padding-top: 4px; }
+}
+@media (max-height: 600px) {
+  .hometickets { margin-top: 4px; }
+  .hometicket { min-height: 92px; padding: 9px 4px 5px; gap: 1px; }
+  .home:has(.hometickets) .shapes { margin-top: 6px; }
+  .hometicket .tpic, .hometicket .tpic .evscenebox, .hometicket .tpic .evscenebox svg { height: 32px; }
+  .hometicket .tpic svg.ic { width: 28px; height: 28px; }
+  .hometicket .tword { font-size: 18px; }
+  .homebtns:has(.continue) .btn-primary, .homebtns:has(.continue) .btn-outline { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+  .homebtns { gap: 6px; padding-top: 2px; padding-bottom: 0; }
+  .hometicket .tpic, .hometicket .tpic .evscenebox, .hometicket .tpic .evscenebox svg { height: 28px; }
+}
+.hometicket .streak { font-size: inherit; gap: inherit; }
