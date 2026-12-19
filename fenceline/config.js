@@ -65,6 +65,8 @@ export const PARAMS = {
   remind_hour: { def: 18, min: 8, max: 21 },
   remind_give_up: { def: 7, min: 1, max: 30 },
   // Puzzles players make (made.js, docs/made-puzzles.md).
+  // Doodle (doodle.js): a solved doodle pays this percent of the same board's points at its level (Michael, 2026-12-19).
+  doodle_points: { def: 50, min: 0, max: 200 },
   made_pay_day: { def: 10, min: 0, max: 1000 },      // made puzzles that pay their board's points, a day
   made_thanks: { def: 5, min: 0, max: 1000 },        // points for the maker when a friend solves their puzzle the first time...
   made_thanks_day: { def: 50, min: 0, max: 100000 }, // ...this many points a day at most

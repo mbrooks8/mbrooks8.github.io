@@ -16,6 +16,7 @@ import { report, breadcrumb } from './crash.js';
 import { ZOOM_OUT_MS } from './board-celebrate.js';
 import { isTodaysDaily, GROUP_SIZES } from './common.js';
 import { boardWorth, cleanBonus } from './points.js';
+import { tune } from './config.js';
 import { playedClean, knobs } from './taps.js';
 import { tableSize } from './coop-score.js';
 import { usualMs, isQuicker } from './usual.js';
@@ -35,6 +36,9 @@ import * as goals from './goals.js';
 import * as events from './events.js';
 import * as playStats from './play-stats.js';
 import { noteWin as noteRating } from './rating.js';
+
+/** What a solved doodle pays: [doodle_points] percent of the board's own points at its level, at least 1 (0 when set to 0). */
+export const doodlePay = (g) => { const pc = tune('doodle_points'); return pc > 0 ? Math.max(1, Math.round(boardWorth(g) * pc / 100)) : 0; };
 
 /** Goals and events never stop a win: an error there is reported, and the card and points still come. */
 export const safely = (f, otherwise) => { try { return f(); } catch (e) { report('goals.win', e); return otherwise; } };
@@ -141,6 +145,19 @@ export function createFinish(s) {
     };
   };
 
+  /**
+   * Doodle (doodle.js, Michael 2026-12-19): an Easy, Medium or Hard puzzle opened with a wrong loop drawn. It pays
+   * doodle_points percent of the same board's points, once (paid under its own key, so the puzzle itself still pays
+   * when played the usual way). A mostly drawn board would make History, best times, marks and achievements cheap,
+   * so it counts for none of them. It keeps its calm: the Trace and Fill, no Show.
+   */
+  const doodle = (g, code) => ({
+    kind: '', counts: false, mayPay: true, key: code ? 'D:' + code.toString() : '', again: true, adsWin: false,
+    points(repeat) { return { board: repeat ? 0 : doodlePay(g), clean: 0 }; },
+    paidMark: () => !!code,
+    stat: () => ({ doodle: true }),
+  });
+
   /** Play together: versus pays every finisher the board at once (the winner more, play.js payWinner); co-op shares it out by credit, later. */
   const together = (g, code) => {
     const mp = s.mp, r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
@@ -165,13 +182,6 @@ export function createFinish(s) {
    */
   const solved = (g, alreadyDone) => {
     const mode = s.mode, room = mode === 'mp', mp = s.mp;
-    // Doodle (doodle.js): the Trace and Fill, then its own small card. Nothing is paid, counted or kept.
-    if (mode === 'doodle') {
-      const ms = alreadyDone ? 0 : Math.max(1300, board.playSolved({ show: false }));
-      if (!alreadyDone) board.buzz(40);
-      stopWait = winWait(ms, board, s.area, () => { stopWait = null; if (!s.disposed) s.card(g, null); });
-      return null;
-    }
     // Co-op: a board this phone only got after its loop was closed (back by link, or let in after the solve) counts
     // nothing here: no win, History, task or points (audit 4 p1). Its results card still comes.
     const late = room && !alreadyDone && !mp.inRound();
@@ -180,7 +190,7 @@ export function createFinish(s) {
     breadcrumb(`solved ${mode}${alreadyDone ? ' (already)' : ''}`);
     g.elapsedMs = Math.round(g.elapsedMs);
     const code = PuzzleCode.of(g.puzzle);
-    const way = (mode === 'tutorial' ? lesson : mode === 'made' ? made : room ? together : solo)(g, code, alreadyDone);
+    const way = (mode === 'tutorial' ? lesson : mode === 'made' ? made : mode === 'doodle' ? doodle : room ? together : solo)(g, code, alreadyDone);
     const res = { late, alreadyDone, repeat: false, best: false, board: 0, clean: 0, streak: null, earned: 0, events: [],
       mark: null, tasks: [], achPaid: [], achNear: null, tlEntry: null, way };
 

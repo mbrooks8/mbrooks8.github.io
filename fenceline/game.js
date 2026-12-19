@@ -320,7 +320,7 @@ export function showGame(opts) {
   /** Writes down what changed on the board since last time (time = playing time, like the timer). */
   const track = (kind = Kind.MOVE) => { if (rec && game) { bankTime(); rec.sample(game, game.elapsedMs, kind); } };
   const save = () => {
-    if (!game || dropped || mode === 'doodle') return; // a doodle is never saved (doodle.js)
+    if (!game || dropped) return;
     bankTime();
     game.elapsedMs = Math.round(game.elapsedMs);
     if (mode === 'mp' && !(soloGame && game === soloGame)) { saveRoomSketch(); return; }
@@ -451,7 +451,7 @@ export function showGame(opts) {
   let asked = 0; // newest puzzle asked for
   /** The solo board after puzzle [p] (app.js nextSoloBoard; no p: home's picks). */
   const nextBoard = p => { const n = nextSoloBoard(p); newPuzzle(n.w, n.h, n.d, null, n.shape); };
-  /** [kind]: 'free', or 'doodle' for a Doodle board (an Easy puzzle: doodle.js). */
+  /** [kind]: 'free', or 'doodle' for a Doodle board (a puzzle at level [d] opened with a wrong loop drawn: doodle.js). */
   const newPuzzle = (w, h, d, seed, shape, kind = 'free') => {
     mode = kind; staleDaily = false;
     endWin();
@@ -812,7 +812,7 @@ export function showGame(opts) {
 
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
   const showWin = (g, res) => {
-    if (mode === 'doodle') { showDoodleCard(g); return; }
+    if (mode === 'doodle') { showDoodleCard(g, res); return; }
     const { best: newBest, earned, tlEntry, repeat, clean, streak } = res, { rained = false, dailyInfo = {}, quicker = false } = res.way;
     if (streak) play('streak'); // today's daily, first time: the streak grew
     let d;
@@ -937,11 +937,11 @@ export function showGame(opts) {
   };
 
   /** The next Doodle board, like [p]'s (or a rolled one, with a die picked on home). */
-  const nextDoodle = p => { const n = nextSoloBoard(p); newPuzzle(n.w, n.h, 'EASY', null, n.shape, 'doodle'); };
-  /** After a doodle: a small card with a moon, Next doodle and Home (doodle.js). Nothing paid, counted or kept. */
-  const showDoodleCard = g => {
+  const nextDoodle = p => { const n = nextSoloBoard(p); newPuzzle(n.w, n.h, n.d, null, n.shape, 'doodle'); };
+  /** After a doodle: a small card with a moon, its points, Next doodle and Home (doodle.js). */
+  const showDoodleCard = (g, res) => {
     let d;
-    const c = doodleCard({ next: () => { d.close(); nextDoodle(g.puzzle); }, home: () => { d.close(); leaveGame(); } });
+    const c = doodleCard({ points: res ? res.earned : 0, repeat: !!(res && res.repeat), next: () => { d.close(); nextDoodle(g.puzzle); }, home: () => { d.close(); leaveGame(); } });
     d = dialog(c.node, { place: 'bottom', closeX: false, onClose: () => roomBack(root) });
     c.shown();
     winCard = d;
@@ -1047,7 +1047,7 @@ export function showGame(opts) {
     freshLook();
     requestAnimationFrame(() => requestAnimationFrame(() => { if (disposed) return; try { start(new Game(p)); } catch (e) { console.error(e); showTrouble(e); } }));
   } else if (mode === 'doodle') {
-    newPuzzle(opts.w, opts.h, 'EASY', null, opts.shape, 'doodle'); // (doodle.js)
+    newPuzzle(opts.w, opts.h, opts.d || 'EASY', null, opts.shape, 'doodle'); // (doodle.js)
   } else if (mode === 'code') {
     const code = PuzzleCode.find(opts.code || '');
     if (!code) { showMenu(); return; }

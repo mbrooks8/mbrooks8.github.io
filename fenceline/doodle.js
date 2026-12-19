@@ -1,9 +1,12 @@
 // Doodle (Michael, 2026-12-16: "something that requires very little thinking", to play before bed; 2026-12-17: "it's
 // mostly solved but then you need to fix some stuff that is wrong"; 2026-12-18: "it should play like normal ... the
-// missing ones are too easy to solve, it should be much harder"; 2026-12-19: "longer chains of mistakes"): an Easy board
-// that opens with a closed loop drawn that is wrong in a few long stretches (patches of cells put on the wrong side of it), so only the numbers tell where. It plays like any
-// board: taps, X marks, Undo, Pen and Sketch. Nothing glows. No timer, Hint, points, Clean, ads, History, tasks or saved
-// game: the loop's Trace, then a small card with Next doodle and Home. Home's level row has it as a fourth word (app.js).
+// missing ones are too easy to solve, it should be much harder"; 2026-12-19: "longer chains of mistakes", then "a full
+// viable mode where you can chose easy medium or hard ... points relative to its difficulty"): a puzzle at home's level
+// that opens with a closed loop drawn that is wrong in a few long stretches (patches of cells put on the wrong side of
+// it), so only the numbers tell where. It plays like any board: taps, X marks, Undo, Pen and Sketch, and is saved for
+// Continue. Nothing glows; no timer or Hint. A solved doodle pays doodle_points percent of the board's points at its
+// level, once (finish.js), and counts for no History, best times, marks, tasks or achievements. The card: a moon, the
+// points, Next doodle and Home. Home's level row has Doodle as a fourth word that goes on and off beside the level (app.js).
 // docs/doodle.md.
 import { Edge } from './core.js';
 import { el, button } from './ui.js';
@@ -103,10 +106,12 @@ export function breakLoop(g) {
   return { cells, patches, missing, extra };
 }
 
-/** The card after a doodle: a moon, the shaded Next doodle and a quiet Home. No numbers. */
-export function doodleCard({ next, home }) {
+/** The card after a doodle: a moon, what it paid ([points]; [repeat]: paid before), the shaded Next doodle and a quiet Home. */
+export function doodleCard({ points = 0, repeat = false, next, home }) {
   const fc = footCard('wincard doodlecard');
-  fc.setRows(el('div', { class: 'doodlemoon', 'aria-hidden': 'true' }, icon('moon', 40, 'var(--hint)', 1.8)));
+  const words = points > 0 ? `+${points.toLocaleString('en-US')} point${points === 1 ? '' : 's'}` : repeat ? 'Already solved, so no points' : '';
+  fc.setRows(el('div', { class: 'doodlemoon', 'aria-hidden': 'true' }, icon('moon', 40, 'var(--hint)', 1.8)),
+    ...(words ? [el('div', { class: points > 0 ? 'line doodlepts' : 'line', text: words })] : []));
   fc.setFoot(button('Next doodle', next, { size: 21, kind: 'primary' }), [button('Home', home, { size: 17, kind: 'link' })]);
   return { node: fc.node, shown: () => footed(fc.node) };
 }
