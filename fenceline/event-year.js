@@ -44,6 +44,15 @@ const weave = (a, b) => { const out = []; for (let i = 0; i < Math.max(a.length,
 /** Both packs' tasks, each once ([counter, target] pairs alike are one task). */
 const tasksOf = (a, b) => { const seen = new Set(); return [...a.tasks, ...b.tasks].filter(t => { const k = `${t[0]}:${t[1]}`; return !seen.has(k) && seen.add(k); }); };
 
+/**
+ * A season's tasks (Michael, 2026-12-19: "these should take me most of a month to complete"; EVT-62): one list for
+ * every season, not both packs' (theirs were sized for a few days each). Each month's share (7, 7 and 6, events.taskOpens)
+ * takes a keen player, about 13 counted boards a day, most of that month, and an everyday player most of the season.
+ */
+export const SEASON_TASKS = [['solve', 300], ['EASY', 60], ['MEDIUM', 100], ['HARD', 60], ['clean', 200], ['noHints', 240], ['dailies', 25],
+  ['t_HEX', 40], ['t_TRIANGLE', 40], ['t_CAIRO', 40], ['t_SQUARE', 100], ['outline', 80], ['o_STAR', 20], ['o_ROUND', 20],
+  ['o_DIAMOND', 25], ['o_RING', 25], ['o_PLUS', 25], ['o_HEART', 25], ['big', 20], ['friends', 10]];
+
 /** Both packs' gifts, the first pack's first, spread evenly along [n] tasks (the last at the last task). */
 const giftsOf = (a, b, n) => {
   const all = weave([...a.gifts].sort((x, y) => x[0] - y[0]), [...b.gifts].sort((x, y) => x[0] - y[0]));
@@ -52,7 +61,7 @@ const giftsOf = (a, b, n) => {
 
 /** The joined event of packs [k1] and [k2], as event-list.js writes one, from [from] to [to]. */
 function joined(k1, k2, name, id, from, to) {
-  const A = EV_PARTS[k1], B = EV_PARTS[k2], a = A.ev, b = B.ev, tasks = tasksOf(a, b);
+  const A = EV_PARTS[k1], B = EV_PARTS[k2], a = A.ev, b = B.ev, tasks = a.kind === 'season' ? SEASON_TASKS : tasksOf(a, b);
   const ev = { id, kind: a.kind, name, from, to, look: a.look, mark: a.mark, things: [...a.things, ...b.things], tasks, gifts: giftsOf(a, b, tasks.length) };
   if (a.kind === 'month') ev.pass = { free: passLevels(weave(passOrder(A.row), passOrder(B.row))).free, paid: paidRow(A.paid, B.paid) };
   return ev;

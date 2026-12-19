@@ -34,8 +34,8 @@ export const EVENTS = [
   AUTUMN_2026,
   { id: 'winter-2026', kind: 'season', name: 'Winter', from: '2026-12-15', to: '2027-02-28', look: 'winter', mark: 'snowflake',
     things: ['bg-snowfall', 'pencil-frost', 'pencil-icicles', 'bg-snowday', 'show-snow', 'sticker-holly'],
-    tasks: [['solve', 60], ['EASY', 20], ['MEDIUM', 15], ['HARD', 10], ['clean', 20], ['noHints', 30], ['dailies', 20], ['t_HEX', 10], ['t_TRIANGLE', 10], ['t_CAIRO', 10],
-      ['#shapes', 4], ['outline', 10], ['o_STAR', 5], ['o_ROUND', 5], ['o_DIAMOND', 5], ['o_RING', 5], ['o_PLUS', 5], ['o_HEART', 5], ['big', 3], ['friends', 3]],
+    tasks: [['solve', 300], ['EASY', 60], ['MEDIUM', 100], ['HARD', 60], ['clean', 200], ['noHints', 240], ['dailies', 25], ['t_HEX', 40], ['t_TRIANGLE', 40], ['t_CAIRO', 40],
+      ['#shapes', 4], ['outline', 80], ['o_STAR', 20], ['o_ROUND', 20], ['o_DIAMOND', 25], ['o_RING', 25], ['o_PLUS', 25], ['o_HEART', 25], ['big', 20], ['friends', 10]],
     gifts: [[5, 'sticker-snowflake'], [12, 'sticker-mitten'], [20, 300]] },
   // Every event after these: the year of twelve months and four seasons, from January 2027 and again every year
   // (event-year.js joins the two years of packs, event-packs.js, two by two). Each starts and ends by its dates;
