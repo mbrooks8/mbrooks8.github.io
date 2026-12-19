@@ -16,15 +16,16 @@ import { store } from './store.js';
 /**
  * The six packs: Play product id, points, and how much extra that is over the base rate (100 points a dollar).
  * The $1.99 pack (ADS-26, Michael 2026-12-14: "a cheaper first buy") is the low spender's one small buy: plain points at
- * the base rate, sold as often as any pack, no once-only bundle and no discount.
+ * the base rate, sold as often as any pack, no once-only bundle and no discount. From $9.99 up the extra climbs by 20% a
+ * step, +20 / +40 / +60 / +80% (Michael, 2026-12-19: "to make it more enticing to buy larger packs"; +10 to +40% before).
  */
 export const POINT_PACKS = [
   { id: 'points_2', points: 200, extra: 0 },
   { id: 'points_5', points: 500, extra: 0 },
-  { id: 'points_10', points: 1100, extra: 100 },
-  { id: 'points_25', points: 3000, extra: 500 },
-  { id: 'points_50', points: 6500, extra: 1500 },
-  { id: 'points_100', points: 14000, extra: 4000 },
+  { id: 'points_10', points: 1200, extra: 200 },
+  { id: 'points_25', points: 3500, extra: 1000 },
+  { id: 'points_50', points: 8000, extra: 3000 },
+  { id: 'points_100', points: 18000, extra: 8000 },
 ];
 export const REMOVE_ADS = 'remove_ads';
 export const packById = id => POINT_PACKS.find(p => p.id === id) || null;
