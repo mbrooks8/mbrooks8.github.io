@@ -2,7 +2,8 @@
 // reads (docs/event-packs.md). Pure data, worked out once when the game starts; the drawings themselves are only made
 // when something shows them. Each list is added after the game's own, so nothing a player owns ever moves.
 // - A month's free pass row is made here too: event-pass.js makes its things from the pack's own drawings.
-// - EV_EVENTS: the calendar (event-list.js adds it to the events that came first).
+// - EV_EVENTS: each pack's own event, as it was planned for 2027 or 2028. The game runs them two by two, once a year
+//   (event-year.js); event-list.js keeps Autumn 2027's alone for Autumn 2026.
 // - EV_LOOKS: each event's scene and its colours (event-art.js).
 // - EV_GLYPHS / EV_DOODLES: every small drawing, by `pack_name` (doodles.js adds them; the canvas engines cut them out).
 // - EV_STICKERS, EV_PAPERS (+ EV_MOTIFS, EV_CORNERS, EV_EDGES, EV_LIVE), EV_PENCILS (+ EV_LINES), EV_WINS (+ EV_WINFX),
@@ -26,6 +27,8 @@ export const PACKS = [...PACKS_2027A, ...PACKS_2027B, ...PACKS_2027C, ...PACKS_2
 const EXTRAS = [...PASS_2026];
 /** Their rows, by the event's id: { sticker, paper, pencil, win }, lists of good ids for passRow (event-list.js). */
 export const EV_ROWS = {};
+/** Each event pack's own parts, by its key: { ev (its event as the pack alone makes it), row (its free pass things), paid (its paid pass things) }. event-year.js joins two packs into one event. */
+export const EV_PARTS = {};
 
 /** Event pencils have numbers of their own, from here (the Shop's are 100 to 299): a pack gives each one its number. */
 export const EVENT_PENCIL_BASE = 300;
@@ -49,7 +52,12 @@ export const EV_PINGS = [], EV_PING_WHO = {};
  * reward on all levels"). It is shown locked, and nothing sells or gives it yet.
  */
 const PAID_AT = { pencil: 1, show: 20, bg: 40 }, PAID_POINTS = 2000;
-const paidRow = ids => { const things = ids.map(id => [PAID_AT[id.split('-')[0]], id]); return ids.length ? [...things, ...spread(PAID_POINTS, new Set(things.map(r => r[0])))].sort((a, b) => a[0] - b[0]) : []; };
+/** Where a second pack's paid things go when two months are one event (event-year.js). */
+const PAID_LATER = { pencil: 10, show: 30, bg: 35 };
+export const paidRow = (ids, later = []) => {
+  const at = map => id => [map[id.split('-')[0]], id], things = [...ids.map(at(PAID_AT)), ...later.map(at(PAID_LATER))];
+  return things.length ? [...things, ...spread(PAID_POINTS, new Set(things.map(r => r[0])))].sort((a, b) => a[0] - b[0]) : [];
+};
 
 /** Every sticker name a pack gives, so a pass sticker made from a drawing never takes one (event-pass.js). */
 const NAMES = new Set([...PACKS, ...EXTRAS].flatMap(p => (p.stickers || []).map(s => s[1])));
@@ -93,8 +101,9 @@ for (const p0 of [...PACKS, ...EXTRAS]) {
   if (p.pings) { EV_PINGS.push({ id: p.pings.id, name: p.pings.name, rarity: p.pings.rarity, ...from }); EV_PING_WHO[p.pings.id] = { ...p.pings, key: p.key }; shelve('pings-' + p.pings.id, p.pings.gift); }
   for (const [g, name, rarity, at] of p.stickers || []) { EV_STICKERS.push({ id: `${p.key}-${g}`, name, rarity, art: G(g), ...from }); shelve(`sticker-${p.key}-${g}`, at); }
   if (p.kind === 'pass') { EV_ROWS[p.for] = row; continue; }
-  EV_LOOKS[p.key] = { ...p.look, scene: p.scene, glyphs: p.glyphs || {} };
-  EV_EVENTS.push({ id: p.id, kind: p.kind, name: p.name, from: p.from, to: p.to, look: p.key, mark: p.kind === 'season' ? 'snowflake' : 'star',
+  EV_LOOKS[p.key] = { ...p.look, scene: p.scene, glyphs: p.glyphs || {}, name: p.name };
+  EV_PARTS[p.key] = { row, paid };
+  EV_EVENTS.push(EV_PARTS[p.key].ev = { id: p.id, kind: p.kind, name: p.name, from: p.from, to: p.to, look: p.key, mark: p.kind === 'season' ? 'snowflake' : 'star',
     things, tasks: p.tasks || [], gifts: [...gifts, ...(p.gifts || [])], ...(p.kind === 'month' ? { pass: p.pass || { ...passRow(row), paid: paidRow(paid) } } : {}) });
 }
 EV_PENCILS.sort((a, b) => a.n - b.n);

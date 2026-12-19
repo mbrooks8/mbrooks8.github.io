@@ -15,11 +15,12 @@
 // Ids hold the year: the same event next year is a new one with fresh points.
 import { EV_EVENTS, EV_ROWS } from './event-packs.js';
 import { passRow } from './event-pass.js';
+import { YEAR_EVENTS } from './event-year.js';
 
 /**
  * Autumn 2026 (Michael, 2026-12-06: "get the fall season one going now"): the season before Winter, for the two weeks
- * until Winter starts. It is Autumn 2027's event (its scene, shelf and gifts, event-pack-2027c.js) under this year's
- * id, with tasks sized for two weeks; what a player gets here is theirs, and is theirs already when Autumn comes back.
+ * until Winter starts. It is the Autumn 2027 pack's own event (its scene, shelf and gifts, event-pack-2027c.js, as it ran,
+ * not the joined Autumn of event-year.js) under this year's id, with tasks sized for two weeks; what a player gets here is theirs, and is theirs already when Autumn comes back.
  */
 const AUTUMN_2026 = { ...EV_EVENTS.find(e => e.id === 'autumn-2027'), id: 'autumn-2026', from: '2026-12-01', to: '2026-12-14',
   tasks: [['solve', 15], ['EASY', 5], ['MEDIUM', 5], ['HARD', 3], ['clean', 5], ['noHints', 8], ['dailies', 5], ['t_HEX', 3], ['t_TRIANGLE', 3], ['t_CAIRO', 3],
@@ -36,7 +37,8 @@ export const EVENTS = [
     tasks: [['solve', 60], ['EASY', 20], ['MEDIUM', 15], ['HARD', 10], ['clean', 20], ['noHints', 30], ['dailies', 20], ['t_HEX', 10], ['t_TRIANGLE', 10], ['t_CAIRO', 10],
       ['#shapes', 4], ['outline', 10], ['o_STAR', 5], ['o_ROUND', 5], ['o_DIAMOND', 5], ['o_RING', 5], ['o_PLUS', 5], ['o_HEART', 5], ['big', 3], ['friends', 3]],
     gifts: [[5, 'sticker-snowflake'], [12, 'sticker-mitten'], [20, 300]] },
-  // Every event after these, with its own art and things, through February 2029 (event-packs.js gathers them from
-  // the event-pack-*.js files). Each starts and ends by its dates; nothing has to be switched on.
-  ...EV_EVENTS,
+  // Every event after these: the year of twelve months and four seasons, from January 2027 and again every year
+  // (event-year.js joins the two years of packs, event-packs.js, two by two). Each starts and ends by its dates;
+  // nothing has to be switched on.
+  ...YEAR_EVENTS,
 ];

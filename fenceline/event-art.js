@@ -72,7 +72,11 @@ const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;'
 export function sceneSvg(look, name, night = false, { small = false } = {}) {
   const key = SCENES[look] ? look : 'giftwrap';
   const c = { ...(night ? NIGHT : DAY), ...(night ? LOOKS[key].night : LOOKS[key].day) };
-  const [nx, ny, size] = NAME_AT[key];
+  const [nx, ny, size0] = NAME_AT[key];
+  // A name longer than the one the scene was drawn for (event-year.js names the joined events) is lettered smaller, to
+  // fit the room that one had (at least 270: size times letters).
+  const room = EV_LOOKS[key] && EV_LOOKS[key].name ? Math.max(270, size0 * EV_LOOKS[key].name.length) : Infinity;
+  const size = Math.min(size0, Math.floor(room / Math.max(1, String(name).length)));
   const view = small ? '170 0 150 116' : '0 0 320 116';
   // Two scenes can be on one screen (home's tickets): each look's patterns, filter and clip get ids of their own.
   const uniq = t => t.replace(/evh-[a-z]+|evwobble|evclip/g, m => `${m}-${key}`);

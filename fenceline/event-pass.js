@@ -136,10 +136,18 @@ export function spread(total, taken) {
  * first at level 1 and the last at 38; levels 20 and 40 pay regular points; every other level pays the month's own
  * points, 1,000 in all as before, in fives, the later levels a little more. No paid row.
  */
-export function passRow(ids) {
+export const passRow = ids => passLevels(passOrder(ids));
+
+/** The pass things [ids] ({ sticker, paper, pencil, win }) in the order a row gives them: small ones first, the pencil last. */
+export function passOrder(ids) {
   const left = Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, [...v]])), goods = [];
   for (const k of ORDER) if (left[k] && left[k].length) goods.push(left[k].shift());
   for (const k of Object.keys(left)) goods.push(...left[k]);
+  return goods;
+}
+
+/** A free row with [goods] (good ids, in order) laid from level 1 to 38 between the held levels, and points on the rest. */
+export function passLevels(goods) {
   const free = [];
   for (let l = 1; l <= 38; l++) if (!HELD.includes(l)) free.push(l);
   const at = i => free[goods.length < 2 ? 0 : Math.round(i * (free.length - 1) / (goods.length - 1))];
