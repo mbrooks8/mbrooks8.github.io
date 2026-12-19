@@ -2,7 +2,7 @@
 // the saved progress, no screens (event-ui.js draws them; game.js and play.js tell us what was earned and won).
 // - Each event has its own points. Every solve pays the same number into each running event as it pays in regular
 //   points (the 2x video doubles them too), and an event task pays a few more. They are never sold for money, and
-//   they are gone with the event. Regular points buy a season's, 3 for one (event_buy_rate), as many as the player likes;
+//   they are gone with the event. Regular points buy a season's, 2 for one (event_buy_rate), as many as the player likes;
 //   a month's stars never (they come with the month's pass, which is what is sold: Michael, 2026-12-07).
 // - An event's things are bought with its points; its one legendary is bought with regular points.
 // - Event tasks count only while the event runs. Collecting some of them earns its gifts, which are free. A season's

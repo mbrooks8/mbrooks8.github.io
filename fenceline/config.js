@@ -96,13 +96,13 @@ export const PARAMS = {
   // Events (events.js, docs/events.md). The list: a JSON list of events that changes or adds to the ones in event-list.js.
   events: { def: '', text: 12000 },
   event_cooldown_days: { def: 7, min: 0, max: 60 },     // after an event's last day its points can still be spent this long
-  event_price_common: { def: 400, min: 1, max: 100000 },   // an event thing's price in event points, by rarity...
-  event_price_uncommon: { def: 750, min: 1, max: 100000 },
-  event_price_rare: { def: 1100, min: 1, max: 100000 },
-  event_price_epic: { def: 1800, min: 1, max: 100000 },
-  event_legend_month: { def: 3000, min: 1, max: 100000 },  // ...and an event-only legendary's in regular points
-  event_legend_season: { def: 8000, min: 1, max: 100000 },
-  event_buy_rate: { def: 3, min: 0, max: 1000 },           // regular points for one season's event point (0: they can't be bought; a month's never can)
+  event_price_common: { def: 300, min: 1, max: 100000 },   // an event thing's price in event points, by rarity...
+  event_price_uncommon: { def: 550, min: 1, max: 100000 },
+  event_price_rare: { def: 800, min: 1, max: 100000 },
+  event_price_epic: { def: 1250, min: 1, max: 100000 },
+  event_legend_month: { def: 2000, min: 1, max: 100000 },  // ...and an event-only legendary's in regular points
+  event_legend_season: { def: 5000, min: 1, max: 100000 },
+  event_buy_rate: { def: 2, min: 0, max: 1000 },           // regular points for one season's event point (0: they can't be bought; a month's never can)
   event_daily: { def: 10, min: 0, max: 10000 },             // event points for an event's daily collect on its page (0: none)
   event_task_month: { def: 40, min: 0, max: 10000 },       // event points for a month's event task
   event_task_season: { def: 60, min: 0, max: 10000 },      // ...and a season's
