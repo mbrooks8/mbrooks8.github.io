@@ -106,9 +106,9 @@ export const PARAMS = {
   event_task_season: { def: 60, min: 0, max: 10000 },      // ...and a season's
   news: { def: '', text: 2000 },                           // the Noticeboard's news: JSON [["2026-12-04", "Hexagon boards got new tricks"], ...] (noticeboard.js)
   pass_levels: { def: 40, min: 1, max: 200 },              // the monthly pass (pass.js): how many levels,
-  pass_first: { def: 12, min: 1, max: 100000 },            // points for level 1,
-  pass_early: { def: 12, min: 1, max: 100000 },           // for each of levels 2 to 8,
-  pass_step: { def: 12, min: 1, max: 100000 },            // and for every later one
+  pass_first: { def: 24, min: 1, max: 100000 },            // points for level 1,
+  pass_early: { def: 24, min: 1, max: 100000 },           // for each of levels 2 to 8,
+  pass_step: { def: 24, min: 1, max: 100000 },            // and for every later one
   pass_after: { def: 300, min: 1, max: 100000 },           // after the last level, every this many points...
   pass_after_points: { def: 50, min: 0, max: 10000 },      // ...pay this many regular points
   pass_paid: { def: 1, min: 0, max: 1 },                   // 1 shows the pass's paid row (locked; nothing sells it yet), 0 hides it
