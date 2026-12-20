@@ -4,6 +4,8 @@
 //   news:   home's news card shows (news-card.js). Other tests leave it out, so a card never covers what they tap,
 //           whatever event the real date has.
 //   ladder: a first launch starts the unlock path (unlocks.js). Other tests leave it out, so home keeps every pick.
+//   briefPlay: a game played under 5 seconds gets no Continue (put-away.js). Other tests leave it out, so a board
+//           opened and left at once is still under Continue.
 // signal(): tells a test that something happened, so it can wait for it instead of guessing a time:
 //   await page.waitForFunction(() => window.__fencelineSignals?.includes('ads-started'));
 const T = (typeof window !== 'undefined' && window.FENCELINE_TEST) || null;
@@ -19,6 +21,9 @@ export const NEWS_CARD = !T || !!T.news;
 
 /** The unlock path may start on a first launch: always for players, in tests only when asked for. */
 export const LADDER = !T || !!T.ladder;
+
+/** Play time a saved game needs before home offers Continue: 5 s for players, none in tests unless asked for. */
+export const CONTINUE_AFTER_MS = !T || T.briefPlay ? 5000 : 0;
 
 /** A pause the app makes, in ms: as written for players, about 20 times shorter in fast tests. */
 export const pause = (ms) => (FAST ? Math.ceil(ms / 20) : ms);

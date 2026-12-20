@@ -5,13 +5,17 @@
 import { Game, Edge, Boards } from './core.js';
 import { store } from './store.js';
 import { el, text, button, dialog } from './ui.js';
+import { CONTINUE_AFTER_MS } from './testing.js';
+
+/** Played long enough to be worth Continue: a game opened and left within 5 seconds is not (Michael, 2026-12-20). */
+export const playedEnough = (g) => g.elapsedMs >= CONTINUE_AFTER_MS;
 
 /** The unfinished free puzzle under Continue with the player's own fences on it: { game, n (fences) }, or null. */
 export function fencesSaved() {
   const s = store.slot('free');
   let g = null;
   try { g = s && Game.load(s.game); } catch (e) { g = null; }
-  if (!g || g.isSolved()) return null;
+  if (!g || g.isSolved() || !playedEnough(g)) return null;
   let n = 0;
   for (let e = 0; e < g.marks.length; e++) if (g.marks[e] === Edge.LINE && !g.hinted[e]) n++;
   return n ? { game: g, n } : null;

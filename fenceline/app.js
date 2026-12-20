@@ -49,7 +49,7 @@ import { tourOnHome, tourOn, tourDueIfNew, tourNotNeeded } from './home-tour.js'
 import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
-import { askPutAway } from './put-away.js';
+import { askPutAway, playedEnough } from './put-away.js';
 import { rateOnHome, rateOnStart } from './rating.js';
 import './swipe.js';
 
@@ -333,7 +333,7 @@ export function newestSave() {
     if (!s) continue;
     let g = null;
     try { g = Game.load(s.game); } catch (e) { g = null; }
-    if (!g || g.isSolved()) continue;
+    if (!g || g.isSolved() || !playedEnough(g)) continue; // under 5 s of play: no Continue
     if (slot === 'daily' && isTodaysDaily(g.puzzle) && store.dailyDoneToday) continue;
     if (!best || s.at > best.at) best = { slot, mode: s.mode, game: g, at: s.at };
   }
