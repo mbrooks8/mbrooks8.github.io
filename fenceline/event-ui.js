@@ -1,12 +1,13 @@
 // An event's own page (Michael, 2026-12-05: no Now tab in the Shop; each event has a page like other games' season
 // menus). events.js has the rules. Everything an event gives is collected here (Michael, 2026-12-09: event tasks left
 // the Goals card, and pass levels are no longer given by themselves).
-// - On top the event's scene with its name lettered in (event-art.js), then its points with their mark and the days left.
+// - At the card's top left, where the Shop has the regular points, the event's own points with their mark (Michael,
+//   2026-12-20); on top the event's scene with its name lettered in (event-art.js), then today's points and the days left.
 // - The page opens on the player's own paper and pencil; only a tap on one of the event's papers or pencils on the shelf
 //   puts that one on the whole page, like the Shop's try-on, and the player's look comes back when it closes
 //   (Michael, 2026-12-07: "keep our normal background until someone actually clicks on it"; before, the page wore the
 //   event's own paper and pencil from the start).
-// - The points are a button with a ringed +: regular points buy more of them (event-trade.js; Michael, 2026-12-07).
+// - A season's points chip has a shaded +: regular points buy more of them (event-trade.js; Michael, 2026-12-07); a month's has none.
 // - Ringed words: Things (the shelf: tap one, yours or not, and its try-on takes the scene's place: the pencil draws a
 //   little fence, a win animation plays, a paper's creatures move, with its name and what it is under it
 //   (event-tryon.js; Michael, 2026-12-07); Buy is its own button under the shelf, and a look never spends or wears
@@ -37,8 +38,6 @@ import { tradeCard } from './event-trade.js';
 import { collectButton } from './goals-ui.js';
 import * as winShow from './win-show.js';
 import { signal } from './testing.js';
-import { pointsChip } from './points-chip.js';
-import { buyOn } from './purchases.js';
 
 const num = n => n.toLocaleString('en-US');
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -183,15 +182,17 @@ export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
     setPreviewPaper(g && g.kind === 'background' ? g.id.slice(3) : '');
     setPreviewPencil(g && g.kind === 'pencil' ? pencilOf(g.id) : null);
   };
-  /** The event's points; while regular points can buy more (a season's, never a month's), a button with a ringed + that opens the card for it. */
+  /** The event's points in the card's top-left chip, where the Shop has the regular points (Michael, 2026-12-20): the event's mark,
+   * the number, and while regular points can buy more (a season's, never a month's) a shaded + that opens the card for it. */
   const wallet = () => {
-    const have = events.wallet(ev.id), pts = markPoints(ev.mark, have, { size: 20 });
-    if (!events.tradable(ev)) return el('span', { class: 'evwallet', 'aria-label': `${num(have)} ${ev.name} points` }, pts);
-    const b = el('button', { type: 'button', class: 'evwallet evmore', 'aria-label': `${num(have)} ${ev.name} points, buy more` }, pts, el('span', { class: 'evplus', 'aria-hidden': 'true', text: '+' }));
+    const have = events.wallet(ev.id), pts = markPoints(ev.mark, have, { size: 22 });
+    if (!events.tradable(ev)) return sk(el('span', { class: 'ptschip evwallet', role: 'img', 'aria-label': `${num(have)} ${ev.name} points` }, pts), { stroke: 'inkSoft', fill: 'card', width: 1.5, seed: 917 });
+    const plus = sk(el('span', { class: 'ptsplus evplus', 'aria-hidden': 'true', text: '+' }), { kind: 'shaded', fill: 'accent', stroke: 'accent' });
+    const b = el('button', { type: 'button', class: 'ptschip evwallet evmore', 'aria-label': `${num(have)} ${ev.name} points, buy more` }, pts, plus);
     b.addEventListener('click', () => trade(0));
-    return b;
+    return sk(b, { stroke: 'inkSoft', fill: 'card', width: 1.5, seed: 917 });
   };
-  /** Today's points of the event, ringed, between its points and its days while they wait: a tap collects them. */
+  /** Today's points of the event, ringed, beside its days while they wait: a tap collects them. */
   const daily = () => {
     const n = events.dailyPoints(ev);
     const b = el('button', { type: 'button', class: 'evdaily', 'aria-label': `Collect ${num(n)} ${ev.name} points` }, markPoints(ev.mark, n, { size: 18, sign: true }));
@@ -211,7 +212,7 @@ export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
     const days = daysNode(ev, 'evdays');
     if (ringDrawn) days.classList.add('drawn');
     if (days.classList.contains('ending')) ringDrawn = true;
-    head.replaceChildren(wallet(), ...(events.dailyWaits(ev) ? [daily()] : []), days);
+    head.replaceChildren(...(events.dailyWaits(ev) ? [daily()] : []), days);
   };
   const fillTabs = () => {
     const list = [...(ev.things.length ? [['things', 'Things']] : []), ...(ev.tasks.length ? [['tasks', 'Tasks']] : []), ...(ev.pass ? [['pass', 'Pass']] : [])];
@@ -260,9 +261,9 @@ export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
       buy.classList.toggle('dim', !can.ok);
       kids.push(el('div', { class: 'gap8' }, buy));
     }
-    // The one thing here that takes regular points: what there is to spend, as on the Shop's shelves (where points can be
-    // bought, the coin chip at the card's top left says it instead: audit 4 s9, Michael's pick 2026-12-09).
-    if (!buyOn() && events.thingsOf(ev).some(x => x.pay === 'points' && !x.owned)) kids.push(text(`You have ${num(store.balance)} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
+    // The one thing here that takes regular points: what there is to spend, as on the Shop's shelves (the chip at the card's
+    // top left holds the event's own points: Michael, 2026-12-20).
+    if (events.thingsOf(ev).some(x => x.pay === 'points' && !x.owned)) kids.push(text(`You have ${num(store.balance)} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
     foot.replaceChildren(...kids);
   };
   const fillTasks = () => {
@@ -280,12 +281,9 @@ export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
     // Opening the word: its first row with something to collect comes into view, a little above the middle (Michael, 2026-12-09).
     if (passFirst && page.focusRow) { passFirst = false; requestAnimationFrame(() => { if (page.isConnected && page.focusRow) page.focusRow.scrollIntoView({ block: 'center' }); }); } else if (scroller) scroller.scrollTop = keep;
   };
-  // Points to spend with a + for the Buy page, at the card's top left as on the Shop and Me cards (Play Store app only).
+  // The event's points at the card's top left, where the Shop and Me cards have the regular points (Michael, 2026-12-20).
   const chipBox = el('div', { class: 'ptsbox' });
-  const fillChip = () => {
-    if (!buyOn()) return;
-    chipBox.replaceChildren(pointsChip(store.balance, () => import('./shop.js').then(m => m.meDialog(fill, 'buy'))));
-  };
+  const fillChip = () => chipBox.replaceChildren(wallet());
   function fill() {
     dress();
     fillChip();
@@ -303,7 +301,7 @@ export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
   const card = col.closest('.card');
   if (card) {
     card.classList.add('shopcard', 'eventcard');
-    if (buyOn()) { card.append(chipBox); card.classList.add('withpts'); }
+    card.append(chipBox); card.classList.add('withpts');
   }
   fill();
   return d;

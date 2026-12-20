@@ -1078,9 +1078,10 @@ button.marksscrap { display: block; width: 100%; border: 0; font: inherit; color
 .evdaily:active { opacity: .6; }
 .evdaily .evpts { position: relative; }
 .evhead .evdays { color: var(--inkSoft); font-size: 18px; display: inline-flex; align-items: center; gap: 4px; }
-/* The event's points as a button with a ringed +, and the card it opens (event-trade.js): regular points buy more. */
-button.evwallet { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin: -8px 0 -8px -4px; padding: 0 4px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
-.evplus { width: 22px; height: 22px; border-radius: 50%; border: 1.8px solid var(--accent); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-size: 19px; line-height: 1; }
+.evhead .evdays { margin-left: auto; }
+/* The event's points in the card's top-left chip, like the Shop's points chip; a season's has a shaded + (event-trade.js). */
+.ptschip.evwallet .evpts { font-size: 21px; line-height: 1; gap: 5px; }
+span.ptschip.evwallet { cursor: default; padding-right: 10px; }
 .tradecard { gap: 12px; min-width: 250px; padding-top: 6px; }
 .tradehave { display: flex; justify-content: center; font-size: 24px; }
 .tradepicks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
