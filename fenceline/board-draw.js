@@ -13,6 +13,8 @@ const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-
 const PING_MS = 2500;
 /** Moving pencils move on to their next moment this often (ms): about 18 a second. */
 export const FX_STEP_MS = 55;
+/** A comet (linefx glides) steps every frame while a step costs under 40% of this; else as often as that allows. */
+export const GLIDE_MS = 20;
 /** Board creatures that fly, fall or swing move on this often (ms): about 30 a second (board-critters.js). */
 export const CRITTER_STEP_MS = 33;
 /** More new fence pieces than this in one frame (a sync, a saved game) don't draw in. */
@@ -374,7 +376,8 @@ export class BoardDraw {
   }
 
   /**
-   * Asks for the next frame: at once while something animates, about 18 a second for moving pencils (fewer on a slow board).
+   * Asks for the next frame: at once while something animates, about 18 a second for moving pencils (fewer on a slow board),
+   * every frame for a comet on screen.
    * After a frame from the saved picture, the next one only draws the layer over the board (fxTick).
    */
   afterFrame(animate, fxMoving) {
@@ -390,11 +393,16 @@ export class BoardDraw {
         this.onShown = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', this.onShown); this.onShown = null; this.invalidate(); };
         document.addEventListener('visibilitychange', this.onShown);
       }
+    } else if (fxMoving && light && this.overNow.glide && (this.tickMs || 0) * 2.5 <= GLIDE_MS) {
+      // A comet on screen: about 18 steps a second showed it hopping (Michael, 2026-12-20), so the layer steps on every
+      // frame while its steps are cheap (under about 40% of a frame); a slow board falls back to the pace below.
+      if (this.fxTimer) { clearTimeout(this.fxTimer); this.fxTimer = 0; }
+      if (!this.tickFrame) this.tickFrame = requestAnimationFrame(() => { this.tickFrame = 0; this.fxTick(); });
     } else if (fxMoving || crit < Infinity) {
       // About 18 a second; fewer on a board whose moments are slow to draw, so they never take more than about 40% of the time.
       // Creatures in flight get up to about 30; resting ones none, or one frame when an idle hop is due.
-      const cost = ((light ? this.tickMs : this.frameMs) || 0) * 2.5;
-      let wait = fxMoving ? Math.min(110, Math.max(FX_STEP_MS, cost)) : Infinity;
+      const cost = ((light ? this.tickMs : this.frameMs) || 0) * 2.5, glide = light && this.overNow.glide;
+      let wait = fxMoving ? Math.min(110, Math.max(glide ? GLIDE_MS : FX_STEP_MS, cost)) : Infinity;
       if (crit < Infinity) wait = Math.min(wait, crit === 0 ? Math.min(110, Math.max(CRITTER_STEP_MS, cost)) : Math.max(crit, CRITTER_STEP_MS, cost));
       wait = Math.round(wait);
       const due = performance.now() + wait;

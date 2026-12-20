@@ -9,6 +9,11 @@ import { dot, star, heart, ease } from './linefx.js';
 
 /** The looks here that need P.path (board-draw.js works it out only for these). */
 export const FENCE_LOOKS = new Set(['comet', 'lanterns', 'heartbeat', 'lights']);
+/**
+ * Looks that move fast enough to look jumpy at the usual 18 steps a second (Michael, 2026-12-20: "this animation for the
+ * comet pencil is laggy"): while one is on screen the layer over the board steps on every frame (board-draw.js afterFrame).
+ */
+export const GLIDES = new Set(['comet']);
 
 const TAU = Math.PI * 2;
 const wrap = (v, m) => ((v % m) + m) % m;

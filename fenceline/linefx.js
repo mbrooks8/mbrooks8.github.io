@@ -5,7 +5,7 @@
 // over DRAW_IN_MS after the piece is put down ([age]), then it is a still picture again. Some moving looks draw in too.
 import { pencilLine, rng, blend } from './sketch.js';
 import { MORE_FX, MORE_ANIMATED, MORE_ON_TOP, MORE_DRAWS_IN } from './linefx-more.js';
-import { FENCE_FX, FENCE_LOOKS } from './linefx-fence.js';
+import { FENCE_FX, FENCE_LOOKS, GLIDES } from './linefx-fence.js';
 import { EV_LINES } from './event-packs.js';
 import { eventFx } from './linefx-events.js';
 import { critterSpec } from './event-critters.js';
@@ -26,6 +26,8 @@ export const isAnimated = fx => ANIMATED.has(fx);
  */
 const ON_TOP = new Set(['sparkle', 'confetti', 'heartbeat', 'petals', 'comet', 'lights', 'lanterns', 'ripple', ...MORE_ON_TOP, ...EV_MOVES]);
 export const movesOnTop = fx => ON_TOP.has(fx);
+/** Moves so fast it steps on every frame, not about 18 a second (linefx-fence.js GLIDES). */
+export const glides = fx => GLIDES.has(fx);
 /** Does this look move along the whole fence (drawFx wants [path], fence-path.js)? */
 export const followsFence = fx => FENCE_LOOKS.has(fx);
 

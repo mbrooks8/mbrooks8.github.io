@@ -14,7 +14,7 @@
 import { Edge } from './core.js';
 import { PLAIN_WIN } from './wins.js';
 import { fillMoves } from './winfx-fill.js';
-import { isAnimated, drawsIn, movesOnTop, DRAW_IN_MS } from './linefx.js';
+import { isAnimated, drawsIn, movesOnTop, glides, DRAW_IN_MS } from './linefx.js';
 
 /** More changed gaps than this at once (an undo of many, a co-op sync): draw the picture again instead. */
 const MAX_PATCHES = 24;
@@ -203,11 +203,13 @@ export class BoardLayers {
     const view = this.inBox(g);
     const edges = [], ends = new Uint8Array(g.vertexCount);
     let settleBy = Infinity; // when the first piece drawing in (kept out of the picture) settles and joins it
+    let glide = false; // a fast mover on screen (a comet): the layer steps on every frame
     if (moving) for (let e = 0; e < g.edgeCount; e++) {
       if (!(skipE[e] || lineOnly[e])) continue;
       if (skipE[e] && !isAnimated(this.fxAt(gm, e))) settleBy = Math.min(settleBy, this.bornAt[e] + DRAW_IN_MS);
       if (!view.edgeSeen(e)) continue;
       edges.push(e); ends[g.edgeVertices[2 * e]] = 1; ends[g.edgeVertices[2 * e + 1]] = 1;
+      if (!glide && glides(this.fxAt(gm, e))) glide = true;
     }
     const dots = [];
     for (let v = 0; v < g.vertexCount; v++) if (ends[v]) dots.push(v);
@@ -215,7 +217,7 @@ export class BoardLayers {
     const over = moving || crit || this.pings.length > 0 || !!(this.friends && this.friends.size) || !!st.win; // the win plays there
     const top = over ? this.topCanvas() : null;
     if (!top) this.clearTop();
-    this.overNow = { st, view, edges, lineOnly, skipE, dots, liveFill, settleBy, top, crit, over };
+    this.overNow = { st, view, edges, lineOnly, skipE, dots, liveFill, settleBy, top, crit, over, glide };
     return top;
   }
 
