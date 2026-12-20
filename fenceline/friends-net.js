@@ -15,7 +15,7 @@ import { tryPeer } from './openrooms.js';
 import { createFriends, shownName } from './friends.js';
 import { readHi as readHiFor, writeHi as writeHiFor, callNumber, doorOf, ensurePair } from './friends-seal.js';
 import { statsForFriends } from './me-stats.js';
-import { sendPushInvite, startInvitePush } from './invite-push.js';
+import { sendPushInvite, sendBoxInvite, startInvitePush } from './invite-push.js';
 import { store } from './store.js';
 import { pencilBase } from './pencils.js';
 import { defaultName } from './common.js';
@@ -270,7 +270,9 @@ export async function inviteFriend(k, code) {
   const f = friends.lists().friends.find(x => x.k === k);
   const res = await sendPushInvite(f, friends.key, code);
   if (res === 'gone') friends.dropHandle(k);
-  return res === 'sent' ? 'sent' : '';
+  if (res === 'sent') return 'sent';
+  // No address from them yet (we were never on together since they made it), or a dead one: try the box they left it in.
+  return (await sendBoxInvite(f, friends.secret(k), friends.key, code)) || '';
 }
 
 /** An invite that came by push while the game is open: the same note as one from an open game. */

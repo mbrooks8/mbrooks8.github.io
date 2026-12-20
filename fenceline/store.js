@@ -288,6 +288,8 @@ export const store = {
   /** This phone's sealed push address (given to friends only) and a short hash of the token it was made for. Per phone. */
   get pushHandle() { return get('pushHandle', '') || ''; }, set pushHandle(v) { set('pushHandle', v || null); },
   get pushFor() { return get('pushFor', '') || ''; }, set pushFor(v) { set('pushFor', v || null); },
+  /** What this phone last left in its friends' push boxes (invite-push.js fillBoxes): { s: address + friend keys, at }. Per phone. */
+  get pushBoxed() { try { return JSON.parse(get('pushBoxed', 'null')) || null; } catch (_) { return null; } }, set pushBoxed(v) { set('pushBoxed', v ? JSON.stringify(v) : null); },
   /** The Friends page asked once whether invites may ring the phone. */
   get pushAsked() { return bool('pushAsked', false); }, set pushAsked(v) { set('pushAsked', v); },
   /**

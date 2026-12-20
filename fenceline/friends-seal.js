@@ -65,6 +65,27 @@ function plainPart(m, from, to) {
     (m.f ? 'f' : '') + (m.ask ? 'a' : '') + (m.no ? 'n' : '') + (m.wait ? 'w' : ''), m.t === 'inv' ? String(m.r || '').toLowerCase() : ''].join('|');
 }
 
+const boxes = new Map();
+/**
+ * The push box (docs/invite-push.md, "Boxes") where phone [to] leaves its push address for the friend it shares
+ * [secret] with: both phones work out the same id from their shared ECDH secret, nobody else can. One box per
+ * direction (the friend's own box for me has another id), so the two never write over each other.
+ */
+export async function pushBox(secret, to) {
+  const id = secret.priv.slice(-24) + '|' + secret.pub + '|' + to;
+  if (!boxes.has(id)) {
+    const mine = await crypto.subtle.importKey('pkcs8', unb64u(secret.priv), EC, false, ['deriveBits']);
+    const theirs = await crypto.subtle.importKey('raw', unb64u(secret.pub), EC, false, []);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: theirs }, mine, 256));
+    const head = enc.encode('fenceline-push-box-v1|'), tail = enc.encode('|' + to);
+    const all = new Uint8Array(head.length + bits.length + tail.length);
+    all.set(head); all.set(bits, head.length); all.set(tail, head.length + bits.length);
+    if (boxes.size > 200) boxes.clear();
+    boxes.set(id, b64u(await crypto.subtle.digest('SHA-256', all)));
+  }
+  return boxes.get(id);
+}
+
 const doors = new Map();
 /**
  * This phone's door (friends.js validDoor): worked out from its private key, so it is the same on every copy of the

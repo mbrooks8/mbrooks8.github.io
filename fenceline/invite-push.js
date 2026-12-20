@@ -4,7 +4,11 @@
 // - This phone asks the app for its Firebase Messaging token, has the invite worker (Remote Config push_url,
 //   push/worker.js) seal it, and keeps the sealed "push address" (store.pushHandle). friends.js hands that address to
 //   friends only, in the hi they swap when both are on; it is never shown, logged or put in the cloud save.
-// - Inviting a friend who isn't on sends the worker {to: their address, k: my friend key, r: room code}.
+// - It also leaves that address at the worker in a box for each friend (fillBoxes, POST /box): the box id comes from
+//   the secret only this phone and that friend share (friends-seal.js pushBox). So a friend can ring this phone even
+//   if both games were never on together since the address was made (Michael, 2026-12-20: "the invites aren't working").
+// - Inviting a friend who isn't on sends the worker {to: their address, k: my friend key, r: room code}, or, with no
+//   address from them (or a dead one), {box: their box for me, k, r}.
 // - The app shows an invite only from a key still on its friends list (we hand it the list, `pushFriends`), and
 //   Settings' Game invites off drops the address, empties the app's friends list and tells friends the address is gone.
 //   (The app keeps its token: console messages use it, InvitePush.kt.)
@@ -13,6 +17,7 @@ import { el, dialog, text, button } from './ui.js';
 import { store } from './store.js';
 import { tune, onConfig } from './config.js';
 import { validHandle } from './friends.js';
+import { pushBox } from './friends-seal.js';
 
 const call = (name, ...args) => { try { return native && typeof native[name] === 'function' ? native[name](...args) : undefined; } catch (_) { return undefined; } };
 
@@ -46,6 +51,54 @@ export async function sendPushInvite(f, myKey, room) {
   return !res ? '' : res.ok ? 'sent' : res.gone ? 'gone' : '';
 }
 
+/**
+ * Sends friend [f] an invite through the box they left their address in for me ([secret] = friends.js secret(f.k)).
+ * Resolves 'sent', or '' (no box, nothing in it, no worker, offline, too many).
+ */
+export async function sendBoxInvite(f, secret, myKey, room) {
+  if (!f || !secret || !/^[a-z0-9]{4}$/.test(room)) return '';
+  let box = '';
+  try { box = await pushBox(secret, f.k); } catch (_) { return ''; }
+  const res = await post('/invite', { box, k: myKey, r: room });
+  return res && res.ok ? 'sent' : '';
+}
+
+/** Boxes renewed this often even when nothing changed (the worker empties a box left alone for 60 days). */
+export const BOX_RENEW_MS = 7 * 24 * 3600 * 1000;
+/** After a failed /box, wait this long before trying again (an older worker has no boxes). */
+const BOX_RETRY_MS = 10 * 60 * 1000;
+let filling = false, again = false, boxFailedAt = 0;
+/**
+ * Leaves this phone's push address in a box for every friend we share a secret with, and empties the boxes of
+ * friends who are gone or when the address is gone (Game invites off). Only when something changed, or once a week.
+ */
+export async function fillBoxes() {
+  if (!started || !book || !pushUrl()) return;
+  if (filling) { again = true; return; }
+  const ph = store.pushHandle, keys = book.friendKeys().filter(k => book.secret(k)).sort();
+  const was = store.pushBoxed;
+  const want = ph ? ph + '|' + keys.join(',') : '';
+  if (was ? was.s === want && Date.now() - (+was.at || 0) < BOX_RENEW_MS : !want) return;
+  if (Date.now() - boxFailedAt < BOX_RETRY_MS) return;
+  filling = true;
+  try {
+    const items = [];
+    const me = book.key;
+    for (const k of keys) if (ph) items.push({ id: await pushBox(book.secret(k), me), ph });
+    // What was left before and is no longer wanted: emptied (a friend removed, or no address any more).
+    const before = was && was.s ? was.s.slice(was.s.indexOf('|') + 1).split(',').filter(Boolean) : [];
+    for (const k of before) if (!ph || !keys.includes(k)) { const sec = book.secret(k); if (sec) items.push({ id: await pushBox(sec, me), ph: '-' }); }
+    for (let i = 0; i < items.length; i += 20) {
+      const res = await post('/box', { items: items.slice(i, i + 20) });
+      if (!res || !res.ok) { boxFailedAt = Date.now(); return; }
+    }
+    store.pushBoxed = want ? { s: want, at: Date.now() } : null;
+  } catch (_) { boxFailedAt = Date.now(); } finally {
+    filling = false;
+    if (again) { again = false; fillBoxes(); }
+  }
+}
+
 /** A short hash of the token, so a new token (Firebase changes them now and then) gets a new address. */
 async function short(token) {
   try {
@@ -61,6 +114,7 @@ function setHandle(ph, forToken = '') {
   const changed = store.pushHandle !== ph;
   store.pushHandle = ph; store.pushFor = forToken;
   if (changed && book) book.handleChanged();
+  fillBoxes();
 }
 
 /** Friends the app may show invites from: {key: name}. Names are ours (as saved here), never what an invite says. */
@@ -110,9 +164,10 @@ export function startInvitePush(friendsBook, onInvite) {
     const k = p && p.k, r = String((p && p.r) || '');
     if (book && book.isFriend(k) && /^[a-z0-9]{4}$/.test(r) && store.gameInvites) onInvite(k, r);
   });
-  book.onChange(() => { tellApp(); if (book.friendKeys().length && !store.pushHandle) syncPush(); });
-  onConfig(() => syncPush());
+  book.onChange(() => { tellApp(); if (book.friendKeys().length && !store.pushHandle) syncPush(); fillBoxes(); });
+  onConfig(() => { syncPush(); fillBoxes(); });
   syncPush();
+  fillBoxes();
 }
 
 /** Settings' Game invites switch. On asks Android for permission when needed. */
@@ -151,4 +206,4 @@ export function pushTokenDialog() {
 }
 
 /** Tests. */
-export function _resetPush() { started = false; book = null; busy = false; }
+export function _resetPush() { started = false; book = null; busy = false; filling = false; again = false; boxFailedAt = 0; }
