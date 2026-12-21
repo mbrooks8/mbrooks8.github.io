@@ -232,6 +232,8 @@ export const store = {
     const sizes = Boards.sizes(sh);
     return sizes.includes(v) ? v : (Boards.defaultSize ? Boards.defaultSize(sh) : sizes[1]);
   },
+  /** Has the player picked a size for the shape picked now? (Else lastSize is the shape's usual one.) */
+  get lastSizeKept() { const sh = this.lastShape; return Boards.sizes(sh).includes(get(sh === Shape.SQUARE ? 'lastSize' : 'lastSize_' + sh.name, null)); },
   set lastSize(v) { const sh = this.lastShape; set(sh === Shape.SQUARE ? 'lastSize' : 'lastSize_' + sh.name, v); },
   /** Home's Doodle pick (doodle.js): Start drawing opens the picked level's puzzle as a doodle (a wrong loop drawn in). */
   get doodle() { return bool('doodle', false); }, set doodle(v) { set('doodle', v); },

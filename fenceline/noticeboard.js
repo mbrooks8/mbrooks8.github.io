@@ -115,10 +115,12 @@ export function noticeboardDialog(onDone) {
   const head = t => el('div', { class: 'noticehead', text: t });
   function fill() {
     const kids = [];
-    const evs = events.open();
+    // The running events first; one that is over (its week to spend) comes after them and says so, with the bag its
+    // ticket shows (audit 7 f22: "1 day" read as if it still ran).
+    const evs = [...events.open()].sort((a, b) => Number(!events.isRunning(a)) - Number(!events.isRunning(b)));
     if (evs.length) kids.push(head('Happening now'), ...evs.map(ev => {
-      const { own, all, bar } = thingsBar(ev), left = events.daysLeft(ev);
-      const r = row(markIcon(ev.mark, 26), ev.name, el('span', { class: 'noticesub' }, `${daysWords(left)} · ${own} of ${all} things`, bar),
+      const { own, all, bar } = thingsBar(ev), left = events.daysLeft(ev), over = !events.isRunning(ev);
+      const r = row(markIcon(ev.mark, 26), ev.name, el('span', { class: 'noticesub' + (over ? ' over' : '') }, ...(over ? [icon('bag', 15, 'var(--inkSoft)')] : []), `${daysWords(left)}${over ? ' to spend' : ''} · ${own} of ${all} things`, bar),
         button('Open', () => eventDialog(ev.id, fill), { size: 17, aria: `Open ${ev.name}` }));
       r.dataset.event = ev.id;
       return r;

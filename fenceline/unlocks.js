@@ -1,7 +1,7 @@
 // The unlock path for new players (Michael, 2026-12-12, audit 6 u1: "quick progression to unlock the different
 // features"): a player who first opens this version starts with the lessons, every board, Start drawing and Learn, and the rest of the game opens a piece at a time as they solve puzzles:
-//   1 solved            the Daily row
-//   3                   Shop and Me
+//   3 solved            Shop and Me (the bar comes with them: app.js `onlyplay`)
+//   5                   the Daily ticket (audit 7 f10, 2026-12-21: it was 1; the daily is always a 10x10 Medium)
 //   5, or day 2         Play together and Friends (Michael: early, "we can unlock at 5 or day 2")
 //   8                   Goals
 //   15, or day 3        event tickets, the pass, the Noticeboard and its news pages

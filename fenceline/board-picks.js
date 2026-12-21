@@ -16,7 +16,7 @@ export function sizePicks(sizes, current, onPick, isOpen, setOpen) {
   const rows = [];
   const per = open ? 4 : FIRST;
   for (let i = 0; i < shown.length; i += per) {
-    rows.push(el('div', { class: 'picks gap16' }, ...shown.slice(i, i + per).map(s =>
+    rows.push(el('div', { class: 'picks gap16 sizes' }, ...shown.slice(i, i + per).map(s =>
       pick(s.replace('x', '×'), current === s, () => onPick(s), { size: 19 }))));
   }
   if (sizes.length > FIRST) {

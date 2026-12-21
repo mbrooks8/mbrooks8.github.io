@@ -119,12 +119,16 @@ let shapePick = 'all';
 
 /** Learn's row for the notebook, made with Learn's own row maker. */
 export function tricksRow(lesson) {
-  const have = store.tricks().length, seen = store.tricksSeen();
-  const fresh = store.tricks().filter((id) => !seen.includes(id)).length;
-  const sub = !have ? 'pages turn up as you play' : `${have} of ${TRICKS.length} found` + (fresh ? `, ${fresh} new` : '');
+  const sub = () => {
+    const have = store.tricks().length, seen = store.tricksSeen();
+    const fresh = store.tricks().filter((id) => !seen.includes(id)).length;
+    return !have ? 'pages turn up as you play' : `${have} of ${TRICKS.length} found` + (fresh ? `, ${fresh} new` : '');
+  };
   const t = TRICKS[1].pic; // a 3 and its sides, small, as the row's picture
   const pic = el('span', { class: 'tipspic', 'aria-hidden': 'true' }, trickArt(t, true, 54));
-  return lesson(pic, 'Tricks', sub, false, tricksDialog);
+  // The card opens over Learn (audit 7 f20); back on Learn the row says what is still new.
+  const row = lesson(pic, 'Tricks', sub(), false, () => tricksDialog(undefined, () => { const n = row.querySelector('.sub'); if (n) n.textContent = sub(); }));
+  return row;
 }
 
 /**
@@ -132,9 +136,14 @@ export function tricksRow(lesson) {
  * under it pick a kind of trick (the Shop's tabs), and the found pages for both show under them, each with its shapes.
  * [at]: a shape name ('HEX'...) to open on, for the game's ⋯ Tricks, which opens on the board's own shape.
  */
-export function tricksDialog(at) {
+export function tricksDialog(at, onClose) {
   const have = store.tricks(), seen = store.tricksSeen();
-  let shape = TRICK_SHAPES.some(([k]) => k === at) ? at : shapePick;
+  const found = TRICKS.filter((t) => have.includes(t.id));
+  // Opened from a game ([at], LRN-24) the card is on the board's shape, so its shape words stay.
+  const onBoard = TRICK_SHAPES.some(([k]) => k === at);
+  const sortShapes = onBoard || TRICK_SHAPES.filter(([k]) => found.some((t) => t.shapes.includes(k))).length > 1;
+  const sortTabs = new Set(found.map((t) => t.tab)).size > 1;
+  let shape = !sortShapes ? 'all' : onBoard ? at : shapePick;
   const fits = (t) => shape === 'all' || t.shapes.includes(shape);
   const of = (key) => TRICKS.filter((t) => t.tab === key && fits(t));
   // New: found since the card was last open. They stay marked until this card closes (Michael, 2026-12-03).
@@ -173,11 +182,16 @@ export function tricksDialog(at) {
         ...(shape === 'all' && t.pics ? [el('div', { class: 'trickalso' }, ...Object.values(t.pics).map((p) => trickArt(p, true, 78)))] : []),
         el('div', { class: 'trickwords', text: t.words }),
         el('div', { class: 'trickshape', text: shapeTag(t) }))),
-      ...(more ? [el('div', { class: 'tip', text: more })] : []));
+      ...(more ? [el('div', { class: 'tip', text: more })] : []),
+      ...(have.length ? [] : [el('div', { class: 'trickblanks', 'aria-hidden': 'true' }, el('span'), el('span'), el('span'))]));
     list.scrollTop = 0;
   };
   pickShape(shape);
   open(first(isNew) || first((t) => have.includes(t.id)) || tabs()[0][0]);
-  dialog(el('div', { class: 'col tricks' }, shapesRow, tabsRow, list));
+  // The words that sort the pages come in when there is something to sort (audit 7 f19: an empty notebook opened with
+  // eleven words that all led to the same empty page): the shape words once pages for two shapes are found, the kinds
+  // once pages of two kinds are. With nothing found the card is its one line over a few faint blank pages.
+  shapesRow.hidden = !sortShapes; tabsRow.hidden = !sortTabs;
   store.markTricksSeen();
+  dialog(el('div', { class: 'col tricks' + (have.length ? '' : ' empty') }, shapesRow, tabsRow, list), { onClose });
 }

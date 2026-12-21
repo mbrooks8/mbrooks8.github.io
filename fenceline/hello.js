@@ -7,7 +7,8 @@
 //    and news follow the phone's permission by themselves (invite-push.js). Not now, × or Back leave everything off.
 //    Either answer counts as the daily reminder's one-time ask, so home doesn't ask again after the first daily.
 // Each card shows once, on the first launch only, on plain paper: nothing else is on show yet (the home page under it is
-// covered), and the first lesson opens when the last card closes.
+// covered, and so are home's bar and buttons: a Play button under the card closed it, audit 7 f1), and the first lesson
+// opens when the last card closes. The name card has no ×: Maybe later is its way out (audit 7 f3).
 import { store } from './store.js';
 import * as stats from './stats.js';
 import { rude, RULES } from './words.js';
@@ -16,30 +17,35 @@ import { syncPush } from './invite-push.js';
 import { el, text, button, dialog, sk } from './ui.js';
 
 /** The card's backdrop becomes plain paper, so nothing shows behind it. */
-const cover = box => box.closest('.overlay').classList.add('firstpage');
+const cover = box => { box.closest('.overlay').classList.add('firstpage'); document.body.classList.add('firstcards'); };
+/** The card closed: home's bar and buttons may show again (the next card hides them again at once). */
+const uncover = () => document.body.classList.remove('firstcards');
 
 /** Shows the card, then calls [then] once however it closes (Continue, Maybe later, ×, Back). */
 export function askName(then) {
   let d, named = false;
   const input = el('input', { class: 'codein namein', type: 'text', placeholder: 'Your name', 'aria-label': 'Your name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false', enterkeyhint: 'done' });
   const note = text('', { size: 14, color: 'error', cls: 'center namenote' });
+  // The rules line shows only when a name is refused (audit 7 f3): the first screen is a hello, not a warning.
+  const rules = text(RULES, { size: 15, color: 'inkSoft', cls: 'namerules' });
+  rules.hidden = true;
   const go = () => {
     const v = input.value.trim();
-    if (rude(v)) { note.textContent = 'Try another name.'; return; }
+    if (rude(v)) { note.textContent = 'Try another name.'; rules.hidden = false; return; }
     if (v) { store.playerName = v; named = true; }
     d.close();
   };
-  input.addEventListener('input', () => { note.textContent = ''; });
+  input.addEventListener('input', () => { note.textContent = ''; rules.hidden = true; });
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
   const box = el('div', { class: 'col hello' },
     text('Hi! What do you go by?', { size: 22 }),
     el('div', { class: 'gap8' }, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note),
     text('Friends see this name when you play together.', { size: 15, color: 'inkSoft' }),
-    text(RULES, { size: 15, color: 'inkSoft', cls: 'namerules' }),
+    rules,
     el('div', { class: 'gap14' }, button('Continue', go, { size: 18, kind: 'primary' })),
     el('div', { class: 'gap8' }, button('Maybe later', () => d.close(), { size: 16, kind: 'link' })),
   );
-  d = dialog(box, { onClose: () => { stats.track('name_ask', { named: named ? 1 : 0 }); then(); } });
+  d = dialog(box, { closeX: false, onClose: () => { uncover(); stats.track('name_ask', { named: named ? 1 : 0 }); then(); } });
   cover(box);
 }
 
@@ -62,7 +68,7 @@ export function askNotify(then) {
     el('div', { class: 'gap14' }, button('Yes, turn them on', () => answer(true), { size: 18, kind: 'primary' })),
     el('div', { class: 'gap8' }, button('Not now', () => answer(false), { size: 16, kind: 'link' })),
   );
-  d = dialog(box, { onClose: () => { answer(false); then(); } });
+  d = dialog(box, { onClose: () => { uncover(); answer(false); then(); } });
   cover(box);
 }
 

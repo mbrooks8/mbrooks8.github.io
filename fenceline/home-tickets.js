@@ -12,6 +12,8 @@ import { firstLook, daysNode } from './event-ui.js';
 import * as stats from './stats.js';
 import { dailyTickFresh } from './daily-tick.js';
 
+/** The daily's board, as its ticket says it (game.js opens every daily as a 10x10 Medium). */
+export const DAILY_SIZE = '10×10';
 const daysWords = n => `${n} day${n === 1 ? '' : 's'}`;
 const bubble = n => el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) });
 const bar = share => el('div', { class: 'goalbar' }, el('i', { style: { width: Math.round(100 * Math.max(0, Math.min(1, share))) + '%' } }));
@@ -21,7 +23,7 @@ const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-redu
 function ticket(cls, pic, word, line, share, aria) {
   return el('button', { type: 'button', class: 'scrap hometicket ' + (cls.startsWith('daily') ? '' : 'evticket ') + cls, 'aria-label': aria },
     el('span', { class: 'tape', 'aria-hidden': 'true' }), el('span', { class: 'tpic', 'aria-hidden': 'true' }, pic),
-    el('span', { class: 'tword', 'aria-hidden': 'true', text: word }), el('span', { class: 'tline', 'aria-hidden': 'true' }, ...line),
+    el('span', { class: 'tword' + (word.length > 10 ? ' longer' : word.length > 6 ? ' long' : ''), 'aria-hidden': 'true', text: word }), el('span', { class: 'tline', 'aria-hidden': 'true' }, ...line),
     share == null ? el('span', { class: 'tnobar' }) : bar(share));
 }
 
@@ -33,9 +35,12 @@ export function dailyTicket(onPlay, onDone) {
   const line = [];
   if (done) line.push(el('span', { class: 'dailytick' + (fresh ? ' draws' : '') }, icon('check', 16, 'var(--done)', 2.2)));
   if (rain) line.push(el('span', { class: 'rain', title: 'Rain day' }, icon('umbrella', 16, 'var(--hint)')));
+  // Until today's is played, a ticket with no streak to show says how big the daily is (audit 7 f10: it is always a
+  // 10x10, far bigger than a new player's first boards).
+  if (!done && !rain && !(streak > 0)) line.push(el('span', { class: 'dailysize', text: DAILY_SIZE }));
   if (streak > 0) line.push(el('span', { class: 'streak' }, el('span', { class: 'dailyflame' + (fresh ? ' flick' : '') }, icon('flame', 15, 'var(--hint)')), el('span', { class: 'streakdays', text: daysWords(streak) })));
   const aria = 'Daily puzzle' + (streak ? `, ${streak} day${streak === 1 ? '' : 's'} in a row` : '') + (rain ? ', rain day' : '') + (done ? ', done today' : '');
-  const b = ticket('daily' + (done ? ' done' : '') + (streak > 0 ? ' hasstreak' : '') + (rain ? ' rainy' : ''), icon('sun', 40, 'var(--hint)', 1.7), 'Daily', line, null, aria);
+  const b = ticket('daily' + (done ? ' done' : '') + (streak > 0 ? ' hasstreak' : '') + (rain ? ' rainy' : '') + ((done || rain) && streak > 9 ? ' tight' : ''), icon('sun', 40, 'var(--hint)', 1.7), 'Daily', line, null, aria);
   b.addEventListener('click', () => (store.dailyDoneToday ? onDone() : onPlay()));
   return b;
 }

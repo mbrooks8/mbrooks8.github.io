@@ -127,7 +127,7 @@ export const PARAMS = {
   report_to: { def: 'michael@afropenguin.net', text: 120 }, // where Report sends its email (report.js): the player's own email app writes it
   // The unlock path for new players (unlocks.js, audit 6 u1): puzzles solved before each step opens (0 = open from
   // the start), and the day rules (the game opened on its 2nd / 3rd day opens it too; 0 = none).
-  unlock_daily: { def: 1, min: 0, max: 1000 },
+  unlock_daily: { def: 5, min: 0, max: 1000 },
   unlock_shop: { def: 3, min: 0, max: 1000 },
   unlock_together: { def: 5, min: 0, max: 1000 },
   unlock_together_day: { def: 2, min: 0, max: 365 },

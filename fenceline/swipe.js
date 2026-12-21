@@ -14,7 +14,7 @@ const topCard = () => { const all = document.querySelectorAll('.overlay.place-ce
 /** The card's row of tab words: its buttons and which one is open. */
 function tabsOf(card) {
   const row = card.querySelector('.metabs') || card.querySelector('.evtabs');
-  const all = row ? [...row.querySelectorAll('button')] : [];
+  const all = row && !row.closest('[hidden]') ? [...row.querySelectorAll('button')] : []; // a row put away (Tricks with nothing to sort) is no tab row
   return { all, at: all.findIndex(b => b.getAttribute('aria-pressed') === 'true') };
 }
 /** True when a swipe starting on [node] belongs to something else: a row that slides sideways, a board, a slider, a text box. */

@@ -97,6 +97,7 @@ function shopButton(open) {
   return b;
 }
 
+
 /** What home's [kids] show: their markup and the look they are drawn in. Left out: the boxes' drawn sizes, and the marks
  *  of something showing for the first time (a ticket sliding in, the daily's tick drawing itself), whose moment is over. */
 const homeLook = kids => [theme.night, theme.accent, theme.pal.paper, ...kids.map(lookOf)].join('\n');
@@ -186,6 +187,8 @@ export function showMenu() {
       openTab ? play : (() => { play.classList.add('open'); play.setAttribute('aria-current', 'page'); return sk(play, { kind: 'ring', stroke: 'accent' }); })(),
       ...(unlocks.isOpen('together') ? [drop('together', ringOpen('together', tour('together', iconButton('people', 'Together', tab('together', () => playTogetherDialog()), { aria: 'Play together' }))))] : []),
       ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('me', meButton(tab('me', () => meDialog(build)))))] : []));
+    // A bar with no page but Play is left off (audit 7 f9: a new player's first three puzzles): Play is home itself.
+    bar.classList.toggle('onlyplay', foot.children.length < 2);
     markNew([foot]);
   };
   watchFree(() => { if (foot.isConnected) barNow(); }); // a coin taken in the Shop: the bag's count follows at once
@@ -221,7 +224,16 @@ export function showMenu() {
       () => { store.randomTiling = !store.randomTiling; build(); });
     shapes.dataset.tour = 'shapes'; // what home's walkthrough points at (home-tour.js)
     kids.push(shapes);
-    kids.push(tour('outlines', outlineRow(cur.outline, o => { store.lastShape = Shape.with(store.lastShape.tiling, o); store.randomOutline = false; build(); },
+    // A new outline keeps the board about as big as it was (audit 7 f15: a 3x3 with a heart picked jumped to 10x10):
+    // the nearest of the outline's sizes, unless the player has picked a size for that board before.
+    const toOutline = o => {
+      const was = store.lastShape, [w, h] = store.lastSize.split('x').map(Number), cells = cellsOf(was, w, h);
+      store.lastShape = Shape.with(was.tiling, o);
+      if (store.lastSizeKept) return;
+      const near = Boards.sizes(store.lastShape).map(s => { const [a, b] = s.split('x').map(Number); return [Math.abs(cellsOf(store.lastShape, a, b) - cells), s]; }).sort((x, y) => x[0] - y[0])[0];
+      if (near) store.lastSize = near[1];
+    };
+    kids.push(tour('outlines', outlineRow(cur.outline, o => { toOutline(o); store.randomOutline = false; build(); },
       store.randomOutline, () => { store.randomOutline = !store.randomOutline; build(); })));
     kids.push(...sizePicks(Boards.sizes(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
       () => showAll, v => { showAll = v; build(); }).map(n => tour('sizes', n)));

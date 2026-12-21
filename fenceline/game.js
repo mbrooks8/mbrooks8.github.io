@@ -38,6 +38,8 @@ import { pointsLine, newBest as bestStars, streakBits, cheerLine, streakNotes } 
 import { footCard, footed, fitLine } from './card-foot.js';
 import { foldRows, shortScreen } from './win-card-short.js';
 import * as stats from './stats.js';
+import * as unlocks from './unlocks.js';
+import { lessonReason } from './hints.js';
 import { watchTaps, creditBoard, playedClean, noteRestart, packTaps, unpackTaps, tapHooks } from './taps.js';
 import * as goals from './goals.js';
 import { createWinProgress } from './win-progress.js';
@@ -406,7 +408,7 @@ export function showGame(opts) {
     board.guess = resumeGuess || new Set(); resumeGuess = null;
     board.tint = resumeTint || new Map(); resumeTint = null;
     // No headline (the board says what it is; the code lives in Share), except which lesson this is.
-    const head = mode === 'tutorial' ? `Lesson ${step + 1} of ${Tutorial.steps.length}` : mode === 'made' && madeNow ? [madeNow.name, madeNow.by].filter(Boolean).join(' · ') : '';
+    const head = mode === 'tutorial' ? `${step + 1} of ${Tutorial.steps.length} · ${Tutorial.steps[step].title}` : mode === 'made' && madeNow ? [madeNow.name, madeNow.by].filter(Boolean).join(' · ') : '';
     title.replaceChildren(head ? el('div', { class: 'head', text: head }) : '');
     title.classList.toggle('under', mode === 'made'); // a made puzzle's name and maker sit under the timer
     setNote(mode === 'tutorial' ? Tutorial.steps[step].tip : '');
@@ -630,7 +632,7 @@ export function showGame(opts) {
     play('hint');
     tourEvent('hint'); // first, so the lesson's next line doesn't cover the hint's own words
     board.showHint(h.edge, h.focusCell, h.focusVertex, h.shut);
-    setNote(h.reason);
+    setNote(mode === 'tutorial' ? lessonReason(h.reason) : h.reason);
     if (mode !== 'tutorial' && mode !== 'mp') hintTricks(h.reason);
     trickWatch.look(g);
     refresh(); save();
@@ -906,7 +908,7 @@ export function showGame(opts) {
     // Today's daily: Share sends the result (time, hints, streak, Clean; never the answer: share-daily.js) instead of a challenge.
     if (mode === 'daily' && isTodaysDaily(g.puzzle) && !repeat) { links.push(button('Share', () => shareDaily(g), { size: 17, kind: 'link' })); }
     else if (mode === 'made') links.push(button(makeBackWords(madeNow, !!madeNow && madeBook.isMine(madeNow.id)), () => { d.close(); openGame({ mode: 'make' }); }, { size: 17, kind: 'link' })); // a quiet way to make one back (made-ui.js)
-    else if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle)) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
+    else if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle) && unlocks.isOpen('together')) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
     links.push(button('Home', () => { d.close(); leaveGame(); }, { size: 17, kind: 'link' })); // not "Menu": that is the ⋯ button's name (audit 4 r3)
     // The button and the links stay at the card's bottom; only the rows above scroll (card-foot.js, audit 5 w2).
     const fc = footCard('wincard');

@@ -53,9 +53,12 @@ export function createWinProgress({ buzz = null } = {}) {
       if (!evLine && got.length) evLine = eventPoints(got);
       const ev = pass ? events.eventById(pass.id) : null, key = pass ? `${pass.id}:${pass.was}:${pass.now}` : '';
       if (ev && key !== passDrawn) { passDrawn = key; try { passRow = winPass(ev, pass.was, pass.now, { buzz }); } catch (e) { passRow = null; } }
-      // On a new player's path the events and the pass show once they open, and the Collect row once Goals has (unlocks.js).
-      if (!isOpen('events')) return { events: null, pass: null, mark: markRow, ach, collect: isOpen('goals') ? collect : null };
-      return { events: evLine, pass: ev ? passRow : null, mark: markRow, ach, collect: isOpen('goals') ? collect : null };
+      // On a new player's path each row shows once its part of the game has opened (unlocks.js; audit 7 f7: a win card
+      // never shows what home still hides): the events and the pass with events, the board's mark with Me, the
+      // achievement and Collect rows with Goals. What the win paid is paid all the same.
+      const goalsOpen = isOpen('goals'), mk = isOpen('shop') ? markRow : null, a = goalsOpen ? ach : null, c = goalsOpen ? collect : null;
+      if (!isOpen('events')) return { events: null, pass: null, mark: mk, ach: a, collect: c };
+      return { events: evLine, pass: ev ? passRow : null, mark: mk, ach: a, collect: c };
     },
     /** The rows as one stack for the results card, in the win card's order; [] when nothing moved. [events] false: the card has the event points on its points line already. */
     rows(events = true) {
@@ -68,7 +71,7 @@ export function createWinProgress({ buzz = null } = {}) {
       return out.length ? [el('div', { class: 'col mpprogress' }, ...out)] : [];
     },
     /** The card is on screen: the achievement's bar fills and its show plays (once a round). */
-    shown() { if (started || !ach) return; started = true; ach.start(); },
+    shown() { if (started || !ach || !isOpen('goals')) return; started = true; ach.start(); },
   };
   return p;
 }

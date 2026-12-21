@@ -299,3 +299,10 @@ export function hintTrail(g) {
   }
   return [n, sum];
 }
+
+/** A lesson's hint keeps its move and says why in fewer, plainer words (audit 7 f6, LRN-29: no "a dead end" before
+ *  anyone has said what one is): the second sentence, which lists what blocks the other sides, becomes four words. */
+export function lessonReason(reason) {
+  const m = /^(.*?)\. (The|A|An|Your) .* blocks? the other (side|sides|way|ways)\.$/.exec(reason);
+  return m ? `${m[1]}, and its other ${m[3].replace('way', 'side')} ${/s$/.test(m[3]) ? 'are' : 'is'} blocked.` : reason;
+}

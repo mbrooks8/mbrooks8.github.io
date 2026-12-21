@@ -13,7 +13,9 @@ const TARGETS = {
   shop: b => name(b) === 'Me' || (b.classList.contains('iconlink') && /^Shop\b/.test(name(b))),
   together: b => name(b) === 'Play together',
   goals: b => name(b) === 'Me', // Goals is one of Me's words since W1 (2026-12-19)
-  events: b => (b.classList.contains('evticket') && !b.classList.contains('daily')) || b.classList.contains('titleletter') || (b.classList.contains('iconlink') && /^Events\b/.test(name(b))),
+  // One tag for the step, on the event's ticket (audit 7 f11: with the pass, the letter and the bar's Events tagged too,
+  // six tags stood on home at once and ran into the count bubbles).
+  events: b => b.classList.contains('evticket') && b.classList.contains('event'),
 };
 
 /**

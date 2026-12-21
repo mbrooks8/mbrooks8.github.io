@@ -69,19 +69,31 @@ export function warmLearn() {
 export function learnDialog() {
   let d;
   const rule = (art, words) => el('div', { class: 'rowitem', style: 'border:0;padding:4px 0;font-size:17px' }, art, el('div', { class: 'grow', text: words }));
-  const lesson = (pic, label, sub, done, go) => {
+  // [stay]: the row's card opens over Learn, so closing it comes back here (Tricks, Good to know; audit 7 f20).
+  const lesson = (pic, label, sub, done, go, stay = false) => {
     const b = el('button', { type: 'button', class: 'rowitem', 'aria-label': label },
       pic, el('div', { class: 'grow' }, label, el('span', { class: 'sub', text: sub })),
       done ? icon('check', 24, 'var(--done)', 2.2) : '');
-    b.addEventListener('click', () => { d.close(); go(); });
+    b.addEventListener('click', () => { if (!stay) d.close(); go(); });
     return b;
   };
   const anyDone = Tutorial.steps.some((s, i) => store.lessonDone(i));
+  const allDone = Tutorial.steps.every((s, i) => store.lessonDone(i));
   const subs = ['tap for a fence piece, hold for X', 'two fence pieces or none', 'solve one, hint in the ⋯ menu'];
-  const lessons = Tutorial.steps.map((s, i) => {
-    return lesson(lessonPic(i), s.title, subs[i] || s.tip, store.lessonDone(i),
-      () => openGame({ mode: 'tutorial', step: i, noGoal: true }));
-  });
+  const lessons = () => [
+    lesson(keepPic('learn-goal2|' + look(), () => thumb(once('goal', () => Tutorial.goalPuzzle()), {})), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
+    ...Tutorial.steps.map((s, i) => lesson(lessonPic(i), s.title, subs[i] || s.tip, store.lessonDone(i),
+      () => openGame({ mode: 'tutorial', step: i, noGoal: true })))];
+  // Every lesson done (audit 7 f21): they fold into one row with their four ticks, under Tricks, and a tap opens them out
+  // again. Until then they come first, as a new player needs them.
+  const folded = () => {
+    const b = el('button', { type: 'button', class: 'rowitem lessonsfold', 'aria-label': 'Lessons', 'aria-expanded': 'false' },
+      lessonPic(0), el('div', { class: 'grow' }, 'Lessons', el('span', { class: 'sub', text: 'play them again' })),
+      el('span', { class: 'foldticks', 'aria-hidden': 'true' }, ...[0, 1, 2, 3].map(() => icon('check', 16, 'var(--done)', 2.2))));
+    b.addEventListener('click', () => b.replaceWith(...lessons()));
+    return b;
+  };
+  const tricks = tricksRow((pic, label, sub, done, go) => lesson(pic, label, sub, done, go, true));
   d = dialog(el('div', { class: 'col', style: 'gap:2px' },
     rule(goalPic(), 'Draw one loop along the dots.'),
     rule(rulePic('number'), 'Each number tells you how many fence pieces go around it.'),
@@ -92,14 +104,14 @@ export function learnDialog() {
       el('div', {}, 'Drag', el('span', { class: 'k', text: 'move' })),
       el('div', {}, 'Pinch', el('span', { class: 'k', text: 'zoom' }))),
     el('hr', { class: 'divider' }),
-    lesson(keepPic('learn-goal2|' + look(), () => thumb(once('goal', () => Tutorial.goalPuzzle()), {})), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
-    ...lessons,
-    tricksRow(lesson),
+    ...(allDone ? [tricks, folded()] : [...lessons(), tricks]),
     // Home's walkthrough again (home-tour.js), over home once this card has gone.
     ...(document.querySelector('.homewrap') ? [lesson(el('span', { class: 'tipspic', 'aria-hidden': 'true' }, icon('flag', 34, 'var(--inkSoft)', 1.6)), 'Show me around', 'what is on home', false,
       () => requestAnimationFrame(() => { const home = document.querySelector('.homewrap'); if (home) homeTour(home, { replay: true }); }))] : []),
-    lesson(el('span', { class: 'tipspic', 'aria-hidden': 'true' }, icon('pen', 34, 'var(--inkSoft)', 1.6)), 'Good to know', 'a few handy tips', false, goodToKnow),
+    lesson(el('span', { class: 'tipspic', 'aria-hidden': 'true' }, icon('pen', 34, 'var(--inkSoft)', 1.6)), 'Good to know', 'a few handy tips', false, goodToKnow, true),
   ));
+  if (d.overlay) d.overlay.classList.add('learnpage');
+  return d;
 }
 
 /** Good to know: one short line each, with a little doodle. Only true things, in the game's own words. */
@@ -127,7 +139,7 @@ export function showGoal(onSkip) {
     text('The goal', { size: 26, bold: true }),
     text('Draw one closed fence. Each number tells you how many fence pieces go around it.', { size: 17 }),
     mini,
-    el('div', { class: 'gap14' }, button('Show me how', () => d.close(), { size: 18, accent: 'accent' })),
+    el('div', { class: 'gap14' }, button('Show me how', () => d.close(), { size: 18, kind: 'primary' })),
     onSkip ? el('div', { class: 'gap8' }, button('Skip Tutorial', () => { d.close(); onSkip(); }, { size: 16, kind: 'link' })) : null,
   );
   let mb = null;

@@ -1,7 +1,8 @@
 // Home's walkthrough (Michael, 2026-12-14, HOM-41..43): the first time a new player reaches home (after the lessons, or
-// after Skip Tutorial), a few steps show what home's picks are: the board shapes ("the lessons were on squares"), the
-// outlines, the sizes, the levels ("the harder it is, the fewer numbers you get"), Start drawing, then the Daily row,
-// Play together and the bar at the bottom, each one only when it is on home. Each step rings its part of home in pencil
+// after Skip Tutorial), three short steps show home (audit 7 f8, Michael's pick 2026-12-21, HOM-56): the picks as one
+// ("The lessons were on squares. Pick a shape, a size and a level here."), Start drawing, and the Daily when it is on
+// home. Learn's "Show me around" plays the long one, part by part: the board shapes, the outlines, the sizes, the
+// levels ("the harder it is, the fewer numbers you get"), Start drawing, the Daily, Play together and the bar. Each step rings its part of home in pencil
 // (the ring draws itself in, with a pencil sound) and says one short line on a yellow taped note, with Next and Skip.
 // It shows once: due from a first launch with nothing solved (app.js boot), never for players who had the game before
 // or whose progress came back from Play Games. Learn's "Show me around" plays it again. While it is up it is the card
@@ -29,14 +30,25 @@ export function tourDueIfNew(solved) {
 /** Progress came back from Play Games: no walkthrough, the player knows the game. */
 export function tourNotNeeded() { store.tourDue = false; }
 
-/** Home's parts the walkthrough can point at, in order, with what each step says. [root]: home's page. */
-export function tourSteps(root) {
+/**
+ * Home's parts the walkthrough can point at, in order, with what each step says. [root]: home's page.
+ * A new player's first look is three notes at most (audit 7 f8: six were too many to read before the first tap): the
+ * four rows of picks lit together, Start drawing, and the Daily when it is there. [long] (Learn's Show me around):
+ * a note for each row of picks, then Play together and the bar's pages too.
+ */
+export function tourSteps(root, { long = false } = {}) {
   const cap = t => t[0].toUpperCase() + t.slice(1);
   const q = s => [...root.querySelectorAll(`[data-tour="${s}"]`)].filter(n => n.offsetParent !== null || n.getClientRects().length);
   const steps = [];
   // Each step finds its part again when it shows (home may have been drawn again in between).
-  const add = (key, words) => { if (q(key).length) steps.push({ key, words, nodes: () => q(key) }); };
+  const add = (key, words, keys = [key]) => { if (keys.some(k => q(k).length)) steps.push({ key, words, nodes: () => keys.flatMap(q) }); };
   const lessons = store.lessonDone(0) || store.lessonDone(1) || store.lessonDone(2);
+  if (!long) {
+    add('picks', (lessons ? 'The lessons were on squares. ' : '') + 'Pick a shape, a size and a level here.', ['shapes', 'outlines', 'sizes', 'levels']);
+    add('start', 'Start drawing opens a new puzzle with your picks.');
+    add('daily', 'There is a new daily puzzle every day.');
+    return steps;
+  }
   const shapes = q('shapes')[0];
   const many = shapes ? shapes.querySelectorAll('.shapechip').length > 1 : false;
   if (many) add('shapes', lessons ? 'The lessons were on squares. These are all the board shapes you can play.'
@@ -52,11 +64,11 @@ export function tourSteps(root) {
   const bar = q('bar')[0];
   if (bar) {
     const has = w => !!bar.querySelector(`[aria-label^="${w}"]`);
-    // The bar's pages (Michael, 2026-12-19); Together has a step of its own above.
+    // The bar's pages (Michael, 2026-12-19); Together has a step of its own above. A bar with no page but Play is not
+    // on show (app.js), and has no step.
     const parts = [['Shop', 'the Shop has pencils and paper'], ['Events', 'Events has the month\'s things'], ['Me', 'Me has your numbers and goals']]
       .filter(([w]) => has(w)).map(p => p[1]);
-    const line = parts.length ? 'Play is this page. ' + cap(parts.length > 1 ? parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1] : parts[0]) : 'Play is this page, with the puzzles';
-    add('bar', line + '.');
+    if (parts.length) add('bar', 'Play is this page. ' + cap(parts.length > 1 ? parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1] : parts[0]) + '.');
   }
   return steps;
 }
@@ -95,7 +107,7 @@ function boxOf(nodes) {
  */
 export function homeTour(root, { replay = false } = {}) {
   if (current || topDialog() || !root || !root.isConnected) return false;
-  const steps = tourSteps(root);
+  const steps = tourSteps(root, { long: replay });
   if (!steps.length) return false;
   store.tourDue = false; store.tourDone = true; // shown once, however it ends
   stats.track('home_tour', { replay: replay ? 1 : 0, steps: steps.length });
