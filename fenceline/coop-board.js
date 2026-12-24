@@ -46,7 +46,7 @@ export const MINE_MS = 60000;
  * decides: a MARK that loses never goes on, and its sender gets the winning mark back ([gate]), so every phone ends
  * the same. Hints always go through. Older phones need nothing new: they only get an ordinary MARK back.
  */
-export const FIRST_MS = 1000;
+export const FIRST_MS = 200; // Michael, 2026-12-24: "1 second seems long", about one tap at 300 a minute
 
 export class CoopBoard {
   constructor(game, room, known = room.isHost, mine = null) {
