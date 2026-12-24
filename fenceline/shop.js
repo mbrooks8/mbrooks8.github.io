@@ -18,7 +18,6 @@ import { historyRows } from './history.js';
 import { looksRow } from './shop-looks.js';
 import { leaderboardsOn, showLeaderboards, signInToGames, watchGamesAuth } from './leaderboards.js';
 import { store, shopOn } from './store.js';
-import { gamesSignedIn } from './native.js';
 import * as stats from './stats.js';
 import { pencilSample, stickerSample, fenceStage, paperSample, shelfPencil } from './shop-samples.js';
 import { BACKGROUNDS, PING_PACKS, PENCIL_GOODS, canBuy, goodById, shelfRank, ownedPencils, ownsPencil, pencilGood, family, pencilColours, backgroundById } from './cosmetics.js';
@@ -31,7 +30,7 @@ import { canRoll, favChoices, LOOK_WORDS } from './any-look.js';
 import { winSample, winStage } from './shop-win.js';
 import { MOTIFS } from './stationery.js';
 import { pingMark, pingHolder } from './ping-art.js';
-import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy as buyFromPlay, restore, restoreNote, onPurchase } from './purchases.js';
+import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, prices, buy as buyFromPlay, restore, restoreNote, onPurchase } from './purchases.js';
 import { buyPage } from './buy-page.js';
 import { pointsChip } from './points-chip.js';
 import { shortCard } from './points-short.js';
@@ -83,7 +82,7 @@ export const shopDialog = (onDone, tab = 'pencils') => meDialog(onDone, SHOP_TAB
  * another tab or another pick puts yours back. Buying something starts using it. A pick only changes the marks.
  */
 export function meDialog(onDone, tab = 'me', { early = false } = {}) {
-  let d, selected = '', busy = false, note = '';
+  let d, selected = '', busy = false, note = '', restored = false;
   const refreshTheme = () => { applyTheme(); onThemeChange.forEach(f => f()); };
   const canBuyPoints = buyOn();
   if (tab === 'buy' && !canBuyPoints) tab = 'me';
@@ -356,16 +355,16 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
     // (Where points can be bought, the points with a + at the top say it instead.)
     if (shopOn() && (cardKind === 'shop' || tab === 'buy') && !canBuyPoints) kids.push(text(`You have ${num(spendable())} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
     if (cardKind === 'me' && tab !== 'buy') { /* nothing */ } else if (tab === 'buy') {
-      if (adsRemoved()) kids.push(text('No ads. Thank you!', { size: 15, color: 'inkSoft', cls: 'center' }));
-      if (note) kids.push(text(note, { size: 15, color: 'inkSoft', cls: 'center' }));
-      else if (tune('buy_note')) kids.push(text(tune('buy_note'), { size: 15, color: 'inkSoft', cls: 'center' }));
-      kids.push(el('div', { class: 'gap8 center' }, button('Restore purchases', () => {
+      // Under the packs only a quiet Restore purchases link (Michael, 2026-12-24: "do we need all this text at the bottom?").
+      // After a tap its one-line answer takes the link's place, so the packs above never move; Play not answering keeps
+      // the link under it, to try again.
+      if (note && note !== 'Asking Google Play…') kids.push(text(note, { size: 14, color: 'inkSoft', cls: 'center restorenote' }));
+      else if (tune('buy_note')) kids.push(text(tune('buy_note'), { size: 14, color: 'inkSoft', cls: 'center' }));
+      if (!restored) kids.push(el('div', { class: 'center' }, button(note === 'Asking Google Play…' ? note : 'Restore purchases', () => {
         if (note === 'Asking Google Play…') return;
         note = 'Asking Google Play…'; update();
-        restore().then(r => { note = restoreNote(r); if (col.isConnected) update(); });
-      }, { size: 15, kind: 'link' })));
-      // Signed in to Play Games, bought points ride in the saved game (cloud.js); else they are this phone's (audit 6 e2).
-      kids.push(text(gamesSignedIn() ? 'Your points are saved with your game.' : 'Bought points stay on this phone.', { size: 14, color: 'inkSoft', cls: 'center' }));
+        restore().then(r => { note = restoreNote(r); restored = !!(r && r.ok); if (col.isConnected) update(); });
+      }, { size: 14, kind: 'link' })));
     } else if (g) {
       const can = canBuy(g.id, store.balance, store.owned);
       const buy = button(g.kind === 'pings' ? `Buy · ${g.price}` : `Buy ${g.name} · ${g.price}`, () => {
@@ -572,7 +571,7 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
     })));
   };
   const openTab = (k, keepBack = false) => {
-    tab = k; selected = ''; note = ''; trialPencil = null;
+    tab = k; selected = ''; note = ''; restored = false; trialPencil = null;
     if (!keepBack) { back = null; pickPack = ''; }
     if (trackRow) trackRow.classList.toggle('off', k === 'buy');
     drawTabs();

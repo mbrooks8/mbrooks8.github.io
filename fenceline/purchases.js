@@ -130,12 +130,12 @@ export function restore(s = store) {
 
 /** The Buy page's line after Restore purchases, as a person would say it. */
 export function restoreNote(r) {
-  if (!r || !r.ok) return "Google Play didn't answer. Please try again in a moment.";
-  const pts = r.points > 0 ? `${r.points.toLocaleString('en-US')} points you had bought are back.` : '';
+  if (!r || !r.ok) return "Google Play didn't answer. Try again soon.";
+  const pts = r.points > 0 ? `${r.points.toLocaleString('en-US')} points are back.` : '';
   if (pts && r.adsRemoved) return pts + ' Remove ads is yours too.';
   if (pts) return pts;
-  if (r.adsRemoved) return 'Google Play says Remove ads is yours, so there are no ads here.';
-  return 'Everything you bought is here already.';
+  if (r.adsRemoved) return 'Remove ads is yours.';
+  return 'Everything is here already.';
 }
 
 if (isApp) {
