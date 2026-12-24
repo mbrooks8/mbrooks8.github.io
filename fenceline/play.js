@@ -570,6 +570,7 @@ export function createPlay(ctx) {
         if (!nearby) roomCode = room.roomId;
         lobbyStatus = nearby ? 'Visible to nearby phones.' : '';
         tie.lobby(room, nearby ? '' : roomCode); // invites the Friends page or card asked for go out now (the lobby says how they went)
+        if (!nearby && opts.share) shareInvite(); // Together's Invite with a link: the link goes out at once
         stats.track('room_hosted', { via: nearby ? 'nearby' : 'online', mode: statMode(), open: !!opts.open });
       } else if (nearby) {
         room = await link.look(myName || '', store.pencil, store.installId);

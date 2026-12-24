@@ -19,9 +19,12 @@ export const REFRESH_MS = 30000;
 /** Rows shown at most. */
 export const ROWS = 30;
 
-/** "23 players are on now." and the like (the count has this phone in it once its beat is in). */
-export function countText(n, hidden = !store.showOnline) {
-  const others = Math.max(0, n - (hidden ? 0 : 1));
+/**
+ * "23 other players are on now." and the like: [others] is how many the list shows (Michael, 2026-12-24: it said 4
+ * and showed 2). The worker's count also has players hidden from the list, this player on another phone and starts of
+ * the game that closed without saying so, so it is not what the line counts.
+ */
+export function countText(others, hidden = !store.showOnline) {
   const line = others === 0 ? 'Nobody else is on right now.' : others === 1 ? 'One other player is on now.' : `${others} other players are on now.`;
   return hidden ? `${line} You are hidden from this list.` : line;
 }
@@ -64,7 +67,7 @@ export function onlineView() {
   const fill = () => {
     if (stopped) return;
     if (!got) { box.replaceChildren(text('Looking for who is on…', { size: 15, color: 'inkSoft', cls: 'center' })); return; }
-    box.replaceChildren(text(countText(got.n), { size: 15, color: 'inkSoft', cls: 'center onlinecount' }), ...got.list.slice(0, ROWS).map(row));
+    box.replaceChildren(text(countText(got.list.length), { size: 15, color: 'inkSoft', cls: 'center onlinecount' }), ...got.list.slice(0, ROWS).map(row));
   };
   const look = async () => {
     clearTimeout(timer); timer = 0;

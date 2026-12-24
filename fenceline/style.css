@@ -1656,11 +1656,16 @@ body.withbar .overlay.barpage { background: none; padding: calc(8px + var(--sat)
 .modes .modescrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 8px 12px; border: 0; font: inherit; font-size: 22px; color: var(--ink); cursor: pointer; }
 .modes .modeword { display: inline-block; padding: 2px 14px; }
 .modes .modescrap:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
-/* Together: the open rooms under Open room; Friends and then Host / Join at the bottom of the page (Michael, 2026-12-19). */
+/* Together: the open rooms under Open room; Online / Same room and then Host / Join at the bottom of the page (Michael, 2026-12-19). */
 .togetherpage { min-height: 100%; }
 .togetherpage .roomlist { gap: 10px; margin-top: 8px; }
 .togetherpage .togetherfoot { margin-top: auto; padding-top: 14px; display: flex; flex-direction: column; gap: 14px; }
 .card:has(.togetherpage) .card-inner { display: flex; flex-direction: column; }
+/* Its words, Friends · Rooms · Everyone (Michael's pick B, 2026-12-24; together-page.js), and each word's page. */
+.togetherpage .tgwords { justify-content: space-around; margin-bottom: 8px; }
+.togetherpage .tgbody { gap: 10px; }
+.togetherpage .tglink { margin-top: 6px; }
+.togetherpage .tgvia { margin-bottom: -4px; }
 /* Events with two running: their names as picks on top of the page. */
 .evswitch { margin-bottom: 6px; }
 /* The Shop's pass offer, in the same line as the points (shop-offer.js): small, so the shelves keep their room. */

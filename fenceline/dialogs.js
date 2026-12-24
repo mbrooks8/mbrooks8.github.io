@@ -6,22 +6,18 @@ import { isApp, canKeepAwake, canVibrate, canReadClipboard, readClipboard } from
 import { crashOn, crashEnabled, setCrashEnabled } from './crash.js';
 import { webStatsOn, webStatsEnabled, setWebStatsEnabled } from './firebase-web.js';
 import { PuzzleCode } from './core.js';
-import { OPEN_TEXT, PRIVATE_TEXT } from './room-open.js';
 import { store, shopOn } from './store.js';
 import { unlockDialog } from './unlock-ui.js';
-import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider, nameField, needsName, rulesLine } from './ui.js';
+import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider, needsName, rulesLine } from './ui.js';
 import { pencilLine, drawBox } from './sketch.js';
 import { icon } from './icons.js';
 import { applyVolumes, unlockSound } from './sound.js';
-import { Mode } from './room.js';
 import { cleanCode, Link, warmUp } from './net.js';
 import { defaultName, privacyUrl, termsUrl } from './common.js';
-import { sizePicks, choice } from './board-picks.js';
+import { sizePicks } from './board-picks.js';
 import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
-import { friendsButton, friendsView } from './friends-ui.js';
-import { onlineView } from './online-ui.js';
 import { onlineOn, onlineSettingsChanged } from './online.js';
 import { canGetPush, setGameInvites, pushTokenDialog } from './invite-push.js';
 import { remindRows } from './remind-ui.js';
@@ -203,7 +199,7 @@ export function codeDialog(prefill = '', { rooms: withRooms = false, sheet = fal
  * The open rooms (hosts who left "Open room" on; private rooms never show), found as they answer, with Look again at the
  * end. [onJoin](room) joins one; [signal] stops the looking (the card closed).
  */
-function roomList(onJoin, signal) {
+export function roomList(onJoin, signal) {
   const list = el('div', { class: 'col roomlist' });
   let scanning = false;
   const roomButton = r => button(`${r.coop ? 'Co-op' : 'Versus'} · ${r.board} · ${r.host} (${r.players}${r.playing ? ', playing' : ''})`, () => onJoin(r), { size: 16, kind: 'outline' });
@@ -231,69 +227,5 @@ export const joinDialog = prefill => codeDialog(prefill, { rooms: true });
 
 // ---- play together ----
 
-/** What Open room and Private do, under the pick (here and on ⋯ Invite friends). */
-
-export function playTogetherDialog() {
-  let d;
-  const col = el('div', { class: 'col togetherpage' });
-  let open = store.mpOpen;
-  let fv = null; // the Friends page, while it shows in this card
-  let looking = null; // stops the open rooms' looking when the pick changes or the card closes
-  let ov = null; // Online now (online-ui.js): who else is on, under the open rooms
-  // In the Android app, also offer same-room play over Nearby (no internet).
-  let via = isApp ? store.mpVia : 'online';
-  // The name lives on the Me tab; asked here only until one is set (what's shown at first is kept on close).
-  const nameRow = needsName() ? nameField(defaultName()) : null;
-  const saveName = () => { if (nameRow && !store.playerName) store.playerName = defaultName(); };
-  // Friends shows in this same card; its back arrow comes back here (× closes it all).
-  const showFriends = () => { saveName(); stopLooking(); fv = friendsView(() => { fv.stop(); fv = null; fill(); }); col.replaceChildren(fv.el); };
-  const stopLooking = () => { if (looking) looking.abort(); looking = null; if (ov) ov.stop(); ov = null; };
-  const fill = () => {
-    stopLooking();
-    const kids = [];
-    if (isApp) {
-      kids.push(el('div', { class: 'choices' },
-        choice('Online', 'friends anywhere', 'people', via === 'online', () => { via = 'online'; store.mpVia = via; fill(); }),
-        choice('Same room', 'phones nearby', 'ping', via === 'nearby', () => { via = 'nearby'; store.mpVia = via; fill(); })));
-    }
-    // Co-op / Versus and the board are picked on the waiting page, once the room is made (Michael 2026-11-30): joiners never see them.
-    if (nameRow) kids.push(nameRow);
-    // Online rooms can be open (listed for anyone to join) or private (code only). Same-room play is always visible to phones nearby.
-    if (via === 'online') kids.push(el('div', { class: 'picks around gap12' },
-      pick('Open room', open, () => { open = true; store.mpOpen = true; fill(); }),
-      pick('Private', !open, () => { open = false; store.mpOpen = false; fill(); })),
-      // What the pick does, always shown (audit 2026-11-30).
-      text(open ? OPEN_TEXT : PRIVATE_TEXT, { size: 14, color: 'inkSoft', cls: 'center roomwhat' }));
-    // With Open room picked, the open rooms are right here, and a tap joins one (Michael, 2026-12-19: "if we are in open
-    // room it should by default just show the open rooms"); Join is then only the code box.
-    if (via === 'online' && open) {
-      warmUp();
-      looking = new AbortController();
-      kids.push(roomList(r => { saveName(); stopLooking(); d.close(); openGame({ mode: 'mp', role: 'join', code: r.code, fromList: true, term: r.term }); }, looking.signal));
-    }
-    // Everyone else who has the game open, friends and people you played with first (Michael, 2026-12-24).
-    if (via === 'online' && (ov = onlineView())) kids.push(ov.el);
-    const go = role => {
-      saveName();
-      if (role === 'join' && via !== 'nearby') { codeDialog('', { sheet: true }); return; } // the code box, at the bottom, over this page
-      stopLooking();
-      d.close();
-      if (role === 'join') { openGame({ mode: 'mp', role: 'join', via }); return; }
-      // The room starts as co-op on your last home picks; the host changes them on the waiting page.
-      const [w, h] = store.lastSize.split('x').map(Number);
-      openGame({ mode: 'mp', role: 'host', mpMode: Mode.COOP, w, h, d: store.lastDifficulty, shape: store.lastShape, rand: { tiling: store.randomTiling, outline: store.randomOutline }, via, open: via === 'online' && open });
-    };
-    // Friends, then Host and Join, at the bottom of the page, by the thumb (Michael, 2026-12-19).
-    kids.push(el('div', { class: 'togetherfoot' },
-      ...(via === 'online' ? [el('div', { class: 'center' }, friendsButton(showFriends))] : []),
-      el('div', { class: 'row gap16' },
-        button('Host', () => go('host'), { size: 22, kind: 'primary' }),
-        button('Join', () => go('join'), { size: 22, kind: 'outline' }))));
-    col.replaceChildren(...kids);
-  };
-  fill();
-  d = dialog(col, { onClose: () => { saveName(); stopLooking(); if (fv) fv.stop(); } });
-  return d;
-}
-
-
+// The Together page lives in together-page.js.
+export { playTogetherDialog } from './together-page.js';
