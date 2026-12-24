@@ -31,6 +31,8 @@ export const REMOVE_ADS = 'remove_ads';
 export const packById = id => POINT_PACKS.find(p => p.id === id) || null;
 /** How much a pack gives on top of the base rate, in whole percent (0, 0, 10, 20, 30, 40). */
 export const extraPercent = p => (p.extra ? Math.round((p.extra / (p.points - p.extra)) * 100) : 0);
+/** What the same money buys at the base rate (500 for $4.99): the pack's points without its extra. The Buy page crosses it out (ADS-44). */
+export const basePoints = p => p.points - p.extra;
 /** The pack that gives the most points for each dollar: the one the Buy page marks "Best value". */
 export const bestValue = () => POINT_PACKS.reduce((a, b) => (extraPercent(b) > extraPercent(a) ? b : a));
 

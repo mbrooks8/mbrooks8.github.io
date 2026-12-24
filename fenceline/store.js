@@ -13,6 +13,7 @@ import { rude } from './words.js';
 import { readDays, writeDays, markDay, dayOfWin, readTimes, writeTimes, timesWith } from './daily-days.js';
 import { tune } from './config.js';
 import { GIFT_ID } from './unlock.js';
+import { parseSpends, takenSums, spendEntry, spendKey, SPEND_MAX } from './spend-log.js';
 
 const P = 'fenceline.';
 const mem = {};
@@ -29,6 +30,14 @@ const bool = (k, def) => { const v = get(k, null); return v === null || v === un
 /** 'pencilShade' as { pattern number: shade number }. */
 const shadeMap = () => Object.fromEntries(String(get('pencilShade', '') || '').split(',').map(x => x.split(':').map(n => parseInt(n, 10))).filter(x => x.length === 2 && x.every(Number.isFinite)));
 const int = (k, def) => { const v = parseInt(get(k, ''), 10); return Number.isFinite(v) ? v : def; };
+/** The receipts for points spent and what of them was taken back (spend-log.js), worked out once per change. */
+let spendMemo = null;
+function spendSums() {
+  const raw = get('spendLog', '') || '', taken = get('takenBack', '') || '';
+  if (spendMemo && spendMemo.raw === raw && spendMemo.taken === taken) return spendMemo;
+  const spends = parseSpends(raw), keys = taken.split(' ').filter(Boolean);
+  return (spendMemo = { raw, taken, spends, keys, ...takenSums(spends, keys) });
+}
 
 export function dayString(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -420,13 +429,28 @@ export const store = {
   // and so are points bought from Google Play (purchases.js): they can be spent but never count towards the total.
   get spent() { return int('spent', 0); },
   /** Points to spend: earned plus bought, less spent. */
-  get balance() { return Math.max(0, this.points + this.boughtPoints + this.freePoints + this.testPoints + this.priceBack - this.spent); },
+  get balance() { return Math.max(0, this.rawBalance); },
+  /** The balance before it is shown: below 0 when a refund took back points that were already spent (refunds.js). */
+  get rawBalance() { return this.points + this.boughtPoints + this.freePoints + this.testPoints + this.priceBack + spendSums().points - this.spent; },
+  /**
+   * Receipts for what points bought, oldest first ({ k, t, id, more, c }; spend-log.js), and the keys of those taken
+   * back after a refund (take-back.js). A thing taken back is no longer owned, and its price is given back.
+   */
+  get spends() { return spendSums().spends; },
+  get takenBack() { return spendSums().keys; },
+  logSpend(t, id, more, c) {
+    const e = spendEntry({ k: spendKey(), t, id, more, c });
+    if (e) set('spendLog', [...String(get('spendLog', '') || '').split(' ').filter(Boolean), e].slice(-SPEND_MAX).join(' '));
+  },
+  takeBackSpend(k) { if (k && !/\s/.test(k) && !this.takenBack.includes(k)) set('takenBack', [...this.takenBack, k].join(' ')); },
+  /** Event points taken back from event [id] after a refund, less the event points its taken-back things gave back. */
+  eventTakenBack(id) { const t = spendSums(); return (t.trades[id] || 0) - (t.things[id] || 0); },
   /**
    * Points back for things bought before their price went down (cosmetics.js PRICE_WAS; Michael, 2026-12-10): worked
    * out from what was bought, so it is right on every phone and after a restore, and never given twice. `paidNow`
    * lists the ones bought since, at today's price.
    */
-  get priceBack() { return shopOn() ? priceCredit(parseOwned(get('owned', '')), this.paidNow) : 0; },
+  get priceBack() { return shopOn() ? priceCredit(this.bought, this.paidNow) : 0; },
   get paidNow() { return (get('paidNow', '') || '').split(',').filter(Boolean); },
   /**
    * The Shop's free points (shop-free.js): spendable, never part of the total. What was collected today is `freeDay`,
@@ -518,7 +542,8 @@ export const store = {
     // A pack the store no longer sells (the old emoji pings): its points go back to the player, once.
     const back = retiredRefund(raw);
     if (back) { set('spent', Math.max(0, this.spent - back)); set('owned', parseOwned(raw).join(',')); }
-    return parseOwned(raw);
+    const gone = spendSums().gone; // taken back after a refund (take-back.js)
+    return gone.size ? parseOwned(raw).filter(id => !gone.has(id)) : parseOwned(raw);
   },
   /**
    * Ids of the goods this player can wear: the bought ones, then what gift codes gave (`gifts`), then with Michael's
@@ -582,7 +607,8 @@ export const store = {
     if (this.owned.includes(id) || this.balance < price) return false;
     set('spent', this.spent + Math.round(price));
     gamesEvent('points_spent', Math.round(price));
-    set('owned', [...this.bought, id].join(','));
+    this.logSpend('good', id, '', price);
+    set('owned', [...parseOwned(get('owned', '')).filter(x => x !== id), id].join(','));
     return true;
   },
   /** Spends [n] regular points on something that is not a good (an event's points, events.js trade). Returns true when paid. */
@@ -601,7 +627,8 @@ export const store = {
     set('spent', this.spent + goodById(id).price);
     gamesEvent('points_spent', goodById(id).price);
     if (PRICE_WAS[id] && !this.paidNow.includes(id)) set('paidNow', [...this.paidNow, id].join(','));
-    set('owned', [...this.bought, id].join(','));
+    this.logSpend('good', id, '', goodById(id).price);
+    set('owned', [...parseOwned(get('owned', '')).filter(x => x !== id), id].join(','));
     return true;
   },
 

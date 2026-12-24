@@ -4,10 +4,12 @@
 //   in big numbers, what it gives on top ("+20% extra") and its price on a shaded tag;
 // - the largest pack runs the full width and says "Best value" (it is: the most points for each dollar);
 // - Remove ads under them, as one wide ticket (on a small phone the packs fill the page without scrolling).
+// - a pack with extra shows its base points crossed out beside "points" (Michael, 2026-12-24, ADS-44): the points the
+//   same money buys at the base rate (500 for $4.99), the pack's own points minus its extra, so it is always true.
 // One tap on a card opens Play's sheet; there is no second Buy button. Nothing here is a claim that isn't true: no
-// "most popular", no timers, no crossed-out prices. shop.js fills the foot (what you have, Restore purchases).
+// "most popular", no timers, no crossed-out prices (only the base points above). shop.js fills the foot (what you have, Restore purchases).
 import { el, sk } from './ui.js';
-import { POINT_PACKS, REMOVE_ADS, extraPercent, bestValue } from './purchases.js';
+import { POINT_PACKS, REMOVE_ADS, extraPercent, bestValue, basePoints } from './purchases.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const num = n => Math.round(n).toLocaleString('en-US');
@@ -44,12 +46,12 @@ export function coinPile(stacks) {
 const priceTag = price => sk(el('span', { class: 'packprice', text: price }), { kind: 'shaded', fill: 'accent', stroke: 'accent' });
 
 export function packCard(p, k, price, onBuy, picked) {
-  const best = p.id === bestValue().id, pct = extraPercent(p), small = k === 0;
-  const b = el('button', { type: 'button', class: 'pack' + (best ? ' best' : '') + (small ? ' small' : '') + (picked ? ' picked' : ''), 'aria-label': `${num(p.points)} points, ${price}${pct ? `, ${pct}% extra` : ''}${best ? ', best value' : ''}` },
+  const best = p.id === bestValue().id, pct = extraPercent(p), small = k === 0, base = pct ? basePoints(p) : 0;
+  const b = el('button', { type: 'button', class: 'pack' + (best ? ' best' : '') + (small ? ' small' : '') + (picked ? ' picked' : ''), 'aria-label': `${num(p.points)} points${base ? ` instead of ${num(base)}` : ''}, ${price}${pct ? `, ${pct}% extra` : ''}${best ? ', best value' : ''}` },
     ...(best ? [el('span', { class: 'packflag', text: 'Best value' })] : []),
     el('span', { class: 'packpic' }, coinPile(PILES[k] || PILES[PILES.length - 1])),
     el('span', { class: 'packwords' },
-      el('span', { class: 'packnum', text: num(p.points) }), el('span', { class: 'packword', text: 'points' }),
+      el('span', { class: 'packnum', text: num(p.points) }), el('span', { class: 'packword' }, ...(base ? [el('s', { class: 'packbase', text: num(base) }), ' '] : []), 'points'),
       el('span', { class: 'packextra', text: pct ? `+${pct}% extra` : '' })),
     priceTag(price));
   b.addEventListener('click', () => onBuy(p.id));

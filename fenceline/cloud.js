@@ -76,7 +76,7 @@ export function mergeProgress(local, cloud) {
     else if (k === 'roomCounted') v = joinList(b, a, ' ', PAID_MAX).join(' ');
     else if (k === 'paid') v = joinList(b, a, ' ', PAID_MAX).join(' ');
     else if (k === 'buyLog') v = joinList(a, b, ' ').join(' '); // every receipt from both phones (ADS-37)
-    else if (k === 'voided' || k === 'passLog') v = joinList(a, b, ' ').join(' '); // refunds (docs/refunds.md): taken back on every phone
+    else if (k === 'voided' || k === 'passLog' || k === 'spendLog' || k === 'takenBack') v = joinList(a, b, ' ').join(' '); // refunds (docs/refunds.md): taken back on every phone
     else if (k === 'buyTokens') v = joinList(b, a, ' ', BUY_TOKENS_MAX).join(' ');
     else if (k === 'history') v = mergeHistory(a, b);
     else if (k === 'friends') v = safely(() => mergeFriends(a, b), a);

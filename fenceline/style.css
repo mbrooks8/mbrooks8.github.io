@@ -1243,7 +1243,10 @@ span.ptschip.evwallet { cursor: default; padding-right: 10px; }
 .pack:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
 .packwords { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
 .packnum { font-size: 27px; font-weight: bold; }
-.packword { font-size: 14px; color: var(--inkSoft); line-height: 1.25; }
+.packword { font-size: 14px; color: var(--inkSoft); line-height: 1.25; white-space: nowrap; }
+/* A pack's base points, crossed out by one pencil stroke (ADS-44): on the "points" line, so no card grows. */
+.packbase { position: relative; text-decoration: none; font-weight: bold; white-space: nowrap; }
+.packbase::after { content: ''; position: absolute; left: -2px; right: -2px; top: 52%; height: 2px; background: var(--accent); border-radius: 1px; transform: rotate(-9deg); }
 .packextra { font-size: 16px; font-weight: bold; color: var(--accent); min-height: 1.1em; }
 .packprice { font-size: 19px; font-weight: bold; color: var(--onAccent); padding: 3px 16px 4px; margin-top: 2px; }
 .packpic { height: 56px; display: flex; align-items: flex-end; justify-content: center; }
@@ -1268,7 +1271,7 @@ span.ptschip.evwallet { cursor: default; padding-right: 10px; }
 .noads { flex: none; }
 .noadsbox { fill: none; stroke: var(--inkSoft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .noadsline { fill: none; stroke: var(--error); stroke-width: 3; stroke-linecap: round; }
-@media (max-width: 340px) { .packnum { font-size: 22px; } .pack.best .packnum { font-size: 24px; } .packprice { font-size: 16px; padding: 4px 10px 5px; } .pack.best .coinpile { width: 40%; } }
+@media (max-width: 340px) { .packnum { font-size: 22px; } .pack.best .packnum { font-size: 24px; } .packprice { font-size: 16px; padding: 4px 10px 5px; } .pack.best { flex-direction: column; justify-content: flex-end; gap: 4px; padding-top: 16px; } .pack.best .packpic { height: 60px; } }
 /* The win card's moving bits (win-fx.js): the points count up (painted over the real words, which never change),
    a new best's stars land, the streak grows, a rain day's drops fall past the flame. */
 .ptscount { font-size: 16px; color: var(--inkSoft); }

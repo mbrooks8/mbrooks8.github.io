@@ -3,8 +3,9 @@
 // tells the phone when one is refunded later. The push worker (push/worker.js /voided) reads Google Play's list of
 // refunded and charged-back purchases and hands out only a short hash of each purchase token; once a day this phone
 // hashes its own receipts (store.buyLog, store.passLog) and takes back any that match:
-// - a pack's points stop counting as bought. The points to spend never show below 0: what was already spent with them
-//   is a debt that new points pay off first (store.balance), and nothing bought with them is taken away;
+// - a pack's points stop counting as bought, and what was already bought with them goes back, newest first, until
+//   nothing is owed (take-back.js; Michael, 2026-12-24). The points to spend never show below 0: what is still owed
+//   after that (buys from before the receipts) is a debt new points pay off first (store.balance);
 // - a pass: its paid row is locked again (events.passRefunded); paid rewards already collected stay.
 // The refund goes in the saved game (store.voided), so another phone or a restore can't bring it back, and a refunded
 // purchase is never given again. Remove ads needs none of this: Play stops listing it, so the ads come back at the next
@@ -13,6 +14,8 @@
 import { store, today } from './store.js';
 import { tune } from './config.js';
 import { signal } from './testing.js';
+import { settleDebt } from './take-back.js';
+import { goodById } from './cosmetics.js';
 import * as stats from './stats.js';
 
 /** The push worker's address (Remote Config push_url, as invite-push.js reads it). */
@@ -59,22 +62,26 @@ export async function checkRefunds({ s = store, f = fetch, url = pushUrl(), day 
   if (!o || !o.ok || !Array.isArray(o.h)) return null; // offline, or the worker can't read Play's list: ask again later
   local.set(DAY_KEY, day);
   const got = takeBack(await refundsFound(o.h, s), s);
+  got.things = (got.points ? settleDebt(got.points, s) : []).filter(e => e.t !== 'trade').map(e => e.id); // what the refunded points bought goes back too (take-back.js)
   if (got.n) {
     const was = waitingNote();
-    local.set(NOTE_KEY, JSON.stringify({ n: was.n + got.n, points: was.points + got.points, passes: was.passes + got.passes }));
-    stats.track('purchase_refunded', { purchases: got.n, points: got.points, passes: got.passes });
+    local.set(NOTE_KEY, JSON.stringify({ n: was.n + got.n, points: was.points + got.points, passes: was.passes + got.passes, things: [...was.things, ...got.things] }));
+    stats.track('purchase_refunded', { purchases: got.n, points: got.points, passes: got.passes, things: got.things.length });
   }
   signal('refunds-checked');
   return got;
 }
 
-/** The note's line, as a person would say it. */
-export function refundNoteText({ n, points, passes }) {
+/** The note's line, as a person would say it. [things]: ids of what was taken back with the points. */
+export function refundNoteText({ n, points, passes, things = [] }) {
   const pts = `${Number(points).toLocaleString('en-US')} points`;
-  if (passes && points) return `Google Play refunded ${n} purchases, so their ${pts} and the pass were taken back.`;
+  const names = [...new Set(things.map(id => (goodById(id) || {}).name).filter(Boolean))];
+  const more = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '';
+  const along = more ? `, along with ${more}` : '';
+  if (passes && points) return `Google Play refunded ${n} purchases, so their ${pts} and the pass were taken back${along}.`;
   if (passes) return "Google Play refunded the month's pass, so its paid row is locked again.";
-  if (n > 1) return `Google Play refunded ${n} purchases, so their ${pts} were taken back.`;
-  return `Google Play refunded a purchase, so its ${pts} were taken back.`;
+  if (n > 1) return `Google Play refunded ${n} purchases, so their ${pts} were taken back${along}.`;
+  return `Google Play refunded a purchase, so its ${pts} were taken back${along}.`;
 }
 
 /** The refunds taken back that no note has told of yet: { n, points, passes }. [seen] clears them. */
@@ -82,5 +89,5 @@ export function waitingNote(seen = false) {
   let o = null;
   try { o = JSON.parse(local.get(NOTE_KEY) || 'null'); } catch (e) { o = null; }
   if (seen) local.set(NOTE_KEY, null);
-  return { n: +(o && o.n) || 0, points: +(o && o.points) || 0, passes: +(o && o.passes) || 0 };
+  return { n: +(o && o.n) || 0, points: +(o && o.points) || 0, passes: +(o && o.passes) || 0, things: o && Array.isArray(o.things) ? o.things.map(String) : [] };
 }

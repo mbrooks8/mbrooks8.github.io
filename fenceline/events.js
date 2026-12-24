@@ -192,7 +192,9 @@ export function sweep() {
 /** This player's progress in event [id]: { e, x, c, s, got, gifts }. */
 export const progressOf = id => cleanOne(load().ev[id]);
 /** Event points to spend in event [id]. */
-export const wallet = id => { const p = progressOf(id); return Math.max(0, p.e - p.x); };
+export const wallet = id => Math.max(0, rawWallet(id));
+/** The wallet before it is shown: below 0 when a refund took back event points that were already spent (take-back.js). */
+export const rawWallet = id => { const p = progressOf(id); return p.e - p.x - store.eventTakenBack(id); };
 
 // ---- earning ----
 /**
@@ -340,6 +342,7 @@ export function buy(id, goodId, day = today()) {
   const st = load();
   of(st, id).x += can.thing.cost;
   save(st);
+  store.logSpend('evgood', goodId, id, can.thing.cost); // a receipt, so a refund can take it back (spend-log.js)
   return true;
 }
 
@@ -363,6 +366,7 @@ export function trade(id, n, day = today()) {
   const st = load();
   of(st, id).e += n;
   save(st);
+  store.logSpend('trade', id, n, can.cost);
   return can.cost;
 }
 
