@@ -27,7 +27,8 @@ export function passPrice(ev) {
 export function takePass(token, s = store, give = id => events.givePass(id), day) {
   const ev = passMonth(day);
   if (!ev) return false;
-  if (s.useToken(token)) give(ev.id);
+  if (s.voided.includes(token)) return true; // refunded already (docs/refunds.md): Play may forget it, nothing is given
+  if (s.useToken(token)) { s.logPass(token, ev.id); give(ev.id); }
   return true;
 }
 sells(PASS, takePass);

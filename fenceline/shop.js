@@ -30,7 +30,7 @@ import { canRoll, favChoices, LOOK_WORDS } from './any-look.js';
 import { winSample, winStage } from './shop-win.js';
 import { MOTIFS } from './stationery.js';
 import { pingMark, pingHolder } from './ping-art.js';
-import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, prices, buy as buyFromPlay, restore, restoreNote, onPurchase } from './purchases.js';
+import { REMOVE_ADS, buyOn, canRemoveAds, prices, packFor, buy as buyFromPlay, restore, restoreNote, onPurchase } from './purchases.js';
 import { buyPage } from './buy-page.js';
 import { pointsChip } from './points-chip.js';
 import { shortCard } from './points-short.js';
@@ -81,7 +81,7 @@ export const shopDialog = (onDone, tab = 'pencils') => meDialog(onDone, SHOP_TAB
  * there. What you use is ringed; what you are trying on is shaded. Trying on never changes what you use: closing,
  * another tab or another pick puts yours back. Buying something starts using it. A pick only changes the marks.
  */
-export function meDialog(onDone, tab = 'me', { early = false } = {}) {
+export function meDialog(onDone, tab = 'me', { early = false, pack = '' } = {}) {
   let d, selected = '', busy = false, note = '', restored = false;
   const refreshTheme = () => { applyTheme(); onThemeChange.forEach(f => f()); };
   const canBuyPoints = buyOn();
@@ -233,7 +233,7 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
   const packShelf = () => buyPage({ price: prices(), removeAds: canRemoveAds(), busy, onBuy: fromPlay, pick: pickPack });
   // Short of points for a thing (Michael, 2026-12-08): "Buy 35 more points" opens this page with the least pack that
   // covers it marked, and a purchase goes back to the thing, still picked, so its Buy is one tap away.
-  let pickPack = '', back = null, short = null;
+  let pickPack = tab === 'buy' ? pack : '', back = null, short = null; // [pack]: marked when the Buy page opens from another card's "N more points"
   // "Buy 35 more points": a small card with that pack (a tap opens Play; the card goes once it is paid, and the thing is
   // still picked) and All packs, which opens this page with the pack marked.
   const shortFor = need => {
@@ -265,8 +265,6 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
     if (tab === 'buy') fill(); else update();
   };
 
-  /** The smallest pack Play sells that covers [need] points (else the largest it sells), or null. */
-  const packFor = need => { const sold = POINT_PACKS.filter(p => prices()[p.id]); return sold.find(p => p.points >= need) || sold[sold.length - 1] || null; };
 
   /** What you can spend (the web has no store, so there it is simply what you earned). */
   const spendable = () => (shopOn() ? store.balance : store.points);
@@ -588,7 +586,7 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
     stats.track('store_opened', { tab: t, points: stats.pointsBucket(store.balance) });
     stats.userProp('points_to_spend', stats.pointsBucket(store.balance));
     if (trackRow && trackRow.redraw) trackRow.redraw();
-    openTab(t);
+    openTab(t, t === 'buy' && !!pickPack); // a pack marked by the card that opened this page stays marked
     off = onPurchase(() => { if (col.isConnected) { if (tab === 'buy' || tab === 'me') fill(); else update(); } });
     // Closing puts your own paper back.
     d = dialog(col, { onClose: () => { off(); loose.stop(); if (fv) fv.stop(); still(); setPreviewPaper(''); if (cardKind === 'shop') keep(); else pages.stop(); if (done) done(); } });

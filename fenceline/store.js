@@ -460,11 +460,29 @@ export const store = {
    * before the list existed (boughtBefore). The saved game joins both phones' lists, so packs bought on two phones
    * add up (ADS-37). Never less than the plain counter 'boughtPoints', which is still written for older releases.
    */
-  get boughtPoints() {
+  get boughtPoints() { return Math.max(0, this.boughtGross - this.buyLog.filter(r => this.voided.includes(r.token)).reduce((n, r) => n + r.points, 0)); },
+  /** Every pack ever paid for, refunded ones too: what the plain counter keeps, so a phone on an older release adds no refund back. */
+  get boughtGross() {
     const before = int('boughtBefore', null);
     const fromLog = before === null ? 0 : before + this.buyLog.reduce((n, r) => n + r.points, 0);
     return Math.max(int('boughtPoints', 0), fromLog);
   },
+  /**
+   * Purchase tokens Google Play refunded or charged back (refunds.js, docs/refunds.md): their packs no longer count, and
+   * a pass bought with one is no longer the player's. The saved game joins both phones' lists, so it stays taken back.
+   */
+  get voided() { return (get('voided', '') || '').split(' ').filter(Boolean); },
+  voidToken(token) {
+    token = String(token || '');
+    if (!token || /\s/.test(token) || this.voided.includes(token)) return false;
+    set('voided', [...this.voided, token].join(' '));
+    return true;
+  },
+  /** The month passes bought from Play: [{ token, ev }] (pass-buy.js), so a refund knows whose pass it was. */
+  get passLog() {
+    return String(get('passLog', '') || '').split(' ').map(x => { const i = x.lastIndexOf('='); return i > 0 ? { token: x.slice(0, i), ev: x.slice(i + 1) } : null; }).filter(Boolean);
+  },
+  logPass(token, ev) { if (token && ev && !/[\s=]/.test(token + ev) && !this.passLog.some(r => r.token === token)) set('passLog', [...this.passLog.map(r => `${r.token}=${r.ev}`), `${token}=${ev}`].join(' ')); },
   /** The receipt list: one {token, points} for each pack Play sold this player, on any of their phones. */
   get buyLog() {
     const out = [], seen = new Set();
@@ -480,10 +498,10 @@ export const store = {
   /** Adds [n] bought points for Play purchase [token]. Returns false when that purchase was already counted. */
   grantPoints(token, n) {
     token = String(token || '');
-    if (!(n > 0) || this.buyLog.some(r => r.token === token) || !this.useToken(token)) return false;
-    if (int('boughtBefore', null) === null) set('boughtBefore', this.boughtPoints); // the first receipt: keep what came before it
+    if (!(n > 0) || this.voided.includes(token) || this.buyLog.some(r => r.token === token) || !this.useToken(token)) return false;
+    if (int('boughtBefore', null) === null) set('boughtBefore', this.boughtGross); // the first receipt: keep what came before it
     set('buyLog', [...this.buyLog.map(r => `${r.token}=${r.points}`), `${token}=${Math.round(n)}`].join(' '));
-    set('boughtPoints', this.boughtPoints);
+    set('boughtPoints', this.boughtGross);
     return true;
   },
   /** Notes Play purchase [token] as used. Returns false when it was used before (or is no token at all). */

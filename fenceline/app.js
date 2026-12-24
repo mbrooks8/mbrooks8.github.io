@@ -41,6 +41,7 @@ import { startReminders, reminderTapped } from './daily-remind.js';
 import { noteVisit } from './visits.js';
 import { letterButton } from './noticeboard.js';
 import { welcomeBack } from './welcome.js';
+import { startRefunds } from './refund-note.js';
 import { newsCardOnHome } from './news-card.js';
 import { remindOnHome } from './remind-ui.js';
 import { hello } from './hello.js';
@@ -439,6 +440,7 @@ function boot() {
   rateOnStart(); // the rating ask that waited for the next start (rating.js)
   startReminders(); // the daily reminder, if the player turned it on (Android app; daily-remind.js)
   startWidget(); // the home screen widget's flame and tick (Android app; widget.js)
+  startRefunds(() => !!screen && screen.name === 'menu' && !topDialog()); // refunded packs and passes taken back, with a note on home (refund-note.js)
   setTimeout(() => startFriendNotes(), pause(2000)); // friends (friends-ui.js): only goes online after games together
   // Progress came back from Play Games (cloud.js): show it, unless a game is being played.
   window.addEventListener('fenceline-restored', () => { restoredAtStart = true; tourNotNeeded(); applyTheme(); if (screen && screen.name === 'menu') showMenu(); });

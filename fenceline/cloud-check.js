@@ -34,6 +34,8 @@ export function goodValue(k, v) {
   // A bought shade is `pencil-vine~forest` (cosmetics.js), so owned ids may hold a ~.
   if (k === 'gifts') return v === '' || /^(\*|[\w~-]+)(,(\*|[\w~-]+))*$/.test(v); // what gift codes gave (store.js)
   if (k === 'buyLog') return v === '' || /^\S+=\d{1,9}( \S+=\d{1,9})*$/.test(v); // receipts: token=points (store.js)
+  if (k === 'voided') return v === '' || /^\S+( \S+)*$/.test(v); // refunded purchase tokens (store.js, docs/refunds.md)
+  if (k === 'passLog') return v === '' || /^[^\s=]+=[^\s=]+( [^\s=]+=[^\s=]+)*$/.test(v); // passes bought: token=event
   if (k === 'owned' || k === 'tricks' || k === 'tricksSeen') return v === '' || /^[\w~-]+(,[\w~-]+)*$/.test(v);
   return true;
 }

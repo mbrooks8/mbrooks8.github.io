@@ -48,6 +48,8 @@ export function prices() {
 }
 
 /** Can this app sell points? Only the Play Store app, and only once Play knows the products (set up in Play Console). */
+/** The smallest pack Play sells that covers [need] points (else the largest it sells), or null (the Shop's and the event card's "N more points"). */
+export const packFor = need => { const sold = POINT_PACKS.filter(p => prices()[p.id]); return sold.find(p => p.points >= need) || sold[sold.length - 1] || null; };
 export const buyOn = () => isApp && call('billingOn') === true && POINT_PACKS.some(p => prices()[p.id]);
 /** Can this app sell Remove ads? (It has ads, Play knows the product, and it isn't bought yet.) */
 export const canRemoveAds = () => isApp && call('billingOn') === true && call('adRewards') === true && !!prices()[REMOVE_ADS] && !adsRemoved();

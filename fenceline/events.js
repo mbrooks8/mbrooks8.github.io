@@ -254,7 +254,7 @@ export function passToShow(rows) {
 export function passReady(ev, p = progressOf(ev.id)) {
   if (!ev || !ev.pass) return [];
   const at = levelAt(p.p), out = [];
-  for (const [rowName, row, given] of [['free', ev.pass.free, p.pg], ...(p.pa ? [['paid', ev.pass.paid, p.pd]] : [])]) for (const r of row) {
+  for (const [rowName, row, given] of [['free', ev.pass.free, p.pg], ...(p.pa && !passRefunded(ev.id) ? [['paid', ev.pass.paid, p.pd]] : [])]) for (const r of row) {
     if (r.at > at.reached) continue;
     if (given.includes(String(r.at)) && !(r.good && !store.owned.includes(r.good))) continue;
     out.push({ at: r.at, row: rowName, reward: r });
@@ -285,8 +285,13 @@ export function collectPass(id, at = null, day = today()) {
   if (got.length) save(st);
   return got;
 }
-/** Is the paid row of event [id]'s pass this player's? */
-export const hasPass = id => !!progressOf(id).pa;
+/** Is the paid row of event [id]'s pass this player's? Not once Google Play refunded every purchase of it (docs/refunds.md). */
+export const hasPass = id => !!progressOf(id).pa && !passRefunded(id);
+/** Was each pass bought for event [id] refunded? (A pass from before the receipts were kept has none, so it stays.) What was collected stays the player's. */
+export function passRefunded(id) {
+  const log = store.passLog.filter(r => r.ev === id);
+  return log.length > 0 && log.every(r => store.voided.includes(r.token));
+}
 /**
  * THE HOOK FOR A PURCHASE (pass-buy.js): makes the paid row of event [id]'s pass this player's. The paid rewards of the
  * levels already reached are ready at once, to be collected like the free ones. A purchase that has gone through is the

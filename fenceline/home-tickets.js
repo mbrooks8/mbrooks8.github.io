@@ -1,7 +1,8 @@
 // Play's three tickets (Michael, 2026-12-19, "W1 + W3": the home layout he picked): the Daily, the month's event and its
 // pass, side by side, each of one shape: a picture, one word, one short line and a bar where there is one ("can we make
-// this page a bit more clear with these 3 cards at the top?"). With no month's pass, the open events take its place
-// (two at most). A tap on the Daily plays it (done: the streak's note); on an event or the pass, its page opens.
+// this page a bit more clear with these 3 cards at the top?"). Since 2026-12-24 (Michael: "gift wrap and pass are kind of
+// the same event. we should show the pass and the winter event") the Pass ticket stands for the whole month, and the
+// season's event takes the month's slot. With no month's pass, the open events take its place (two at most). A tap on the Daily plays it (done: the streak's note); on an event or the pass, its page opens.
 import { el, theme } from './ui.js';
 import { icon } from './icons.js';
 import { store, today } from './store.js';
@@ -63,14 +64,17 @@ function eventTicket(ev, onOpen) {
   return b;
 }
 
-/** The month's pass: a star, "Pass", the level and how full it is; a bubble for levels waiting to be collected. */
+/** The month's pass: a star, "Pass", the level and how full it is. It stands for the whole month (HOM-59), so its bubble
+ *  counts all that waits on the month's page (pass levels, finished tasks and gifts, today's points), and a tap opens
+ *  the page on Tasks when only tasks wait, else on Pass. */
 function passTicket(ev, onOpen) {
-  const at = levelAt(events.passPoints(ev.id)), ready = events.readyParts(ev).pass;
+  const at = levelAt(events.passPoints(ev.id)), parts = events.readyParts(ev);
+  const ready = parts.pass + parts.tasks + (events.dailyWaits(ev) ? 1 : 0);
   const words = `Pass, level ${at.reached}` + (ready ? `, ${ready} to collect` : '');
   const b = ticket('pass', icon('star', 40, 'var(--accent)', 1.6), 'Pass', [el('span', { text: `Level ${at.reached}` })], at.full ? 1 : at.into / at.need, words);
   if (ready) b.append(bubble(ready));
   b.dataset.pass = ev.id;
-  b.addEventListener('click', () => onOpen(ev.id, 'pass'));
+  b.addEventListener('click', () => onOpen(ev.id, !parts.pass && parts.tasks ? 'tasks' : 'pass'));
   return b;
 }
 
@@ -81,13 +85,15 @@ export function homeEvents() {
 }
 
 /**
- * The row: [daily] (or null while the path keeps it hidden), then the month's event and its pass, or up to two open
- * events. [withEvents]: the path has opened events. [onEvent](id, tab) opens an event's page.
+ * The row: [daily] (or null while the path keeps it hidden), then the season's event and the month's pass (the month's
+ * own ticket only while no season is open), or up to two open events. [withEvents]: the path has opened events. [onEvent](id, tab) opens an event's page.
  */
 export function homeTickets(daily, withEvents, onEvent) {
   const list = withEvents ? homeEvents() : [];
   const month = list.find(ev => ev.kind === 'month' && ev.pass && events.isRunning(ev));
-  const more = month ? [eventTicket(month, onEvent), passTicket(month, onEvent)] : list.slice(0, 2).map(ev => eventTicket(ev, onEvent));
+  const seasons = month ? list.filter(ev => ev.kind === 'season') : [];
+  const season = seasons.find(ev => events.isRunning(ev)) || seasons[0];
+  const more = month ? [eventTicket(season || month, onEvent), passTicket(month, onEvent)] : list.slice(0, 2).map(ev => eventTicket(ev, onEvent));
   const kids = [...(daily ? [daily] : []), ...more];
   if (!kids.length) return null;
   return el('div', { class: 'hometickets n' + kids.length }, ...kids);
