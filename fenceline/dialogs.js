@@ -21,6 +21,8 @@ import { meDialog } from './shop.js';
 import { canRemoveAds } from './purchases.js';
 import { openGame } from './app.js';
 import { friendsButton, friendsView } from './friends-ui.js';
+import { onlineView } from './online-ui.js';
+import { onlineOn, onlineSettingsChanged } from './online.js';
 import { canGetPush, setGameInvites, pushTokenDialog } from './invite-push.js';
 import { remindRows } from './remind-ui.js';
 import * as stats from './stats.js';
@@ -96,6 +98,9 @@ export function settingsDialog(onDone) {
         toggle('Show my numbers to friends', 'shareStats'),
         // Off: friends who are on see only that you are here, not what you are playing (playing-now.js).
         toggle('Show friends what I’m playing', 'sharePlaying'),
+        // Online now (online.js, docs/online.md): off = counted but not listed, and nobody can ask you to play from it.
+        ...(onlineOn() ? [toggle('Show me in Online now', 'showOnline', false, () => store.showOnline, v => { store.showOnline = v; onlineSettingsChanged(); }),
+          toggle('Invites from anyone', 'strangerAsks', false, () => store.strangerAsks, v => { store.strangerAsks = v; onlineSettingsChanged(); })] : []),
         // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
         // Holding it shows this phone's Messaging token, for the Firebase console's "Send test message" (Michael, 2026-12-01).
         ...(canGetPush() ? [onHold(toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites), pushTokenDialog)] : []),
@@ -234,6 +239,7 @@ export function playTogetherDialog() {
   let open = store.mpOpen;
   let fv = null; // the Friends page, while it shows in this card
   let looking = null; // stops the open rooms' looking when the pick changes or the card closes
+  let ov = null; // Online now (online-ui.js): who else is on, under the open rooms
   // In the Android app, also offer same-room play over Nearby (no internet).
   let via = isApp ? store.mpVia : 'online';
   // The name lives on the Me tab; asked here only until one is set (what's shown at first is kept on close).
@@ -241,7 +247,7 @@ export function playTogetherDialog() {
   const saveName = () => { if (nameRow && !store.playerName) store.playerName = defaultName(); };
   // Friends shows in this same card; its back arrow comes back here (× closes it all).
   const showFriends = () => { saveName(); stopLooking(); fv = friendsView(() => { fv.stop(); fv = null; fill(); }); col.replaceChildren(fv.el); };
-  const stopLooking = () => { if (looking) looking.abort(); looking = null; };
+  const stopLooking = () => { if (looking) looking.abort(); looking = null; if (ov) ov.stop(); ov = null; };
   const fill = () => {
     stopLooking();
     const kids = [];
@@ -265,6 +271,8 @@ export function playTogetherDialog() {
       looking = new AbortController();
       kids.push(roomList(r => { saveName(); stopLooking(); d.close(); openGame({ mode: 'mp', role: 'join', code: r.code, fromList: true, term: r.term }); }, looking.signal));
     }
+    // Everyone else who has the game open, friends and people you played with first (Michael, 2026-12-24).
+    if (via === 'online' && (ov = onlineView())) kids.push(ov.el);
     const go = role => {
       saveName();
       if (role === 'join' && via !== 'nearby') { codeDialog('', { sheet: true }); return; } // the code box, at the bottom, over this page

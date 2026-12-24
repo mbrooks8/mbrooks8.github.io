@@ -21,6 +21,7 @@ import { playingText } from './playing-now.js';
 import { puzzlesView } from './made-ui.js';
 import { onMadeNews } from './made-net.js';
 import { shownName } from './friends.js';
+import { onOnlineAsk, muteAsker, startOnline } from './online.js';
 
 /** "today", "yesterday", "3 days ago". */
 export function whenText(at, now = Date.now()) {
@@ -154,8 +155,8 @@ export function friendsButton(onOpen) {
 
 let box = null;
 const notes = new Map();
-function note(id, title, no, yes, yesLabel, ms = 0) {
-  if (notes.has(id)) return;
+function note(id, title, no, yes, yesLabel, ms = 0, gone = () => {}) {
+  if (notes.has(id)) { gone(); return; }
   if (!box) { box = el('div', { class: 'knocks frnotes' }); document.body.append(box); }
   const done = () => { const c = notes.get(id); if (c) { c.remove(); notes.delete(id); } if (!notes.size && box) { box.remove(); box = null; } };
   const card = el('div', { class: 'knockcard', role: 'status' },
@@ -167,7 +168,7 @@ function note(id, title, no, yes, yesLabel, ms = 0) {
   if (!yesLabel) card.addEventListener('click', done); // only news: a tap puts it away
   notes.set(id, card);
   box.append(card);
-  if (ms) setTimeout(done, ms);
+  if (ms) setTimeout(() => { if (notes.get(id) === card) gone(); done(); }, ms);
 }
 
 /** At app start: notes for asks and invites that come in while the game is open. */
@@ -179,6 +180,14 @@ export function startFriendNotes() {
     stats.track('friend_joined', {});
     openGame({ mode: 'mp', role: 'join', code });
   }, 'Join', 120000));
+  // Someone on Online now asks you to play (online.js): Not now mutes them for a day; Join goes in as an invite link does.
+  onOnlineAsk((a, done) => note('oask:' + a.k, `${a.n} asks you to play.`, () => { muteAsker(a.k); done(); }, () => {
+    done();
+    if (currentRoom() === a.r) return;
+    closeAllDialogs();
+    stats.track('online_joined', {});
+    openGame({ mode: 'mp', role: 'join', code: a.r, byLink: true, hostName: a.n, pass: a.ps });
+  }, 'Join', 60000, done));
   // A friend sent a puzzle they made, or solved one of yours (made-net.js).
   onMadeNews(ev => {
     if (!ev) return;
@@ -193,4 +202,5 @@ export function startFriendNotes() {
     if (!notes.size && box) { box.remove(); box = null; }
   });
   startFriends();
+  startOnline();
 }

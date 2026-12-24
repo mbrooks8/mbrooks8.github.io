@@ -59,6 +59,7 @@ export const PARAMS = {
   friends_max: { def: 50, min: 1, max: 500 },        // most friends (and asks out) one player can have
   friends_poll_s: { def: 60, min: 15, max: 3600 },   // how often an open app tries to hand over asks and Yeses
   // Game invites that ring a closed Android app (invite-push.js, docs/invite-push.md): the worker's https address. Empty = off.
+  online_s: { def: 120, min: 0, max: 3600 },          // Online now (online.js): seconds between "I'm here" beats to the worker (0 = off: no list, no beats)
   push_url: { def: 'https://fenceline-push.penguinsoftware.workers.dev', text: 200 },
   // The daily reminder (daily-remind.js, Android app, opt-in): the hour before the player has a usual time, and how many
   // reminders in a row may pass unopened before it turns itself off for good.

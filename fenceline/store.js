@@ -285,6 +285,10 @@ export const store = {
   get shareStats() { return bool('shareStats', true); }, set shareStats(v) { set('shareStats', v); },
   /** Friends who are on see what I am playing now (playing-now.js). Off: only "here". */
   get sharePlaying() { return bool('sharePlaying', true); }, set sharePlaying(v) { set('sharePlaying', v); },
+  /** Settings' Show me in Online now (online.js): off = counted in "N players are on now" but not listed, and asked by nobody. */
+  get showOnline() { return bool('showOnline', true); }, set showOnline(v) { set('showOnline', v); },
+  /** Settings' Invites from anyone: people on Online now may ask this player to play (online.js). */
+  get strangerAsks() { return bool('strangerAsks', true); }, set strangerAsks(v) { set('strangerAsks', v); },
   /** Settings' Game invites (Android): friends' invites ring this phone with the game closed (invite-push.js). */
   get gameInvites() { return bool('gameInvites', true); }, set gameInvites(v) { set('gameInvites', v); },
   /** This phone's sealed push address (given to friends only) and a short hash of the token it was made for. Per phone. */

@@ -96,7 +96,7 @@ export function createPlay(ctx) {
   let rolledIn = false; // the dice rolled on the way into the room, and its first board has not started yet (roomLook)
   const scores = createScores({ room: () => room, onChange: () => fillResults() }); // taps, credit, co-op shares (coop-score.js)
   if (window.__fenceline) window.__fenceline.scores = scores; // the stress run compares every phone's results (tools/stress.mjs)
-  const tie = createFriendTie(opts.invite, t => { lobbyStatus = t; fillLobby(); }); // friend keys, Played with, invites (friends-room.js)
+  const tie = createFriendTie(opts.invite, t => { lobbyStatus = t; fillLobby(); }, opts.ask); // friend keys, Played with, invites, Online now asks (friends-room.js)
 
   // ---- play together (online) ----------------------------------------------
 

@@ -612,6 +612,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .madesend .madename { white-space: normal; }
 .game.making .tool[hidden] { display: none; }
 .tool.makedone { color: var(--done); }
+.onlinelist { gap: 10px; margin-top: 10px; }
 .frrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .frbtns { flex: none; display: flex; align-items: center; gap: 6px; }
 .frbtns > * { flex: none; width: auto; }

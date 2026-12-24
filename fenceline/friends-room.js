@@ -4,6 +4,7 @@
 // the Friends card asked for when it started a new room.
 import { friends, inviteFriend } from './friends-net.js';
 import { store } from './store.js';
+import { askToPlay, askNote } from './online.js';
 
 let roomNow = ''; // the online room code we're in ('' = none, or Nearby)
 /** The online room this phone is in now ('' = none). */
@@ -15,11 +16,14 @@ export function inviteNote(n, res) {
   return res === 'here' ? `Asked ${n} to play.` : res === 'sent' ? `Sent to ${n}’s phone.` : `${n} isn’t on now. Share invite sends them the link.`;
 }
 
-/** invite: friend keys to invite once the room has its code; onNote(text): what the lobby should say about them. */
-export function createFriendTie(invite = [], onNote = () => {}) {
+/**
+ * invite: friend keys to invite once the room has its code; onNote(text): what the lobby should say about them.
+ * ask: people from Online now (online.js) to ask to play once the room has its code.
+ */
+export function createFriendTie(invite = [], onNote = () => {}, ask = []) {
   const keys = new Map(); // seat -> { key, shy } (shy: Friend requests is off on that phone, so no Add for them)
   let told = '';
-  let toInvite = [...invite];
+  let toInvite = [...invite], toAsk = [...(ask || [])];
   return {
     /** The room changed (onLobby). code = the online room code ('' for Nearby). */
     lobby(r, code) {
@@ -34,6 +38,13 @@ export function createFriendTie(invite = [], onNote = () => {}) {
           const n = (friends.lists().friends.find(f => f.k === k) || {}).n || 'your friend';
           onNote(inviteNote(n));
           inviteFriend(k, roomNow).then(res => onNote(inviteNote(n, res)), () => onNote(inviteNote(n, '')));
+        }
+      }
+      if (roomNow && toAsk.length) {
+        const es = toAsk; toAsk = [];
+        for (const e of es) {
+          onNote(askNote(e.n));
+          askToPlay(e, roomNow).then(res => onNote(askNote(e.n, res)), () => onNote(askNote(e.n, '')));
         }
       }
     },
