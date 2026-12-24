@@ -38,6 +38,15 @@ export function boardCheck(text) {
 export const ASKS = 4;
 /** How long a host remembers its own moves (it gets no check number back; this covers a host that was passed by). */
 export const MINE_MS = 60000;
+/**
+ * First tap wins (Michael, 2026-12-24: "the first one needs to win rather than being instantly wiped out"): for this
+ * long after a gap changed, only the player who changed it may change it again. Two friends tapping one spot at once
+ * would otherwise flip it twice (the second tap erasing the first, or each phone keeping its own). On this phone a
+ * tap on a friend's newer mark does nothing ([guard]); for taps too close to see each other, the host's order
+ * decides: a MARK that loses never goes on, and its sender gets the winning mark back ([gate]), so every phone ends
+ * the same. Hints always go through. Older phones need nothing new: they only get an ordinary MARK back.
+ */
+export const FIRST_MS = 1000;
 
 export class CoopBoard {
   constructor(game, room, known = room.isHost, mine = null) {
@@ -47,9 +56,29 @@ export class CoopBoard {
     this.now = () => Date.now();
     this.asks = 0; // host without the board: times asked; guest: times asked by such a host
     this.lastFull = null; this.lastFullAt = -Infinity;
+    this.touched = new Map(); // gap -> { player, at }: who changed it last, and when (this phone's clock)
     this.clock = null; // host: () => the room's time so far in ms; it rides with every whole board, so all phones show one clock (audit 5 n5)
     game.localPlayer = room.me;
-    game.onLocalChange = (e, v, h) => { this.note(e, v, h); room.broadcast({ t: 'MARK', player: room.me, edge: e, value: v, hint: h }); };
+    game.onLocalChange = (e, v, h) => { this.note(e, v, h); this.touch(e, room.me); room.broadcast({ t: 'MARK', player: room.me, edge: e, value: v, hint: h }); };
+    game.guard = (e) => !this.fresh(e, room.me);
+    this.gateFn = (m) => this.gate(m);
+    room.markGate = this.gateFn;
+  }
+  touch(edge, player) { this.touched.set(edge, { player, at: this.now() }); }
+  /** True while someone other than [player] changed [edge] less than FIRST_MS ago. */
+  fresh(edge, player) {
+    const t = this.touched.get(edge);
+    return !!t && t.player !== player && this.now() - t.at < FIRST_MS;
+  }
+  /**
+   * Host, before passing a friend's MARK on: null lets it through; a MARK back to its sender means it came second
+   * to someone else's change of that gap and is dropped.
+   */
+  gate(msg) {
+    if (!this.room.isHost || msg.t !== 'MARK' || msg.hint) return null;
+    const e = msg.edge, g = this.game;
+    if (!(e >= 0 && e < g.grid.edgeCount) || g.marks[e] === msg.value || !this.fresh(e, msg.player)) return null;
+    return { t: 'MARK', player: this.touched.get(e).player, edge: e, value: g.marks[e], hint: !!g.hinted[e] };
   }
   /** Remembers a move of mine until the room is known to have it. */
   note(edge, value, hint) {
@@ -87,7 +116,13 @@ export class CoopBoard {
     this.carry = carry;
   }
   apply(msg) {
-    if (msg.t === 'MARK') { this.mine.delete(msg.edge); this.game.applyRemote(msg.edge, msg.value, msg.player, msg.hint); return true; }
+    if (msg.t === 'MARK') {
+      this.mine.delete(msg.edge);
+      const was = this.game.marks[msg.edge];
+      this.game.applyRemote(msg.edge, msg.value, msg.player, msg.hint);
+      if (this.game.marks[msg.edge] !== was) this.touch(msg.edge, msg.player);
+      return true;
+    }
     if (msg.t === 'CLEARED') { this.game.applyRemoteClear(); return true; }
     if (msg.t === 'STATE') {
       if (msg.board.length !== this.game.grid.edgeCount * 3) return false;
@@ -150,5 +185,8 @@ export class CoopBoard {
   sendTo(peer) { if (this.room.isHost && this.known) this.room._send(peer, Msg.encode({ t: 'STATE', board: this.game.boardState(), ...this.time() })); }
   /** Host: the room's time so far, for a whole board ({} from a guest, or when nobody set the clock). */
   time() { return this.clock && this.room.isHost ? { ms: this.clock() } : {}; }
-  detach() { this.game.onLocalChange = null; }
+  detach() {
+    this.game.onLocalChange = null; this.game.guard = null;
+    if (this.room.markGate === this.gateFn) this.room.markGate = null;
+  }
 }

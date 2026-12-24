@@ -96,6 +96,7 @@ export class Room {
     this.current = null;
     this.dones = [];
     this.judge = null; // host: (DONE) => the DONE to place, or null (play.js checks the racer's board and times them)
+    this.markGate = null; // host: (MARK) => null to pass it on, or the MARK to send back when it came second (CoopBoard, first tap wins)
     this.capacity = SEATS;
     this.removedPeers = new Set(); // host: connections it took out of the room (they get nothing more)
     this.removedIds = new Set(); // seat tags of the phones taken out of the room (they can't come back to it; every phone keeps them, OUT)
@@ -285,6 +286,7 @@ export class Room {
         if (msg.t === 'INV') this.noteInvite(msg.tag, from);
         if (msg.t === 'FKEY') this.fkTags[from] = inviteTag(this.roomId, msg.key);
         let fixed = { ...msg, player: from };
+        if (msg.t === 'MARK' && this.markGate) { const back = this.markGate(fixed); if (back) { this._send(peer, Msg.encode(back)); return; } } // came second to a friend's tap (CoopBoard, first tap wins)
         if (msg.t === 'DONE') { if (this.judge) fixed = this.judge(fixed); if (!fixed) return; fixed = this.placed(fixed); if (!fixed) return; } // judge (play.js): only a solved board, on the host's clock (x3)
         const text = Msg.encode(fixed);
         for (const other of this.peerPlayer.keys()) if (other !== peer || fixed.t === 'DONE') this._send(other, text);

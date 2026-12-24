@@ -1219,6 +1219,7 @@ export class Game {
     // Shared boards (co-op): who drew each mark, and this device's player id.
     this.owner = new Uint8Array(n);
     this.localPlayer = 0;
+    this.guard = null; // shared boards: (edge) => false while a friend's mark there is too new to change (CoopBoard)
     this.undoStack = []; this.redoStack = []; this.pending = null;
     this._solution = null;
   }
@@ -1253,6 +1254,7 @@ export class Game {
 
   setMark(edge, value) {
     if (this.hinted[edge] || this.marks[edge] === value || this.isSolved()) return;
+    if (this.guard && !this.guard(edge)) return; // a friend got there first, a moment ago
     const own = this.pending == null;
     if (own) this.beginStroke();
     this.record(edge, value);

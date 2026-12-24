@@ -294,6 +294,7 @@ export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
     sceneBox.replaceChildren(tried ? tried.node : sceneNode(ev, false, drawIn && !sceneBox.dataset.drawn));
     sceneBox.dataset.drawn = '1';
     fillHead(); fillTabs();
+    if (top && top.redraw) top.redraw(); // the Events page's picks: their counts follow what was just collected
     if (tab === 'pass') fillPass(); else if (tab === 'tasks') fillTasks(); else fillThings();
     signal('event-page');
   }

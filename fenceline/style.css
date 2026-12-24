@@ -1097,6 +1097,8 @@ span.ptschip.evwallet { cursor: default; padding-right: 10px; }
 .tradecard .evbuy .lbl { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
 .evtabs { justify-content: space-around; margin-top: 2px; }
 .evtabs .chip { position: relative; }
+.metabs .chip, .evswitch .pick { position: relative; }
+.metabs .chip .mecount, .evswitch .pick .mecount { position: absolute; top: 0; right: -4px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--card); color: var(--ink); border: 1.2px solid var(--inkSoft); }
 .evtabs .chip .mecount { position: absolute; top: 2px; right: -6px; font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 9px; background: var(--card); color: var(--ink); border: 1.2px solid var(--inkSoft); }
 .eventpage .good .gprice .evpts { justify-content: center; }
 .eventpage .evbuy .lbl { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }

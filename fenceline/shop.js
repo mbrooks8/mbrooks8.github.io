@@ -35,7 +35,7 @@ import { POINT_PACKS, REMOVE_ADS, buyOn, canRemoveAds, adsRemoved, prices, buy a
 import { buyPage } from './buy-page.js';
 import { pointsChip } from './points-chip.js';
 import { shortCard } from './points-short.js';
-import { freeRow } from './shop-free-ui.js';
+import { freeRow, bubble } from './shop-free-ui.js';
 import { tune } from './config.js';
 import { isOpen } from './unlocks.js';
 import { paperFxOnCard } from './paperfx.js';
@@ -62,6 +62,8 @@ export const FIRST = 16, FIRST_PINGS = 5;
 
 /** Which card a tab lives on, and each card's words. */
 // Goals is one of Me's words (Michael, 2026-12-19, "W1 + W3": the bar has no Goals of its own any more).
+/** What waits in Goals for a tap: the number on the bar's Me and on Me's Goals word (none before Goals opens). */
+export const goalsWaiting = () => (isOpen('goals') ? goals.readyCount() : 0);
 const ME_TABS = [['me', 'Me'], ['goals', 'Goals'], ['history', 'History'], ['friends', 'Friends']];
 const shopTabs = () => [['pencils', 'Pencils'], ['paper', 'Paper'], ...(shopOn() ? [['wins', 'Wins']] : []), ['pings', 'Pings']];
 /** The Wins tab's shelves: the win's three parts, then the sticker for your win card and friend card (stickers.js). */
@@ -520,7 +522,7 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
     loose.stop(); pics = loose; made = 0; drawnAs = lookKey();
     if (fv) { fv.stop(); fv = null; }
     if (tab === 'me') shelfBox.replaceChildren(...meTab());
-    else if (tab === 'goals') shelfBox.replaceChildren(el('div', { class: 'col metab' }, goalsSection(() => { if (done) done(); })));
+    else if (tab === 'goals') shelfBox.replaceChildren(el('div', { class: 'col metab' }, goalsSection(() => { drawTabs(); if (done) done(); })));
     else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
     else if (tab === 'friends') { fv = friendsView(null); shelfBox.replaceChildren(fv.el); }
     else if (tab === 'buy') { const pg = build(loose); ({ items, looks } = pg); shelfBox.replaceChildren(...pg.nodes); } // built each time: its cards change
@@ -563,6 +565,9 @@ export function meDialog(onDone, tab = 'me', { early = false } = {}) {
     tabsRow.replaceChildren(el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([key, label]) => {
       const c = chip(label, on === key, () => { if (tab !== key) openTab(key); }, { size: 15 });
       c.setAttribute('aria-pressed', on === key ? 'true' : 'false');
+      // Goals wears the bar's Me bubble, counted the same way (app.js meButton), so the player sees which word it is about.
+      const n = key === 'goals' ? goalsWaiting() : 0;
+      if (n) { c.setAttribute('aria-description', `${n} to collect`); c.append(bubble(n)); } // the name stays Goals, as Me's on the bar
       return c;
     })));
   };

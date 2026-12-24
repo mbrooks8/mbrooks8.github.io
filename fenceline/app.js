@@ -1,7 +1,6 @@
 // Fenceline: start-up, the main menu, and moving between screens (menu <-> game, with the Back button).
 // The game screen is game.js, play together is play.js, dialogs are dialogs.js, shared helpers are common.js.
 // native.js comes first: inside the Android app it restores the player's progress copy before anything reads it.
-import * as goals from './goals.js';
 import * as events from './events.js';
 import './compat.js';
 import { isApp, setBackHandler, onNative, parseLink } from './native.js';
@@ -20,7 +19,7 @@ import { cleanCode } from './net.js';
 import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
 import { settingsDialog, playTogetherDialog, sizePicks } from './dialogs.js';
 import { learnDialog, warmLearn } from './learn.js';
-import { meDialog, shopDialog } from './shop.js';
+import { meDialog, shopDialog, goalsWaiting } from './shop.js';
 import { warmShop } from './shop-keep.js';
 import { idle } from './warm.js';
 import { warmEventPics } from './event-pics.js';
@@ -74,16 +73,19 @@ export function setScreen(name, node, dispose) {
  * bubble counts the things waiting in Goals (finished tasks and achievements to collect, goals.js).
  */
 function meButton(open) {
-  const n = unlocks.isOpen('goals') ? goals.readyCount() : 0; // event tasks, gifts and pass levels wait on the event's own page and its ticket (Michael, 2026-12-09)
+  const n = goalsWaiting(); // the same number is on Me's Goals word (shop.js); event tasks, gifts and pass levels wait on the event's own page and its ticket (Michael, 2026-12-09)
   const b = iconButton('me', 'Me', open);
   if (n) b.setAttribute('aria-description', `${n} to collect`); // the name stays Me; the count is said after it
   if (n) b.prepend(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) }));
   return b;
 }
 
+/** What waits on one event's page: its tasks, gifts and pass levels, and today's points. */
+const eventWaiting = ev => events.readyCount(ev) + (events.dailyWaits(ev) ? 1 : 0);
+
 /** Events on the bar: its bubble counts what waits on the open events' pages (tasks, pass levels, today's points). */
 function eventsButton(open) {
-  const n = events.open().reduce((t, ev) => t + events.readyCount(ev) + (events.dailyWaits(ev) ? 1 : 0), 0);
+  const n = events.open().reduce((t, ev) => t + eventWaiting(ev), 0);
   const b = iconButton('flag', 'Events', open, { aria: n ? `Events, ${n} to collect` : 'Events' });
   if (n) b.prepend(bubble(n));
   return b;
@@ -146,7 +148,15 @@ export function showMenu() {
     const list = homeEvents();
     if (!list.length) return null;
     const ev = list.find(e => e.id === id) || list.find(e => e.kind === 'month' && events.isRunning(e)) || list[0];
-    const top = list.length > 1 ? el('div', { class: 'picks around evswitch' }, ...list.map(e => pick(e.name, e.id === ev.id, () => { if (e.id !== ev.id) page('events', () => eventsPage(e.id))(); }))) : null;
+    // Each event's name wears what waits on its page, counted as on the bar's Events (eventWaiting), so the bubble says
+    // which; the event's page redraws them as things are collected (event-ui.js).
+    const top = list.length > 1 ? el('div', { class: 'picks around evswitch' }) : null;
+    if (top) (top.redraw = () => top.replaceChildren(...list.map(e => {
+      const n = eventWaiting(e);
+      const b = pick(e.name, e.id === ev.id, () => { if (e.id !== ev.id) page('events', () => eventsPage(e.id))(); });
+      if (n) { b.setAttribute('aria-description', `${n} to collect`); b.append(bubble(n)); }
+      return b;
+    })))();
     return eventDialog(ev.id, build, t, { top });
   };
   const openEvent = (id, t) => page('events', () => eventsPage(id, t))();
