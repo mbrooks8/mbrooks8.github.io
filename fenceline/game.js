@@ -1,5 +1,6 @@
 // The game screen: one puzzle (free play, daily, lessons, a shared code, or play together).
 // Layout, timer, autosave, hints, the ⋯ menu, lessons and the win card. Play together is in play.js.
+import { capWords } from './tiny-cap.js';
 import { placeFloatNote } from './note-place.js';
 import { isApp } from './native.js';
 import { crashKeys, breadcrumb } from './crash.js';
@@ -817,7 +818,7 @@ export function showGame(opts) {
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
   const showWin = (g, res) => {
     if (mode === 'doodle') { showDoodleCard(g, res); return; }
-    const { best: newBest, earned, tlEntry, repeat, clean, stamp, streak } = res, { rained = false, dailyInfo = {}, quicker = false } = res.way;
+    const { best: newBest, earned, tlEntry, repeat, clean, stamp, streak, capMs } = res, { rained = false, dailyInfo = {}, quicker = false } = res.way;
     if (streak) play('streak'); // today's daily, first time: the streak grew
     let d;
     // Save the timelapse video sits on the cheer's line (Michael, 2026-12-05); watching it is in History.
@@ -869,7 +870,8 @@ export function showGame(opts) {
         };
         winDouble.button(own); // asks for a video; drawDouble puts the button in once one is ready
       }
-    } else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
+    } else if (capMs) kids.push(text(capWords(capMs), { size: 15, color: 'inkSoft', cls: 'center tinycap' })); // a 3x3 past its wins an hour (tiny-cap.js)
+    else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
     const moved = [rows.pass, rows.mark, rows.ach && rows.ach.node].filter(Boolean); // the pass, this board's mark, the achievement this win moved or finished
     if (short) kids.push(foldRows(moved, () => makeRoom())); else kids.push(...moved); // (a short phone: one line that opens)
     if (newBest) kids.push(bestStars());
@@ -945,7 +947,7 @@ export function showGame(opts) {
   /** After a doodle: a small card with a moon, its points, Next doodle and Home (doodle.js). */
   const showDoodleCard = (g, res) => {
     let d;
-    const c = doodleCard({ points: res ? res.earned : 0, repeat: !!(res && res.repeat), next: () => { d.close(); nextDoodle(g.puzzle); }, home: () => { d.close(); leaveGame(); } });
+    const c = doodleCard({ points: res ? res.earned : 0, repeat: !!(res && res.repeat), note: res && res.capMs ? capWords(res.capMs) : '', next: () => { d.close(); nextDoodle(g.puzzle); }, home: () => { d.close(); leaveGame(); } });
     d = dialog(c.node, { place: 'bottom', closeX: false, onClose: () => roomBack(root) });
     c.shown();
     winCard = d;

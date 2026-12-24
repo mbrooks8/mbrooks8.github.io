@@ -2,6 +2,7 @@
 // joining a game in progress, and moving the host when the host leaves.
 // showGame (app.js) calls createPlay(ctx); ctx is the game screen's shared state (see showGame).
 // The room logic itself (seats, protocol) is room.js; transports are net.js (online) and nearby.js (Android).
+import { capWords } from './tiny-cap.js';
 import { Shape, Game, PuzzleCode, Boards } from './core.js';
 import { RematchClock } from './rematch.js';
 import { PingLimiter, pingFrom, pingGlyph, pingWord } from './pings.js';
@@ -53,6 +54,7 @@ import { friendsView } from './friends-ui.js';
 import { friends } from './friends-net.js';
 import { icon } from './icons.js';
 import { keepRace, resumeKept } from './race-keep.js';
+const SOLVED_WORDS = 'Already solved, so no points';
 
 export function createPlay(ctx) {
   const { opts, board, title, loading, noteText, playersText, setNote, showLoading, refresh, start } = ctx;
@@ -1073,7 +1075,7 @@ export function createPlay(ctx) {
   const fitPlayers = () => fitRow(playersText); // those who don't fit end the row as a small "+3" (players-row.js)
   window.addEventListener('resize', fitPlayers);
 
-  let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0, mpStamp = false;
+  let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0, mpStamp = false, mpWhy = SOLVED_WORDS; // mpWhy: why nothing was paid
   /** The win playing before the results card (mpSolved): its round, and how to call its wait off. */
   let winRound = 0, winPlaying = false, stopWin = null;
   const endWinWait = () => { winRound++; winPlaying = false; if (stopWin) stopWin(); stopWin = null; };
@@ -1093,7 +1095,7 @@ export function createPlay(ctx) {
       const head = dotLine(p, nameOf(p)), me = p === r.me;
       if (coop) {
         const d = me && mpRepeat ? null : scores.detailOf(p, boardWorth(g), half(g.hintsUsed));
-        return { player: p, head, coop, me, d, extra: mine(p), wait: me && mpRepeat ? 'Already solved, so no points' : r.away[p] ? 'left' : '' };
+        return { player: p, head, coop, me, d, extra: mine(p), wait: me && mpRepeat ? mpWhy : r.away[p] ? 'left' : '' };
       }
       const f = finished.get(p), t = scores.countsOf(p);
       if (!f) return { player: p, head, coop, me, d: null, wait: r.away[p] ? 'left' : `still drawing (${Math.floor((progress.get(p) || 0) * 100)}%)` };
@@ -1129,7 +1131,7 @@ export function createPlay(ctx) {
    */
   const mpSolved = (g, showMs = 1300, earned = 0, tl = null, repeat = false, extra = {}) => {
     // late: a co-op board that was solved before this phone had it (p1): nothing paid or counted, no numbers sent.
-    mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat || !!extra.late; mpClean = extra.clean || 0; mpStamp = !!extra.stamp;
+    mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat || !!extra.late; mpWhy = extra.capMs ? capWords(extra.capMs) : SOLVED_WORDS; mpClean = extra.clean || 0; mpStamp = !!extra.stamp;
     solvedRound = round;
     mpDouble.reset(); mpProgress.reset();
     if (bdCard) bdCard.close();
@@ -1200,13 +1202,13 @@ export function createPlay(ctx) {
       kids.push(text(`${formatTime(g.elapsedMs)} · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`, { size: 16, color: 'inkSoft', cls: 'center' }));
       if (heldStart) kids.push(quiet('Your friends are on the next board.')); // (p5)
       const mine = !mpRepeat && scores.paid != null ? scores.partsOf(me, boardWorth(g)) : null;
-      if (mpRepeat) kids.push(quiet('Already solved, so no points'));
+      if (mpRepeat) kids.push(quiet(mpWhy));
       else if (scores.paid == null) kids.push(quiet('Adding up points…'));
       else if (mpEarned > 0) kids.push(results.points(mpEarned, [mine && mine.clean ? `clean +${mine.clean}` : ''], ev)); // your points, as on the solo card (w5)
       kids.push(scores.list(players, boardWorth(g), nameOf, dotLine)); // each friend's points, right / wrong taps, points in parts
       if (scores.has(me) && !mpRepeat) kids.push(breakdownButton(showBreakdown)); // (i): the points in detail
     } else {
-      const vs = versusCard({ r, racers, finished, progress, nameOf, colorOf, dotLine, watch, tapsOf: p => (finished.has(p) ? scores.line(p, false) : ''), solved: done, earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat,
+      const vs = versusCard({ r, racers, finished, progress, nameOf, colorOf, dotLine, watch, tapsOf: p => (finished.has(p) ? scores.line(p, false) : ''), solved: done, earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat, why: mpWhy,
         title: (words, color) => results.title(words, color, tl), points: (n, parts) => results.points(n, parts, ev) });
       kids.push(...vs);
       // Your place, stamped on the card's corner once your loop is closed (place-stamp.js).

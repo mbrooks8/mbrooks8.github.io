@@ -277,6 +277,9 @@ export const store = {
   /** When the last 2x video that paid the least (ads_double_min) was watched, as freeVideoAt: the phone's clock and bootMs (or -1). */
   get adDoubleAt() { const [w, b] = (get('adDoubleAt', '') || '').split(','); return { wall: Number(w) || 0, boot: b == null || b === '' ? -1 : Number(b) }; },
   set adDoubleAt(v) { set('adDoubleAt', `${Math.round(v.wall || 0)},${v.boot == null || v.boot < 0 ? -1 : Math.round(v.boot)}`); },
+  /** The 3x3 wins that paid in the last hour (tiny-cap.js), each as adDoubleAt: "wall,boot;wall,boot", oldest first. */
+  get tinyPaid() { return (get('tinyPaid', '') || '').split(';').filter(Boolean).map(x => { const [w, b] = x.split(','); return { wall: Number(w) || 0, boot: b == null || b === '' ? -1 : Number(b) }; }); },
+  set tinyPaid(v) { set('tinyPaid', v.map(t => `${Math.round(t.wall || 0)},${t.boot == null || t.boot < 0 ? -1 : Math.round(t.boot)}`).join(';')); },
 
   /** Android app: how Play together connects, 'online' or 'nearby'. */
   /** Online rooms you host: shown in everyone's open-rooms list (default) or private (code only). */

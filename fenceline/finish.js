@@ -15,7 +15,8 @@ import { Mode } from './room.js';
 import { report, breadcrumb } from './crash.js';
 import { ZOOM_OUT_MS } from './board-celebrate.js';
 import { isTodaysDaily, GROUP_SIZES } from './common.js';
-import { boardWorth, cleanBonus } from './points.js';
+import { boardWorth, cleanBonus, DAILY_BONUS } from './points.js';
+import * as tinyCap from './tiny-cap.js';
 import { tune } from './config.js';
 import { playedClean, knobs } from './taps.js';
 import { tableSize } from './coop-score.js';
@@ -99,7 +100,7 @@ export function createFinish(s) {
       const boardPts = recordScores(p, g.elapsedMs, g.hintsUsed, daily, repeat); // (adds them, and sends the scores)
       w.streak = streakUp ? streakPoints(store.dailyStreak) : null; // the streak bonus (streak.js), after recordWin
       // The same points go into the month's and the season's event, the streak's too, so the card's numbers match (audit 4, r2).
-      return { board: boardPts, clean: cleanFor(g, boardPts), streak: w.streak ? w.streak.bonus + w.streak.gift : 0, already: boardPts };
+      return { board: boardPts, clean: cleanFor(g, Math.max(0, boardPts - (daily && boardPts ? DAILY_BONUS : 0))), streak: w.streak ? w.streak.bonus + w.streak.gift : 0, already: boardPts };
     };
     w.paidMark = () => true; // (a solo board always pays a point or more, or was paid before)
     w.stat = res => ({ new_best: w.best, streak: daily ? store.dailyStreak : undefined, clean: res.clean > 0 });
@@ -191,7 +192,7 @@ export function createFinish(s) {
     g.elapsedMs = Math.round(g.elapsedMs);
     const code = PuzzleCode.of(g.puzzle);
     const way = (mode === 'tutorial' ? lesson : mode === 'made' ? made : mode === 'doodle' ? doodle : room ? together : solo)(g, code, alreadyDone);
-    const res = { late, alreadyDone, repeat: false, best: false, board: 0, clean: 0, stamp: false, streak: null, earned: 0, events: [],
+    const res = { late, alreadyDone, repeat: false, capMs: 0, best: false, board: 0, clean: 0, stamp: false, streak: null, earned: 0, events: [],
       mark: null, tasks: [], achPaid: [], achNear: null, tlEntry: null, way };
 
     // 1. The win (the player's Trace, Fill and Show, each with its sound: wins.js); the card waits for it. In co-op the
@@ -203,6 +204,8 @@ export function createFinish(s) {
     const showMs = alreadyDone ? 0 : Math.max(1300, Math.min((whole ? 12000 : 5000) + ZOOM_OUT_MS, board.playSolved({ show: !way.again, whole })));
     const fresh = !alreadyDone;
     const repeat = res.repeat = fresh && way.mayPay && store.isPaid(way.key); // paid on this phone before: no points, no count
+    // A 3x3 past its wins an hour (tiny-cap.js) pays nothing, and is not marked paid, but counts like any win.
+    const tiny = tinyCap.isTiny(g.puzzle), capMs = res.capMs = fresh && way.mayPay && !repeat && tiny ? tinyCap.tinyWait() : 0;
 
     // 2. The replay and the History row. The Clean stamp is for a clean win on a board not paid before; History keeps it.
     if (fresh && way.counts && code) {
@@ -238,8 +241,9 @@ export function createFinish(s) {
       if (total > already) store.addPoints(total - already);
       const ev = safely(() => events.earn(total), []); // the same points go into the running events and the pass
       // A board is marked paid when it paid, or was paid before (solo always pays; a co-op player who got nothing can still earn it alone).
-      if (way.paidMark ? way.paidMark() : b > 0 || repeat) store.markPaid(way.key);
-      // The Clean stamp: a clean board that paid, also a tiny one whose clean bonus is 0 (PTS-40).
+      if (!capMs && (way.paidMark ? way.paidMark() : b > 0 || repeat)) store.markPaid(way.key);
+      if (tiny && b > 0) tinyCap.notePaid();
+      // The Clean stamp: a clean board that paid, also one paying 1, whose clean bonus is 0 (PTS-40).
       const stamp = clean > 0 || (b > 0 && !way.noClean && way.kind !== 'coop' && safely(() => playedClean(g), false));
       Object.assign(res, { board: b, clean, stamp, earned: total, events: ev });
       if (way.stat) s.statEnd(g, { points: total, repeat, ...way.stat(res) });
@@ -249,7 +253,7 @@ export function createFinish(s) {
       if (fresh && way.counts && !repeat) safely(sendPlayProgress);
       return ev;
     };
-    const parts = fresh && way.mayPay && way.points ? way.points(repeat) : { board: 0, clean: 0 };
+    const parts = fresh && way.mayPay && way.points ? way.points(repeat || capMs > 0) : { board: 0, clean: 0 };
     res.streak = way.streak || null; res.best = !!way.best;
     if (fresh && !way.later && way.mayPay) pay(parts);
     else if (fresh && way.stat && !way.later) s.statEnd(g, { points: 0, repeat, ...way.stat(res) }); // (your own made puzzle)
@@ -263,8 +267,9 @@ export function createFinish(s) {
     if (room) {
       const wait = run => winWait(showMs, board, s.area, () => { if (!s.disposed) run(); }, WIN_REST); // (returns a stop) // a tap brings the results sooner, once the fingers have rested (win-wait.js)
       const ach = { achPaid: res.achPaid, achNear: res.achNear, mark: res.mark, tasks: res.tasks };
-      if (way.later) mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat, { wait, pay: n => (fresh ? pay({ board: n }) : []), ...ach, late });
-      else mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat, { wait, clean: res.clean, stamp: res.stamp, ...ach, events: res.events });
+      const cap = capMs ? { capMs } : {}; // (a capped 3x3 is paid nothing, like a board paid before, and its card says when 3x3s pay again)
+      if (way.later) mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat || !!capMs, { wait, pay: n => (fresh ? pay({ board: capMs ? 0 : n }) : []), ...ach, late, ...cap });
+      else mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat || !!capMs, { wait, clean: res.clean, stamp: res.stamp, ...ach, events: res.events, ...cap });
     } else {
       stopWait = winWait(showMs, board, s.area, () => { stopWait = null; if (!s.disposed) s.card(g, res); });
     }

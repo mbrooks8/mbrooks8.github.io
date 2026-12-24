@@ -34,19 +34,23 @@ export const PARAMS = {
   ads_double_gap_min: { def: 5, min: 0, max: 1440 }, // ...and after one that paid that least (a small board), minutes before the next such one (0 = no wait; Michael, 2026-12-16)
   // Scoring (docs/scoring.md). Percents.
   hint_heavy_pct: { def: 15, min: 1, max: 100 },     // a board with more hints than this percent of its cells (and over 3) pays 1 point (points.js heavyHints; Michael 2026-12-15)
-  board_points: { def: 150, min: 25, max: 1000 },    // every board's points (points.js basePoints) x this
+  board_points: { def: 150, min: 25, max: 1000 },    // every board's points (points.js fullPoints) x this
+  size_rate: { def: 50, min: 0, max: 200 },         // a board's points a minute grow with (cells / 100) ^ this percent (points.js; 50: the square root; Michael 2026-12-24, c2)
+  level_easy: { def: 80, min: 10, max: 300 },        // ...and Easy's rate a minute, in percent of Medium's (c3)
+  level_hard: { def: 115, min: 10, max: 300 },       // ...and Hard's
+  tiny_per_hour: { def: 30, min: 0, max: 1000 },     // a 3x3 pays for this many wins in any hour, then nothing until the oldest is an hour old (tiny-cap.js; 0 = no cap; c8)
   clean_cutoff: { def: 80, min: 1, max: 100 },       // % right that counts as clean
-  clean_bonus: { def: 25, min: 0, max: 100 },        // the clean bonus, % of the board's points (rounded up)
+  clean_bonus: { def: 25, min: 0, max: 100 },        // the clean bonus, % of the board's points past the 1 every board pays (rounded up)
   coop_factor: { def: 100, min: 10, max: 200 },      // co-op points x this
   coop_cap: { def: 200, min: 100, max: 400 },        // co-op: most one player gets, % of the board (before the factor); every helper gets at least the board
   carry_bonus: { def: 25, min: 0, max: 100 },        // co-op "carried the team" bonus, % of the board (rounded up); 0 = off
   carry_lead: { def: 150, min: 100, max: 1000 },     // ...for the one top helper with at least this % of a fair share
   // The daily streak bonus (points.js streakBonus, docs/scoring.md).
-  streak_per_day: { def: 1, min: 0, max: 100 },      // points per day of the streak on each daily...
-  streak_cap: { def: 10, min: 0, max: 1000 },        // ...but never more than this a day
+  streak_per_day: { def: 2, min: 0, max: 100 },      // points per day of the streak on each daily...
+  streak_cap: { def: 20, min: 0, max: 1000 },        // ...but never more than this a day
   welcome_days: { def: 7, min: 0, max: 365 },        // Welcome back: after this many days away (0: never)...
   welcome_points: { def: 100, min: 0, max: 1000 },    // ...this many points, once in 30 days
-  shop_free_day: { def: 10, min: 0, max: 1000 },      // the Shop's free points once a day, no video (shop-free.js; 0 = none at all)
+  shop_free_day: { def: 25, min: 0, max: 1000 },      // the Shop's free points once a day, no video (shop-free.js; 0 = none at all)
   shop_free_video: { def: 10, min: 0, max: 1000 },    // ...then each video watched there for more gives this many (0 = no videos)
   shop_free_gap_min: { def: 15, min: 0, max: 1440 }, // ...with this many minutes between them (0 = no wait)
   rain_spare_every: { def: 7, min: 0, max: 365 },    // a saved-up rain day for every this many dailies in a row (0: never)...
@@ -76,11 +80,11 @@ export const PARAMS = {
   // Watching a friend's room (room-watch.js): how many friends may watch one room (its host sends every move to each).
   watch_max: { def: 8, min: 0, max: 30 },
   // Daily and weekly tasks and achievements (goals.js, docs/goals.md). Points.
-  task_friends: { def: 10, min: 0, max: 10000 },     // daily: the game with friends
-  task_small: { def: 5, min: 0, max: 10000 },        // daily: the small task
-  task_middle: { def: 8, min: 0, max: 10000 },       // daily: the middle task
-  task_bigger: { def: 12, min: 0, max: 10000 },      // daily: the bigger task
-  task_day_bonus: { def: 5, min: 0, max: 10000 },    // any 3 of the 4 daily tasks
+  task_friends: { def: 20, min: 0, max: 10000 },     // daily: the game with friends
+  task_small: { def: 10, min: 0, max: 10000 },        // daily: the small task
+  task_middle: { def: 15, min: 0, max: 10000 },       // daily: the middle task
+  task_bigger: { def: 25, min: 0, max: 10000 },      // daily: the bigger task
+  task_day_bonus: { def: 20, min: 0, max: 10000 },    // any 3 of the 4 daily tasks
   task_week_bonus: { def: 100, min: 0, max: 10000 },  // all three weekly tasks
   task_starter_days: { def: 7, min: 0, max: 60 },   // a new player's first days: only the four easy daily tasks (0 = off)
   goal_points: { def: 100, min: 0, max: 1000 },      // weekly task and achievement rewards x this %

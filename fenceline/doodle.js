@@ -106,10 +106,10 @@ export function breakLoop(g) {
   return { cells, patches, missing, extra };
 }
 
-/** The card after a doodle: a moon, what it paid ([points]; [repeat]: paid before), the shaded Next doodle and a quiet Home. */
-export function doodleCard({ points = 0, repeat = false, next, home }) {
+/** The card after a doodle: a moon, what it paid ([points]; [repeat]: paid before; [note]: why nothing, a capped 3x3), the shaded Next doodle and a quiet Home. */
+export function doodleCard({ points = 0, repeat = false, note = '', next, home }) {
   const fc = footCard('wincard doodlecard');
-  const words = points > 0 ? `+${points.toLocaleString('en-US')} point${points === 1 ? '' : 's'}` : repeat ? 'Already solved, so no points' : '';
+  const words = points > 0 ? `+${points.toLocaleString('en-US')} point${points === 1 ? '' : 's'}` : note || (repeat ? 'Already solved, so no points' : '');
   fc.setRows(el('div', { class: 'doodlemoon', 'aria-hidden': 'true' }, icon('moon', 40, 'var(--hint)', 1.8)),
     ...(words ? [el('div', { class: points > 0 ? 'line doodlepts' : 'line', text: words })] : []));
   fc.setFoot(button('Next doodle', next, { size: 21, kind: 'primary' }), [button('Home', home, { size: 17, kind: 'link' })]);

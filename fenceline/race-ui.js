@@ -25,7 +25,7 @@ export function versusCard(o) {
   const words = behind ? `You came ${ordinal(mine[2])}!` : winner == null ? 'Race on!' : winner === r.me ? 'You win!' : `${nameOf(winner)} wins!`;
   kids.push(o.title(words, behind ? o.colorOf(r.me) : winner != null ? o.colorOf(winner) : theme.accent));
   if (o.earned) kids.push(o.points(o.earned, [o.bonus ? `first +${o.bonus}` : '', o.clean ? `clean +${o.clean}` : '']));
-  else if (o.repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
+  else if (o.repeat) kids.push(text(o.why || 'Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
   if (behind && winner != null && finished.get(winner)) kids.push(text(quickerWords(nameOf(winner), mine[0], finished.get(winner)[0]), { size: 15, color: 'inkSoft', cls: 'center quicker' }));
   const players = r ? r.players.filter(p => !o.racers || !o.racers.size || o.racers.has(p) || finished.has(p)) : []; // someone let in mid-race races the next board
   const pct = p => Math.floor((progress.get(p) || 0) * 100);

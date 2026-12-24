@@ -7,7 +7,9 @@ import { tune } from './config.js';
  * How much work 100 cells take, per tile shape and level, from tools/difficulty.mjs (2026-11-29, second generator).
  * Every level pays for the counting, 5 per side of a cell (Easy needs nothing more); Medium and Hard add their
  * measured score per 100 cells (how many "try it and see" steps, and how long each runs).
- * Outline boards measured the same per cell as plain ones, so only the tile shape and the real cell count matter.
+ * An outline board pays only for its own cells, and its tries are scaled by OUTLINE_WORK: how much "try it and see"
+ * work a cell of that outline board takes next to a cell of the plain board (Michael, 2026-12-24: a Ring 7x7 Hard took
+ * him 45 seconds and paid like a much longer board).
  */
 const SIDES = { SQUARE: 4, HEX: 6, TRIANGLE: 3, CAIRO: 5 };
 const TRIES = {
@@ -16,39 +18,93 @@ const TRIES = {
   TRIANGLE: { MEDIUM: 33, HARD: 63 },
   CAIRO: { MEDIUM: 38, HARD: 108 },
 };
-export const work = (tiling, difficulty) => {
+export const work = (tiling, difficulty, outline = '') => {
   const t = SIDES[tiling] ? tiling : 'SQUARE';
-  return 5 * SIDES[t] + ((TRIES[t][difficulty]) || 0);
+  return 5 * SIDES[t] + ((TRIES[t][difficulty]) || 0) * outlineWork(outline, difficulty);
 };
 
-export const DAILY_BONUS = 5;
+/**
+ * Each outline board's tries per cell next to the plain board of its tiling and size, Medium (M) and Hard (H), from
+ * `node tools/outline-work.mjs 32` (2026-12-24, second generator, 32 boards each). Most come out close to a plain board (0.8 to 1.3);
+ * the Ring 7x7 is mostly edge, so its Hard needs about two thirds of the tries a cell. A board not listed counts as 1 (a plain board's).
+ */
+export const OUTLINE_WORK = {
+  SQUARE_ROUND: { '7x7': { M: 0.94, H: 0.92 }, '10x10': { M: 1.1, H: 0.98 }, '12x12': { M: 1.08, H: 1 }, '15x15': { M: 1.05, H: 0.94 } },
+  SQUARE_DIAMOND: { '7x7': { M: 1.05, H: 0.98 }, '10x10': { M: 1.14, H: 1.21 }, '12x12': { M: 1.06, H: 1.05 }, '15x15': { M: 1.12, H: 1.05 } },
+  SQUARE_PLUS: { '7x7': { M: 1.1, H: 0.9 }, '10x10': { M: 1, H: 1.16 }, '12x12': { M: 1.14, H: 1.18 }, '15x15': { M: 1.08, H: 1.03 } },
+  SQUARE_HEART: { '7x7': { M: 1.15, H: 0.99 }, '10x10': { M: 1.11, H: 1.07 }, '12x12': { M: 1.08, H: 1.04 }, '15x15': { M: 1.03, H: 0.91 } },
+  SQUARE_RING: { '7x7': { M: 0.87, H: 0.63 }, '10x10': { M: 1.14, H: 1.02 }, '12x12': { M: 1.08, H: 1.07 }, '15x15': { M: 1.13, H: 1.05 } },
+  SQUARE_STAR: { '10x10': { M: 1.23, H: 1.19 }, '12x12': { M: 1.15, H: 1.16 }, '15x15': { M: 1.09, H: 1.08 } },
+  HEX_ROUND: { '6x7': { M: 0.82, H: 1.18 }, '8x9': { M: 0.93, H: 0.96 }, '10x12': { M: 1.01, H: 0.96 } },
+  HEX_DIAMOND: { '6x7': { M: 1.08, H: 1.19 }, '8x9': { M: 1.18, H: 1.14 }, '10x12': { M: 1.27, H: 1.06 } },
+  HEX_PLUS: { '6x7': { M: 1.02, H: 1.12 }, '8x9': { M: 1.12, H: 1.1 }, '10x12': { M: 1.22, H: 1.06 } },
+  HEX_HEART: { '6x7': { M: 0.96, H: 1.04 }, '8x9': { M: 1.05, H: 0.92 }, '10x12': { M: 1.04, H: 1.14 } },
+  HEX_RING: { '6x7': { M: 1.14, H: 1.19 }, '8x9': { M: 1.18, H: 1.15 }, '10x12': { M: 1.3, H: 1.05 } },
+  HEX_STAR: { '8x9': { M: 1.08, H: 1.16 }, '10x12': { M: 1.34, H: 1.11 } },
+  TRIANGLE_ROUND: { '6x7': { M: 1.03, H: 1 }, '7x9': { M: 1.13, H: 1 }, '9x11': { M: 0.94, H: 1.01 } },
+  TRIANGLE_DIAMOND: { '6x7': { M: 0.99, H: 1.05 }, '7x9': { M: 1.05, H: 1.03 }, '9x11': { M: 1.09, H: 1.04 } },
+  TRIANGLE_PLUS: { '6x7': { M: 1.25, H: 1.01 }, '7x9': { M: 1.19, H: 1.12 }, '9x11': { M: 1.04, H: 0.97 } },
+  TRIANGLE_HEART: { '6x7': { M: 1.1, H: 1.07 }, '7x9': { M: 1.11, H: 1.07 }, '9x11': { M: 1.06, H: 1.02 } },
+  TRIANGLE_RING: { '6x7': { M: 0.98, H: 0.94 }, '7x9': { M: 1.1, H: 0.96 }, '9x11': { M: 1.04, H: 0.9 } },
+  TRIANGLE_STAR: { '7x9': { M: 1.07, H: 1.2 }, '9x11': { M: 1.24, H: 1.18 } },
+  CAIRO_ROUND: { '6x6': { M: 1.03, H: 1.18 }, '8x8': { M: 1.01, H: 0.96 }, '10x10': { M: 1.03, H: 1.1 } },
+  CAIRO_DIAMOND: { '6x6': { M: 1, H: 1.18 }, '8x8': { M: 1.06, H: 1.01 }, '10x10': { M: 1.01, H: 1.08 } },
+  CAIRO_PLUS: { '6x6': { M: 0.98, H: 1.22 }, '8x8': { M: 1.22, H: 1.14 }, '10x10': { M: 1.04, H: 1.09 } },
+  CAIRO_HEART: { '6x6': { M: 1.01, H: 1.1 }, '8x8': { M: 1.01, H: 0.92 }, '10x10': { M: 1.04, H: 1.06 } },
+  CAIRO_RING: { '6x6': { M: 1.02, H: 1.15 }, '8x8': { M: 1.14, H: 0.97 }, '10x10': { M: 1.03, H: 1.07 } },
+  CAIRO_STAR: { '8x8': { M: 1.03, H: 1.01 }, '10x10': { M: 1.17, H: 1.15 } },
+};
+/** [outline] is the board's key, "SQUARE_RING 7x7" (boardOf); '' for a plain board. */
+export const outlineWork = (outline, difficulty) => {
+  const [name, size] = String(outline || '').split(' ');
+  const v = OUTLINE_WORK[name]?.[size]?.[String(difficulty || '')[0]];
+  return typeof v === 'number' ? v : 1;
+};
+
+/** The daily's extra points on top of the board (Michael, 2026-12-24, points review c5: "daily should be the main driver"; it was 5). */
+export const DAILY_BONUS = 20;
 
 /** Every board's points x this (Remote Config `board_points`, a percent; 150 since 2026-12-01, Michael: more points). */
 export const boardScale = () => tune('board_points') / 100;
 
 /**
- * Points for one finished puzzle: the board's work (cells x work per 100 cells / 1800) x the board scale (1.5), at
- * least 1. No hints adds half again (rounded up), except on a tiny board (TINY). Playing clean adds cleanBonus on top, in every mode. The daily adds 5.
- * Co-op: coopPoints; versus pays every finisher in full, and the winner half again (winnerBonus).
- * At 1.5 a 10x10 square pays 2 / 6 / 10 on Easy / Medium / Hard; a 15x15 square 4 / 12 / 21.
+ * What a board pays (Michael, 2026-12-24, points review c1 to c3; docs/scoring.md):
+ * - Each board pays a rate a minute times how long it takes. How long comes from its work (cells x work per cell, the
+ *   same measure as before); the rate grows with the board's size, (cells / 100) ^ `size_rate` (50: the square root),
+ *   and with the level, Easy `level_easy` (80) / Medium 1 / Hard `level_hard` (115) percent. The 10x10 square Medium,
+ *   about 3 minutes, is the anchor: ANCHOR (11) points when clean with no hints, at the board scale 1.5.
+ *   That is the board's whole worth, `fullPoints`.
+ * - Every finished board pays 1, plus its base x the bonuses: x 1.5 with no hints, x 1.25 more when clean (cleanBonus).
+ *   The base is the whole worth less that 1, over 1.5 x 1.25, so a clean board with no hints pays its whole worth.
+ *   A board whose base rounds to 0 (every 3x3, the small Easy boards) pays just the 1, with no bonuses.
+ * A 10x10 square pays 3 / 11 / 22 clean with no hints on Easy / Medium / Hard, a 15x15 9 / 37 / 74, a 7x7 1 / 4 / 8.
  * `tiling` is the tile shape's name (an outline board's tiling), `cells` the board's real cell count.
+ * Co-op: coopPoints; versus pays every finisher in full, and the winner half again (winnerBonus).
  */
-export function basePoints({ tiling, cells, difficulty, scale = boardScale() }) {
-  return Math.max(1, Math.round(rawPoints({ tiling, cells, difficulty, scale })));
-}
-/** The board's points before rounding (basePoints). */
-export const rawPoints = ({ tiling, cells, difficulty, scale = boardScale() }) => (cells | 0) * work(tiling, difficulty) * scale / 1800;
+export const ANCHOR = 11;
+export const NO_HINTS = 1.5, CLEAN = 1.25;
+const levelRate = d => (d === 'EASY' ? tune('level_easy') : d === 'HARD' ? tune('level_hard') : 100) / 100;
+/** The board's whole worth: what it pays clean, with no hints (before rounding). */
+export const fullPoints = ({ tiling, cells, difficulty, outline, scale = boardScale() }) => {
+  const c = Math.max(0, cells | 0) / 100;
+  return ANCHOR * scale / 1.5 * Math.pow(c, 1 + tune('size_rate') / 100) * work(tiling, difficulty, outline) / work('SQUARE', 'MEDIUM') * levelRate(difficulty);
+};
+/** The board's base before rounding: its whole worth less the 1 every board pays, before the no-hints and clean bonuses. */
+export const rawPoints = (b) => Math.max(0, fullPoints(b) - 1) / (NO_HINTS * CLEAN);
 /**
- * The tiniest boards (Michael, 2026-12-24, points review r1): a 3×3 takes about 4 seconds, so the 1-point floor plus the
- * rounded-up extras paid 3 points, several times a real puzzle per hour. A board worth under half a point (3×3, 5×5 Easy)
- * now pays 1 and no extras, and so does a 3×3 at every level (isTiny); one that only just reaches 1 (7×7 Easy, 5×5 Medium) keeps the no-hints half, so it pays 2,
- * and no board paying under 3 gets the clean bonus (cleanBonus).
+ * 1 plus the board's base x [m] (1 with hints, NO_HINTS without), rounded. A harder level always pays more than the
+ * one below it once that one pays more than 1 (a small Ring's Hard has few tries a cell, so it would tie its Medium).
  */
-export const TINY = 0.5;
-/** Tiny: under half a point at its level, or a board so small that even its Easy is worth under a quarter (3×3: every level takes seconds). */
-export const isTiny = ({ tiling, cells, difficulty, scale = boardScale() }) =>
-  rawPoints({ tiling, cells, difficulty, scale }) < TINY || rawPoints({ tiling, cells, difficulty: 'EASY', scale }) < TINY / 2;
-export const CLEAN_MIN = 3;
+const paidAt = (b, m) => {
+  const own = 1 + Math.round(rawPoints(b) * m), below = { HARD: 'MEDIUM', MEDIUM: 'EASY' }[b.difficulty];
+  if (!below) return own;
+  const under = paidAt({ ...b, difficulty: below }, m);
+  return under > 1 ? Math.max(own, under + 1) : own;
+};
+/** The board's points with hints used: 1 plus its base. */
+export function basePoints(b) {
+  return paidAt(b, 1);
+}
 
 /**
  * A board finished mostly by hints (Michael, 2026-12-15: "we can also do fewer points for heavy hinting"): more hints
@@ -58,10 +114,9 @@ export const CLEAN_MIN = 3;
 export const HEAVY_MIN = 3;
 export const heavyHints = (hints, cells) => (hints | 0) > Math.max(HEAVY_MIN, Math.ceil((cells | 0) * tune('hint_heavy_pct') / 100));
 
-export function winPoints({ tiling, cells, difficulty, hints, daily, scale = boardScale() }) {
-  const heavy = heavyHints(hints, cells), tiny = isTiny({ tiling, cells, difficulty, scale });
-  const base = heavy ? 1 : basePoints({ tiling, cells, difficulty, scale });
-  return base + (hints || tiny ? 0 : Math.ceil(base / 2)) + (daily ? DAILY_BONUS : 0);
+export function winPoints({ tiling, cells, difficulty, outline, hints, daily, scale = boardScale() }) {
+  const base = heavyHints(hints, cells) ? 1 : paidAt({ tiling, cells, difficulty, outline, scale }, hints ? 1 : NO_HINTS);
+  return base + (daily ? DAILY_BONUS : 0);
 }
 
 /**
@@ -101,7 +156,7 @@ export const STREAK_GIFT_DAYS = [7, 14, 30];
  * [perDay] points for each day, up to [cap], and on gift days (7, 14, 30, then every [every] days) a gift on top.
  * `gifts` are the gifts for days 7, 14 and 30. Returns { bonus, gift } (both 0 for no streak).
  */
-export function streakBonus(streak, { perDay = 1, cap = 10, gifts = [75, 180, 450], every = 30 } = {}) {
+export function streakBonus(streak, { perDay = 2, cap = 20, gifts = [75, 180, 450], every = 30 } = {}) {
   const n = Math.max(0, Math.floor(streak) || 0);
   if (!n) return { bonus: 0, gift: 0 };
   const bonus = Math.max(0, Math.min(cap, perDay * n));
@@ -113,9 +168,12 @@ export function streakBonus(streak, { perDay = 1, cap = 10, gifts = [75, 180, 45
   return { bonus, gift: Math.max(0, gift) };
 }
 
-/** The clean bonus, every mode: a part of the board's points (0.25 = a quarter, rounded up) when % right reaches the cutoff. */
-export function cleanBonus(board, clean, part = 0.25) {
-  return clean && board >= CLEAN_MIN ? Math.ceil(board * part) : 0;
+/**
+ * The clean bonus, every mode, when % right reaches the cutoff: [part] (0.25 = a quarter, rounded up) of the board's
+ * points past the 1 every board pays ([board]: what it paid, without the daily's extra). A board paying 1 gets none.
+ */
+export function cleanBonus(board, clean, part = CLEAN - 1) {
+  return clean && board > 1 ? Math.ceil((board - 1) * part) : 0;
 }
 
 /**
@@ -127,7 +185,8 @@ export function winnerBonus(earned) {
 }
 
 /** The winPoints inputs for a puzzle. */
-export const boardOf = (p) => ({ tiling: (p.shape.tiling || p.shape).name, cells: p.grid.cellCount });
+export const boardOf = (p) => ({ tiling: (p.shape.tiling || p.shape).name, cells: p.grid.cellCount,
+  outline: p.shape.outline ? `${p.shape.name} ${p.width || p.grid.width}x${p.height || p.grid.height}` : '' });
 
 /** A finished board's points as playing it alone pays them (not a daily): before co-op shares, first place and the clean bonus. */
 export const boardWorth = (game) => winPoints({ ...boardOf(game.puzzle), difficulty: game.puzzle.difficulty || 'EASY', hints: game.hintsUsed, daily: false });
