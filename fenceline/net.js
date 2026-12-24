@@ -180,6 +180,34 @@ export class Link {
     if (!this.closed && this.unlisted !== !ok) { this.unlisted = !ok; this.emit('onUnlisted', this.unlisted); }
   }
 
+  /**
+   * Host: make the room Open (on the open-rooms list, anyone may join) or Private (a typed code asks first) while it
+   * runs (Michael, 2026-12-24). Everyone hears it in LOBBY, so whoever hosts next keeps it. Returns true when it changed.
+   */
+  setOpen(open) {
+    const room = this.room;
+    if (this.closed || !room || !room.isHost || room.open === !!open) return false;
+    room.open = !!open;
+    room.broadcast(room.lobby());
+    if (!room.open) { this.unlisted = false; this.emit('onUnlisted', false); }
+    this.keepListed();
+    return true;
+  }
+
+  /**
+   * Host, every 10 s and when the app comes back: an Open room stays on the list. Its place there can die on its own
+   * (the phone was off screen or lost its network, and PeerJS's one reconnect failed), and nothing else would notice:
+   * the room just vanished from the list (Michael, 2026-12-24). A dead place is let go and a new one taken; a room made
+   * Private gives its place up.
+   */
+  keepListed() {
+    const room = this.room, l = this.listing;
+    if (this.closed || !room || !room.isHost || !this.hostPeer || !this.listInfo) return;
+    if (!room.open) { if (l) { l.close(); this.listing = null; } return; }
+    if (l && l.peer && (l.peer.destroyed || (l.peer.disconnected && !l.peer.open))) { l.close(); this.listing = null; }
+    if (!this.listing) this.startListing();
+  }
+
   /** Guest: the rooms open to anyone right now (onRoom hears each one as it answers). Uses the warmed-up peer when there is one. */
   static async findOpen(opts) {
     const Peer = await loadPeerJS();
@@ -269,7 +297,7 @@ export class Link {
     if (this.closed || !this.room) return;
     for (const p of [this.peer, this.hostPeer]) if (p && !p.destroyed && p.disconnected && p._flRetry) p._flRetry();
     const room = this.room;
-    if (room.isHost) { if (this.hostPeer && this.hostPeer.destroyed) this.reopenHost(); this.heal(); return; }
+    if (room.isHost) { if (this.hostPeer && this.hostPeer.destroyed) this.reopenHost(); this.heal(); this.keepListed(); return; }
     if (room.me < 0 && !room.watch) return;
     const c = this.hostConn;
     const pc = c && c.peerConnection;

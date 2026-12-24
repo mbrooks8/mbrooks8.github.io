@@ -714,6 +714,8 @@ export function showGame(opts) {
     if (!multi && !doodle && !(game && dailyLocked(game.puzzle))) item('restart', 'Start over', confirmReset, undefined, 'wipes the board');
     col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }));
     if (multi && mp.room && !mp.nearby && mp.room.roomId) item('invite', 'Invite friends', () => inviteRoomCard(mp.room.roomId, setNote)); // your friends with Invite, then the link (invite-friends.js)
+    // Open room / Private, as on the waiting page: the host can switch it mid-game, the others read which it is (room-open.js).
+    if (multi && mp.openRow) { const box = el('div', { class: 'noteopen' }); const draw = () => box.replaceChildren(...mp.openRow(draw)); draw(); if (box.firstChild) col.append(box); }
     // Share sends the puzzle to play alone: not in co-op, where Invite friends is what's meant (audit 3).
     if (mode !== 'tutorial' && !doodle && game && PuzzleCode.of(game.puzzle) && !(multi && mp.mpMode === Mode.COOP)) item('share', 'Share', () => sharePuzzle(null));
     // A solo board (not the daily, not a lesson) can become a co-op room with everything on it. Online only.

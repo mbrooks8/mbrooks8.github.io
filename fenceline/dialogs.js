@@ -6,6 +6,7 @@ import { isApp, canKeepAwake, canVibrate, canReadClipboard, readClipboard } from
 import { crashOn, crashEnabled, setCrashEnabled } from './crash.js';
 import { webStatsOn, webStatsEnabled, setWebStatsEnabled } from './firebase-web.js';
 import { PuzzleCode } from './core.js';
+import { OPEN_TEXT, PRIVATE_TEXT } from './room-open.js';
 import { store, shopOn } from './store.js';
 import { unlockDialog } from './unlock-ui.js';
 import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, volumeSlider, nameField, needsName, rulesLine } from './ui.js';
@@ -226,8 +227,6 @@ export const joinDialog = prefill => codeDialog(prefill, { rooms: true });
 // ---- play together ----
 
 /** What Open room and Private do, under the pick (here and on ⋯ Invite friends). */
-export const OPEN_TEXT = 'Anyone can find and join it.';
-export const PRIVATE_TEXT = 'Your link lets friends in. A typed code asks you first.';
 
 export function playTogetherDialog() {
   let d;

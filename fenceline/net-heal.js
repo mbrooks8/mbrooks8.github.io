@@ -37,6 +37,7 @@ export const hosting = {
     this.healTimer = setInterval(() => {
       const r = this.room;
       if (visible() && r && r.isHost && r.players.some((p) => p !== r.me && r.away[p])) this.heal();
+      if (visible()) this.keepListed();
     }, 10000);
   },
 

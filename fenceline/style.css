@@ -216,6 +216,7 @@ canvas.board {
 .plswatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
 .plswatches .swatch { margin-right: 0; }
 .roomcode { text-align: center; margin: 4px 0 2px; }
+.roomcode .roomopen { margin-bottom: 0; }
 .roomcode .lbl2 { font-size: 15px; color: var(--inkSoft); }
 .roomcode .big {
   font-size: 54px; letter-spacing: 8px; color: var(--accent); line-height: 1.15;
@@ -666,6 +667,7 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .watchpick { font: inherit; color: inherit; background: none; border: 0; padding: 6px 2px; min-height: 40px; cursor: pointer; border-bottom: 2px solid transparent; }
 .watchpick.sel { border-bottom: 2.2px dashed var(--accent); }
 @media (min-aspect-ratio: 6/5) { .game.watching { display: flex; } }
+.noteopen { padding: 2px 4px 4px; }
 .notewatch { display: flex; align-items: center; gap: 12px; padding: 6px 6px 2px; font-size: 16px; color: var(--inkSoft); }
 .racebig { align-items: center; }
 /* The store's try-on: a little fence (or the ping pack) at the top. Only it moves, and only while trying something on. */

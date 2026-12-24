@@ -15,6 +15,7 @@ import { tune } from './config.js';
 import { Link } from './net.js';
 import { canPass, passHost } from './host-handoff.js';
 import { UNLISTED } from './openrooms.js';
+import { openPicks } from './room-open.js';
 import { NearbyLink } from './nearby.js';
 import { play } from './sound.js';
 import { createVotes } from './vote-ui.js';
@@ -153,6 +154,8 @@ export function createPlay(ctx) {
     if (r.isHost) { if (!mapD) nextBoardDialog(voted); } else setNote(`${nameOf(hostSeat(r))} is picking a new map.`);
   };
   /** May this phone ask for a new map now? (A started round nobody here has finished, and a host that can pick.) */
+  /** Host: the room becomes Open or Private (net.js setOpen); true when it changed. */
+  const setRoomOpen = v => { const ok = !!(link && !nearby && link.setOpen && link.setOpen(v)); if (ok) stats.track('room_open_set', { open: v ? 1 : 0 }); return ok; };
   const canNewMap = () => !!room && room.me >= 0 && ctx.mode === 'mp' && !!ctx.game && !solvedHere() && !countingDown && !sittingOut && (room.isHost || room.hostV >= 1);
   const askNewMap = () => { if (canNewMap()) { const team = room.here.length > 1; votes.ask('map', () => newMap(team)); } };
   const knocks = createKnocks({ root: ctx.root, getRoom: () => room, under: () => [ctx.root.querySelector('.topbar'), playersText] }); // asks to join a game in progress (corner notes)
@@ -737,9 +740,12 @@ export function createPlay(ctx) {
       const label = r.isHost ? (randomOn() ? `${mpMode === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(mpShape, mpW, mpH, mpDiff)}` : '')
         : setup && setup.length >= 5 ? `${setup[0] === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(Shape.fromName(setup[1]), setup[2], setup[3], setup[4])}` : '';
       if (r.isHost && !nearby) {
-        kids.push(el('div', { class: 'roomcode' }, el('div', { class: 'lbl2', text: 'Room code' }), el('div', { class: 'big', text: r.roomId.toUpperCase() })));
+        // Open room / Private sit where the "Room code" label was, so Start stays on a small phone's screen (room-open.js);
+        // the big code says what it is to a screen reader.
+        kids.push(el('div', { class: 'roomcode' }, ...openPicks(r, setRoomOpen, fillLobby, { line: false }),
+          el('div', { class: 'big', text: r.roomId.toUpperCase(), 'aria-label': `Room code ${r.roomId.toUpperCase()}` })));
         kids.push(el('div', { class: 'row gap14' }, button('Share invite', shareInvite, { size: 16 }), button('Friends', showLobbyFriends, { size: 16 })));
-        if (link && link.unlisted) kids.push(text(UNLISTED, { size: 15, color: 'inkSoft' }));
+        if (link && link.unlisted && r.open) kids.push(text(UNLISTED, { size: 15, color: 'inkSoft' }));
       }
       if (label) kids.push(text(label, { size: 15, color: 'inkSoft' }));
       const here = shownPlayers(r);
@@ -1283,6 +1289,8 @@ export function createPlay(ctx) {
     /** ⋯ Pass host: the seats this host can hand hosting to now (online rooms; a Nearby room moves hosting its own way). */
     passTargets: () => (link && !nearby && ctx.mode === 'mp' && ctx.game ? canPass(link) : []),
     passHost: seat => (link && !nearby ? passHost(link, seat) : false),
+    /** ⋯ Open room / Private (room-open.js): online rooms only. */
+    openRow: redraw => (link && !nearby && room && ctx.mode === 'mp' ? openPicks(room, setRoomOpen, redraw) : []),
     ask: votes.ask, askNewMap, canNewMap, teamHint: () => roomAds.teamHint(!room || room.here.length <= 1),
     /** Co-op: this phone had the board before its loop closed, so its solve counts (p1). Versus: always. */
     inRound: () => mpMode !== Mode.COOP || openSeen,

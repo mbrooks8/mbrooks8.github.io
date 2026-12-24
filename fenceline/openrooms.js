@@ -9,6 +9,7 @@
 // host that finds no place hears so (Listing.open false; the lobby says it quietly) instead of silently missing.
 // Phones before 2026-12-09 dial only the first OLD_SLOTS; a host tries those first, so they still see it.
 import { kind, visible } from './words.js';
+import { peerOptions } from './ice.js';
 
 const PREFIX = 'fenceline-v1-open-';
 /** How many open rooms can be listed at once. */
@@ -34,7 +35,6 @@ const SHOWN = 12;
 const slotId = (n) => `${PREFIX}${n}`;
 /** What a finder sends to ask a listed room for its card, and how often it asks again until the card comes. */
 const CARD_PLEASE = '?', ASK_AGAIN_MS = 700;
-const peerOptions = () => Object.assign({ debug: 0 }, (typeof window !== 'undefined' && window.FENCELINE_PEER) || {});
 
 /** Keeps only what a listing may say, so a stranger's card can never be more than a few plain words. */
 export function cleanCard(raw) {

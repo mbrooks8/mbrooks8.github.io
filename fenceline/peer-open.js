@@ -1,12 +1,18 @@
 // Reaching the play-together service (net.js uses this): loading PeerJS, opening a peer on the signalling
 // server, and the warmed-up spare peer that makes Join start at once.
 /** PeerJS ships with the game (web/vendor), in the app and on the website: no CDN to wait on or be blocked by. */
+import { readyIce, peerOptions } from './ice.js';
+export { peerOptions };
 const PEERJS_URL = new URL('./vendor/peerjs.min.js', import.meta.url).href;
 /** A warmed-up connection to the signalling server nobody used is closed after this long. */
 const SPARE_MS = 60000;
 
 let peerjsLoad = null;
+/** PeerJS, once it is loaded and the relay logins are ready (ice.js: kept ones at once, fresh ones a few seconds at most). */
 export function loadPeerJS() {
+  return Promise.all([loadScript(), readyIce()]).then(([Peer]) => Peer);
+}
+function loadScript() {
   if (window.Peer) return Promise.resolve(window.Peer);
   if (!peerjsLoad) {
     const load = peerjsLoad = new Promise((resolve, reject) => {
@@ -59,8 +65,6 @@ function dropSpare() {
   if (want) want.then((p) => { try { if (p) p.destroy(); } catch (_) {} });
 }
 
-/** Options for new Peer(): window.FENCELINE_PEER (e.g. a local test server) wins over the public cloud. */
-export function peerOptions() { return Object.assign({ debug: 0 }, window.FENCELINE_PEER || {}); }
 
 /** How long to wait for the signalling server before saying so (it can hang without an error). Tests may shorten it. */
 export const openWaitMs = () => (typeof window !== 'undefined' && window.FENCELINE_PEER_WAIT) || 15000;
