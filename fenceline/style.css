@@ -1644,6 +1644,18 @@ body.withbar .overlay.barpage { background: none; padding: calc(8px + var(--sat)
 /* Continue and Start drawing sit fixed above the bar, by the thumb; only the picks above them scroll. */
 .homebtns { flex: none; width: 100%; max-width: 480px; margin: 0 auto; padding: 6px calc(24px + var(--sar)) 4px calc(24px + var(--sal)); display: flex; flex-direction: column; gap: 10px; }
 .homebtns > div { margin: 0; }
+.homebtns .startrow { display: flex; gap: 10px; }
+.homebtns .startrow > [data-tour="start"] { flex: 1; min-width: 0; }
+.homebtns .startrow .btn { width: 100%; white-space: nowrap; }
+.homebtns .startrow .modesbtn { flex: 0 0 34%; width: auto; padding-left: 4px; padding-right: 4px; }
+.homebtns .startrow .modesbtn .lbl { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.homebtns .startrow .modepic { display: flex; }
+@media (max-width: 370px) { .homebtns .startrow .btn { font-size: 19px !important; } .homebtns .startrow .modesbtn { flex-basis: 32%; } }
+/* The Modes card (modes.js): a taped scrap per mode, its picture and word, the one in use ringed. */
+.modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 8px 4px; }
+.modes .modescrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 8px 12px; border: 0; font: inherit; font-size: 22px; color: var(--ink); cursor: pointer; }
+.modes .modeword { display: inline-block; padding: 2px 14px; }
+.modes .modescrap:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
 /* Together: the open rooms under Open room; Friends and then Host / Join at the bottom of the page (Michael, 2026-12-19). */
 .togetherpage { min-height: 100%; }
 .togetherpage .roomlist { gap: 10px; margin-top: 8px; }

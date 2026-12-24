@@ -50,6 +50,7 @@ import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
 import { askPutAway, playedEnough } from './put-away.js';
+import { modesDialog, modeNow } from './modes.js';
 import { rateOnHome, rateOnStart } from './rating.js';
 import './swipe.js';
 
@@ -248,18 +249,16 @@ export function showMenu() {
       store.randomOutline, () => { store.randomOutline = !store.randomOutline; build(); })));
     kids.push(...sizePicks(Boards.sizes(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
       () => showAll, v => { showAll = v; build(); }).map(n => tour('sizes', n)));
-    // Doodle sits with the levels as a fourth word (Michael, 2026-12-16: a no-thinking way to play; doodle.js). It goes on
-    // and off by itself and keeps the level beside it: Hard + Doodle is a Hard puzzle opened with a wrong loop drawn (2026-12-19).
     kids.push(el('div', { class: 'picks around gap16', 'data-tour': 'levels' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>
-      pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); })),
-    pick('Doodle', store.doodle, () => { store.doodle = !store.doodle; build(); })));
+      pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); }))));
+    // A new board in home's shape and size (dice too), in the mode picked on the Modes card (a puzzle, or a doodle).
     const startNew = () => {
       const [w, h] = store.lastSize.split('x').map(Number);
       const b = nextRandom || { shape: store.lastShape, w, h };
       if (nextRandom) lastRolled = nextRandom.shape;
-      if (store.doodle) { openGame({ mode: 'doodle', w: b.w, h: b.h, d: store.lastDifficulty, shape: b.shape }); return; }
-      openGame({ mode: 'free', w: b.w, h: b.h, d: store.lastDifficulty, shape: b.shape });
+      openGame({ mode: modeNow().game, w: b.w, h: b.h, d: store.lastDifficulty, shape: b.shape });
     };
+    const keepSaved = () => openGame({ mode: 'continue', slot: 'free' });
     // Continue, the main button while a game is saved (Michael, 2026-12-04: as a quiet line under the daily, people didn't
     // see it): the newest of the saved games (the daily, a free puzzle, a lesson), with what it is and its time in small
     // words. Start drawing then sits right under it as the quieter, outlined button. Nothing saved: Start drawing is the main one.
@@ -274,8 +273,15 @@ export function showMenu() {
       cont.querySelector('.lbl').append(el('span', { class: 'what', text: `${label} · ${formatTime(last.game.elapsedMs)}` }));
       buttons.push(el('div', {}, cont));
     }
-    buttons.push(el('div', { 'data-tour': 'start' }, button('Start drawing', () => askPutAway(startNew, () => openGame({ mode: 'continue', slot: 'free' })) || startNew(),
-      { size: 23, kind: last ? 'outline' : 'primary' })));
+    // The mode button sits left of Start drawing (Michael, 2026-12-20: Doodle off the level row, "we will eventually have
+    // more different single player modes"; 2026-12-24: "start should be in the right"): it shows the mode in use and opens
+    // the Modes card (modes.js); Start drawing names the mode ("Start doodle").
+    const mode = modeNow();
+    const modeBtn = button(mode.name, () => modesDialog(build), { size: 21, kind: 'outline', cls: 'modesbtn', aria: `Mode: ${mode.name}` });
+    modeBtn.querySelector('.lbl').prepend(el('span', { class: 'modepic', 'aria-hidden': 'true' }, mode.pic(22)));
+    buttons.push(el('div', { class: 'startrow' }, modeBtn,
+      el('div', { 'data-tour': 'start' }, button(mode.start, () => askPutAway(startNew, keepSaved) || startNew(),
+        { size: 23, kind: last ? 'outline' : 'primary' }))));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
     }

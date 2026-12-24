@@ -244,8 +244,9 @@ export const store = {
   /** Has the player picked a size for the shape picked now? (Else lastSize is the shape's usual one.) */
   get lastSizeKept() { const sh = this.lastShape; return Boards.sizes(sh).includes(get(sh === Shape.SQUARE ? 'lastSize' : 'lastSize_' + sh.name, null)); },
   set lastSize(v) { const sh = this.lastShape; set(sh === Shape.SQUARE ? 'lastSize' : 'lastSize_' + sh.name, v); },
-  /** Home's Doodle pick (doodle.js): Start drawing opens the picked level's puzzle as a doodle (a wrong loop drawn in). */
-  get doodle() { return bool('doodle', false); }, set doodle(v) { set('doodle', v); },
+  /** The single-player mode Start drawing plays (modes.js: 'puzzle', 'doodle'). A phone that had home's old Doodle word
+   *  on (2026-12-16 to 12-24, the 'doodle' key) starts in Doodle. */
+  get mode() { return get('mode', null) || (bool('doodle', false) ? 'doodle' : 'puzzle'); }, set mode(v) { set('mode', v); },
   get lastDifficulty() { const d = get('lastDiff', 'EASY'); return DIFFS.includes(d) ? d : 'EASY'; },
   set lastDifficulty(v) { set('lastDiff', v); },
   get tutorialStep() { return int('tutorialStep', 0); }, set tutorialStep(v) { set('tutorialStep', v); },
