@@ -201,7 +201,7 @@ export const WEEKLY_TASKS = [
   T('w_shapes3', 'Solve on 3 different shapes', 'week', '#shapes', 3),
   T('w_days5', 'Solve something on 5 different days', 'week', '#days', 5),
 ];
-const WEEKLY_REWARD = { w_fence: 40, w_solve15: 40, w_hard5: 50, w_daily4: 40, w_clean10: 40, w_shapes3: 30, w_days5: 40 };
+const WEEKLY_REWARD = { w_fence: 70, w_solve15: 70, w_hard5: 90, w_daily4: 70, w_clean10: 70, w_shapes3: 50, w_days5: 70 };
 const DAILY_GROUPS = ['friends', 'small', 'middle', 'bigger'];
 // A new player's first week (audit 3, r1): only easy tasks, no friends and no big boards. Today's daily is only here.
 const D_DAILY = T('d_daily', "Solve today's daily", 'middle', 'dailies');

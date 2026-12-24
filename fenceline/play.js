@@ -869,7 +869,7 @@ export function createPlay(ctx) {
     // The same round picked up again (a new host, a blip) keeps who asked for another round and its countdown (n4).
     if (!keep) { wantsRematch.clear(); stopSoon(); scores.clear(); raceEnd.clear(); }
     // The same round picked up again keeps what it already paid and counted (p2); a new one starts from nothing.
-    if (!keep) { mpEarned = 0; mpBonus = 0; mpRepeat = false; mpClean = 0; openSeen = false; sittingOut = false; raceGoAt = 0; racers = new Set(r.here); fromSolo = false; }
+    if (!keep) { mpEarned = 0; mpBonus = 0; mpRepeat = false; mpClean = 0; mpStamp = false; openSeen = false; sittingOut = false; raceGoAt = 0; racers = new Set(r.here); fromSolo = false; }
     boardRound = round;
     // Host: a racer is placed only with a solved board, on our clock, never before Go (x3; the rules are race-finish.js).
     r.judge = d => (mpMode !== Mode.VERSUS || !ctx.game || ctx.mode !== 'mp' ? d : raceEnd.judge(d, { game: ctx.game, racers, goAt: raceGoAt, counting: countingDown }));
@@ -1072,7 +1072,7 @@ export function createPlay(ctx) {
   const fitPlayers = () => fitRow(playersText); // those who don't fit end the row as a small "+3" (players-row.js)
   window.addEventListener('resize', fitPlayers);
 
-  let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0;
+  let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0, mpStamp = false;
   /** The win playing before the results card (mpSolved): its round, and how to call its wait off. */
   let winRound = 0, winPlaying = false, stopWin = null;
   const endWinWait = () => { winRound++; winPlaying = false; if (stopWin) stopWin(); stopWin = null; };
@@ -1128,7 +1128,7 @@ export function createPlay(ctx) {
    */
   const mpSolved = (g, showMs = 1300, earned = 0, tl = null, repeat = false, extra = {}) => {
     // late: a co-op board that was solved before this phone had it (p1): nothing paid or counted, no numbers sent.
-    mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat || !!extra.late; mpClean = extra.clean || 0;
+    mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat || !!extra.late; mpClean = extra.clean || 0; mpStamp = !!extra.stamp;
     solvedRound = round;
     mpDouble.reset(); mpProgress.reset();
     if (bdCard) bdCard.close();
@@ -1173,7 +1173,7 @@ export function createPlay(ctx) {
     fillResults();
     const me = room ? room.me : -1, card = results.card;
     // The Clean stamp (clean.js), on the results card's corner, clear of the names.
-    if (ctx.game && ctx.game.isSolved() && (mpClean || (mpMode === Mode.COOP && scores.cleanOf(me) && !mpRepeat))) stampClean(null, card);
+    if (ctx.game && ctx.game.isSolved() && (mpClean || mpStamp || (mpMode === Mode.COOP && scores.cleanOf(me) && !mpRepeat))) stampClean(null, card);
     // The big show (achievements, the pass, marks) sits on this card under its points line, over the rows, never over
     // the title or the points (Michael, 2026-12-09; audit 5 w11).
     winShow.over(() => (card && card.isConnected ? winShow.showSpot(card, () => card.querySelector('.respts') || card.querySelector('.reshead')) : null));

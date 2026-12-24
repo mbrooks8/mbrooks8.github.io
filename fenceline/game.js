@@ -817,7 +817,7 @@ export function showGame(opts) {
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
   const showWin = (g, res) => {
     if (mode === 'doodle') { showDoodleCard(g, res); return; }
-    const { best: newBest, earned, tlEntry, repeat, clean, streak } = res, { rained = false, dailyInfo = {}, quicker = false } = res.way;
+    const { best: newBest, earned, tlEntry, repeat, clean, stamp, streak } = res, { rained = false, dailyInfo = {}, quicker = false } = res.way;
     if (streak) play('streak'); // today's daily, first time: the streak grew
     let d;
     // Save the timelapse video sits on the cheer's line (Michael, 2026-12-05); watching it is in History.
@@ -923,7 +923,7 @@ export function showGame(opts) {
     const st = mode === 'tutorial' ? null : stickerNode(store.sticker, theme.accent, 46, theme.night), stCard = document.querySelector('.overlay.place-bottom .card');
     if (st && stCard) stCard.append(st);
     // The Clean stamp lands on the card's top right corner, as in Play together (Michael, 2026-12-04); the sticker moves left for it.
-    if (clean) stampClean(ms => board.buzz(ms), stCard);
+    if (stamp) stampClean(ms => board.buzz(ms), stCard);
     // The big show (win-show.js) goes low: on the win card under its cheer, so it never hides the loop or the cheer
     // (Michael, 2026-12-09), between the cheer and the card's progress rows when there is room; sideways, low beside the card.
     winShow.over(() => {

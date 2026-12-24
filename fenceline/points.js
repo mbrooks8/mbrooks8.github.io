@@ -28,14 +28,27 @@ export const boardScale = () => tune('board_points') / 100;
 
 /**
  * Points for one finished puzzle: the board's work (cells x work per 100 cells / 1800) x the board scale (1.5), at
- * least 1. No hints adds half again (rounded up). Playing clean adds cleanBonus on top, in every mode. The daily adds 5.
+ * least 1. No hints adds half again (rounded up), except on a tiny board (TINY). Playing clean adds cleanBonus on top, in every mode. The daily adds 5.
  * Co-op: coopPoints; versus pays every finisher in full, and the winner half again (winnerBonus).
  * At 1.5 a 10x10 square pays 2 / 6 / 10 on Easy / Medium / Hard; a 15x15 square 4 / 12 / 21.
  * `tiling` is the tile shape's name (an outline board's tiling), `cells` the board's real cell count.
  */
 export function basePoints({ tiling, cells, difficulty, scale = boardScale() }) {
-  return Math.max(1, Math.round((cells | 0) * work(tiling, difficulty) * scale / 1800));
+  return Math.max(1, Math.round(rawPoints({ tiling, cells, difficulty, scale })));
 }
+/** The board's points before rounding (basePoints). */
+export const rawPoints = ({ tiling, cells, difficulty, scale = boardScale() }) => (cells | 0) * work(tiling, difficulty) * scale / 1800;
+/**
+ * The tiniest boards (Michael, 2026-12-24, points review r1): a 3×3 takes about 4 seconds, so the 1-point floor plus the
+ * rounded-up extras paid 3 points, several times a real puzzle per hour. A board worth under half a point (3×3, 5×5 Easy)
+ * now pays 1 and no extras, and so does a 3×3 at every level (isTiny); one that only just reaches 1 (7×7 Easy, 5×5 Medium) keeps the no-hints half, so it pays 2,
+ * and no board paying under 3 gets the clean bonus (cleanBonus).
+ */
+export const TINY = 0.5;
+/** Tiny: under half a point at its level, or a board so small that even its Easy is worth under a quarter (3×3: every level takes seconds). */
+export const isTiny = ({ tiling, cells, difficulty, scale = boardScale() }) =>
+  rawPoints({ tiling, cells, difficulty, scale }) < TINY || rawPoints({ tiling, cells, difficulty: 'EASY', scale }) < TINY / 2;
+export const CLEAN_MIN = 3;
 
 /**
  * A board finished mostly by hints (Michael, 2026-12-15: "we can also do fewer points for heavy hinting"): more hints
@@ -46,8 +59,9 @@ export const HEAVY_MIN = 3;
 export const heavyHints = (hints, cells) => (hints | 0) > Math.max(HEAVY_MIN, Math.ceil((cells | 0) * tune('hint_heavy_pct') / 100));
 
 export function winPoints({ tiling, cells, difficulty, hints, daily, scale = boardScale() }) {
-  const base = heavyHints(hints, cells) ? 1 : basePoints({ tiling, cells, difficulty, scale });
-  return base + (hints ? 0 : Math.ceil(base / 2)) + (daily ? DAILY_BONUS : 0);
+  const heavy = heavyHints(hints, cells), tiny = isTiny({ tiling, cells, difficulty, scale });
+  const base = heavy ? 1 : basePoints({ tiling, cells, difficulty, scale });
+  return base + (hints || tiny ? 0 : Math.ceil(base / 2)) + (daily ? DAILY_BONUS : 0);
 }
 
 /**
@@ -87,7 +101,7 @@ export const STREAK_GIFT_DAYS = [7, 14, 30];
  * [perDay] points for each day, up to [cap], and on gift days (7, 14, 30, then every [every] days) a gift on top.
  * `gifts` are the gifts for days 7, 14 and 30. Returns { bonus, gift } (both 0 for no streak).
  */
-export function streakBonus(streak, { perDay = 1, cap = 10, gifts = [10, 20, 50], every = 30 } = {}) {
+export function streakBonus(streak, { perDay = 1, cap = 10, gifts = [75, 180, 450], every = 30 } = {}) {
   const n = Math.max(0, Math.floor(streak) || 0);
   if (!n) return { bonus: 0, gift: 0 };
   const bonus = Math.max(0, Math.min(cap, perDay * n));
@@ -101,7 +115,7 @@ export function streakBonus(streak, { perDay = 1, cap = 10, gifts = [10, 20, 50]
 
 /** The clean bonus, every mode: a part of the board's points (0.25 = a quarter, rounded up) when % right reaches the cutoff. */
 export function cleanBonus(board, clean, part = 0.25) {
-  return clean && board > 0 ? Math.ceil(board * part) : 0;
+  return clean && board >= CLEAN_MIN ? Math.ceil(board * part) : 0;
 }
 
 /**

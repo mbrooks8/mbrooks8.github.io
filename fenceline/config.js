@@ -45,15 +45,15 @@ export const PARAMS = {
   streak_per_day: { def: 1, min: 0, max: 100 },      // points per day of the streak on each daily...
   streak_cap: { def: 10, min: 0, max: 1000 },        // ...but never more than this a day
   welcome_days: { def: 7, min: 0, max: 365 },        // Welcome back: after this many days away (0: never)...
-  welcome_points: { def: 20, min: 0, max: 1000 },    // ...this many points, once in 30 days
-  shop_free_day: { def: 5, min: 0, max: 1000 },      // the Shop's free points once a day, no video (shop-free.js; 0 = none at all)
-  shop_free_video: { def: 5, min: 0, max: 1000 },    // ...then each video watched there for more gives this many (0 = no videos)
+  welcome_points: { def: 100, min: 0, max: 1000 },    // ...this many points, once in 30 days
+  shop_free_day: { def: 10, min: 0, max: 1000 },      // the Shop's free points once a day, no video (shop-free.js; 0 = none at all)
+  shop_free_video: { def: 10, min: 0, max: 1000 },    // ...then each video watched there for more gives this many (0 = no videos)
   shop_free_gap_min: { def: 15, min: 0, max: 1440 }, // ...with this many minutes between them (0 = no wait)
   rain_spare_every: { def: 7, min: 0, max: 365 },    // a saved-up rain day for every this many dailies in a row (0: never)...
   rain_spare_max: { def: 1, min: 0, max: 5 },        // ...held at most this many, on top of the week's own rain day
-  streak_gift_7: { def: 10, min: 0, max: 10000 },    // a gift on day 7 of a streak
-  streak_gift_14: { def: 20, min: 0, max: 10000 },   // on day 14
-  streak_gift_30: { def: 50, min: 0, max: 10000 },   // on day 30, and again every streak_gift_every days after
+  streak_gift_7: { def: 75, min: 0, max: 10000 },    // a gift on day 7 of a streak
+  streak_gift_14: { def: 180, min: 0, max: 10000 },   // on day 14
+  streak_gift_30: { def: 450, min: 0, max: 10000 },   // on day 30, and again every streak_gift_every days after
   streak_gift_every: { def: 30, min: 0, max: 365 },  // 0 = no gifts after day 30
   // Friends (friends.js, docs/friends.md).
   friends_max: { def: 50, min: 1, max: 500 },        // most friends (and asks out) one player can have
@@ -81,7 +81,7 @@ export const PARAMS = {
   task_middle: { def: 8, min: 0, max: 10000 },       // daily: the middle task
   task_bigger: { def: 12, min: 0, max: 10000 },      // daily: the bigger task
   task_day_bonus: { def: 5, min: 0, max: 10000 },    // any 3 of the 4 daily tasks
-  task_week_bonus: { def: 30, min: 0, max: 10000 },  // all three weekly tasks
+  task_week_bonus: { def: 100, min: 0, max: 10000 },  // all three weekly tasks
   task_starter_days: { def: 7, min: 0, max: 60 },   // a new player's first days: only the four easy daily tasks (0 = off)
   goal_points: { def: 100, min: 0, max: 1000 },      // weekly task and achievement rewards x this %
   // Mastery marks (marks.js, docs/marks.md): solves of one kind of board for its first, second and third star (must
@@ -104,9 +104,9 @@ export const PARAMS = {
   event_legend_month: { def: 2000, min: 1, max: 100000 },  // ...and an event-only legendary's in regular points
   event_legend_season: { def: 5000, min: 1, max: 100000 },
   event_buy_rate: { def: 2, min: 0, max: 1000 },           // regular points for one season's event point (0: they can't be bought; a month's never can)
-  event_daily: { def: 10, min: 0, max: 10000 },             // event points for an event's daily collect on its page (0: none)
+  event_daily: { def: 25, min: 0, max: 10000 },             // event points for an event's daily collect on its page (0: none)
   event_task_month: { def: 40, min: 0, max: 10000 },       // event points for a month's event task
-  event_task_season: { def: 60, min: 0, max: 10000 },      // ...and a season's
+  event_task_season: { def: 150, min: 0, max: 10000 },      // ...and a season's
   news: { def: '', text: 2000 },                           // the Noticeboard's news: JSON [["2026-12-04", "Hexagon boards got new tricks"], ...] (noticeboard.js)
   pass_levels: { def: 40, min: 1, max: 200 },              // the monthly pass (pass.js): how many levels,
   pass_first: { def: 24, min: 1, max: 100000 },            // points for level 1,

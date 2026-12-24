@@ -152,7 +152,7 @@ export function createFinish(s) {
    * so it counts for none of them. It keeps its calm: the Trace and Fill, no Show.
    */
   const doodle = (g, code) => ({
-    kind: '', counts: false, mayPay: true, key: code ? 'D:' + code.toString() : '', again: true, adsWin: false,
+    kind: '', counts: false, mayPay: true, key: code ? 'D:' + code.toString() : '', again: true, adsWin: false, noClean: true,
     points(repeat) { return { board: repeat ? 0 : doodlePay(g), clean: 0 }; },
     paidMark: () => !!code,
     stat: () => ({ doodle: true }),
@@ -191,7 +191,7 @@ export function createFinish(s) {
     g.elapsedMs = Math.round(g.elapsedMs);
     const code = PuzzleCode.of(g.puzzle);
     const way = (mode === 'tutorial' ? lesson : mode === 'made' ? made : mode === 'doodle' ? doodle : room ? together : solo)(g, code, alreadyDone);
-    const res = { late, alreadyDone, repeat: false, best: false, board: 0, clean: 0, streak: null, earned: 0, events: [],
+    const res = { late, alreadyDone, repeat: false, best: false, board: 0, clean: 0, stamp: false, streak: null, earned: 0, events: [],
       mark: null, tasks: [], achPaid: [], achNear: null, tlEntry: null, way };
 
     // 1. The win (the player's Trace, Fill and Show, each with its sound: wins.js); the card waits for it. In co-op the
@@ -239,7 +239,9 @@ export function createFinish(s) {
       const ev = safely(() => events.earn(total), []); // the same points go into the running events and the pass
       // A board is marked paid when it paid, or was paid before (solo always pays; a co-op player who got nothing can still earn it alone).
       if (way.paidMark ? way.paidMark() : b > 0 || repeat) store.markPaid(way.key);
-      Object.assign(res, { board: b, clean, earned: total, events: ev });
+      // The Clean stamp: a clean board that paid, also a tiny one whose clean bonus is 0 (PTS-40).
+      const stamp = clean > 0 || (b > 0 && !way.noClean && way.kind !== 'coop' && safely(() => playedClean(g), false));
+      Object.assign(res, { board: b, clean, stamp, earned: total, events: ev });
       if (way.stat) s.statEnd(g, { points: total, repeat, ...way.stat(res) });
       // Play Games' Game Stats and Events: a board that counts, once (not one paid before on this phone).
       if (fresh && way.counts && !repeat) safely(() => playStats.puzzleSolved(g, { mode: way.kind || 'solo', points: total, clean: playedClean(g),
@@ -262,7 +264,7 @@ export function createFinish(s) {
       const wait = run => winWait(showMs, board, s.area, () => { if (!s.disposed) run(); }, WIN_REST); // (returns a stop) // a tap brings the results sooner, once the fingers have rested (win-wait.js)
       const ach = { achPaid: res.achPaid, achNear: res.achNear, mark: res.mark, tasks: res.tasks };
       if (way.later) mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat, { wait, pay: n => (fresh ? pay({ board: n }) : []), ...ach, late });
-      else mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat, { wait, clean: res.clean, ...ach, events: res.events });
+      else mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat, { wait, clean: res.clean, stamp: res.stamp, ...ach, events: res.events });
     } else {
       stopWait = winWait(showMs, board, s.area, () => { stopWait = null; if (!s.disposed) s.card(g, res); });
     }
