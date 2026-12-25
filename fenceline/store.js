@@ -305,6 +305,7 @@ export const store = {
   /** Settings' Game invites (Android): friends' invites ring this phone with the game closed (invite-push.js). */
   get gameInvites() { return bool('gameInvites', true); }, set gameInvites(v) { set('gameInvites', v); },
   /** Pictures (picture-book.js): which pieces are solved, and the pieces left half drawn besides the slot's (this phone's own). */
+  get pictureNow() { return get('pictureNow', '') || ''; }, set pictureNow(v) { set('pictureNow', v || null); }, // the picture on home (picture-page.js)
   get picturesRaw() { return get('pictures', '') || ''; }, set picturesRaw(v) { set('pictures', v); },
   get pictureStash() { return get('pictureStash', '') || ''; }, set pictureStash(v) { set('pictureStash', v || null); },
   /** This phone's sealed push address (given to friends only) and a short hash of the token it was made for. Per phone. */

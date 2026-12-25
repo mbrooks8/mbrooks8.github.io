@@ -66,6 +66,8 @@ export function isPiece(pic, i, p) {
 
 /** Pieces solved as hex, piece 0 the lowest bit (so two phones' halves are joined with "or"). */
 const bits = h => { try { return /^[0-9a-f]{1,25}$/.test(h || '') ? BigInt('0x' + h) : 0n; } catch (_) { return 0n; } };
+/** Is piece [i] among the pieces [hex]? */
+export const pieceIn = (hex, i) => !!(bits(hex) >> BigInt(i) & 1n);
 const read = raw => { try { const b = JSON.parse(raw || '{}'); return b && b.p && typeof b.p === 'object' ? b : { v: 1, p: {} }; } catch (_) { return { v: 1, p: {} }; } };
 const count = b => { let n = 0; for (; b; b &= b - 1n) n++; return n; };
 

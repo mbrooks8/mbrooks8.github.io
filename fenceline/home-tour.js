@@ -53,12 +53,13 @@ export function tourSteps(root, { long = false } = {}) {
   const many = shapes ? shapes.querySelectorAll('.shapechip').length > 1 : false;
   if (many) add('shapes', lessons ? 'The lessons were on squares. These are all the board shapes you can play.'
     : 'These are the board shapes you can play. Squares are a good place to start.');
+  add('picture', 'Every piece of the picture is a puzzle. Tap one to pick it.');
   add('outlines', 'You can give the board an outline too, like a heart or a star.');
   add('sizes', 'This is the board size. Bigger boards take longer to solve.');
   const levels = q('levels')[0];
   const n = levels ? levels.querySelectorAll('.pick').length : 0;
   add('levels', (n >= 3 ? 'Easy, Medium or Hard.' : 'Easy or Medium.') + ' The harder it is, the fewer numbers you get.');
-  add('start', 'Start drawing opens a new puzzle with the picks above.');
+  add('start', q('picture').length ? 'This button opens the piece you picked.' : 'Start drawing opens a new puzzle with the picks above.');
   add('daily', 'There is a new daily puzzle every day.');
   add('together', 'Play together with friends, as a team or in a race.');
   const bar = q('bar')[0];

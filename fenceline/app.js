@@ -51,7 +51,7 @@ import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
 import { askPutAway, playedEnough } from './put-away.js';
 import { modesDialog, modeNow } from './modes.js';
-import { picturesDialog, comeBack } from './picture-page.js';
+import { picturePanel, picturesDialog, pieceLeft } from './picture-page.js';
 import { rateOnHome, rateOnStart } from './rating.js';
 import './swipe.js';
 
@@ -177,6 +177,23 @@ export function showMenu() {
   onDialogsClosed.add(allClosed);
   let showAll = false; // "more" sizes open
   let nextRandom = null; // with a die picked: the board Start drawing opens (rolled each time home is drawn, and warmed up)
+  // Picture mode's picture, one for as long as home is up; a tap on it changes only what depends on the pick.
+  let panel = null;
+  const playPiece = (withFriends = false) => {
+    const s = panel.state();
+    if (!s) { panel.start(); return; } // it didn't load: once more
+    if (s.piece >= 0) openGame({ mode: 'picture', pic: s.id, piece: s.piece, d: store.lastDifficulty, withFriends });
+    else panel.onward().then(more => { if (!more) picturesDialog(id => panel.show(id), s.id); });
+  };
+  const newPanel = () => picturePanel({ changed: () => { if (col.isConnected && modeNow().id === 'picture') build(); }, invite: unlocks.isOpen('together') ? () => playPiece(true) : null });
+  /** The picture is as tall as the room home has left for it, so nothing scrolls. */
+  const fitPicture = () => {
+    if (!panel || !panel.node.isConnected) return;
+    const row = panel.node.lastElementChild.offsetHeight, side = innerWidth > innerHeight && innerHeight <= 500; // (style.css: the picture beside the rest)
+    const pad = getComputedStyle(col), rest = [...col.children].filter(n => n !== panel.node && (!side || n.classList.contains('titlerow')))
+      .reduce((n, k) => n + k.offsetHeight + parseFloat(getComputedStyle(k).marginTop || 0), 0);
+    panel.fit(Math.floor(scroll.clientHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom) - rest - row - (innerHeight <= 600 || side ? 10 : 26)));
+  };
   // While a card is open, home is under it: it is drawn again once the last card closes, not behind each card (a
   // try-on in the Shop, a goal collected...); only the bar follows at once, for its counts (speed, 2026-12-13).
   const build = () => {
@@ -232,6 +249,10 @@ export function showMenu() {
     // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves. Every board is open from the
     // first launch (Michael, 2026-12-14; unlocks.js).
     const cur = store.lastShape;
+    // Picture mode: the picture itself takes the room of the shape, outline and size picks (its pieces bring their own);
+    // the level still counts (picture-page.js; Michael, 2026-12-25).
+    const inPicture = modeNow().id === 'picture';
+    if (inPicture) { if (!panel) { panel = newPanel(); panel.start(); } else panel.redraw(); }
     // The dice: a different shape / outline each game (Start drawing and Next puzzle), about the picked size.
     const shapes = shapeRow(cur, store.randomTiling, sh => { store.lastShape = Shape.with(sh, store.lastShape.outline); store.randomTiling = false; build(); },
       () => { store.randomTiling = !store.randomTiling; build(); });
@@ -252,9 +273,9 @@ export function showMenu() {
       () => showAll, v => { showAll = v; build(); }).map(n => tour('sizes', n)));
     kids.push(el('div', { class: 'picks around gap16', 'data-tour': 'levels' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>
       pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); }))));
-    // A picture's pieces bring their own shapes and sizes, so those picks rest while Picture is the mode; the level still counts.
-    const inPicture = modeNow().id === 'picture';
-    if (inPicture) for (const n of kids) if (['shapes', 'outlines', 'sizes'].includes(n.dataset.tour)) { n.inert = true; n.classList.add('resting'); }
+    if (inPicture) kids.splice(0, kids.length, ...kids.filter(n => !['shapes', 'outlines', 'sizes'].includes(n.dataset.tour)));
+    if (inPicture) kids.splice(kids.length - 1, 0, panel.node);
+    col.classList.toggle('inpicture', inPicture);
     // A new board in home's shape and size (dice too), in the mode picked on the Modes card (a puzzle, or a doodle).
     const startNew = () => {
       const [w, h] = store.lastSize.split('x').map(Number);
@@ -267,7 +288,8 @@ export function showMenu() {
     // see it): the newest of the saved games (the daily, a free puzzle, a lesson), with what it is and its time in small
     // words. Start drawing then sits right under it as the quieter, outlined button. Nothing saved: Start drawing is the main one.
     const buttons = [];
-    const last = newestSave();
+    // In Picture mode the piece played last is already picked on the picture, so its button is the one that goes on with it.
+    const saved = newestSave(), last = inPicture && saved && saved.mode === 'picture' ? null : saved;
     if (last) {
       const p = last.game.puzzle;
       const label = last.mode === 'daily' && isTodaysDaily(p) ? 'daily' : last.mode === 'tutorial' ? 'lesson' : last.mode === 'picture' ? 'picture'
@@ -283,8 +305,12 @@ export function showMenu() {
     const mode = modeNow();
     const modeBtn = button(mode.name, () => modesDialog(build), { size: 21, kind: 'outline', cls: 'modesbtn', aria: `Mode: ${mode.name}` });
     modeBtn.querySelector('.lbl').prepend(el('span', { class: 'modepic', 'aria-hidden': 'true' }, mode.pic(22)));
+    const at = inPicture ? panel.state() : null;
+    // A half drawn piece keeps its own level and a finished picture needs none: the level row leaves its place empty.
+    if (at && (at.done || at.started)) kids.find(n => n.dataset.tour === 'levels').style.visibility = 'hidden';
+    const startWord = !at ? mode.start : at.done ? 'Next picture' : at.started ? 'Continue piece' : mode.start;
     buttons.push(el('div', { class: 'startrow' }, modeBtn,
-      el('div', { 'data-tour': 'start' }, button(mode.start, () => (modeNow().id === 'picture' ? picturesDialog() : askPutAway(startNew, keepSaved) || startNew()),
+      el('div', { 'data-tour': 'start' }, button(startWord, () => (modeNow().id === 'picture' ? playPiece() : askPutAway(startNew, keepSaved) || startNew()),
         { size: 23, kind: last ? 'outline' : 'primary' }))));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
@@ -305,6 +331,7 @@ export function showMenu() {
     else if (col.firstChild && lookNow === shownTheme) { keepSame(col, kids); keepSame(btns, buttons); }
     else { col.replaceChildren(...kids); btns.replaceChildren(...buttons); }
     shownLook = look; shownTheme = lookNow;
+    fitPicture();
     // Warm up a puzzle for the selected settings so Start is instant.
     const [w, h] = store.lastSize.split('x').map(Number);
     const level = store.lastDifficulty;
@@ -316,17 +343,19 @@ export function showMenu() {
   onThemeChange.add(onTheme);
   const barSize = new ResizeObserver(() => document.body.style.setProperty('--barh', bar.offsetHeight + 'px'));
   barSize.observe(bar);
+  const roomSize = new ResizeObserver(fitPicture);
+  roomSize.observe(scroll);
   // A new day while home is open (Android keeps it open for days, audit 6 b1): the daily row, the Shop's bag and the
   // tickets' days are drawn again, when the game comes back to the front and at the turn of the day while it is in view.
   const newDay = () => { if (document.visibilityState === 'visible' && col.isConnected && today() !== builtDay) build(); };
   document.addEventListener('visibilitychange', newDay);
   const dayTick = setInterval(newDay, 30000);
-  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); document.removeEventListener('visibilitychange', newDay); clearInterval(dayTick); });
+  setScreen('menu', wrap, () => { onThemeChange.delete(onTheme); onDialogsClosed.delete(allClosed); barSize.disconnect(); roomSize.disconnect(); document.removeEventListener('visibilitychange', newDay); clearInterval(dayTick); });
   document.body.classList.add('withbar');
   // Drawn once setScreen has closed any card that was up (a first-launch card when Play Games brought progress back):
   // drawn before, it waited for a card to close and home stayed blank under the bar (Michael, 2026-12-14, SAV-15).
+  if (pieceLeft()) store.mode = 'picture'; // a piece of a picture was just left: its picture is on home
   build();
-  comeBack(); // a piece of a picture was just left: its picture again, over home (picture-page.js)
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   warm();
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).

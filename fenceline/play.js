@@ -143,7 +143,8 @@ export function createPlay(ctx) {
   const laterNote = t => setNote(performance.now() - hostNoteAt < 6000 ? `${hostNote} ${t}` : t);
   const isHost = () => !!(room && room.isHost);
   const nameOf = p => (room && p === room.me) ? 'You' : (room && seatName(tie, room, p)) || 'Friend'; // a blocked player is "Player" (room-block.js)
-  const votes = createVotes({ root: ctx.root, getRoom: () => room, nameOf, setNote, onPass: (kind) => { if (kind === 'map') newMap(true); },
+  const mapWord = () => (ctx.piece.now ? 'another piece' : 'a new map'); // what New map asks for on this board
+  const votes = createVotes({ mapWord, root: ctx.root, getRoom: () => room, nameOf, setNote, onPass: (kind) => { if (kind === 'map') newMap(true); },
     // Never how many wrong marks a Hint would erase (Michael, 2026-12-15: it gives away that marks are wrong; MP-14).
     extra: kind => {
       const g = coop && ctx.game;
@@ -157,7 +158,7 @@ export function createPlay(ctx) {
     if (!r || !ctx.game || ctx.mode !== 'mp' || ctx.disposed) return;
     pickingMap = !!voted;
     stats.track('room_new_map', { mode: statMode(), players: stats.playersBucket(r.here.length) });
-    if (r.isHost) { if (!mapD) nextBoardDialog(voted); } else setNote(`${nameOf(hostSeat(r))} is picking a new map.`);
+    if (r.isHost) { if (!mapD) nextBoardDialog(voted); } else setNote(`${nameOf(hostSeat(r))} is picking ${mapWord()}.`);
   };
   /** May this phone ask for a new map now? (A started round nobody here has finished, and a host that can pick.) */
   /** Host: the room becomes Open or Private (net.js setOpen); true when it changed. */
@@ -439,7 +440,7 @@ export function createPlay(ctx) {
       // We hosted with the new map's picker open: it closes, and the note says who picks now (n6).
       const picked = !!mapD && pickingMap && !!ctx.game && ctx.mode === 'mp';
       if (mapD) mapD.close();
-      const msg = `${left}${seatName(tie, r, to, 'A friend')} is ${picked ? 'picking a new map' : 'hosting now'}.`;
+      const msg = `${left}${seatName(tie, r, to, 'A friend')} is ${picked ? `picking ${mapWord()}` : 'hosting now'}.`;
       if (left) toldLeft.add(from); // so their return says "… is back!" (audit 4, m3)
       noteHost = to;
       if (ctx.game && ctx.mode === 'mp') moveNote(msg); else { lobbyStatus = msg; fillLobby(); }
@@ -837,13 +838,13 @@ export function createPlay(ctx) {
   };
 
   /** Host: start a round with the prepared puzzle (or as soon as it's ready). */
-  const launchRound = () => {
+  const launchRound = (want = null) => { // want: a piece picked on Change piece
     const r = room;
     stopSoon();
     if (!r || !r.isHost) return;
     roomAds.hold(); // the room's video between rounds starts on the phones with ads, and the board starts at once (ADS-21, audit 6 a3)
     if (leavePicture) ctx.piece.leave();
-    const nextOf = ctx.piece.now ? ctx.piece.next() : null; // the room is on a picture: its next piece
+    const nextOf = ctx.piece.now ? ctx.piece.next(want) : null; // the room is on a picture: its next piece
     if (!nextOf) ctx.piece.leave();
     const p = nextOf || hostPuzzle;
     if (!p) {
@@ -1146,7 +1147,7 @@ export function createPlay(ctx) {
     mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat || !!extra.late; mpWhy = extra.capMs ? capWords(extra.capMs) : SOLVED_WORDS; mpClean = extra.clean || 0; mpStamp = !!extra.stamp;
     solvedRound = round;
     mpDouble.reset(); mpProgress.reset();
-    pieceCard = mpMode === Mode.COOP && ctx.piece.now ? { drop: ctx.piece.drop(132), done: !!extra.picDone, bonus: extra.picBonus || 0 } : null;
+    pieceCard = mpMode === Mode.COOP && ctx.piece.now ? { drop: ctx.piece.drop(innerHeight < 760 ? 132 : 210), done: !!extra.picDone, bonus: extra.picBonus || 0 } : null;
     if (extra.picBonus) mpProgress.earned(payMore(extra.picBonus));
     if (bdCard) bdCard.close();
     mpTl = tl;
@@ -1244,7 +1245,7 @@ export function createPlay(ctx) {
     soonText = text(soonTimer ? `Next game in ${Math.ceil(rematch.remaining(performance.now()) / 1000)}…` : rematch.started ? waitWords() : '', { size: 17, bold: true, color: 'accent', cls: 'center' });
     if (rematch.started) above.push(soonText);
     let main = null;
-    const last = coopCard && done && ctx.piece.finished && !heldStart; // the last piece: the photo, over this card
+    const last = coopCard && done && (r && r.isHost ? ctx.piece.finished : ctx.piece.roomDone) && !heldStart; // the last piece: the photo, over this card
     if (r && last) main = button('See the picture', () => ctx.piece.show(), { size: 20, kind: 'primary' });
     else if (r && asked && !heldStart) main = button(waitWords(), () => {}, { size: 18, kind: 'outline', cls: 'waiting' }); // asked: the button says who it waits for (w9)
     else if (r) {
@@ -1264,14 +1265,20 @@ export function createPlay(ctx) {
         }
       }, { size: 20, kind: 'primary' });
     }
-    if (r && r.isHost) links.push(quietLink('Change board', () => { stopSoon(); nextBoardDialog(); }));
+    if (r && r.isHost) links.push(quietLink(!ctx.piece.now ? 'Change board' : ctx.piece.finished ? 'Next picture' : 'Change piece', () => { stopSoon(); nextBoardDialog(); }));
     links.push(quietLink('Leave', () => leaveGame()));
     results.fill(kids, main, links, above);
     if (bdCard) bdCard.refresh();
   };
 
-  /** Host, after a round: pick the shape, size and difficulty of the next one, then start it. */
-  const nextBoardDialog = (must = false) => { const d = mapD = nextBoardCard({ shape: mpShape, w: mpW, h: mpH, diff: mpDiff, coop: mpMode === Mode.COOP, rand: mpRand }, (shape, w, h, diff, rand) => {
+  /** Host, on a picture: the next board is another piece of it, picked on the picture ("Other board": the ordinary picks). */
+  const pieceChooser = must => ctx.piece.choose({
+    must, leave: () => leaveGame(), other: () => nextBoardDialog(must, true),
+    go: want => { if (bdCard) bdCard.close(); results.close(); leavePicture = false; launchRound(want); },
+  });
+
+  /** Host, after a round: pick the next board (on a picture: a piece; else shape, size and difficulty), then start it. */
+  const nextBoardDialog = (must = false, ordinary = false) => { const d = mapD = !ordinary && ctx.piece.now ? pieceChooser(must) : nextBoardCard({ shape: mpShape, w: mpW, h: mpH, diff: mpDiff, coop: mpMode === Mode.COOP, rand: mpRand }, (shape, w, h, diff, rand) => {
     const changed = shape !== mpShape || w !== mpW || h !== mpH || diff !== mpDiff || randFlags(rand) !== randFlags(mpRand);
     if (changed) { mpRand = rand; mpCells = cellsOf(shape, w, h); }
     mpShape = shape; mpW = w; mpH = h; mpDiff = diff;
@@ -1283,7 +1290,7 @@ export function createPlay(ctx) {
     results.close();
     leavePicture = true;
     launchRound();
-  }, { must, onLeave: () => leaveGame() }); const was = d.close; d.close = () => { if (mapD === d) { mapD = null; if (room && room.isHost) room.broadcast({ t: 'PICKING', player: room.me, on: false }); } was(); };
+  }, { must, onLeave: () => leaveGame(), onBack: ordinary && must ? () => nextBoardDialog(must) : null }); const was = d.close; d.close = () => { if (mapD === d) { mapD = null; if (room && room.isHost) room.broadcast({ t: 'PICKING', player: room.me, on: false }); } was(); };
   if (room && room.isHost) room.broadcast({ t: 'PICKING', player: room.me, on: true }); }; // guests' Play again waits, and their card says so (p8)
 
   /** The room is lost for good. Keep drawing: the board becomes an ordinary solo board, saved for Continue and paid by the solo rules (audit 5 d5). */

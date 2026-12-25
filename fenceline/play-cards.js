@@ -37,14 +37,14 @@ export const shareRoom = (code, note) => {
  * [go(open)] makes the room and resolves to its code, or throws with a message to show.
  * [friendRows(code)]: your friends with Invite for the new room ({ el, stop } or null; invite-friends.js), shown above Share invite.
  */
-export function inviteSoloCard(go, friendRows) {
-  let d, open = false, busy = false, status = '', rows = null;
+export function inviteSoloCard(go, friendRows, what = 'board', onNoRoom = null) {
+  let d, open = false, busy = false, made = false, status = '', rows = null;
   const col = el('div', { class: 'col' });
   // The name lives on the Me tab; asked here only until one is set.
   const nameRow = needsName() ? nameField(defaultName()) : null;
   const keepName = () => { if (nameRow && !store.playerName) store.playerName = defaultName(); };
   const fill = () => col.replaceChildren(
-    text('Invite your friends to draw this board with you. Your fences and your time come along.', { size: 16, cls: 'center' }),
+    text(`Invite your friends to draw this ${what} with you. Your fences and your time come along.`, { size: 16, cls: 'center' }),
     ...(nameRow ? [nameRow] : []),
     el('div', { class: 'picks around gap12' },
       pick('Private', !open, () => { open = false; fill(); }),
@@ -61,6 +61,7 @@ export function inviteSoloCard(go, friendRows) {
     try { code = await go(open); } catch (e) { status = (e && e.message) || 'Something went wrong. Try again.'; }
     busy = false;
     if (!code) { fill(); return; }
+    made = true;
     const note = t => { status = t; shown(); };
     rows = friendRows ? friendRows(code) : null;
     const shown = () => col.replaceChildren(
@@ -74,12 +75,12 @@ export function inviteSoloCard(go, friendRows) {
     shown();
   };
   fill();
-  d = dialog(col, { onClose: () => { if (!busy) keepName(); if (rows) rows.stop(); } });
+  d = dialog(col, { onClose: () => { if (!busy) keepName(); if (rows) rows.stop(); if (!busy && !made && onNoRoom) onNoRoom(); } });
   return d;
 }
 
 /** Host, after a round or a New map vote ([must]: no Back, a Leave instead): pick the shape, size and difficulty of the next board; [onStart(shape, w, h, diff, rand)]; rand: which of shape / outline are rolled each round. */
-export function nextBoardCard(now, onStart, { must = false, onLeave } = {}) {
+export function nextBoardCard(now, onStart, { must = false, onLeave, onBack = null } = {}) {
   let d;
   // The same picks as the Play together card (board-picks.js), started at this room's board and dice.
   const board = { shape: now.shape, size: `${now.w}x${now.h}`, diff: now.diff, rand: { tiling: !!(now.rand && now.rand.tiling), outline: !!(now.rand && now.rand.outline) } };
@@ -88,7 +89,7 @@ export function nextBoardCard(now, onStart, { must = false, onLeave } = {}) {
     // Only the picks that changed are drawn again (keep-dom.js); the Back / Start buttons read the board when tapped.
     keepSame(col, [...boardPicks(board, now.coop, fill), el('div', { class: 'row gap16' },
       // The team voted for a new map: the card stays until a board is started (or the host leaves, and the next host picks).
-      must ? button('Leave', () => onLeave && onLeave(), { size: 22, kind: 'outline' }) : button('Back', () => d.close(), { size: 22, kind: 'outline' }),
+      must && !onBack ? button('Leave', () => onLeave && onLeave(), { size: 22, kind: 'outline' }) : button('Back', () => { d.close(); if (onBack) onBack(); }, { size: 22, kind: 'outline' }),
       button('Start', () => {
         d.close();
         const [w, h] = board.size.split('x').map(Number);

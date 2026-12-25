@@ -30,7 +30,7 @@ const P = 'fenceline.';
 // The push address belongs to one phone's Firebase token (invite-push.js): another phone must make its own.
 // The 2x video's wait (adDoubleAt) and the 3x3 cap (tinyPaid) are timed by this phone's own start time. The daily reminder (daily-remind.js) is asked for and set up on each phone: none of it travels. Nor do a phone's visits (visits.js).
 export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints', P + 'rateAsked', P + 'rateDue', P + 'rateTogether', P + 'ladder', P + 'unlockSeen', P + 'pushHandle', P + 'pushFor', P + 'pushBoxed',
-  ...['dailyRemind', 'dailyRemindHour', 'dailyRemindAsked', 'dailyHours', 'dailyRemindIgnored', 'dailyRemindSeen', 'dailyRemindPlan', 'dailyRemindTapped', 'dailyRemindQuiet', 'lastOpen', 'daysPlayed', 'streakLostFor', 'welcomeLast', 'roomSketch', 'makeDraft', 'pictureStash', 'unlockAll', 'unlockUsed', 'adDoubleAt', 'tinyPaid'].map(k => P + k)]);
+  ...['dailyRemind', 'dailyRemindHour', 'dailyRemindAsked', 'dailyHours', 'dailyRemindIgnored', 'dailyRemindSeen', 'dailyRemindPlan', 'dailyRemindTapped', 'dailyRemindQuiet', 'lastOpen', 'daysPlayed', 'streakLostFor', 'welcomeLast', 'roomSketch', 'makeDraft', 'pictureStash', 'pictureNow', 'unlockAll', 'unlockUsed', 'adDoubleAt', 'tinyPaid'].map(k => P + k)]);
 /** Taken from the copy with more progress, even when it doesn't have them (a finished game stays finished). */
 const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedTint', 'savedMade', 'savedAt']
   .flatMap(k => [k, k.replace('saved', 'savedDaily'), k.replace('saved', 'savedLesson'), k.replace('saved', 'savedPicture')]));

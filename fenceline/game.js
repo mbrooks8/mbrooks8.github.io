@@ -730,13 +730,13 @@ export function showGame(opts) {
     if (mode === 'made' && madeNow) item('share', 'Share', () => { stats.track('share', { content_type: 'made_puzzle' }); shareText(shareWords(madeNow), setNote); });
     // Someone else's puzzle: its maker's Report and Block (block-ui.js). Blocked, the puzzle goes and so do we.
     if (mode === 'made' && madeNow && !madeBook.isMine(madeNow.id)) item('flag', 'Report or block', () => makerCard(madeNow, () => { leaveGame(); store.clearSlot('free'); }));
-    if ((mode === 'free' || mode === 'code' || mode === 'picture') && game && !game.isSolved()) item('invite', 'Invite friends', inviteFriends);
+    if ((mode === 'free' || mode === 'code' || mode === 'picture') && game && !game.isSolved()) item('invite', 'Invite friends', () => inviteFriends());
     if (mode === 'free') item('newp', 'New puzzle', () => {
       const p = game && game.puzzle;
       if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); nextBoard(p); }
     });
     if (doodle) item('newp', 'New doodle', () => { if (game) nextDoodle(game.puzzle); });
-    if (multi && mp.canNewMap()) item('newp', 'New map', () => mp.askNewMap()); // a team vote, then the host picks the next board (play.js)
+    if (multi && mp.canNewMap()) item('newp', piece.now ? 'Change piece' : 'New map', () => mp.askNewMap()); // a team vote, then the host picks the next board (play.js)
     // The host hands hosting to a friend in the game and plays on (pass-host.js; Michael, 2026-12-16).
     if (multi && mp.passTargets().length) item('people', 'Pass host', () => passHostCard(mp));
     if (multi) item('leave', 'Leave game', () => leaveGame());
@@ -752,14 +752,16 @@ export function showGame(opts) {
     }, 0) });
   };
 
-  const inviteFriends = () => inviteSoloCard(async open => {
+  const inviteFriends = (fromHome = false) => inviteSoloCard(async open => {
     const was = mode, g = game;
     soloFrom = was; soloGame = g;
     let code = '';
     try { code = await mp.hostFromSolo(open); } finally { if (!code && mode !== 'mp') { soloFrom = ''; soloGame = null; } }
     if (code) { refresh(); save(); } // (Pull up a chair counts when the board is finished with a friend on it: finish.js)
     return code;
-  }, friendRows);
+  }, friendRows, mode === 'picture' ? 'picture' : 'board',
+  // Asked for on home's picture and closed again with no room made: home again, not a board nobody asked for.
+  fromHome ? () => { if (!disposed && mode === 'picture' && game && !game.canUndo) leaveGame(); } : null);
 
   const confirmReset = () => {
     let d;
@@ -830,7 +832,7 @@ export function showGame(opts) {
     let d;
     // Save the timelapse video sits on the cheer's line (Michael, 2026-12-05); watching it is in History.
     const cheer = cheerLine(g.puzzle.seed, timelapseSave(tlEntry));
-    const drop = mode === 'picture' && !shortScreen() ? piece.drop() : null; // the picture so far, this piece dropping into it
+    const drop = mode === 'picture' && !shortScreen() ? piece.drop(innerHeight < 760 ? 168 : 200) : null; // the picture so far, this piece dropping into it
     const kids = drop ? [cheer, drop] : [cheer], short = shortScreen(); // short: a low phone gets the short card (win-card-short.js, audit 5 w1)
     // A lesson's hints don't count: its card shows just the time (audit 3).
     const hintWords = mode === 'tutorial' ? '' : ` · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`;
@@ -1041,7 +1043,7 @@ export function showGame(opts) {
     step = store.tutorialStep;
     const oldLesson = mode === 'tutorial' && (step < 0 || step >= Tutorial.steps.length || !g || g.puzzle.encode(false) !== Tutorial.puzzle(step).encode(false));
     if (oldLesson) startTutorial(Math.max(0, Math.min(Tutorial.steps.length - 1, step)));
-    else if (g && mode === 'picture') piece.take(saved.made).then(() => { if (!disposed) { start(g); if (opts.withFriends) inviteFriends(); } }).catch(pieceTrouble);
+    else if (g && mode === 'picture') piece.take(saved.made).then(() => { if (!disposed) { start(g); if (opts.withFriends) inviteFriends(true); } }).catch(pieceTrouble);
     else if (g) {
       // Wait for the screen to be laid out first (a new puzzle always does, while it is being drawn),
       // and say what went wrong instead of leaving a blank board.
@@ -1069,7 +1071,7 @@ export function showGame(opts) {
     requestAnimationFrame(() => requestAnimationFrame(() => { if (disposed) return; try { start(new Game(p)); } catch (e) { console.error(e); showTrouble(e); } }));
   } else if (mode === 'picture') {
     freshLook();
-    piece.take(pieceWanted).then(pic => { if (disposed) return; start(new Game(pieceAt(pic, opts.piece, opts.d))); if (opts.withFriends) inviteFriends(); }).catch(pieceTrouble);
+    piece.take(pieceWanted).then(pic => { if (disposed) return; start(new Game(pieceAt(pic, opts.piece, opts.d))); if (opts.withFriends) inviteFriends(true); }).catch(pieceTrouble);
   } else if (mode === 'doodle') {
     newPuzzle(opts.w, opts.h, opts.d || 'EASY', null, opts.shape, 'doodle'); // (doodle.js)
   } else if (mode === 'code') {

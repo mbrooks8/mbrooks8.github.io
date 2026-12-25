@@ -10,16 +10,16 @@ import { el, chip, sk } from './ui.js';
 import { tune } from './config.js';
 
 /** ctx: { root, getRoom(), nameOf(p), setNote(s), onPass(kind, asker): someone else's vote passed, extra(kind): one more line for the card, or '' }. Returns { ask(kind, go), onMessage(msg), dispose() }. */
-export function createVotes({ root, getRoom, nameOf, setNote, onPass, extra = null }) {
+export function createVotes({ root, getRoom, nameOf, setNote, onPass, extra = null, mapWord = () => 'a new map' }) {
   const opts = globalThis.FENCELINE_VOTES || {}; // (tests shorten the pauses)
   const box = new VoteBox(opts);
   const voteMs = () => opts.ms ?? (tune('vote_s') * 1000 || VOTE_MS);
   let card = null, numsEl = null, secsEl = null, endTimer = 0, tick = 0, mine = false, go = null, myVote = null;
   const now = () => performance.now();
   // A Hint on a board with wrong marks is a 'clear' vote: it is still the team's Hint, and the line under says it erases them (audit 6 a4).
-  const WANTS = { hint: 'a hint', clear: 'a hint', map: 'a new map' };
-  const ASKED = { hint: 'for a hint', clear: 'for a hint', map: 'for a new map' };
-  const STAYS = { hint: 'no hint', clear: 'the mistakes stay', map: 'this map stays' };
+  const WANTS = { hint: 'a hint', clear: 'a hint', get map() { return mapWord(); } };
+  const ASKED = { hint: 'for a hint', clear: 'for a hint', get map() { return 'for ' + mapWord(); } };
+  const STAYS = { hint: 'no hint', clear: 'the mistakes stay', get map() { return mapWord() === 'a new map' ? 'this map stays' : 'this piece stays'; } };
   const noNote = kind => `Not enough yes votes, so ${STAYS[kind]} this time.`;
 
   const hide = () => { clearInterval(tick); tick = 0; if (card) card.remove(); card = null; root.classList.remove('voting'); };
