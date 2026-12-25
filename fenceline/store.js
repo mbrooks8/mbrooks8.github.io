@@ -439,7 +439,24 @@ export const store = {
   /** Points to spend: earned plus bought, less spent. */
   get balance() { return Math.max(0, this.rawBalance); },
   /** The balance before it is shown: below 0 when a refund took back points that were already spent (refunds.js). */
-  get rawBalance() { return this.points + this.boughtPoints + this.freePoints + this.testPoints + this.priceBack + spendSums().points - this.spent; },
+  get rawBalance() { return this.points + this.boughtPoints + this.freePoints + this.testPoints + this.priceBack + spendSums().points + this.forgivenPoints - this.spent; },
+  /**
+   * What a refund left owing that nothing could be taken back for (buys from before the receipts) is forgiven, once per
+   * refunded purchase (Michael, 2026-12-25, after a test chargeback left him stuck at 0: "Forgive what can't be taken
+   * back"; ADS-46, docs/refunds.md). Kept as token=points; the saved game joins both phones' lists, the larger per token.
+   */
+  get forgiven() {
+    const out = {};
+    for (const x of String(get('forgiven', '') || '').split(' ')) { const i = x.lastIndexOf('='); if (i > 0) { const t = x.slice(0, i), n = +x.slice(i + 1) || 0; out[t] = Math.max(out[t] || 0, n); } }
+    return out;
+  },
+  get forgivenPoints() { return Object.values(this.forgiven).reduce((n, v) => n + v, 0); },
+  forgive(token, n) {
+    n = Math.round(n);
+    if (!token || /[\s=]/.test(token) || n <= 0 || token in this.forgiven) return false;
+    set('forgiven', [...Object.entries(this.forgiven).map(([t, v]) => `${t}=${v}`), `${token}=${n}`].join(' '));
+    return true;
+  },
   /**
    * Receipts for what points bought, oldest first ({ k, t, id, more, c }; spend-log.js), and the keys of those taken
    * back after a refund (take-back.js). A thing taken back is no longer owned, and its price is given back.

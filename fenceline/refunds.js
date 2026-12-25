@@ -4,8 +4,8 @@
 // refunded and charged-back purchases and hands out only a short hash of each purchase token; once a day this phone
 // hashes its own receipts (store.buyLog, store.passLog) and takes back any that match:
 // - a pack's points stop counting as bought, and what was already bought with them goes back, newest first, until
-//   nothing is owed (take-back.js; Michael, 2026-12-24). The points to spend never show below 0: what is still owed
-//   after that (buys from before the receipts) is a debt new points pay off first (store.balance);
+//   nothing is owed (take-back.js; Michael, 2026-12-24). What is still owed after that (buys from before the receipts)
+//   is forgiven (forgiveDebt; Michael, 2026-12-25: a debt kept new points at 0, which looked broken);
 // - a pass: its paid row is locked again (events.passRefunded); paid rewards already collected stay.
 // The refund goes in the saved game (store.voided), so another phone or a restore can't bring it back, and a refunded
 // purchase is never given again. Remove ads needs none of this: Play stops listing it, so the ads come back at the next
@@ -52,10 +52,26 @@ export function takeBack(found, s = store) {
 }
 
 /**
+ * Forgives what refunded packs left owing once nothing more can be taken back, at most each refunded pack's points,
+ * once per pack (store.forgive). It needs no network, so it also mends a phone whose refund came before it (ADS-46).
+ */
+export function forgiveDebt(s = store) {
+  let n = 0;
+  for (const r of s.buyLog) {
+    if (s.rawBalance >= 0) break;
+    if (!s.voided.includes(r.token) || r.token in s.forgiven) continue;
+    const owed = Math.min(-s.rawBalance, r.points || 0);
+    if (owed > 0 && s.forgive(r.token, owed)) n += owed;
+  }
+  return n;
+}
+
+/**
  * Asks the worker for the refund list, at most once a day and only when this player has bought something, and takes
  * back what it names. Resolves what was taken back (takeBack's shape), or null when nothing was asked or no answer came.
  */
 export async function checkRefunds({ s = store, f = fetch, url = pushUrl(), day = today() } = {}) {
+  forgiveDebt(s);
   if (!url || (!s.buyLog.length && !s.passLog.length) || local.get(DAY_KEY) === day) return null;
   let o = null;
   try { o = await (await f(url + '/voided')).json(); } catch (e) { o = null; }
@@ -63,6 +79,7 @@ export async function checkRefunds({ s = store, f = fetch, url = pushUrl(), day 
   local.set(DAY_KEY, day);
   const got = takeBack(await refundsFound(o.h, s), s);
   got.things = (got.points ? settleDebt(got.points, s) : []).filter(e => e.t !== 'trade').map(e => e.id); // what the refunded points bought goes back too (take-back.js)
+  forgiveDebt(s); // and what nothing could be taken back for is let go
   if (got.n) {
     const was = waitingNote();
     local.set(NOTE_KEY, JSON.stringify({ n: was.n + got.n, points: was.points + got.points, passes: was.passes + got.passes, things: [...was.things, ...got.things] }));
