@@ -182,6 +182,7 @@ export function showMenu() {
   const playPiece = (withFriends = false) => {
     const s = panel.state();
     if (!s) { panel.start(); return; } // it didn't load: once more
+    if (s.piece >= 0 && !withFriends) panel.comeOut();
     if (s.piece >= 0) openGame({ mode: 'picture', pic: s.id, piece: s.piece, d: store.lastDifficulty, withFriends });
     else panel.onward().then(more => { if (!more) picturesDialog(id => panel.show(id), s.id); });
   };

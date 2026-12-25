@@ -1090,7 +1090,7 @@ export function createPlay(ctx) {
   let mpEarned = 0, mpBonus = 0, mpTl = null, mpRepeat = false, mpClean = 0, mpStamp = false, mpWhy = SOLVED_WORDS; // mpWhy: why nothing was paid
   /** The win playing before the results card (mpSolved): its round, and how to call its wait off. */
   let winRound = 0, winPlaying = false, stopWin = null;
-  const endWinWait = () => { winRound++; winPlaying = false; if (stopWin) stopWin(); stopWin = null; };
+  const endWinWait = () => { winRound++; winPlaying = false; if (stopWin) stopWin(); stopWin = null; ctx.piece.endFinale(); };
   const mpProgress = createWinProgress({ buzz: ms => board.buzz(ms) }); // what the round moved: event points, pass, mark, achievement, tasks (win-progress.js)
   const mpDouble = createWinDouble(() => fillResults(), ev => mpProgress.earned(ev)); // the 2x video on the results card (win-double.js)
   let mpGoals = null; // what this win did for goals (finish.js): its mark, finished tasks and achievements, for the results card's rows, given to them once
@@ -1147,7 +1147,7 @@ export function createPlay(ctx) {
     mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat || !!extra.late; mpWhy = extra.capMs ? capWords(extra.capMs) : SOLVED_WORDS; mpClean = extra.clean || 0; mpStamp = !!extra.stamp;
     solvedRound = round;
     mpDouble.reset(); mpProgress.reset();
-    pieceCard = mpMode === Mode.COOP && ctx.piece.now ? { drop: ctx.piece.drop(innerHeight < 760 ? 132 : 210), done: !!extra.picDone, bonus: extra.picBonus || 0 } : null;
+    pieceCard = mpMode === Mode.COOP && ctx.piece.now ? { drop: ctx.piece.drop(innerHeight < 760 ? 132 : 210, repeat || !!extra.picDone || !!extra.late), done: !!extra.picDone, bonus: extra.picBonus || 0 } : null;
     if (extra.picBonus) mpProgress.earned(payMore(extra.picBonus));
     if (bdCard) bdCard.close();
     mpTl = tl;
@@ -1158,7 +1158,7 @@ export function createPlay(ctx) {
     const myWin = ++winRound;
     winPlaying = true;
     const after = run => {
-      const go = () => { if (ctx.disposed || myWin !== winRound) return; winPlaying = false; stopWin = null; run(); };
+      const go = () => { if (ctx.disposed || myWin !== winRound) return; stopWin = null; const card = () => { if (ctx.disposed || myWin !== winRound) return; winPlaying = false; run(); }; if (pieceCard && pieceCard.done) ctx.piece.finale(card); else card(); }; // (the last piece: the picture's big end first)
       if (extra.wait) stopWin = extra.wait(go); else setTimeout(go, pause(showMs));
     };
     const r = room;

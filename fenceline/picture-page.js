@@ -2,7 +2,8 @@
 // large with its fence; under it one row: how far, ‹ all pictures ›, invite. The panel sits right on home in
 // Picture mode (app.js; Michael, 2026-12-25: "there's wasted space when selecting the picture puzzle mode that we can
 // probably reduce the number of screens"), and in a room it is the card the host picks the next piece on. When the
-// last piece is solved the boards fade into the real photo and its name takes the count's place.
+// last piece is solved (picture-finale.js) it shows as the real image with a slider back to the boards, and its name takes
+// the count's place.
 import { el, button, dialog, iconButton, sk } from './ui.js';
 import { store } from './store.js';
 import { report } from './crash.js';
@@ -12,8 +13,10 @@ import { lazyPics } from './lazy-pic.js';
 import { loadList, loadPicture, photoUrl, pieceKey, nextPiece } from './pictures.js';
 import { pictures, pieceStarted, pieceSaved } from './picture-book.js';
 import { paintPicture, pieceUnder } from './picture-draw.js';
+import { compare } from './picture-compare.js';
+import { flyIn, comeOut, onBoard, onPicture } from './picture-fly.js';
+import { calm, drawWave, run } from './picture-fx.js';
 
-const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FRAME = 1.5; // every picture gets a 3:2 place, so the row under it never jumps
 
 let back = null; // the piece just left or solved: { id, piece }; home's pick starts beside it
@@ -62,7 +65,7 @@ export function picturesDialog(pick, now = '') {
  */
 export function picturePanel({ changed, invite = null, busy = null }) {
   const box = el('div', { class: 'picbox' }), count = el('div', { class: 'piccount' });
-  let pic = null, pick = -1, look = -1, c = null, ask = 0, tall = Infinity;
+  let pic = null, pick = -1, look = -1, c = null, ask = 0, tall = Infinity, wave = null;
   const solved = i => pictures.has(pic.id, i), taken = i => !!busy && busy.id === pic.id && busy.piece === i;
   const step = async by => { let list; try { list = await loadList(); } catch (e) { fail(e); return; } const at = list.findIndex(p => p.id === (pic ? pic.id : store.pictureNow)); play('flick'); show(list[(at + by + list.length) % list.length].id); };
   /** Nothing to show: no piece is picked, and the start button tries again. */
@@ -81,22 +84,23 @@ export function picturePanel({ changed, invite = null, busy = null }) {
   const draw = () => {
     box.style.height = Math.round(Math.min(box.clientWidth / FRAME, Math.max(110, tall))) + 'px';
     if (!c || !box.clientWidth) return;
+    if (wave) { wave.stop(); wave = null; }
     paintPicture(c, pic, width(), solved, { pick, look });
     c.setAttribute('aria-label', `The picture so far, ${pictures.count(pic.id)} of ${pic.pieces.length} pieces`);
   };
   new ResizeObserver(draw).observe(box);
 
-  /** The boards fade into the photo (once it has loaded), then its name; a tap shows the boards again. */
-  const fade = (frame, mine) => {
-    const id = pic.id, img = photo(id, pic.name), first = !pictures.seen(id), name = el('div', { class: 'picname', text: pic.name });
-    frame.append(img); count.replaceChildren(name);
-    img.classList.toggle('slow', first && !calm()); name.classList.toggle('slow', first);
-    const end = () => {
+  /** The finished picture: its name, and the slider between the boards and the image. When its end wasn't seen yet (a friend solved the last piece, or the app was closed), the image comes slowly first. */
+  const finish = (frame, mine) => {
+    const id = pic.id, img = el('img', { class: 'cmpimg', src: photoUrl(id), alt: '', draggable: 'false' }), first = !pictures.seen(id), name = el('div', { class: 'picname', text: pic.name });
+    count.replaceChildren(name);
+    name.classList.toggle('slow', first);
+    img.decode().then(() => {
       if (mine !== ask) return;
-      img.classList.add('in'); name.classList.add('in'); pictures.see(id);
-      frame.addEventListener('click', () => img.classList.toggle('in'));
-    };
-    img.decode().then(() => setTimeout(() => { if (first && mine === ask && node.isConnected) play('done'); end(); }, first ? pause(900) : 0), () => name.classList.add('in'));
+      const s = compare(c, img, pic.name);
+      if (first && !calm()) { s.node.classList.add('slow'); setTimeout(() => { if (mine === ask && node.isConnected) { play('cheer'); s.node.classList.remove('slow'); } }, pause(900)); setTimeout(() => { if (mine === ask) s.sweep(); }, pause(3600)); }
+      frame.replaceChildren(s.node); name.classList.add('in'); pictures.see(id);
+    }, () => name.classList.add('in')); // (no image, offline on the web: the boards stay)
   };
 
   /** Shows picture [id] with a piece picked: the half drawn one, else the one nearest to [from]. */
@@ -119,7 +123,7 @@ export function picturePanel({ changed, invite = null, busy = null }) {
     box.replaceChildren(frame);
     draw();
     row.classList.toggle('done', !left);
-    if (!left) fade(frame, mine);
+    if (!left) finish(frame, mine);
     else {
       count.replaceChildren(`${pictures.count(id)} / ${pic.pieces.length}`);
       c.addEventListener('click', ev => {
@@ -134,10 +138,14 @@ export function picturePanel({ changed, invite = null, busy = null }) {
       });
     }
     changed();
+    // The piece just solved is new on it: the wave rolls from it once.
+    if (left && from >= 0 && solved(from) && !calm() && c.width > 1 && box.clientWidth) wave = ripple(c, pic, width(), solved, from);
   }
 
   return {
     node, show, redraw: draw,
+    /** The picked piece comes out of the picture on its way to its board (picture-fly.js). */
+    comeOut() { if (pic && pick >= 0) comeOut(c, pic, pick); },
     /** Closes All pictures when the panel's own card goes. */
     closeTiles() { if (tiles) tiles.close(); },
     /** Home says how tall the picture may be. */
@@ -191,18 +199,42 @@ export function pieceDialog(now, { go, other, must = false, leave }) {
   return d;
 }
 
-/** The win card's little picture: what is solved, and piece [i] dropping into its place, ringed once it is there. */
-export function pieceDrop(pic, id, i, w = 168) {
-  const c = el('canvas', { class: 'picmini', role: 'img', 'aria-label': `${pictures.count(id)} of ${pic.pieces.length} pieces` }), has = j => pictures.has(id, j);
-  const wait = calm() ? 0 : pause(350), t0 = performance.now(), len = pause(450);
-  let large = false; // a tap shows the new piece large with its fence, as on the picture itself
-  const paint = t => paintPicture(c, pic, w, has, { small: true, drop: { i, t }, pick: t < 1 ? -1 : i, look: large ? i : -1 });
-  c.addEventListener('click', () => { large = !large; play('flick'); paint(1); });
-  const step = now => {
-    const t = calm() ? 1 : Math.max(0, Math.min(1, (now - t0 - wait) / len));
-    paint(t);
-    if (t < 1 && (c.isConnected || now - t0 < 2000)) requestAnimationFrame(step);
+/**
+ * The win card's picture: what is solved, and piece [i] flying into it from the [board] (picture-fly.js): it lands, the
+ * count goes up and a wave rolls through every piece solved so far. [still]: it was solved before, so nothing flies.
+ */
+export function pieceDrop(pic, id, i, w = 168, { board = null, still = false, buzz = null } = {}) {
+  const n = pictures.count(id), c = el('canvas', { class: 'picmini', role: 'img', 'aria-label': `${n} of ${pic.pieces.length} pieces` }), has = j => pictures.has(id, j);
+  const words = el('span', { class: 'ptsnum', text: `${n} / ${pic.pieces.length}` }), word = sk(el('span', { class: 'picword' }, words), { kind: 'wash', fill: 'accentTint', stroke: 'accentTint' });
+  const node = el('div', { class: 'picdrop' }, c, word);
+  let large = false, down = still || calm(), wave = null; // large: a tap shows the new piece large with its fence, as on the picture itself
+  const paint = () => paintPicture(c, pic, w, has, { small: true, drop: down ? -1 : i, pick: i, look: large ? i : -1 });
+  c.addEventListener('click', () => { if (!down) return; if (wave) { wave.stop(); wave = null; } large = !large; play('flick'); paint(); });
+  paint();
+  if (down) return node;
+  words.classList.add('counting'); words.dataset.show = `${n - 1} / ${pic.pieces.length}`;
+  const land = () => {
+    down = true; paint();
+    words.classList.remove('counting'); delete words.dataset.show; word.classList.add('up');
+    wave = ripple(c, pic, w, has, i);
   };
-  step(t0);
-  return el('div', { class: 'picdrop' }, c, sk(el('span', { class: 'picword', text: `${pictures.count(id)} / ${pic.pieces.length}` }), { kind: 'wash', fill: 'accentTint', stroke: 'accentTint' }));
+  // It starts once the card is on screen (a room's card is made a while before it opens).
+  let tries = 0;
+  const wait = () => {
+    if (!c.isConnected) { if (++tries < 1800) requestAnimationFrame(wait); else down = true; return; }
+    flyIn(pic, i, { from: () => onBoard(board, pic.pieces[i]), to: () => onPicture(c, pic, pic.pieces[i]), land, buzz });
+  };
+  requestAnimationFrame(wait);
+  return node;
+}
+
+/** The wave through the solved pieces of the picture painted on canvas [c], from piece [i]. The fuller the picture, the longer it rolls. */
+function ripple(c, pic, w, has, i) {
+  const still = document.createElement('canvas'), x = c.getContext('2d'), k = c.width / w, len = 650 + 450 * pic.pieces.filter((_, j) => has(j)).length / pic.pieces.length;
+  still.width = c.width; still.height = c.height; still.getContext('2d').drawImage(c, 0, 0);
+  return run(ms => {
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(still, 0, 0); x.setTransform(k, 0, 0, k, 0, 0);
+    drawWave(x, still, pic, w, has, i, ms / len, 1.2);
+    return ms < len;
+  });
 }

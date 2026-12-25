@@ -4,7 +4,8 @@
 import { gridOf, loopOf } from './pictures.js';
 import { theme } from './ui.js';
 
-const place = (q, k, g) => { // the board's cells fitted in the middle of its rectangle
+/** Where piece [q]'s board lies on a picture drawn [k] times its own measure: { s (its scale), ox, oy }. */
+export const place = (q, k, g) => { // the board's cells fitted in the middle of its rectangle
   const [a, b, c, d] = q.r, s = Math.min((c - a) / (g.maxX - g.minX), (d - b) / (g.maxY - g.minY)) * k;
   return { s, ox: (a + c) / 2 * k - (g.minX + g.maxX) / 2 * s, oy: (b + d) / 2 * k - (g.minY + g.maxY) / 2 * s };
 };
@@ -52,22 +53,18 @@ function paperPiece(x, q, k, faint) {
 
 /**
  * Paints [pic] [w] css pixels wide on canvas [c]. [solved](i): is piece i done? [small]: a tile or the win card's
- * picture, with no cells on the paper pieces. [pick]: the piece to ring, or -1. [drop]: { i, t } a piece just solved,
- * coming in at 0..1. [look]: a solved piece shown large over the rest, with its fence.
+ * picture, with no cells on the paper pieces. [pick]: the piece to ring, or -1. [drop]: a piece just solved that is still on its way (picture-fly.js),
+ * so its place is paper. [look]: a solved piece shown large over the rest, with its fence.
  */
-export function paintPicture(c, pic, w, solved, { small = false, pick = -1, drop = null, look = -1 } = {}) {
+export function paintPicture(c, pic, w, solved, { small = false, pick = -1, drop = -1, look = -1 } = {}) {
   const k = w / pic.w, h = pic.h * k, d = Math.min(3, window.devicePixelRatio || 1);
   c.width = Math.round(w * d); c.height = Math.round(h * d);
   c.style.width = w + 'px'; c.style.height = h + 'px';
   const x = c.getContext('2d');
   x.scale(d, d); x.lineJoin = x.lineCap = 'round';
-  pic.pieces.forEach((q, i) => { if (solved(i) && !(drop && drop.i === i && drop.t < 1)) solvedPiece(x, q, k, !small || (drop && drop.i === i) || fits(q, k)); else paperPiece(x, q, k, !small); });
+  pic.pieces.forEach((q, i) => { if (solved(i) && i !== drop) solvedPiece(x, q, k, !small || i === pick || fits(q, k)); else paperPiece(x, q, k, !small); });
   x.strokeStyle = theme.pal.inkSoft; x.lineWidth = small ? 0.6 : 1;
-  pic.pieces.forEach((q, i) => { if (!solved(i)) x.strokeRect(q.r[0] * k, q.r[1] * k, (q.r[2] - q.r[0]) * k, (q.r[3] - q.r[1]) * k); });
-  if (drop && drop.t < 1) {
-    const q = pic.pieces[drop.i], mx = (q.r[0] + q.r[2]) / 2 * k, my = (q.r[1] + q.r[3]) / 2 * k, z = 1 + 0.9 * (1 - drop.t) ** 2;
-    x.save(); x.globalAlpha = Math.min(1, drop.t * 2); x.translate(mx, my); x.scale(z, z); x.translate(-mx, -my); solvedPiece(x, q, k); x.restore();
-  }
+  pic.pieces.forEach((q, i) => { if (!solved(i) || i === drop) x.strokeRect(q.r[0] * k, q.r[1] * k, (q.r[2] - q.r[0]) * k, (q.r[3] - q.r[1]) * k); });
   if (pick >= 0) {
     const [a, b, e, f] = pic.pieces[pick].r;
     x.strokeStyle = theme.pal.card; x.lineWidth = small ? 4 : 6; x.strokeRect(a * k, b * k, (e - a) * k, (f - b) * k);
@@ -80,6 +77,16 @@ export function paintPicture(c, pic, w, solved, { small = false, pick = -1, drop
     solvedPiece(x, q, z);
     x.strokeStyle = theme.pal.ink; x.lineWidth = 1.5; x.strokeRect(q.r[0] * z, q.r[1] * z, pw * z, ph * z);
   }
+  return c;
+}
+
+/** Piece [q] alone on a canvas, [w] css pixels wide: in its colours with its fence, or ([done] false) as paper with its cells. */
+export function pieceSprite(q, w, done = true) {
+  const c = document.createElement('canvas'), z = w * Math.min(2, window.devicePixelRatio || 1) / (q.r[2] - q.r[0]), x = c.getContext('2d');
+  c.width = Math.round((q.r[2] - q.r[0]) * z); c.height = Math.round((q.r[3] - q.r[1]) * z);
+  x.lineJoin = x.lineCap = 'round'; x.translate(-q.r[0] * z, -q.r[1] * z);
+  if (done) solvedPiece(x, q, z); else paperPiece(x, q, z, true);
+  x.strokeStyle = theme.pal.ink; x.globalAlpha = 0.5; x.lineWidth = Math.max(1, c.width / 160); x.strokeRect(q.r[0] * z, q.r[1] * z, c.width, c.height);
   return c;
 }
 

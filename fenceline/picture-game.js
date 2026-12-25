@@ -5,13 +5,16 @@ import { store } from './store.js';
 import { openGame } from './app.js';
 import * as ads from './ads.js';
 import { report } from './crash.js';
-import { loadPicture, pieceAt, pieceIn, pieceKey, readKey, nextPiece, readRoomPic, roomPic, isPiece } from './pictures.js';
+import { loadList, loadPicture, pieceAt, pieceIn, pieceKey, readKey, nextPiece, readRoomPic, roomPic, isPiece } from './pictures.js';
 import { pictures } from './picture-book.js';
 import { photoDialog, pieceDialog, pieceDrop, returnTo } from './picture-page.js';
+import { pictureFinale } from './picture-finale.js';
+import { comeOut, landHere, onBoard } from './picture-fly.js';
 
-/** One per game screen. now: { id, piece, pic } while the board is a piece, else null. */
-export function createPicture() {
-  let now = null, ask = 0;
+/** One per game screen. [board](): its board view. now: { id, piece, pic } while the board is a piece, else null. */
+export function createPicture({ board = () => null, buzz = null } = {}) {
+  let now = null, ask = 0, end = null;
+  let shown = null; // the win card's picture
   const level = () => store.lastDifficulty;
   const me = {
     get now() { return now; },
@@ -56,8 +59,13 @@ export function createPicture() {
     get roomDone() { return me.finished && (!now.room || nextPiece(now.pic, j => pieceIn(now.room, j), now.piece) < 0); },
     /** Home shows this picture when the board is left. */
     mark() { returnTo(now ? now.id : '', now ? now.piece : -1); },
-    /** The little picture for an end card, the piece dropping into its place. */
-    drop: w => (now ? pieceDrop(now.pic, now.id, now.piece, w) : null),
+    /** The picture for an end card, the piece flying into its place from the board ([still]: solved before, or it flew already). */
+    drop: (w, still = false) => (shown = now ? pieceDrop(now.pic, now.id, now.piece, w, { board: board(), still, buzz }) : null),
+    /** A piece's board just opened: the piece on its way from the picture lands on it. */
+    opened() { const at = now; if (at) landHere(() => (now === at ? onBoard(board(), at.pic.pieces[at.piece]) : null)); },
+    /** The big end of a picture, over everything; [done]() once it was put away. The last piece was just solved here. */
+    finale(done) { me.endFinale(); end = pictureFinale(now.id, now.pic, { piece: now.piece, board: board(), buzz, done: () => { end = null; done(); } }); return end; },
+    endFinale() { if (end) { const e = end; end = null; e.close(); } },
     /** The host picks which piece the room draws next (returns that card); [go]({ id, piece, pic }) starts it. */
     choose({ go, other, must, leave }) { return pieceDialog(now, { go: (id, piece, pic) => go({ id, piece, pic }), other, must, leave }); },
     /** The finished picture, over the card. */
@@ -66,12 +74,25 @@ export function createPicture() {
     foot({ close, leave, gone }) {
       const at = now, big = (label, run) => button(label, run, { size: 21, kind: 'primary' });
       const go = i => openGame({ mode: 'picture', pic: at.id, piece: i, d: level() });
-      const main = me.finished ? big('See the picture', () => { close(); leave(); }) : big('Next piece', async () => {
+      /** The next piece comes out of the card's picture; returns which. */
+      const lift = () => {
+        const next = nextPiece(at.pic, j => pictures.has(at.id, j), at.piece);
+        if (shown) comeOut(shown.querySelector('canvas'), at.pic, next);
+        return next;
+      };
+      const main = me.finished ? big('Next picture', async () => {
+        const list = await loadList().catch(() => []), i = list.findIndex(p => p.id === at.id);
+        const more = [...list.slice(i + 1), ...list.slice(0, Math.max(0, i))].find(p => pictures.count(p.id) < p.n);
+        if (gone()) return;
+        if (more) returnTo(more.id); // home opens on it
+        close(); leave();
+      }) : big('Next piece', async () => {
+        const next = lift();
         close();
         await ads.betweenPuzzles();
-        if (!gone()) go(nextPiece(at.pic, j => pictures.has(at.id, j), at.piece));
+        if (!gone()) go(next);
       });
-      return { main, links: me.finished ? [] : [button('Home', () => { close(); leave(); }, { size: 17, kind: 'link' })] }; // home has the picture on it
+      return { main, links: [button('Home', () => { close(); leave(); }, { size: 17, kind: 'link' })] }; // home has the picture on it
     },
     /** "The picture is finished! +100", on the card of the win that finished it. */
     doneLine: n => el('div', { class: 'picdone' }, text(`The picture is finished!${n ? ` +${n}` : ''}`, { size: 17, bold: true, color: 'accent', cls: 'center' })),

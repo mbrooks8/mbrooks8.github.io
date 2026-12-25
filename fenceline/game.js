@@ -94,7 +94,7 @@ export function showGame(opts) {
   // A puzzle a player made (mode 'made', made.js readToken): its name and maker show under the timer.
   let madeNow = opts.mode === 'made' ? opts.made || null : null;
   // A piece of a picture (mode 'picture', or a co-op room's board; picture-game.js).
-  const piece = createPicture();
+  const piece = createPicture({ board: () => board, buzz: ms => board.buzz(ms) });
   // The Continue place (put-away.js): a board opened by a link, History, the calendar or a friend's puzzle only looks
   // until its first mark. staleDaily: yesterday's daily, continued: it keeps the daily's place while it is open.
   const place = createPlace();
@@ -411,6 +411,7 @@ export function showGame(opts) {
     g.autoCross = store.autoCross;
     applySettings();
     board.setGame(g);
+    if (mode === 'picture' || mode === 'continue') piece.opened();
     trickWatch.look(g);
     if (mode === 'mp' && !resumeGuess && !resumeTint) loadRoomSketch(g);
     board.guess = resumeGuess || new Set(); resumeGuess = null;
@@ -825,14 +826,16 @@ export function showGame(opts) {
   const makeRoom = () => requestAnimationFrame(() => { if (!disposed && winCard) roomAbove(root, bar, { side: true }); });
 
   /** The win card: a taped card at the bottom, so the shaded loop stays in view above it. */
-  const showWin = (g, res) => {
+  const showWin = (g, res, ended = false) => {
     if (mode === 'doodle') { showDoodleCard(g, res); return; }
+    // The last piece of a picture: its big end first, then the card with the points.
+    if (mode === 'picture' && res.way.finished && !ended) { winCard = piece.finale(() => { winCard = null; if (!disposed && game === g) showWin(g, res, true); }); return; }
     const { best: newBest, earned, tlEntry, repeat, clean, stamp, streak, capMs } = res, { rained = false, dailyInfo = {}, quicker = false } = res.way;
     if (streak) play('streak'); // today's daily, first time: the streak grew
     let d;
     // Save the timelapse video sits on the cheer's line (Michael, 2026-12-05); watching it is in History.
     const cheer = cheerLine(g.puzzle.seed, timelapseSave(tlEntry));
-    const drop = mode === 'picture' && !shortScreen() ? piece.drop(innerHeight < 760 ? 168 : 200) : null; // the picture so far, this piece dropping into it
+    const drop = mode === 'picture' && !shortScreen() ? piece.drop(innerHeight < 760 ? 168 : innerHeight < 860 ? 200 : 236, repeat || !!res.way.finished) : null; // the picture so far, this piece flying into it (the last one flew already: the finale)
     const kids = drop ? [cheer, drop] : [cheer], short = shortScreen(); // short: a low phone gets the short card (win-card-short.js, audit 5 w1)
     // A lesson's hints don't count: its card shows just the time (audit 3).
     const hintWords = mode === 'tutorial' ? '' : ` · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`;
@@ -999,6 +1002,7 @@ export function showGame(opts) {
     // phone) stay in memory for every puzzle opened (tests/memory.test.mjs).
     window.removeEventListener('resize', replace); noteWatch.disconnect();
     stopBattery();
+    piece.endFinale();
     mp.dispose();
     clearClean();
     clearTrickPop();

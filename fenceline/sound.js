@@ -157,10 +157,11 @@ export const LOUD = {
   ping: 1.3, streak: 1.45, stamp: 1.45, join: 1.5, hint: 1.75,
   buy: 1.95, done: 1.95, tick: 2.45, go: 3.2, // the big moments, and the versus countdown
   rustle: 0.5,
+  place: 1.5, turn: 1.2, cheer: 2, // a picture's piece lands, its pieces turn over, the image is whole
 };
 export const EVEN = {
   fence: 1, friend: 1, erase: 0.64, cross: 1.3, flick: 1.83, collect: 1.23, leave: 1.12, oops: 1.04, ping: 0.78, streak: 0.69, stamp: 0.69,
-  join: 0.67, hint: 0.57, buy: 0.51, done: 0.52, tick: 0.41, go: 0.31, rustle: 1.9,
+  join: 0.67, hint: 0.57, buy: 0.51, done: 0.52, tick: 0.41, go: 0.31, rustle: 1.9, place: 0.87, turn: 1.24, cheer: 0.4,
 };
 
 const SOUNDS = {
@@ -208,6 +209,21 @@ const SOUNDS = {
     o.connect(g); g.connect(bus || out); o.start(t); o.stop(t + 0.25);
     tap(c, t, { gain: 0.55, freq: 520 });
     scratch(c, t + 0.004, { dur: 0.06, freq: 1400, q: 0.8, gain: 0.3, grain: 2, hp: 300 });
+  },
+  // A piece of a picture lands in its place: a cardboard knock and two notes up.
+  place(c, t) {
+    bend(c, t, 210, 85, { gain: 0.45, dur: 0.12 }); tap(c, t, { gain: 0.4, freq: 900 });
+    note(c, t + 0.05, SCALE[3], { gain: 0.07, dur: 0.4, bright: 0.15 }); note(c, t + 0.14, SCALE[5], { gain: 0.07, dur: 0.6, bright: 0.15 });
+  },
+  // Its pieces turn over one by one into the image (2 s): paper flicks, and notes that climb.
+  turn(c, t) {
+    for (let i = 0; i < 22; i++) scratch(c, t + 0.1 + i * 0.08 + Math.random() * 0.03, { dur: 0.05, freq: 3600 + Math.random() * 1800, q: 0.6, gain: 0.12, grain: 2, hp: 1800 });
+    for (let i = 0; i < 9; i++) note(c, t + 0.1 + i * 0.2, SCALE[i], { gain: 0.05, dur: 0.6, bright: 0.12 });
+  },
+  // The image is whole: a full chord with bells over it.
+  cheer(c, t) {
+    [SCALE[0] / 2, SCALE[0], SCALE[2], SCALE[3], SCALE[5]].forEach((f, i) => note(c, t + i * 0.03, f, { gain: 0.09, dur: 1.9, bright: 0.12 }));
+    [5, 7, 8].forEach((s, i) => note(c, t + 0.22 + i * 0.12, SCALE[s], { gain: 0.05, dur: 0.9, bright: 0.35 }));
   },
   rustle(c, t) {
     for (let i = 0; i < 6; i++) scratch(c, t + i * 0.05 + Math.random() * 0.03, { dur: 0.07, freq: 1800 + Math.random() * 2400, q: 0.7, gain: 0.16, grain: 2, hp: 900 });

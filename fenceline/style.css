@@ -1656,7 +1656,7 @@ body.withbar .overlay.barpage { background: none; padding: calc(8px + var(--sat)
 .pictiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; padding: 8px 0 4px; min-height: 120px; justify-items: center; }
 .pictile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 13px 7px 7px; border: 0; font: inherit; font-size: 19px; color: var(--ink); cursor: pointer; }
 .pictile .picword { padding: 0 9px; }
-.pictile .picphoto { position: static; opacity: 1; }
+
 .pictile:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
 .picmini, .piccanvas { display: block; margin: 0 auto; }
 .picpage.one { display: flex; flex-direction: column; gap: 10px; }
@@ -1674,9 +1674,6 @@ body.withbar .overlay.barpage { background: none; padding: calc(8px + var(--sat)
 .picwait { grid-column: 1 / -1; text-align: center; font-size: 18px; color: var(--inkSoft); padding: 30px 6px; }
 .picframe { position: relative; width: fit-content; margin: 0 auto; }
 .picframe .piccanvas { touch-action: manipulation; }
-.picphoto { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
-.picphoto.slow { transition: opacity 2.6s ease-in-out; }
-.picphoto.in { opacity: 1; }
 /* A finished picture: the arrows stay where they were (a second tap on one goes on), and the name is written under them, where the level rests. */
 .picrow.done { position: relative; }
 .picrow.done .picturn { grid-column: 2; }
@@ -1692,7 +1689,37 @@ body.withbar .overlay.barpage { background: none; padding: calc(8px + var(--sat)
 .picfoot > * { width: 100%; }
 .picdrop { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .picdrop .picword { padding: 0 12px; font-size: 16px; }
-@media (prefers-reduced-motion: reduce) { .picphoto, .picphoto.slow, .picname.slow { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .picname.slow { transition: none; } }
+/* What moves on a picture (picture-fly.js, picture-finale.js): one see-through canvas over the screen, above the cards and under the big show. */
+.picfly { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 35; pointer-events: none; }
+.picword.up { animation: picup .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes picup { 0% { transform: scale(1); } 40% { transform: scale(1.32); } 100% { transform: scale(1); } }
+/* The slider on a finished picture (picture-compare.js): the boards left of the line, the image right of it. */
+.cmp { position: relative; width: fit-content; margin: 0 auto; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; --cut: 0%; }
+.cmp > canvas { display: block; }
+.cmpimg { position: absolute; inset: 0; width: 100%; height: 100%; clip-path: inset(0 0 0 var(--cut)); pointer-events: none; -webkit-user-drag: none; transition: opacity 2.4s ease-in-out; }
+.cmp.slow .cmpimg, .cmp.slow .cmpline, .cmp.slow .cmpknob { opacity: 0; }
+.cmpline { position: absolute; top: 0; bottom: 0; left: var(--cut); width: 3px; margin-left: -1.5px; background: #FFFDF6; box-shadow: 0 0 5px rgba(40,28,16,.55); pointer-events: none; }
+.cmpknob { position: absolute; top: 50%; left: clamp(20px, var(--cut), calc(100% - 20px)); width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; background: #FFFDF6; color: #4A3B2C; box-shadow: 0 2px 8px rgba(40,28,16,.5); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.cmp:focus-visible { outline: 2px dashed var(--hint); outline-offset: 3px; }
+/* The end of a picture (picture-finale.js): the whole screen is the picture's. */
+.overlay.place-finale { z-index: 30; background: var(--paper); padding: 0; animation-duration: .35s; }
+.overlay.place-finale > .card { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; background: none; box-shadow: none; transform: none; animation: none; }
+.overlay.place-finale > .card::before, .overlay.place-finale > .card::after, .overlay.place-finale > .card > .tape { display: none; }
+.overlay.place-finale .card-inner { height: 100%; max-height: none; padding: calc(10px + var(--sat)) 0 calc(14px + var(--sab)); overflow: hidden; }
+.finale { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+.finhead { display: grid; justify-items: center; align-items: end; min-height: 44px; }
+.fintitle { grid-area: 1 / 1; font-size: 28px; line-height: 1.15; text-align: center; color: var(--ink); opacity: 0; transform: translateY(8px) scale(.9); transition: opacity .3s, transform .45s cubic-bezier(.3,1.6,.5,1); }
+.finname { font-size: 36px; }
+.finale.landed:not(.whole) .fintitle:not(.finname), .finale.whole .finname { opacity: 1; transform: none; }
+.finmat { position: relative; padding: 9px; background: #FFFDF6; box-shadow: 0 6px 22px var(--shadow); border-radius: 3px; transition: transform .6s cubic-bezier(.3,1.5,.5,1); }
+.finframe { position: relative; background: var(--card); }
+.finframe > canvas { display: block; }
+.finfoot { width: min(320px, 80vw); opacity: 0; transition: opacity .4s .5s; pointer-events: none; }
+.finale.whole .finfoot { opacity: 1; pointer-events: auto; }
+.finale:not(.whole) .finfoot .btn { visibility: hidden; }
+@media (max-height: 500px) { .finale { gap: 8px; } .finname { font-size: 26px; } .finhead { min-height: 32px; } }
+@media (prefers-reduced-motion: reduce) { .cmpimg, .fintitle, .finfoot, .finmat { transition: none; } .picword.up { animation: none; } }
 /* The Modes card (modes.js): a taped scrap per mode, its picture and word, the one in use ringed. */
 .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 8px 4px; }
 .modes .modescrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 8px 12px; border: 0; font: inherit; font-size: 22px; color: var(--ink); cursor: pointer; }
