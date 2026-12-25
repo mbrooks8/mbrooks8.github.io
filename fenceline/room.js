@@ -605,12 +605,13 @@ export class Room {
     return d;
   }
 
-  start(mode, puzzle) {
+  /** [pic]: the puzzle is a piece of a picture (pictures.js roomPic text), or ''. */
+  start(mode, puzzle, pic = '') {
     if (!this.isHost) throw new Error('only the host starts');
     this.started = true;
     this.round++;
     this.dones = [];
-    const s = { t: 'START', mode, puzzle: puzzleText(puzzle), round: this.round };
+    const s = { t: 'START', mode, puzzle: puzzleText(puzzle), round: this.round, ...(pic ? { pic } : {}) };
     this.current = s;
     this.broadcast(s);
   }

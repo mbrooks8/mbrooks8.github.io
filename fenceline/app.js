@@ -51,6 +51,7 @@ import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
 import { askPutAway, playedEnough } from './put-away.js';
 import { modesDialog, modeNow } from './modes.js';
+import { picturesDialog, comeBack } from './picture-page.js';
 import { rateOnHome, rateOnStart } from './rating.js';
 import './swipe.js';
 
@@ -251,6 +252,9 @@ export function showMenu() {
       () => showAll, v => { showAll = v; build(); }).map(n => tour('sizes', n)));
     kids.push(el('div', { class: 'picks around gap16', 'data-tour': 'levels' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>
       pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); }))));
+    // A picture's pieces bring their own shapes and sizes, so those picks rest while Picture is the mode; the level still counts.
+    const inPicture = modeNow().id === 'picture';
+    if (inPicture) for (const n of kids) if (['shapes', 'outlines', 'sizes'].includes(n.dataset.tour)) { n.inert = true; n.classList.add('resting'); }
     // A new board in home's shape and size (dice too), in the mode picked on the Modes card (a puzzle, or a doodle).
     const startNew = () => {
       const [w, h] = store.lastSize.split('x').map(Number);
@@ -266,7 +270,7 @@ export function showMenu() {
     const last = newestSave();
     if (last) {
       const p = last.game.puzzle;
-      const label = last.mode === 'daily' && isTodaysDaily(p) ? 'daily' : last.mode === 'tutorial' ? 'lesson'
+      const label = last.mode === 'daily' && isTodaysDaily(p) ? 'daily' : last.mode === 'tutorial' ? 'lesson' : last.mode === 'picture' ? 'picture'
         : `${Boards.label(p.shape, p.width, p.height)}${last.mode === 'doodle' ? ' doodle' : ''}`;
       const cont = button('Continue', () => openGame({ mode: 'continue', slot: last.slot }),
         { size: 23, kind: 'primary', cls: 'continue', aria: `Continue ${label}` });
@@ -280,7 +284,7 @@ export function showMenu() {
     const modeBtn = button(mode.name, () => modesDialog(build), { size: 21, kind: 'outline', cls: 'modesbtn', aria: `Mode: ${mode.name}` });
     modeBtn.querySelector('.lbl').prepend(el('span', { class: 'modepic', 'aria-hidden': 'true' }, mode.pic(22)));
     buttons.push(el('div', { class: 'startrow' }, modeBtn,
-      el('div', { 'data-tour': 'start' }, button(mode.start, () => askPutAway(startNew, keepSaved) || startNew(),
+      el('div', { 'data-tour': 'start' }, button(mode.start, () => (modeNow().id === 'picture' ? picturesDialog() : askPutAway(startNew, keepSaved) || startNew()),
         { size: 23, kind: last ? 'outline' : 'primary' }))));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
@@ -322,6 +326,7 @@ export function showMenu() {
   // Drawn once setScreen has closed any card that was up (a first-launch card when Play Games brought progress back):
   // drawn before, it waited for a card to close and home stayed blank under the bar (Michael, 2026-12-14, SAV-15).
   build();
+  comeBack(); // a piece of a picture was just left: its picture again, over home (picture-page.js)
   requestAnimationFrame(() => appReady()); // the app's start trace ends once the menu is drawn
   warm();
   // Back from the first daily (Android app): the one-time daily reminder ask, on its own small card (remind-ui.js).

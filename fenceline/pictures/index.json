@@ -1,0 +1,13 @@
+{"pictures":[
+{"id":"red-fox","name":"Red fox","n":40,"w":794,"h":529,"src":"f794cd5ccd8c"},
+{"id":"flamingo","name":"Flamingo","n":40,"w":794,"h":529,"src":"e732c72681ec"},
+{"id":"hot-air-balloon","name":"Hot air balloon","n":40,"w":794,"h":529,"src":"5a0c55a6e1cf"},
+{"id":"lighthouse","name":"Lighthouse","n":40,"w":854,"h":492,"src":"314b25ca0f55"},
+{"id":"orange-cat","name":"Orange cat","n":40,"w":793,"h":530,"src":"3a9d67bb6e9e"},
+{"id":"owl","name":"Owl","n":40,"w":845,"h":497,"src":"c8b5947235b1"},
+{"id":"red-fox-2","name":"Red fox","n":40,"w":793,"h":530,"src":"6dc470348fb6"},
+{"id":"sea-turtle","name":"Sea turtle","n":60,"w":829,"h":507,"src":"879ceda5026e"},
+{"id":"snowman","name":"Snowman","n":40,"w":794,"h":529,"src":"cfcd6eaba80a"},
+{"id":"strawberry-cake","name":"Strawberry cake","n":40,"w":877,"h":479,"src":"f60314252870"},
+{"id":"sunflower","name":"Sunflower","n":40,"w":811,"h":518,"src":"da14a88e622b"}
+]}

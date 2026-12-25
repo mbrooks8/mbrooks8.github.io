@@ -61,10 +61,10 @@ const EVERY_GOOD = () => everyGood || (everyGood = [...GOODS, ...SHADE_GOODS].ma
 let ownedKey = null, ownedList = null;
 
 /** Save slots (store.slot) and their keys. 'free' keeps the old single-save keys (saved, savedMode, savedTl, savedTaps). */
-export const SLOTS = ['daily', 'free', 'lesson'];
-const SLOT_KEYS = { free: 'saved', daily: 'savedDaily', lesson: 'savedLesson' };
+export const SLOTS = ['daily', 'free', 'lesson', 'picture'];
+const SLOT_KEYS = { free: 'saved', daily: 'savedDaily', lesson: 'savedLesson', picture: 'savedPicture' };
 /** Which slot a game in this mode saves to: a puzzle from a code, or a solo board turned co-op, counts as free. */
-export const slotFor = mode => (mode === 'daily' ? 'daily' : mode === 'tutorial' ? 'lesson' : 'free');
+export const slotFor = mode => (mode === 'daily' ? 'daily' : mode === 'tutorial' ? 'lesson' : mode === 'picture' ? 'picture' : 'free');
 
 /** A day 'YYYY-MM-DD' [n] days from today (negative: before). */
 export function dayFrom(n) { const d = new Date(); d.setDate(d.getDate() + n); return dayString(d); }
@@ -244,7 +244,7 @@ export const store = {
   /** Has the player picked a size for the shape picked now? (Else lastSize is the shape's usual one.) */
   get lastSizeKept() { const sh = this.lastShape; return Boards.sizes(sh).includes(get(sh === Shape.SQUARE ? 'lastSize' : 'lastSize_' + sh.name, null)); },
   set lastSize(v) { const sh = this.lastShape; set(sh === Shape.SQUARE ? 'lastSize' : 'lastSize_' + sh.name, v); },
-  /** The single-player mode Start drawing plays (modes.js: 'puzzle', 'doodle'). A phone that had home's old Doodle word
+  /** The single-player mode Start drawing plays (modes.js: 'puzzle', 'doodle', 'picture'). A phone that had home's old Doodle word
    *  on (2026-12-16 to 12-24, the 'doodle' key) starts in Doodle. */
   get mode() { return get('mode', null) || (bool('doodle', false) ? 'doodle' : 'puzzle'); }, set mode(v) { set('mode', v); },
   get lastDifficulty() { const d = get('lastDiff', 'EASY'); return DIFFS.includes(d) ? d : 'EASY'; },
@@ -304,6 +304,9 @@ export const store = {
   get strangerAsks() { return bool('strangerAsks', true); }, set strangerAsks(v) { set('strangerAsks', v); },
   /** Settings' Game invites (Android): friends' invites ring this phone with the game closed (invite-push.js). */
   get gameInvites() { return bool('gameInvites', true); }, set gameInvites(v) { set('gameInvites', v); },
+  /** Pictures (picture-book.js): which pieces are solved, and the pieces left half drawn besides the slot's (this phone's own). */
+  get picturesRaw() { return get('pictures', '') || ''; }, set picturesRaw(v) { set('pictures', v); },
+  get pictureStash() { return get('pictureStash', '') || ''; }, set pictureStash(v) { set('pictureStash', v || null); },
   /** This phone's sealed push address (given to friends only) and a short hash of the token it was made for. Per phone. */
   get pushHandle() { return get('pushHandle', '') || ''; }, set pushHandle(v) { set('pushHandle', v || null); },
   get pushFor() { return get('pushFor', '') || ''; }, set pushFor(v) { set('pushFor', v || null); },
@@ -338,9 +341,9 @@ export const store = {
   },
 
   /**
-   * Unfinished games, one per slot (SLOTS: today's daily, the last free puzzle, the last lesson), so starting one
+   * Unfinished games, one per slot (SLOTS: today's daily, the last free puzzle, the last lesson, the last piece of a picture), so starting one
    * never wipes another. Each slot: game (Game.saveString), mode, tl (timelapse so far), taps (taps.js packTaps),
-   * guess (the Guess pen's sketch), tint (the Tint pen's shaded squares, tint.js), made (a player-made puzzle's token, made.js),
+   * guess (the Guess pen's sketch), tint (the Tint pen's shaded squares, tint.js), made (a player-made puzzle's token, made.js; or a picture's piece, pictures.js pieceKey),
    * at (ms, when last saved).
    */
   slot(name) {
@@ -348,7 +351,7 @@ export const store = {
     if (!k) return null;
     const game = get(k, null) || null;
     if (!game) return null;
-    return { game, mode: get(k + 'Mode', name === 'free' ? 'free' : name === 'lesson' ? 'tutorial' : 'daily') || 'free',
+    return { game, mode: get(k + 'Mode', name === 'free' ? 'free' : name === 'lesson' ? 'tutorial' : name) || 'free',
       tl: get(k + 'Tl', null) || null, taps: get(k + 'Taps', null) || null, guess: get(k + 'Guess', null) || '', tint: get(k + 'Tint', null) || '', made: get(k + 'Made', null) || '', at: int(k + 'At', 0) };
   },
   writeSlot(name, { game, mode, tl = null, taps = null, guess = '', tint = '', made = '' }) {

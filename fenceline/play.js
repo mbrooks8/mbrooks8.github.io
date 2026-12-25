@@ -38,6 +38,7 @@ import { createWinDouble } from './win-double.js';
 import { createRoomAds } from './room-ads.js';
 import { createWinProgress } from './win-progress.js';
 import { createResults, quiet, quietLink } from './results-card.js';
+import { shortScreen } from './win-card-short.js';
 import { createRaceNote } from './race-note.js';
 import { versusDetail } from './score-breakdown.js';
 import { breakdownButton, breakdownCard } from './score-breakdown-ui.js';
@@ -104,6 +105,9 @@ export function createPlay(ctx) {
 
   let lookTimer = 0, lastLookAt = 0, lastLook = ''; // versus: our lines for friends who finished, or who watch (sendLook)
 
+  // A piece of a picture (docs/pictures.md): START says which, and the pieces the host has solved.
+  const takePiece = (pic, p) => ctx.piece.fromRoom(pic, p, () => { ctx.piece.mark(); fillResults(); });
+  let leavePicture = false; // the host picked another board: the room's next one is no piece
   const statMode = () => (mpMode === Mode.COOP ? 'coop' : 'versus');
   const shared = () => ctx.mode === 'mp' && mpMode === Mode.COOP && !!room;
   // "X left, Y hosts now" stays readable while people reconnect right after it.
@@ -266,11 +270,12 @@ export function createPlay(ctx) {
           // (Only a helper, who has something to be paid; a board left by New map has no LAST either.)
           if (!same && (heldStart || (mpMode === Mode.COOP && coop && openSeen && !pickingMap && ctx.game && ctx.mode === 'mp' && !solvedHere() && counts(ctx.game).helper && msg.round > round))) {
             if (!heldStart) heldTimer = setTimeout(goHeld, pause(2000));
-            heldStart = { p, round: msg.round, mode: msg.mode };
+            heldStart = { p, round: msg.round, mode: msg.mode, pic: msg.pic };
             break;
           }
           mpMode = msg.mode; applyPaper();
           round = msg.round;
+          if (!same || !ctx.piece.now) takePiece(msg.pic, p);
           // The new host starting the round again after the last one left: we never left, so no "You're back in!" (audit 4, m3).
           startRound(p, same, performance.now() - hostNoteAt < 30000 ? '' : undefined);
         } break;
@@ -522,7 +527,7 @@ export function createPlay(ctx) {
 
   /** What the open-rooms list says about this room (asked fresh each time someone looks). */
   const openCard = () => ({
-    code: room ? room.roomId : roomCode, coop: mpMode === Mode.COOP, board: boardLabelOf(mpShape, mpW, mpH, mpDiff),
+    code: room ? room.roomId : roomCode, coop: mpMode === Mode.COOP, board: ctx.piece.now ? 'Picture' : boardLabelOf(mpShape, mpW, mpH, mpDiff),
     host: room ? (room.names[room.me] || 'Host') : 'Host', players: room ? Math.max(1, room.here.length) : 1, playing: !!room && room.round > 0,
     term: room ? room.term : 0,
   });
@@ -674,13 +679,15 @@ export function createPlay(ctx) {
     if (ctx.disposed || link !== myLink || ctx.game !== g || g.isSolved()) { myLink.close(); if (link === myLink) link = null; return ''; }
     room = r;
     mpMode = Mode.COOP; mpShape = p.shape; mpW = p.width; mpH = p.height; mpDiff = p.difficulty || 'EASY';
+    // A picture goes on with its next piece; after it, the room plays home's picks.
+    if (ctx.piece.now) { mpShape = store.lastShape; [mpW, mpH] = store.lastSize.split('x').map(Number); mpDiff = store.lastDifficulty; }
     // A free board played with the dice on keeps them for Play again.
     mpRand = ctx.mode === 'free' ? { tiling: store.randomTiling, outline: store.randomOutline } : { tiling: false, outline: false };
     mpCells = cellsOf(mpShape, mpW, mpH);
     room.setup = setupText(); applyPaper();
     roomCode = room.roomId;
     for (let e = 0; e < g.grid.edgeCount; e++) g.owner[e] = room.me; // everything drawn so far is the host's
-    room.start(Mode.COOP, p);
+    room.start(Mode.COOP, p, ctx.piece.roomText());
     stats.track('room_hosted', { via: 'online', mode: 'coop', open: !!open, from_solo: true });
     startRound(p, true, '');
     fromSolo = true;
@@ -835,17 +842,20 @@ export function createPlay(ctx) {
     stopSoon();
     if (!r || !r.isHost) return;
     roomAds.hold(); // the room's video between rounds starts on the phones with ads, and the board starts at once (ADS-21, audit 6 a3)
-    const p = hostPuzzle;
+    if (leavePicture) ctx.piece.leave();
+    const nextOf = ctx.piece.now ? ctx.piece.next() : null; // the room is on a picture: its next piece
+    if (!nextOf) ctx.piece.leave();
+    const p = nextOf || hostPuzzle;
     if (!p) {
       startWhenReady = true;
       lobbyStatus = 'Sketching the puzzle…'; fillLobby();
       setNote('Sketching the next puzzle…');
       return;
     }
-    startWhenReady = false;
-    r.start(mpMode, p);
+    startWhenReady = false; leavePicture = false;
+    r.start(mpMode, p, ctx.piece.roomText());
     startRound(p, false);
-    prepareNextPuzzle();
+    if (!nextOf || !hostPuzzle) prepareNextPuzzle();
   };
 
   const startRound = (p, keep, keepNote = "You're back in!") => {
@@ -872,7 +882,7 @@ export function createPlay(ctx) {
     // The same round picked up again (a new host, a blip) keeps who asked for another round and its countdown (n4).
     if (!keep) { wantsRematch.clear(); stopSoon(); scores.clear(); raceEnd.clear(); }
     // The same round picked up again keeps what it already paid and counted (p2); a new one starts from nothing.
-    if (!keep) { mpEarned = 0; mpBonus = 0; mpRepeat = false; mpClean = 0; mpStamp = false; openSeen = false; sittingOut = false; raceGoAt = 0; racers = new Set(r.here); fromSolo = false; }
+    if (!keep) { pieceCard = null; mpEarned = 0; mpBonus = 0; mpRepeat = false; mpClean = 0; mpStamp = false; openSeen = false; sittingOut = false; raceGoAt = 0; racers = new Set(r.here); fromSolo = false; }
     boardRound = round;
     // Host: a racer is placed only with a solved board, on our clock, never before Go (x3; the rules are race-finish.js).
     r.judge = d => (mpMode !== Mode.VERSUS || !ctx.game || ctx.mode !== 'mp' ? d : raceEnd.judge(d, { game: ctx.game, racers, goAt: raceGoAt, counting: countingDown }));
@@ -943,6 +953,7 @@ export function createPlay(ctx) {
     if (!h || ctx.disposed || !room) return;
     mpMode = h.mode; applyPaper();
     round = h.round;
+    takePiece(h.pic, h.p);
     startRound(h.p, false);
   };
 
@@ -1082,6 +1093,7 @@ export function createPlay(ctx) {
   const mpProgress = createWinProgress({ buzz: ms => board.buzz(ms) }); // what the round moved: event points, pass, mark, achievement, tasks (win-progress.js)
   const mpDouble = createWinDouble(() => fillResults(), ev => mpProgress.earned(ev)); // the 2x video on the results card (win-double.js)
   let mpGoals = null; // what this win did for goals (finish.js): its mark, finished tasks and achievements, for the results card's rows, given to them once
+  let pieceCard = null; // a piece of a picture was solved: { drop (the little picture), done, bonus }
   let bdCard = null; // the points in detail, open over the results card (score-breakdown-ui.js)
   /** The (i) card's blocks, you first: every player's points in parts (score-breakdown.js). */
   const breakdownBlocks = () => {
@@ -1134,6 +1146,8 @@ export function createPlay(ctx) {
     mpEarned = mpMode === Mode.COOP ? 0 : earned; mpRepeat = repeat || !!extra.late; mpWhy = extra.capMs ? capWords(extra.capMs) : SOLVED_WORDS; mpClean = extra.clean || 0; mpStamp = !!extra.stamp;
     solvedRound = round;
     mpDouble.reset(); mpProgress.reset();
+    pieceCard = mpMode === Mode.COOP && ctx.piece.now ? { drop: ctx.piece.drop(132), done: !!extra.picDone, bonus: extra.picBonus || 0 } : null;
+    if (extra.picBonus) mpProgress.earned(payMore(extra.picBonus));
     if (bdCard) bdCard.close();
     mpTl = tl;
     mpGoals = { mark: extra.mark || null, tasks: extra.tasks || [], paid: extra.achPaid || [], near: extra.achNear || null };
@@ -1200,6 +1214,7 @@ export function createPlay(ctx) {
     if (coopCard) {
       kids.push(results.title('Solved together!', theme.accent, tl));
       kids.push(text(`${formatTime(g.elapsedMs)} · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`, { size: 16, color: 'inkSoft', cls: 'center' }));
+      if (pieceCard) kids.push(...(shortScreen() || !pieceCard.drop ? [] : [pieceCard.drop]), ...(pieceCard.done ? [ctx.piece.doneLine(pieceCard.bonus)] : []));
       if (heldStart) kids.push(quiet('Your friends are on the next board.')); // (p5)
       const mine = !mpRepeat && scores.paid != null ? scores.partsOf(me, boardWorth(g)) : null;
       if (mpRepeat) kids.push(quiet(mpWhy));
@@ -1229,9 +1244,11 @@ export function createPlay(ctx) {
     soonText = text(soonTimer ? `Next game in ${Math.ceil(rematch.remaining(performance.now()) / 1000)}…` : rematch.started ? waitWords() : '', { size: 17, bold: true, color: 'accent', cls: 'center' });
     if (rematch.started) above.push(soonText);
     let main = null;
-    if (r && asked && !heldStart) main = button(waitWords(), () => {}, { size: 18, kind: 'outline', cls: 'waiting' }); // asked: the button says who it waits for (w9)
+    const last = coopCard && done && ctx.piece.finished && !heldStart; // the last piece: the photo, over this card
+    if (r && last) main = button('See the picture', () => ctx.piece.show(), { size: 20, kind: 'primary' });
+    else if (r && asked && !heldStart) main = button(waitWords(), () => {}, { size: 18, kind: 'outline', cls: 'waiting' }); // asked: the button says who it waits for (w9)
     else if (r) {
-      main = button(coopCard ? 'Play again' : r.isHost && !roundIsOver() && rematch.started ? 'Start now' : 'Rematch', () => {
+      main = button(coopCard ? (ctx.piece.now ? 'Next piece' : 'Play again') : r.isHost && !roundIsOver() && rematch.started ? 'Start now' : 'Rematch', () => {
         // The room's video between rounds, when it is due, plays on this phone and starts on the others (ADS-21;
         // room-ads.js), and the ask goes out at once: nobody waits for a video (audit 6 a3).
         roomAds.roundBreak(roundIsOver());
@@ -1264,6 +1281,7 @@ export function createPlay(ctx) {
     }
     if (bdCard) bdCard.close();
     results.close();
+    leavePicture = true;
     launchRound();
   }, { must, onLeave: () => leaveGame() }); const was = d.close; d.close = () => { if (mapD === d) { mapD = null; if (room && room.isHost) room.broadcast({ t: 'PICKING', player: room.me, on: false }); } was(); };
   if (room && room.isHost) room.broadcast({ t: 'PICKING', player: room.me, on: true }); }; // guests' Play again waits, and their card says so (p8)

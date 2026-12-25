@@ -18,7 +18,7 @@ const NUMBERS = new Set(['points', 'boughtPoints', 'boughtBefore', 'freePoints',
   'lessonsDone', 'dailyStreak', 'adDoubles', 'rainSpare']);
 const isNumberKey = (k) => NUMBERS.has(k) || /^(solved|time|best)_/.test(k);
 /** Saved as JSON objects. */
-const JSON_KEYS = new Set(['goals', 'friends', 'events', 'made']);
+const JSON_KEYS = new Set(['goals', 'friends', 'events', 'made', 'pictures']);
 const DAY_KEYS = new Set(['dailyLast', 'rainDay']);
 
 /** Is [v] (a string) a fine value for the entry [k] (without `fenceline.`)? */
@@ -71,7 +71,7 @@ function cleanHistory(v) {
 }
 
 /** Left out of a save that is too big for Play, in this order: the kept timelapses, then the games in progress' ones. */
-const FIT_DROP = ['timelapses', 'savedTl', 'savedDailyTl', 'savedLessonTl'];
+const FIT_DROP = ['timelapses', 'savedTl', 'savedDailyTl', 'savedLessonTl', 'savedPictureTl'];
 
 /** [entries] as the snapshot's text, small enough for Play: drops timelapses while it is too big. */
 export function fitCloud(entries) {

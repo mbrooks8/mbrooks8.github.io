@@ -4,6 +4,7 @@ import { EXTRA_PENCILS as STORE_PENCILS, pencilBase, pencilShade, withShade, SHA
 import { kind, visible } from './words.js';
 import { validTicket, watchId } from './room-watch.js';
 import { TAG } from './room-seats.js';
+import { readRoomPic } from './pictures.js';
 
 export const ROOM_KEY = /^[A-Za-z0-9_-]{22}$/;
 export const PASS = /^[a-z0-9]{8}$/, FKEY = /^[a-z0-9]{8,24}$/;
@@ -44,7 +45,7 @@ export const Msg = {
           `${clean(m.names[i] ?? '')}\u001f${pencilBase(m.pencils[i] ?? 0)}\u001f${m.away[i] ? 1 : 0}\u001f${clean(m.ids[i] ?? '')}\u001f${pencilShade(m.pencils[i] ?? 0)}`); // last: the pencil's shade (older phones ignore it)
         return `LOBBY\t${clean(m.room)}\u001f${m.term}\u001f${m.host}\u001f${clean(m.setup, 60)}\u001f${clean(m.bg || '', 20)}\u001f${m.open === false ? 0 : 1}\u001f${m.v || 0}\t` + seats.join('\t'); // v: what this host's app can do (HOST_V; older phones ignore it)
       }
-      case 'START': return `START\t${m.mode}\t${m.round}\t${m.puzzle}`;
+      case 'START': return `START\t${m.mode}\t${m.round}\t${m.puzzle}` + (m.pic ? `\t${m.pic}` : ''); // then, for a piece of a picture, which one and the pieces the room has (pictures.js roomPic; older phones ignore it and play the board)
       case 'PROG': return `PROG\t${m.player}\t${m.fraction}`;
       case 'DONE': return `DONE\t${m.player}\t${m.ms}\t${m.hints}\t${m.place || 0}` + (m.lines ? `\t${m.lines}` + (m.late ? '\t1' : '') : ''); // lines: a racer's solved fence (race.js packLines), for the host to check before placing them; then 1 = said again, late, with the racer's own time (race-finish.js); never passed on (older phones ignore both)
       case 'MARK': return `MARK\t${m.player}\t${m.edge}\t${m.value}\t${m.hint ? 1 : 0}`;
@@ -108,7 +109,7 @@ export const Msg = {
             v: /^\d{1,3}$/.test(meta[6] ?? '') ? +meta[6] : 0, // what the host's app can do (HOST_V; 0 from a host that doesn't say)
           };
         }
-        case 'START': if (f[1] !== 'VERSUS' && f[1] !== 'COOP') return null; return { t: 'START', mode: f[1], puzzle: f[3], round: int(f[2]) };
+        case 'START': if (f[1] !== 'VERSUS' && f[1] !== 'COOP') return null; return { t: 'START', mode: f[1], puzzle: f[3], round: int(f[2]), ...(readRoomPic(f[4]) ? { pic: f[4] } : {}) };
         case 'PROG': { const fr = parseFloat(f[2]); return { t: 'PROG', player: who(f[1]), fraction: fr >= 0 && fr <= 1 ? fr : 0 }; }
         case 'DONE': return { t: 'DONE', player: who(f[1]), ms: int(f[2]), hints: int(f[3]), place: f[4] != null ? int(f[4]) : 0, ...(/^[0-9a-f]{1,4000}$/.test(f[5] || '') ? { lines: f[5], ...(f[6] === '1' ? { late: true } : {}) } : {}) };
         case 'RACE': return { t: 'RACE', player: seat(f[1]), ms: Math.max(0, int(f[2])), out: f[3] === '1' };

@@ -21,6 +21,7 @@ import { mergeGoals } from './goals.js';
 import { mergeEvents } from './events.js';
 import { mergeDays, mergeTimes } from './daily-days.js';
 import { mergeMade } from './made.js';
+import { mergePictures } from './pictures.js';
 import { readCloud, fitCloud, REAL_PROGRESS } from './cloud-check.js';
 import { report } from './crash.js';
 
@@ -29,10 +30,10 @@ const P = 'fenceline.';
 // The push address belongs to one phone's Firebase token (invite-push.js): another phone must make its own.
 // The 2x video's wait (adDoubleAt) and the 3x3 cap (tinyPaid) are timed by this phone's own start time. The daily reminder (daily-remind.js) is asked for and set up on each phone: none of it travels. Nor do a phone's visits (visits.js).
 export const NOT_IN_CLOUD = new Set([P + 'installId', P + 'testPoints', P + 'rateAsked', P + 'rateDue', P + 'rateTogether', P + 'ladder', P + 'unlockSeen', P + 'pushHandle', P + 'pushFor', P + 'pushBoxed',
-  ...['dailyRemind', 'dailyRemindHour', 'dailyRemindAsked', 'dailyHours', 'dailyRemindIgnored', 'dailyRemindSeen', 'dailyRemindPlan', 'dailyRemindTapped', 'dailyRemindQuiet', 'lastOpen', 'daysPlayed', 'streakLostFor', 'welcomeLast', 'roomSketch', 'makeDraft', 'unlockAll', 'unlockUsed', 'adDoubleAt', 'tinyPaid'].map(k => P + k)]);
+  ...['dailyRemind', 'dailyRemindHour', 'dailyRemindAsked', 'dailyHours', 'dailyRemindIgnored', 'dailyRemindSeen', 'dailyRemindPlan', 'dailyRemindTapped', 'dailyRemindQuiet', 'lastOpen', 'daysPlayed', 'streakLostFor', 'welcomeLast', 'roomSketch', 'makeDraft', 'pictureStash', 'unlockAll', 'unlockUsed', 'adDoubleAt', 'tinyPaid'].map(k => P + k)]);
 /** Taken from the copy with more progress, even when it doesn't have them (a finished game stays finished). */
 const WINNER_ONLY = new Set(['saved', 'savedMode', 'savedTl', 'savedTaps', 'savedGuess', 'savedTint', 'savedMade', 'savedAt']
-  .flatMap(k => [k, k.replace('saved', 'savedDaily'), k.replace('saved', 'savedLesson')]));
+  .flatMap(k => [k, k.replace('saved', 'savedDaily'), k.replace('saved', 'savedLesson'), k.replace('saved', 'savedPicture')]));
 const MAX = new Set(['points', 'boughtPoints', 'boughtBefore', 'freePoints', 'freeVisits', 'spent', 'noHintWins', 'bestStreak', 'adWins', 'adLast', 'tutorialStep', 'stepUp', 'roomSolved']);
 const HISTORY_MAX = 200, PAID_MAX = 500, BUY_TOKENS_MAX = 200;
 
@@ -83,6 +84,7 @@ export function mergeProgress(local, cloud) {
     else if (k === 'goals') v = safely(() => mergeGoals(a, b), a);
     else if (k === 'events') v = safely(() => mergeEvents(a, b), a);
     else if (k === 'made') v = safely(() => mergeMade(a, b), a); // puzzles players make: both phones' lists
+    else if (k === 'pictures') v = safely(() => mergePictures(a, b), a); // pieces solved on either phone
     else if (k === 'dailyDays') v = safely(() => mergeDays(a, b), a); // the calendar: every day either phone solved
     else if (k === 'dailyTimes') v = safely(() => mergeTimes(a, b), a); // and each day's time
     else if (k === 'dailyStreak' || k === 'dailyLast' || k === 'rainDay' || k === 'rainSpare') v = (String(lose[P + 'dailyLast'] || '') > String(win[P + 'dailyLast'] || '') ? lose : win)[key];

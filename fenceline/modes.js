@@ -1,7 +1,7 @@
 // Modes (Michael, 2026-12-20: "we should put this doodle mode somewhere else. we will eventually have more different
 // single player modes"; 2026-12-24 "start should be in the right"): the mode button left of Start drawing shows the
 // mode in use (its picture and word) and opens this card: one taped scrap per single-player mode, the one in use ringed.
-// A tap picks it and closes the card. Home's shape, size and level apply to every mode, and Start drawing names it
+// A tap picks it and closes the card. Home's shape, size and level apply to every mode (a picture's pieces bring their own shape and size: only the level), and Start drawing names it
 // ("Start doodle"; app.js). No headings or explaining words. A new mode is one more entry in MODES.
 import { el, dialog, sk } from './ui.js';
 import { icon } from './icons.js';
@@ -12,6 +12,7 @@ import { store } from './store.js';
 export const MODES = [
   { id: 'puzzle', game: 'free', name: 'Puzzle', start: 'Start drawing', pic: s => icon('hash', s, 'var(--accent)', 1.8) },
   { id: 'doodle', game: 'doodle', name: 'Doodle', start: 'Start doodle', pic: s => icon('moon', s, 'var(--hint)', 1.8) },
+  { id: 'picture', game: 'picture', name: 'Picture', start: 'Open pictures', pic: s => icon('picture', s, 'var(--accent)', 1.8) },
 ];
 
 /** The mode in use (store.mode; an unknown one is Puzzle). */

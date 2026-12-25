@@ -72,6 +72,8 @@ export const PARAMS = {
   // Puzzles players make (made.js, docs/made-puzzles.md).
   // Doodle (doodle.js): a solved doodle pays this percent of the same board's points at its level (Michael, 2026-12-19).
   doodle_points: { def: 50, min: 0, max: 200 },
+  // Pictures (pictures.js, docs/pictures.md): points for a finished picture, on top of its pieces' own.
+  picture_done: { def: 100, min: 0, max: 10000 },
   made_pay_day: { def: 10, min: 0, max: 1000 },      // made puzzles that pay their board's points, a day
   made_thanks: { def: 5, min: 0, max: 1000 },        // points for the maker when a friend solves their puzzle the first time...
   made_thanks_day: { def: 50, min: 0, max: 100000 }, // ...this many points a day at most

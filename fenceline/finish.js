@@ -29,6 +29,7 @@ import { payDone } from './win-ach.js';
 import { winWait } from './win-wait.js';
 const WIN_REST = { lock: 2000, quiet: 800 }; // Play together: taps this soon after the loop closed, or after another touch, are late play (MP-100)
 import { made as madeBook } from './made-book.js';
+import { pictures, solvePiece } from './picture-book.js';
 import { tellSolved } from './made-send.js';
 import { soloBoard } from './app.js';
 import * as ads from './ads.js';
@@ -70,7 +71,7 @@ function goalInfo(g, board, extra) {
 
 /**
  * One per game screen. s is the screen's side: { board, area (the board's frame), mp (play.js), mode, step, made (a made
- * puzzle's { id, ... }), disposed (all four read when needed), bankTime(), keepRecording(g) (the replay's id),
+ * puzzle's { id, ... }), pic (a picture's piece on the board: { id, piece, pic }, or null), disposed (all four read when needed), bankTime(), keepRecording(g) (the replay's id),
  * statEnd(g, extra), statMode(), card(g, res) (the solo win card) }.
  */
 export function createFinish(s) {
@@ -159,11 +160,36 @@ export function createFinish(s) {
     stat: () => ({ doodle: true }),
   });
 
+  /** Was the board's piece solved on this phone before? */
+  const pieceDone = () => !!s.pic && pictures.has(s.pic.id, s.pic.piece);
+  /** Solves the board's piece; points for the picture when that finished it, else 0. */
+  const notePiece = (g) => {
+    const { id, piece, pic } = s.pic;
+    if (!solvePiece(id, piece, g.elapsedMs) || pictures.count(id) < pic.pieces.length) return 0;
+    stats.track('picture_done', { picture: id });
+    return tune('picture_done');
+  };
+
+  /**
+   * A piece of a picture (docs/pictures.md): an ordinary board that pays its points once and counts for tasks,
+   * achievements, marks and events. The book of pieces (picture-book.js) says whether it was solved before, not the
+   * list of paid boards. It has no puzzle code, so it is not in History; no best times either (its sizes are its own).
+   */
+  const picture = (g) => {
+    const w = { kind: '', counts: true, mayPay: !!s.pic, key: '', paidBefore: pieceDone, again: pieceDone(), adsWin: true, bonus: 0, finished: false };
+    w.record = () => { const was = pieceDone(); if (s.pic && !was) { w.bonus = notePiece(g); w.finished = pictures.count(s.pic.id) >= s.pic.pic.pieces.length; } };
+    w.info = repeat => ({ mode: 'picture', repeat });
+    w.points = repeat => { const b = repeat ? 0 : boardWorth(g); return { board: b, clean: cleanFor(g, b), bonus: w.bonus }; };
+    w.paidMark = () => false;
+    w.stat = res => ({ clean: res.clean > 0, picture: s.pic ? s.pic.id : '' });
+    return w;
+  };
+
   /** Play together: versus pays every finisher the board at once (the winner more, play.js payWinner); co-op shares it out by credit, later. */
   const together = (g, code) => {
     const mp = s.mp, r = mp.room, coop = mp.mpMode === Mode.COOP, p = g.puzzle;
-    return {
-      kind: coop ? 'coop' : 'versus', counts: true, mayPay: true, key: code ? code.toString() : '', again: false, whole: true, room: true, later: coop,
+    const w = {
+      kind: coop ? 'coop' : 'versus', bonus: 0, finished: false, paidBefore: s.pic ? pieceDone : null, counts: true, mayPay: true, key: code ? code.toString() : '', again: false, whole: true, room: true, later: coop,
       // others: who else took part (coop-score.js others): goals that need other people count only with someone there.
       info: repeat => ({ mode: coop ? 'coop' : 'versus', repeat, players: tableSize(r, g), // here or drew (p10)
         others: mp.others(g).length, friends: r ? mp.others(g).map(x => r.names[x]) : [],
@@ -171,10 +197,15 @@ export function createFinish(s) {
         bigCoop: coop && (GROUP_SIZES[p.shape.tiling.name] || []).includes(`${p.width}x${p.height}`) }),
       // The unlock path counts it as a solved puzzle, once per puzzle (not one paid here before, solo or in a room).
       // Only a phone whose loop closed gets here: co-op's whole team, versus's finishers; not one let in after the solve.
-      record: repeat => { if (!repeat) store.noteRoomSolve(code && code.toString()); },
+      // A piece of a picture is solved in this phone's own book too.
+      record: repeat => {
+        if (!repeat) store.noteRoomSolve(code && code.toString());
+        if (s.pic && !repeat) { w.bonus = notePiece(g); w.finished = pictures.count(s.pic.id) >= s.pic.pic.pieces.length; }
+      },
       points(repeat) { const b = repeat ? 0 : boardWorth(g); return { board: b, clean: coop ? 0 : cleanFor(g, b) }; },
       stat: res => ({ clean: coop ? playedClean(g) : res.clean > 0 }),
     };
+    return w;
   };
 
   /**
@@ -191,7 +222,7 @@ export function createFinish(s) {
     breadcrumb(`solved ${mode}${alreadyDone ? ' (already)' : ''}`);
     g.elapsedMs = Math.round(g.elapsedMs);
     const code = PuzzleCode.of(g.puzzle);
-    const way = (mode === 'tutorial' ? lesson : mode === 'made' ? made : mode === 'doodle' ? doodle : room ? together : solo)(g, code, alreadyDone);
+    const way = (mode === 'tutorial' ? lesson : mode === 'made' ? made : mode === 'doodle' ? doodle : mode === 'picture' ? picture : room ? together : solo)(g, code, alreadyDone);
     const res = { late, alreadyDone, repeat: false, capMs: 0, best: false, board: 0, clean: 0, stamp: false, streak: null, earned: 0, events: [],
       mark: null, tasks: [], achPaid: [], achNear: null, tlEntry: null, way };
 
@@ -203,7 +234,7 @@ export function createFinish(s) {
     const whole = !!way.whole;
     const showMs = alreadyDone ? 0 : Math.max(1300, Math.min((whole ? 12000 : 5000) + ZOOM_OUT_MS, board.playSolved({ show: !way.again, whole })));
     const fresh = !alreadyDone;
-    const repeat = res.repeat = fresh && way.mayPay && store.isPaid(way.key); // paid on this phone before: no points, no count
+    const repeat = res.repeat = fresh && way.mayPay && (way.paidBefore ? way.paidBefore() : store.isPaid(way.key)); // paid on this phone before: no points, no count
     // A 3x3 past its wins an hour (tiny-cap.js) pays nothing, and is not marked paid, but counts like any win.
     const tiny = tinyCap.isTiny(g.puzzle), capMs = res.capMs = fresh && way.mayPay && !repeat && tiny ? tinyCap.tinyWait() : 0;
 
@@ -236,8 +267,8 @@ export function createFinish(s) {
     if (way.count) way.count(res);
 
     // 4. Pay. One step for every mode; co-op calls it later with its share (play.js, coop-score.js).
-    const pay = ({ board: b = 0, clean = 0, streak = 0, already = 0 }) => {
-      const total = b + clean + streak;
+    const pay = ({ board: b = 0, clean = 0, streak = 0, bonus = 0, already = 0 }) => {
+      const total = b + clean + streak + bonus;
       if (total > already) store.addPoints(total - already);
       const ev = safely(() => events.earn(total), []); // the same points go into the running events and the pass
       // A board is marked paid when it paid, or was paid before (solo always pays; a co-op player who got nothing can still earn it alone).
@@ -267,7 +298,7 @@ export function createFinish(s) {
     if (room) {
       const wait = run => winWait(showMs, board, s.area, () => { if (!s.disposed) run(); }, WIN_REST); // (returns a stop) // a tap brings the results sooner, once the fingers have rested (win-wait.js)
       const ach = { achPaid: res.achPaid, achNear: res.achNear, mark: res.mark, tasks: res.tasks };
-      const cap = capMs ? { capMs } : {}; // (a capped 3x3 is paid nothing, like a board paid before, and its card says when 3x3s pay again)
+      const cap = { ...(capMs ? { capMs } : {}), ...(way.finished ? { picDone: true, picBonus: way.bonus } : {}) }; // (a capped 3x3 is paid nothing, like a board paid before, and its card says when 3x3s pay again)
       if (way.later) mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat || !!capMs, { wait, pay: n => (fresh ? pay({ board: capMs ? 0 : n }) : []), ...ach, late, ...cap });
       else mp.mpSolved(g, showMs, parts.board, res.tlEntry, repeat || !!capMs, { wait, clean: res.clean, stamp: res.stamp, ...ach, events: res.events, ...cap });
     } else {

@@ -3,7 +3,7 @@
 import { capWords } from './tiny-cap.js';
 import { placeFloatNote } from './note-place.js';
 import { isApp } from './native.js';
-import { crashKeys, breadcrumb } from './crash.js';
+import { crashKeys, breadcrumb, report } from './crash.js';
 import { Edge, Shape, Boards, dailySeed, PuzzleCode, Tutorial, Game } from './core.js';
 import { store, formatTime, slotFor } from './store.js';
 import { el, dialog, theme, text, button, sk, myLook, volumeSlider, freshLook, toolButton as tool } from './ui.js';
@@ -60,6 +60,9 @@ import { makerCard, madeBlocked } from './block-ui.js';
 import { made as madeBook } from './made-book.js';
 import * as playStats from './play-stats.js';
 import { doodleCard, breakLoop } from './doodle.js';
+import { createPicture } from './picture-game.js';
+import { takePiece } from './picture-book.js';
+import { pieceAt, pieceKey } from './pictures.js';
 
 /** A lesson's free part: how long the player is left alone before help shows. */
 const NUDGE_MS = 6000;
@@ -90,6 +93,8 @@ export function showGame(opts) {
   let soloFrom = '', soloGame = null;
   // A puzzle a player made (mode 'made', made.js readToken): its name and maker show under the timer.
   let madeNow = opts.mode === 'made' ? opts.made || null : null;
+  // A piece of a picture (mode 'picture', or a co-op room's board; picture-game.js).
+  const piece = createPicture();
   // The Continue place (put-away.js): a board opened by a link, History, the calendar or a friend's puzzle only looks
   // until its first mark. staleDaily: yesterday's daily, continued: it keeps the daily's place while it is open.
   const place = createPlace();
@@ -332,8 +337,9 @@ export function showGame(opts) {
     // Each kind of game has its own slot (store.slot): a daily never wipes a free puzzle or a lesson.
     const m = staleDaily ? 'daily' : mode === 'mp' ? soloFrom : mode;
     if (slotFor(m) === 'free' && !place.mine(game)) return;
+    if (m === 'picture' && !piece.now) return;
     store.writeSlot(slotFor(m), { game: game.saveString(), mode: m, tl: rec ? key + '\n' + rec.encode() : null,
-      taps: key + '\n' + packTaps(game), guess: guessText(), tint: tintText(board.tint), made: m === 'made' && madeNow ? madeNow.token : '' });
+      taps: key + '\n' + packTaps(game), guess: guessText(), tint: tintText(board.tint), made: m === 'made' && madeNow ? madeNow.token : m === 'picture' ? piece.key : '' });
   };
   const onVis = () => {
     if (document.visibilityState === 'hidden') { save(); }
@@ -381,6 +387,7 @@ export function showGame(opts) {
     loading.hidden = true;
     board.locked = false;
     winShown = false; endWin();
+    piece.mark(); // left, home shows its picture again (or none)
     game = g;
     hintsTaken = mode === 'mp' ? 0 : g.hintsUsed || 0; hintVideos = 0; // a continued board has had its free hints (s3); a room's hints are the team's
     watchTaps(g); // taps, credit and % right for the clean bonus and the finish screens (taps.js)
@@ -723,7 +730,7 @@ export function showGame(opts) {
     if (mode === 'made' && madeNow) item('share', 'Share', () => { stats.track('share', { content_type: 'made_puzzle' }); shareText(shareWords(madeNow), setNote); });
     // Someone else's puzzle: its maker's Report and Block (block-ui.js). Blocked, the puzzle goes and so do we.
     if (mode === 'made' && madeNow && !madeBook.isMine(madeNow.id)) item('flag', 'Report or block', () => makerCard(madeNow, () => { leaveGame(); store.clearSlot('free'); }));
-    if ((mode === 'free' || mode === 'code') && game && !game.isSolved()) item('invite', 'Invite friends', inviteFriends);
+    if ((mode === 'free' || mode === 'code' || mode === 'picture') && game && !game.isSolved()) item('invite', 'Invite friends', inviteFriends);
     if (mode === 'free') item('newp', 'New puzzle', () => {
       const p = game && game.puzzle;
       if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); nextBoard(p); }
@@ -823,7 +830,8 @@ export function showGame(opts) {
     let d;
     // Save the timelapse video sits on the cheer's line (Michael, 2026-12-05); watching it is in History.
     const cheer = cheerLine(g.puzzle.seed, timelapseSave(tlEntry));
-    const kids = [cheer], short = shortScreen(); // short: a low phone gets the short card (win-card-short.js, audit 5 w1)
+    const drop = mode === 'picture' && !shortScreen() ? piece.drop() : null; // the picture so far, this piece dropping into it
+    const kids = drop ? [cheer, drop] : [cheer], short = shortScreen(); // short: a low phone gets the short card (win-card-short.js, audit 5 w1)
     // A lesson's hints don't count: its card shows just the time (audit 3).
     const hintWords = mode === 'tutorial' ? '' : ` · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`;
     const line = el('div', { class: 'line' }, formatTime(g.elapsedMs) + hintWords);
@@ -845,13 +853,13 @@ export function showGame(opts) {
     let rows = winProgress.parts();
     if (earned > 0) {
       // One short line: "+19 points · clean +4 · streak +1" (audit 3).
-      const parts = [clean ? `clean +${clean}` : '', streakWords(streak)].filter(Boolean);
+      const parts = [clean ? `clean +${clean}` : '', streakWords(streak), res.way.bonus ? `picture +${res.way.bonus}` : ''].filter(Boolean);
       const ptsText = pointsLine(earned, pts, parts); // counts up, then each extra pops in (win-fx.js)
       // One line of what the win paid (Michael, 2026-12-05): the points, then a star with the month's event points and a
       // snowflake with the season's (events.js), with no words for those.
       const ptsLine = rows.events ? el('div', { class: 'ptsline' }, ptsText, rows.events) : ptsText;
       kids.push(ptsLine);
-      const own = earned - (streak ? streak.bonus + streak.gift : 0); // a 2x video doubles the puzzle's points, not the streak's
+      const own = earned - (streak ? streak.bonus + streak.gift : 0) - (res.way.bonus || 0); // a 2x video doubles the puzzle's points, not the streak's
       // With ads (production app, website), solo: a short video doubles this win's points (every win; win-double.js).
       // The button appears only once a video is ready, under the points.
       if (mode !== 'tutorial') {
@@ -909,11 +917,12 @@ export function showGame(opts) {
         nextBoard(null);
       });
     }
+    if (mode === 'picture') { const f = piece.foot({ close: () => d.close(), leave: () => leaveGame(), gone: () => disposed }); main = f.main; links.push(...f.links); }
     // Today's daily: Share sends the result (time, hints, streak, Clean; never the answer: share-daily.js) instead of a challenge.
     if (mode === 'daily' && isTodaysDaily(g.puzzle) && !repeat) { links.push(button('Share', () => shareDaily(g), { size: 17, kind: 'link' })); }
     else if (mode === 'made') links.push(button(makeBackWords(madeNow, !!madeNow && madeBook.isMine(madeNow.id)), () => { d.close(); openGame({ mode: 'make' }); }, { size: 17, kind: 'link' })); // a quiet way to make one back (made-ui.js)
-    else if (mode !== 'tutorial' && PuzzleCode.of(g.puzzle) && unlocks.isOpen('together')) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
-    links.push(button('Home', () => { d.close(); leaveGame(); }, { size: 17, kind: 'link' })); // not "Menu": that is the ⋯ button's name (audit 4 r3)
+    else if (mode !== 'tutorial' && mode !== 'picture' && PuzzleCode.of(g.puzzle) && unlocks.isOpen('together')) links.push(button('Challenge a friend', () => sharePuzzle(g.elapsedMs), { size: 17, kind: 'link' }));
+    if (mode !== 'picture') links.push(button('Home', () => { d.close(); leaveGame(); }, { size: 17, kind: 'link' })); // not "Menu": that is the ⋯ button's name (audit 4 r3)
     // The button and the links stay at the card's bottom; only the rows above scroll (card-foot.js, audit 5 w2).
     const fc = footCard('wincard');
     fc.setRows(...kids); fc.setFoot(main, links);
@@ -962,12 +971,13 @@ export function showGame(opts) {
     get game() { return game; }, set game(v) { game = v; },
     get resumedAt() { return resumedAt; }, set resumedAt(v) { resumedAt = v; },
     get disposed() { return disposed; },
+    piece,
     /** A lost room's board, kept (play.js): the solo game it came from, or a free puzzle that takes the Continue place as any looked-at board does (put-away.js). */
-    goSolo() { if (soloFrom) mode = soloFrom; else { mode = 'free'; place.hold(); } soloFrom = ''; soloGame = null; refresh(); save(); },
+    goSolo() { if (piece.now) { takePiece(piece.key); mode = 'picture'; } else if (soloFrom && soloFrom !== 'picture') mode = soloFrom; else { mode = 'free'; place.hold(); } soloFrom = ''; soloGame = null; refresh(); save(); },
   };
   const mp = createPlay(ctx);
   const finish = createFinish({ board, area: boardFrame, mp, bankTime, keepRecording, statEnd, statMode, card: showWin,
-    get mode() { return mode; }, get step() { return step; }, get made() { return madeNow; }, get disposed() { return disposed; } });
+    get mode() { return mode; }, get step() { return step; }, get made() { return madeNow; }, get pic() { return piece.now; }, get disposed() { return disposed; } });
   // Friends who are on see what this is (playing-now.js; Settings' Show friends what I'm playing).
   const stopPlayingNow = setPlayingSource(() => describePlaying({ mode, game, today: !!game && isTodaysDaily(game.puzzle), room: mp.room, mpMode: mp.mpMode, online: !mp.nearby }));
   const stopWatchRoom = setWatchRoom(() => (mode === 'mp' && !mp.nearby ? mp.room : null)); // a friend may ask this phone for a ticket to watch (room-watch.js)
@@ -1009,6 +1019,10 @@ export function showGame(opts) {
     const sm = store.slot('free'), was = sm && sm.mode === 'made' ? readToken(sm.made) : null;
     if (was && madeNow && was.id === madeNow.id) { mode = 'continue'; slot = 'free'; }
   }
+  // A piece of a picture half drawn here before: the same (its copy is in the picture slot again).
+  const pieceWanted = mode === 'picture' ? pieceKey(opts.pic, opts.piece) : '';
+  if (pieceWanted && takePiece(pieceWanted)) { mode = 'continue'; slot = 'picture'; }
+  const pieceTrouble = e => { if (disposed) return; report('pictures.open', e); loading.textContent = "This picture wouldn't open. Check your connection and try again."; };
   if (mode === 'continue') {
     const saved = store.slot(slot);
     let g = null;
@@ -1027,6 +1041,7 @@ export function showGame(opts) {
     step = store.tutorialStep;
     const oldLesson = mode === 'tutorial' && (step < 0 || step >= Tutorial.steps.length || !g || g.puzzle.encode(false) !== Tutorial.puzzle(step).encode(false));
     if (oldLesson) startTutorial(Math.max(0, Math.min(Tutorial.steps.length - 1, step)));
+    else if (g && mode === 'picture') piece.take(saved.made).then(() => { if (!disposed) { start(g); if (opts.withFriends) inviteFriends(); } }).catch(pieceTrouble);
     else if (g) {
       // Wait for the screen to be laid out first (a new puzzle always does, while it is being drawn),
       // and say what went wrong instead of leaving a blank board.
@@ -1052,6 +1067,9 @@ export function showGame(opts) {
     place.hold();
     freshLook();
     requestAnimationFrame(() => requestAnimationFrame(() => { if (disposed) return; try { start(new Game(p)); } catch (e) { console.error(e); showTrouble(e); } }));
+  } else if (mode === 'picture') {
+    freshLook();
+    piece.take(pieceWanted).then(pic => { if (disposed) return; start(new Game(pieceAt(pic, opts.piece, opts.d))); if (opts.withFriends) inviteFriends(); }).catch(pieceTrouble);
   } else if (mode === 'doodle') {
     newPuzzle(opts.w, opts.h, opts.d || 'EASY', null, opts.shape, 'doodle'); // (doodle.js)
   } else if (mode === 'code') {

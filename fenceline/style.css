@@ -1650,7 +1650,31 @@ body.withbar .overlay.barpage { background: none; padding: calc(8px + var(--sat)
 .homebtns .startrow .modesbtn { flex: 0 0 34%; width: auto; padding-left: 4px; padding-right: 4px; }
 .homebtns .startrow .modesbtn .lbl { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .homebtns .startrow .modepic { display: flex; }
-@media (max-width: 370px) { .homebtns .startrow .btn { font-size: 19px !important; } .homebtns .startrow .modesbtn { flex-basis: 32%; } }
+@media (max-width: 370px) { .homebtns .startrow .btn { font-size: 19px !important; } .homebtns .startrow .modesbtn { flex-basis: 37%; } }
+/* Pictures (picture-page.js): a taped tile per picture; one picture as wide as the card, its button under it; the photo fades in over the boards. */
+.home .resting { opacity: .35; }
+.modes .modescrap:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 8px); }
+.pictiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; padding: 8px 0 4px; min-height: 120px; justify-items: center; }
+.pictile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 13px 7px 7px; border: 0; font: inherit; font-size: 19px; color: var(--ink); cursor: pointer; }
+.pictile .picphoto { position: static; opacity: 1; }
+.pictile:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
+.picmini, .piccanvas { display: block; margin: 0 auto; }
+.picpage.one { display: flex; flex-direction: column; gap: 10px; }
+.picbox { min-height: 160px; }
+.picwait { grid-column: 1 / -1; text-align: center; font-size: 18px; color: var(--inkSoft); padding: 30px 6px; }
+.picframe { position: relative; width: fit-content; margin: 0 auto; }
+.picframe .piccanvas { touch-action: manipulation; }
+.picphoto { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+.picphoto.slow { transition: opacity 2.6s ease-in-out; }
+.picphoto.in { opacity: 1; }
+.piccount { text-align: center; font-size: 19px; color: var(--inkSoft); min-height: 28px; }
+.picname { font-size: 26px; color: var(--ink); opacity: 0; transition: opacity 1s 1.4s; }
+.picname.in { opacity: 1; }
+.picfoot { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.picfoot > * { width: 100%; }
+.picdrop { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.picdrop .picword { padding: 0 12px; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .picphoto, .picphoto.slow, .picname { transition: none; } }
 /* The Modes card (modes.js): a taped scrap per mode, its picture and word, the one in use ringed. */
 .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 8px 4px; }
 .modes .modescrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 8px 12px; border: 0; font: inherit; font-size: 22px; color: var(--ink); cursor: pointer; }
