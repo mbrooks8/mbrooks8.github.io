@@ -8,7 +8,7 @@ import { knobs } from './taps.js';
 /** What the page says: { coop: { main, extras }, versus: { main, extras } }. */
 export function scoreGuide() {
   const k = knobs();
-  const clean = k.part > 0 ? ['Getting almost all your fence pieces right'] : [];
+  const clean = k.part > 0 ? ['Getting almost all your lines right'] : [];
   return {
     coop: {
       main: ['Everyone who helps draw the loop gets the board’s points.', 'Bigger and harder boards pay more.'],

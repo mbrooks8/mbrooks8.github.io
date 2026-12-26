@@ -193,7 +193,7 @@ export const DAILY_TASKS = [
   T('d_big', 'Solve one of the two biggest sizes', 'bigger', 'big'),
 ];
 export const WEEKLY_TASKS = [
-  T('w_fence', 'Draw 500 fence pieces', 'week', 'fence', 500),
+  T('w_fence', 'Draw 500 lines', 'week', 'fence', 500),
   T('w_solve15', 'Solve 15 puzzles', 'week', 'solve', 15),
   T('w_hard5', 'Solve 5 Hard puzzles', 'week', 'HARD', 5),
   T('w_daily4', 'Solve 4 daily puzzles', 'week', 'dailies', 4),

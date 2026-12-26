@@ -256,6 +256,9 @@ export const store = {
   /** The tricks notebook (tricks.js): the ids of the pages found, and of the ones already looked at in Learn. */
   tricks() { return String(get('tricks', '') || '').split(',').filter(Boolean); },
   addTricks(ids) { set('tricks', [...this.tricks(), ...ids].join(',')); },
+  /** The last boards that added a page (short names, tricks.js): a board adds one at most, also when it is continued. */
+  trickBoards() { return String(get('trickBoards', '') || '').split(',').filter(Boolean); },
+  addTrickBoard(key) { set('trickBoards', [...this.trickBoards().filter(k => k !== key), key].slice(-20).join(',')); },
   tricksSeen() { return String(get('tricksSeen', '') || '').split(',').filter(Boolean); },
   markTricksSeen(ids) { const seen = this.tricksSeen(), now = ids.filter(id => !seen.includes(id)); if (now.length) set('tricksSeen', [...seen, ...now].join(',')); },
   /** Said no to Play Games' sign-in when the app offered it: not offered again at start (the Me card still can). */

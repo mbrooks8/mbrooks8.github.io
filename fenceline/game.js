@@ -162,9 +162,9 @@ export function showGame(opts) {
   // A finished puzzle stays finished: undo would un-solve a win that is already counted.
   const undoBtn = tool('undo', '', 'Undo', () => { if (!game || game.isSolved()) return; if (game.canUndo) play('flick'); track(); game.undo(); track(Kind.UNDO); board.clearHighlights(); refresh(); save(); tourEvent('undo'); });
   const redoBtn = tool('redo', '', 'Redo', () => { if (!game || game.isSolved()) return; if (game.canRedo) play('flick'); game.redo(); board.clearHighlights(); refresh(); save(); tourEvent('redo'); });
-  // Pen: Fence -> X -> Draw (drag from dot to dot) -> Fence. With Sketch on, a tap goes back to the pen as it was.
+  // Pen: Line -> X -> Draw (drag from dot to dot) -> Fence. With Sketch on, a tap goes back to the pen as it was.
   const guessOk = () => mode !== 'tutorial';
-  const penBtn = tool('pen', 'Fence', 'Pen: Fence', () => {
+  const penBtn = tool('pen', 'Line', 'Pen: Line', () => {
     if (board.guessPen || board.tintPen) { board.guessPen = false; board.tintPen = false; }
     else if (board.drawPen) { board.drawPen = false; board.crossPen = false; }
     else if (board.crossPen) { board.crossPen = false; board.drawPen = true; }
@@ -299,7 +299,7 @@ export function showGame(opts) {
   const newTricks = () => {
     if (mode === 'tutorial' || mode === 'mp' || mode === 'doodle' || !game || board.stroking || game.isSolved()) return;
     const found = trickWatch.moved(game);
-    // Its page, at the top until the player closes it; at most one every 20 s, the rest wait and come together (trick-pop.js).
+    // Its page, at the top until the player closes it. One a board (tricks.js).
     for (const id of found) trickPop(id, (game.puzzle.shape.tiling || game.puzzle.shape).name, { bar: top, note });
   };
   board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); newTricks(); if (game && !board.stroking) place.moved(game, save, () => openGame({ mode: 'continue', slot: 'free' })); };
@@ -373,7 +373,7 @@ export function showGame(opts) {
     if (!guessOk() || over) { board.tintPen = false; if (board.tint.size) board.tint.clear(); } // nor a tint
     tintNote.hidden = !(board.tintPen && board.tint.size);
     guessNote.hidden = !board.guess.size || board.tintPen; // one note at a time over the tools
-    const pen = board.drawPen ? ['draw', 'Draw'] : board.crossPen ? ['x', 'X'] : ['pen', 'Fence'];
+    const pen = board.drawPen ? ['draw', 'Draw'] : board.crossPen ? ['x', 'X'] : ['pen', 'Line'];
     if (penBtn._mode !== pen[1]) { penBtn._mode = pen[1]; penBtn._set(pen[0], pen[1], 'Pen: ' + pen[1]); }
     // Sketch says which of its two is on, and is ringed while it has the taps; the pen then rests.
     const sketch = board.tintPen ? ['tint', 'Tint'] : board.guessPen ? ['guess', 'Guess'] : ['sketch', 'Sketch'];
@@ -399,7 +399,7 @@ export function showGame(opts) {
     game = g;
     hintsTaken = mode === 'mp' ? 0 : g.hintsUsed || 0; hintVideos = 0; // a continued board has had its free hints (s3); a room's hints are the team's
     watchTaps(g); // taps, credit and % right for the clean bonus and the finish screens (taps.js)
-    tapHooks.placed = n => { if (mode !== 'tutorial' && mode !== 'doodle') goals.note('fence', n); }; // "Draw 500 fence pieces" (goals.js)
+    tapHooks.placed = n => { if (mode !== 'tutorial' && mode !== 'doodle') goals.note('fence', n); }; // "Draw 500 lines" (goals.js)
     clearClean();
     clearTrickPop();
     winShow.clear();

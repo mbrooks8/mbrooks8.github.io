@@ -21,27 +21,27 @@ export const TRICK_SHAPES = [['SQUARE', 'Square'], ['HEX', 'Hexagon'], ['TRIANGL
  * (tests/tricks.test.mjs asks the solver that each one is forced).
  */
 export const TRICKS = [
-  { id: 'zero', tab: 'basics', words: 'A 0 has no fences around it, so X all of its sides.',
+  { id: 'zero', tab: 'basics', words: 'A 0 has no lines around it, so X all of its sides.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 0]], expX: ['H2,2', 'H3,2', 'V2,2', 'V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 0]], expX: [62, 63, 61, 38, 42, 64] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 0]], expX: [29, 44, 42] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 0]], expX: [43, 47, 48, 49, 50] } } },
-  { id: 'needs', tab: 'basics', words: 'If a 3 has only 3 sides left without an X, fence all 3 of them.',
+  { id: 'needs', tab: 'basics', words: 'If a 3 has only 3 sides left without an X, draw lines on all 3.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preX: ['V2,2'], expL: ['H2,2', 'H3,2', 'V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 5]], preX: [62], expL: [63, 61, 38, 42, 64] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 2]], preX: [29], expL: [44, 42] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 4]], preX: [43], expL: [47, 48, 49, 50] } } },
-  { id: 'done', tab: 'basics', words: 'Once a 1 has its fence piece, X all of its other sides.',
+  { id: 'done', tab: 'basics', words: 'Once a 1 has its line, X all of its other sides.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 1]], preL: ['H2,2'], expX: ['H3,2', 'V2,2', 'V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 1]], preL: [62], expX: [63, 61, 38, 42, 64] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 1]], preL: [29], expX: [44, 42] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 1]], preL: [43], expX: [47, 48, 49, 50] } } },
-  { id: 'dot', tab: 'basics', words: 'When a dot already has two fence pieces, X its other ways out.',
+  { id: 'dot', tab: 'basics', words: 'When a dot already has two lines, X its other ways out.',
     pic: { view: [1, 1, 2, 2], preL: ['H2,1', 'H2,2'], expX: ['V1,2', 'V2,2'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, preL: [59, 61], expX: [63] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, preL: [28, 29], expX: [30, 32, 44, 45] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, preL: [48, 49], expX: [74] } } },
-  { id: 'end', tab: 'basics', words: 'A fence can’t just stop. If it has only one way to go, draw it there.',
+  { id: 'end', tab: 'basics', words: 'A line can’t just stop. If it has only one way to go, draw it there.',
     pic: { view: [1, 1, 2, 2], preL: ['H2,1'], preX: ['V1,2', 'V2,2'], expL: ['H2,2'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, preL: [59], preX: [63], expL: [61] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, preL: [28], preX: [30, 32, 44, 45], expL: [29] },
@@ -51,17 +51,17 @@ export const TRICKS = [
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, preX: [18], expX: [19] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, preX: [0], expX: [2] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, preX: [13], expX: [14] } } },
-  { id: 'soon', tab: 'basics', words: 'Don’t close a small loop while other numbers still need fences. X that gap.',
+  { id: 'soon', tab: 'basics', words: 'Don’t close a small loop while other numbers still need lines. X that gap.',
     pic: { view: [1, 1, 3, 4], clues: [[2, 4, 2]], preL: ['H2,2', 'V2,2', 'H3,2'], expX: ['V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[28, 2]], preL: [62, 63, 61, 38, 42], expX: [64] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[35, 2]], preL: [29, 44], expX: [42] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[32, 2]], preL: [43, 47, 48, 49], expX: [50] } } },
-  { id: 'without', tab: 'basics', words: 'Stuck? Imagine a gap left empty. If that breaks something, fence it.',
+  { id: 'without', tab: 'basics', words: 'Stuck? Imagine a gap left empty. If that breaks something, draw a line.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preL: ['V1,2'], expL: ['H3,2', 'V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 5]], preL: [66], expL: [63, 61, 38, 42] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 2]], preL: [25], expL: [44] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 4]], preL: [74], expL: [43, 50, 47] } } },
-  { id: 'ahead', tab: 'basics', words: 'Stuck? Imagine a fence piece in a gap. If that breaks something, X it.',
+  { id: 'ahead', tab: 'basics', words: 'Stuck? Imagine a line in a gap. If that breaks something, X it.',
     pic: { view: [0, 0, 1, 1], clues: [[0, 0, 1]], expX: ['H0,0', 'V0,0'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[2, 1]], expX: [13, 14] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[0, 1]], expX: [0, 2] },
@@ -145,23 +145,33 @@ export function foundTricks(ids) {
   return fresh;
 }
 
+/** A short name for a board, the same each time it is opened (its numbers and answer in 32 bits). */
+function boardKey(game) {
+  let h = 2166136261;
+  for (const c of game.puzzle.encode(true)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0).toString(36);
+}
+
 /** How many marks one move may add and still be looked at (a long drag is not one trick). */
 const MOVE_MAX = 4;
 
 /**
  * Watches one screen's games for tricks the player has played in full. `moved(game)` after every change gives the new
- * page, one a move at most (the others come the next time they are played), as a list; the first look at a game only
- * remembers its marks. Nothing is worked out once the notebook is full, while a wrong mark is on the board (then
- * nothing drawn can be trusted), or for the X marks Cross out spare gaps puts in by itself.
+ * page as a list; the first look at a game only remembers its marks. A board adds one page at most (Michael, 2026-12-26:
+ * "let them unlock only one new trick per game"), also after Start over or when it is left and continued; the others
+ * come on a later board, when they are played there. Nothing is worked out on a board that gave its page, once the
+ * notebook is full, while a wrong mark is on the board (then nothing drawn can be trusted), or for the X marks Cross out
+ * spare gaps puts in by itself.
  */
 export function trickWatcher() {
-  let seen = null, last = null;
-  const look = (game) => { seen = game; last = Uint8Array.from(game.marks); };
+  let seen = null, last = null, gave = false; // gave: this board has added its page
+  const look = (game) => { if (game !== seen) gave = store.trickBoards().includes(boardKey(game)); seen = game; last = Uint8Array.from(game.marks); };
   return {
     look,
     moved(game) {
       if (!game) return [];
       if (game !== seen || !last || last.length !== game.marks.length) { look(game); return []; }
+      if (gave) return [];
       const marks = game.marks, sol = game.solution, lines = [], crosses = [];
       for (let e = 0; e < marks.length; e++) {
         if (marks[e] === last[e]) continue;
@@ -176,7 +186,9 @@ export function trickWatcher() {
       let id;
       for (const e of mine) if ((id = tricksOfMark(game, e).find((t) => !have.includes(t)))) break;
       for (const e of auto) marks[e] = Edge.CROSS;
-      return id ? foundTricks([id]) : [];
+      if (!id) return [];
+      gave = true; store.addTrickBoard(boardKey(game));
+      return foundTricks([id]);
     },
   };
 }

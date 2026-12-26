@@ -79,7 +79,7 @@ export function learnDialog() {
   };
   const anyDone = Tutorial.steps.some((s, i) => store.lessonDone(i));
   const allDone = Tutorial.steps.every((s, i) => store.lessonDone(i));
-  const subs = ['tap between two dots, hold for X', 'two fence pieces or none', 'solve one, hint in the ⋯ menu'];
+  const subs = ['tap between two dots, hold for X', 'two lines or none', 'solve one, hint in the ⋯ menu'];
   const lessons = () => [
     lesson(keepPic('learn-goal2|' + look(), () => thumb(once('goal', () => Tutorial.goalPuzzle()), {})), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
     ...Tutorial.steps.map((s, i) => lesson(lessonPic(i), s.title, subs[i] || s.tip, store.lessonDone(i),
@@ -96,10 +96,10 @@ export function learnDialog() {
   const tricks = tricksRow((pic, label, sub, done, go) => lesson(pic, label, sub, done, go, true));
   d = dialog(el('div', { class: 'col', style: 'gap:2px' },
     rule(goalPic(), 'Draw one loop along the dots.'),
-    rule(rulePic('number'), 'Each number tells you how many fence pieces go around it.'),
-    rule(rulePic('dots'), 'Every dot has two fence pieces or none.'),
+    rule(rulePic('number'), 'Each number tells you how many lines go around it.'),
+    rule(rulePic('dots'), 'Every dot has two lines or none.'),
     el('div', { class: 'gestures gap12' },
-      el('div', {}, 'Tap', el('span', { class: 'k', text: 'fence' })),
+      el('div', {}, 'Tap', el('span', { class: 'k', text: 'line' })),
       el('div', {}, 'Hold', el('span', { class: 'k', text: 'X' })),
       el('div', {}, 'Drag', el('span', { class: 'k', text: 'move' })),
       el('div', {}, 'Pinch', el('span', { class: 'k', text: 'zoom' }))),
@@ -120,7 +120,7 @@ export const TIPS = [
   ['tint', 'Tap Sketch until it says Tint. Tap a square to shade inside and outside.'],
   ['restart', 'Don’t like a task? You can swap one each day in Goals.'],
   ['pinch', 'Pinch out whenever you want to see the whole board.'],
-  ['invite', 'Tap ⋯, then Invite friends, and your board becomes co-op, fences and all.'],
+  ['invite', 'Tap ⋯, then Invite friends, and your board becomes co-op, lines and all.'],
 ];
 
 export function goodToKnow() {
@@ -137,7 +137,7 @@ export function showGoal(onSkip) {
   const mini = el('canvas', { class: 'mini' });
   const col = el('div', { class: 'col' },
     text('The goal', { size: 26, bold: true }),
-    text('Connect the dots into one closed fence. Each number is how many fence pieces go around it.', { size: 17 }),
+    text('Connect the dots into one closed fence. Each number is how many lines go around it.', { size: 17 }),
     mini,
     el('div', { class: 'gap14' }, button('Show me how', () => d.close(), { size: 18, kind: 'primary' })),
     onSkip ? el('div', { class: 'gap8' }, button('Skip Tutorial', () => { d.close(); onSkip(); }, { size: 16, kind: 'link' })) : null,

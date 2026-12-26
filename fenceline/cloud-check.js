@@ -39,7 +39,7 @@ export function goodValue(k, v) {
   if (k === 'takenBack') return v === '' || /^[\w-]+( [\w-]+)*$/.test(v);
   if (k === 'forgiven') return v === '' || /^[^\s=]+=\d{1,9}( [^\s=]+=\d{1,9})*$/.test(v); // debts forgiven after a refund: token=points
   if (k === 'passLog') return v === '' || /^[^\s=]+=[^\s=]+( [^\s=]+=[^\s=]+)*$/.test(v); // passes bought: token=event
-  if (k === 'owned' || k === 'tricks' || k === 'tricksSeen') return v === '' || /^[\w~-]+(,[\w~-]+)*$/.test(v);
+  if (k === 'owned' || k === 'tricks' || k === 'tricksSeen' || k === 'trickBoards') return v === '' || /^[\w~-]+(,[\w~-]+)*$/.test(v);
   return true;
 }
 

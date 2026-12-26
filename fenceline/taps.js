@@ -21,7 +21,7 @@ export const knobs = () => ({ cutoff: tune('clean_cutoff'), part: tune('clean_bo
 /** Wrong taps this many above right taps: no longer a helper (no whole-board floor in co-op; docs/scoring.md). */
 export const FLOOR_LOSS = 10;
 
-/** placed(n): this player put down [n] fence pieces (any game; goals.js counts them for "Draw 500 fence pieces"). */
+/** placed(n): this player put down [n] fence pieces (any game; goals.js counts them for "Draw 500 lines"). */
 export const tapHooks = { placed: null };
 
 /**

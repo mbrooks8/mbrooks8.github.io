@@ -1452,8 +1452,8 @@ export class Game {
 // ---------------------------------------------------------------------------
 export const Tutorial = {
   steps: [
-    { title: 'Draw and mark', tip: 'Each number tells you how many fence pieces go around it.', kind: 'BASICS', size: 3, seed: 1n, keep: 0.8 },
-    { title: 'Follow the dots', tip: 'Every dot has two fence pieces touching it, or none.', kind: 'DOTS', size: 3, seed: 13n, keep: 0.8 },
+    { title: 'Draw and mark', tip: 'Each number tells you how many lines go around it.', kind: 'BASICS', size: 3, seed: 1n, keep: 0.8 },
+    { title: 'Follow the dots', tip: 'Every dot has two lines touching it, or none.', kind: 'DOTS', size: 3, seed: 13n, keep: 0.8 },
     { title: 'Your turn', tip: 'Now solve one yourself. You will find Hint in the ⋯ menu.', kind: 'SOLO', size: 3, seed: 11n, keep: 0.8 },
   ],
   puzzle(i) { const s = Tutorial.steps[i]; return PuzzleGenerator.lesson(s.size, s.size, s.seed, s.keep); },
@@ -1482,13 +1482,13 @@ export const Tutorial = {
         const three = corners.concat(range(g.cellCount)).find((c) => p.clues[c] === 3);
         if (three !== undefined) {
           const fences = Array.from(g.cellEdges[three]).filter((e) => sol[e]).sort((a, b) => g.edgeCells[a].length - g.edgeCells[b].length);
-          line('Tap between these two dots to draw a fence piece.', fences.slice(0, 1)); // only the press: the numbers come next
-          line('A 3 has 3 fence pieces around it, so draw 2 more.', fences.slice(1), { cell: three });
+          line('Tap between these two dots to draw a line.', fences.slice(0, 1)); // only the press: the numbers come next
+          line('A 3 has 3 lines around it, so draw 2 more.', fences.slice(1), { cell: three });
         }
         if (zeros.length) {
           const gaps = Array.from(g.cellEdges[zeros[0]]);
-          cross('A 0 has no fences. Press and hold here to make an X.', gaps.slice(0, 1), { cell: zeros[0] });
-          cross('An X means no fence goes there. Hold the other sides too.', gaps.slice(1), { cell: zeros[0] });
+          cross('A 0 has no lines. Press and hold here to make an X.', gaps.slice(0, 1), { cell: zeros[0] });
+          cross('An X means no line goes there. Hold the other sides too.', gaps.slice(1), { cell: zeros[0] });
         }
         finish('Your turn. Keep going until the fence goes all the way around.');
         break;
@@ -1496,10 +1496,10 @@ export const Tutorial = {
       case 'DOTS': {
         const order = loopOrder(p);
         const shared = (a, b) => [0, 1].map((k) => g.edgeVertices[2 * a + k]).find((v) => v === g.edgeVertices[2 * b] || v === g.edgeVertices[2 * b + 1]);
-        line("The fence can't stop at this dot. Tap here to keep it going.", [order[2]], { vertex: shared(order[1], order[2]) });
+        line("A line can't stop at this dot. Tap here to keep it going.", [order[2]], { vertex: shared(order[1], order[2]) });
         const full = [1, 2].map((k) => shared(order[k - 1], order[k])).find((v) => Array.from(g.vertexEdges[v]).some((e) => !sol[e]));
-        if (full !== undefined) cross('A dot has 2 fence pieces at most. Hold here to make an X.', Array.from(g.vertexEdges[full]), { vertex: full });
-        line("The fence can't stop here either. Tap to keep it going.", [order[3]], { vertex: shared(order[2], order[3]) });
+        if (full !== undefined) cross('A dot has 2 lines at most. Hold here to make an X.', Array.from(g.vertexEdges[full]), { vertex: full });
+        line("A line can't stop here either. Tap to keep it going.", [order[3]], { vertex: shared(order[2], order[3]) });
         finish('Your turn. Keep going until the fence goes all the way around.');
         break;
       }

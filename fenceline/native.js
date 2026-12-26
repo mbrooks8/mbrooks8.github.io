@@ -66,7 +66,7 @@ let backupTimer = 0, backupDue = 0;
 /** A change is copied to the app this long after it is saved; a game in progress (saved with every tap) waits longer. */
 export const BACKUP_MS = 1500, BACKUP_TAPS_MS = 20000;
 /** The save slots' entries (store.js SLOT_KEYS: saved, savedDaily, savedLesson, savedPicture and their Mode, Tl, Taps, Guess, Tint, At). */
-const TAP_KEY = /^(saved(Daily|Lesson|Picture)?(Mode|Tl|Taps|Guess|Tint|Made|At)?|tricks|tricksSeen|roomSketch|makeDraft|pictureStash)$/;
+const TAP_KEY = /^(saved(Daily|Lesson|Picture)?(Mode|Tl|Taps|Guess|Tint|Made|At)?|tricks|tricksSeen|trickBoards|roomSketch|makeDraft|pictureStash)$/;
 /**
  * True for an entry that only holds a game in progress: it changes with every tap, so its copies can wait.
  * (The tricks notebook too: a page turns up in the middle of play, and can wait with the board it came from.)

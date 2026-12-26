@@ -82,7 +82,7 @@ export function showMake() {
   const refresh = () => {
     undoBtn.classList.toggle('dim', finished || !game.canUndo);
     redoBtn.classList.toggle('dim', finished || !game.canRedo);
-    const pen = board.drawPen ? ['draw', 'Draw'] : ['pen', 'Fence'];
+    const pen = board.drawPen ? ['draw', 'Draw'] : ['pen', 'Line'];
     if (penBtn._mode !== pen[1]) { penBtn._mode = pen[1]; penBtn._set(pen[0], pen[1], 'Pen: ' + pen[1]); }
     penBtn.hidden = finished;
     doneBtn.hidden = finished || !isLoop(game) || !!card;
