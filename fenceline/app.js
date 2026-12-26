@@ -31,6 +31,7 @@ import { homeTickets, dailyTicket, homeEvents } from './home-tickets.js';
 import { eventDialog } from './event-ui.js';
 import { setPassOpener } from './shop-offer.js';
 import { showGame } from './game.js';
+import { closeTrickPop, clearTrickPop } from './trick-pop.js';
 import { offerApp, tryApp } from './openapp.js';
 import { startFriendNotes } from './friends-ui.js';
 import './cloud.js';
@@ -432,12 +433,13 @@ function cantOpen(e) {
 
 export function leaveGame() {
   closeAllDialogs();
+  clearTrickPop(); // or the step back below would only close it
   if (inGameHistory) { history.back(); return; } // popstate shows the menu
   showMenu();
 }
 
 window.addEventListener('popstate', () => {
-  if (closeTopDialog()) {
+  if (closeTopDialog() || closeTrickPop()) {
     // Back closed a dialog: stay on this screen.
     if (screen && screen.name === 'game') { try { history.pushState({ fl: 'game' }, ''); } catch (e) { /* ignore */ } }
     return;
@@ -491,6 +493,7 @@ function boot() {
     setBackHandler(() => {
       const d = topDialog();
       if (d && d.cancelable) { d.close(); return true; }
+      if (!d && closeTrickPop()) return true; // a found trick's page
       if (screen && screen.name === 'game') { leaveGame(); return true; } // also leaves a lobby or a finished game
       if (d) { closeAllDialogs(); return true; }
       return false;

@@ -265,28 +265,7 @@ export class BoardDraw {
         ctx.restore();
       }
     }
-    // A lesson's subject: a ring on the number or the dot it is about.
-    if (this.guideCell >= 0) pencilCircle(ctx, this.cx(g, this.guideCell), this.cy(g, this.guideCell), inr * 0.85, pal.hint, lineW * 0.9, 7);
-    if (this.guideVertex >= 0) pencilCircle(ctx, this.sx(g, this.guideVertex), this.sy(g, this.guideVertex), unit * 0.28, pal.hint, lineW * 0.9, 9);
-    if (this.guideEdges.size) {
-      // A slow pulse, so the eye finds it.
-      const t = (this.now() % 1400) / 1400;
-      const pulse = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI);
-      glow(pal.hint, (70 + 110 * pulse) / 255, lineW * 3.4, this.guideEdges);
-      if (this.guideEdges.size <= 2 && this.guideCell < 0 && this.guideVertex < 0) for (const e of this.guideEdges) {
-        const [mx, my] = this.edgeMid(g, e);
-        pencilCircle(ctx, mx, my, unit * (0.36 + 0.06 * pulse), pal.hint, lineW * 0.7, e);
-      }
-      // A lesson asking for an X: a faint X in each glowing gap, so the glow itself says what goes there.
-      if (this.guideCross) for (const e of this.guideEdges) {
-        const [mx, my] = this.edgeMid(g, e), k = unit * 0.09;
-        ctx.save(); ctx.globalAlpha = 0.35 + 0.35 * pulse;
-        pencilLine(ctx, mx - k, my - k, mx + k, my + k, pal.ink, lineW * 0.55, e * 31, 2);
-        pencilLine(ctx, mx - k, my + k, mx + k, my - k, pal.ink, lineW * 0.55, e * 37, 2);
-        ctx.restore();
-      }
-      animate = true;
-    }
+    if (this.guideEdges.size || this.guideCell >= 0 || this.guideVertex >= 0) this.drawGuideBack(ctx, st); // a lesson's step (board-guide.js)
     if (this.flashOn) {
       glow(pal.error, 120 / 255, lineW * 3, this.flashEdges);
       for (const e of this.flashEdges) {
@@ -306,6 +285,7 @@ export class BoardDraw {
     this.drawClues(ctx, st, view);
     if (this.drawLiveFill(ctx, st, view)) fxMoving = true;
     if (this.drawPings(ctx, st)) animate = true;
+    if (this.drawGuideHand(ctx, st)) animate = true;
 
     // Co-op: where friends last drew, and arrows to pings off the screen (board-friends.js).
     this.drawFriends(ctx, g, unit, lineW);

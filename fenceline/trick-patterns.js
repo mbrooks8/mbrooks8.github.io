@@ -6,50 +6,61 @@ import { Edge, Shape } from './core.js';
 /**
  * The pages (same fields as TRICKS in tricks.js). `edge` says which sides of the picture are the board's own edge
  * ('top', 'left'): the pattern only counts there. The others count anywhere on the board, turned or mirrored any way.
+ * The picture gives only the marks the words speak of: a page is found when all of them are drawn (tricks.js).
  */
 export const PATTERN_PAGES = [
+  { id: 'corner3', tab: 'threes', words: 'When a 3 is in a corner, both of its sides along the edge are fences.',
+    edge: ['top', 'left'], pic: { view: [0, 0, 1, 1], clues: [[0, 0, 3]], expL: ['H0,0', 'V0,0'] } },
+  { id: 'n30', tab: 'threes', words: 'A 3 next to a 0 gets fences on its other three sides.',
+    pic: { view: [1, 1, 3, 4], clues: [[2, 2, 0], [2, 3, 3]], expL: ['H2,3', 'H3,3', 'V2,4'] } },
+  { id: 'n33', tab: 'threes', words: 'Two 3s side by side get three fences: one each side and one between them.',
+    pic: { view: [1, 1, 3, 4], clues: [[2, 2, 3], [2, 3, 3]], expL: ['V2,2', 'V2,3', 'V2,4'] } },
+  { id: 'd33', tab: 'threes', words: 'When two 3s touch at a corner, fence the far corner of each 3.',
+    pic: { view: [1, 1, 4, 4], clues: [[2, 2, 3], [3, 3, 3]], expL: ['H2,2', 'V2,2', 'H4,3', 'V3,4'] } },
+  { id: 'd30', tab: 'threes', words: 'When a 3 touches a 0 at a corner, fence that corner of the 3.',
+    pic: { view: [1, 1, 4, 4], clues: [[2, 2, 3], [3, 3, 0]], expL: ['H3,2', 'V2,3'] } },
   { id: 'd323', tab: 'threes', words: 'On a 3-2-3 diagonal, fence the far corner of each 3.',
     pic: { view: [1, 1, 3, 3], clues: [[1, 1, 3], [2, 2, 2], [3, 3, 3]], expL: ['H1,1', 'V1,1', 'H4,3', 'V3,4'] } },
   { id: 'd233', tab: 'threes', words: 'On a 2-3-3 diagonal, fence both ends and the middle 3’s corner by the 2.',
     pic: { view: [1, 1, 3, 3], clues: [[1, 1, 2], [2, 2, 3], [3, 3, 3]], expL: ['H1,1', 'V1,1', 'H2,2', 'V2,2', 'H4,3', 'V3,4'] } },
   { id: 'l233', tab: 'threes', words: 'A 2 sitting on top of two side-by-side 3s gets a fence piece on its top.',
-    pic: { view: [1, 1, 2, 3], clues: [[1, 2, 2], [2, 2, 3], [2, 3, 3]], expL: ['H1,2', 'V2,2', 'V2,3', 'V2,4'], expX: ['V1,3'] } },
+    pic: { view: [1, 1, 2, 3], clues: [[1, 2, 2], [2, 2, 3], [2, 3, 3]], preL: ['V2,2', 'V2,3', 'V2,4'], expL: ['H1,2'] } },
   { id: 'e323', tab: 'threes', words: 'In a 3-2-3 row along the edge, X the 2’s side facing into the board.',
     edge: ['top'], pic: { view: [0, 1, 1, 3], clues: [[0, 1, 3], [0, 2, 2], [0, 3, 3]], expX: ['H1,2'] } },
   { id: 'e31', tab: 'threes', words: 'A 3 next to a 1 on the edge gets a fence piece along the edge.',
-    edge: ['top'], pic: { view: [0, 1, 1, 3], clues: [[0, 1, 3], [0, 2, 1]], expL: ['H0,1'], expX: ['H1,2', 'V0,3'] } },
+    edge: ['top'], pic: { view: [0, 1, 1, 3], clues: [[0, 1, 3], [0, 2, 1]], expL: ['H0,1'] } },
   { id: 'c13', tab: 'threes', words: 'With a 3 beside a corner 1, fence between them and along the 3’s edge.',
-    edge: ['top', 'left'], pic: { view: [0, 0, 1, 2], clues: [[0, 0, 1], [0, 1, 3]], expL: ['H0,1', 'V0,1'], expX: ['H0,0', 'V0,0'] } },
+    edge: ['top', 'left'], pic: { view: [0, 0, 1, 2], clues: [[0, 0, 1], [0, 1, 3]], expL: ['H0,1', 'V0,1'] } },
   { id: 'c1d3', tab: 'threes', words: 'When a 3 sits diagonal to a 1 in a corner, fence the 3’s far corner.',
-    edge: ['top', 'left'], pic: { view: [0, 0, 2, 2], clues: [[0, 0, 1], [1, 1, 3]], expL: ['H2,1', 'V1,2'], expX: ['H0,0', 'V0,0'] } },
+    edge: ['top', 'left'], pic: { view: [0, 0, 2, 2], clues: [[0, 0, 1], [1, 1, 3]], expL: ['H2,1', 'V1,2'] } },
   { id: 'cl3', tab: 'threes', words: 'When both lines leading out of a 3’s corner are X, fence that corner.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preX: ['V1,2', 'H2,1'], expL: ['H2,2', 'V2,2'] } },
   { id: 'c2', tab: 'twos', words: 'A 2 in a corner gets a fence piece just past it along each edge.',
     edge: ['top', 'left'], pic: { view: [0, 0, 2, 2], clues: [[0, 0, 2]], expL: ['H0,1', 'V1,0'] } },
   { id: 'c21', tab: 'twos', words: 'With a 1 beside a corner 2, fence the 2’s two sides along the edge.',
-    edge: ['top', 'left'], pic: { view: [0, 0, 1, 2], clues: [[0, 0, 2], [0, 1, 1]], expL: ['H0,0', 'V0,0', 'H0,1'] } },
+    edge: ['top', 'left'], pic: { view: [0, 0, 1, 2], clues: [[0, 0, 2], [0, 1, 1]], expL: ['H0,0', 'V0,0'] } },
   { id: 'c23', tab: 'twos', words: 'A 3 beside a corner 2 gets fences along the edge and away from the 2.',
-    edge: ['top', 'left'], pic: { view: [0, 0, 2, 2], clues: [[0, 0, 2], [0, 1, 3]], expL: ['H0,1', 'V0,2', 'V1,0'] } },
+    edge: ['top', 'left'], pic: { view: [0, 0, 2, 2], clues: [[0, 0, 2], [0, 1, 3]], expL: ['H0,1', 'V0,2'] } },
   { id: 'c2d3', tab: 'twos', words: 'With a 3 diagonal to a corner 2, fence their sides facing the corner.',
     edge: ['top', 'left'], pic: { view: [0, 0, 2, 2], clues: [[0, 0, 2], [1, 1, 3]], expL: ['H0,0', 'V0,0', 'H1,1', 'V1,1'] } },
   { id: 'c2d1', tab: 'twos', words: 'With a 1 diagonal to a corner 2, X the 1’s two sides facing the corner.',
-    edge: ['top', 'left'], pic: { view: [0, 0, 2, 2], clues: [[0, 0, 2], [1, 1, 1]], expL: ['H0,1', 'V1,0'], expX: ['H1,1', 'V1,1'] } },
+    edge: ['top', 'left'], pic: { view: [0, 0, 2, 2], clues: [[0, 0, 2], [1, 1, 1]], expX: ['H1,1', 'V1,1'] } },
   { id: 'e20', tab: 'twos', words: 'A 2 on the edge next to a 0 gets an X on its edge side.',
-    edge: ['top'], pic: { view: [0, 1, 1, 3], clues: [[0, 2, 2], [0, 3, 0]], expL: ['V0,2', 'H1,2'], expX: ['H0,2'] } },
+    edge: ['top'], pic: { view: [0, 1, 1, 3], clues: [[0, 2, 2], [0, 3, 0]], expX: ['H0,2'] } },
   { id: 'e2d0', tab: 'twos', words: 'With a 0 diagonal to an edge 2, fence the edge just above the 0.',
-    edge: ['top'], pic: { view: [0, 1, 1, 3], clues: [[0, 2, 2], [1, 3, 0]], expL: ['H0,3'], expX: ['H0,1'] } },
+    edge: ['top'], pic: { view: [0, 1, 1, 3], clues: [[0, 2, 2], [1, 3, 0]], expL: ['H0,3'] } },
   { id: 'd023', tab: 'twos', words: 'On a 0-2-3 diagonal, fence the 2’s and the 3’s sides facing the 0.',
     pic: { view: [1, 1, 3, 3], clues: [[1, 1, 0], [2, 2, 2], [3, 3, 3]], expL: ['H2,2', 'V2,2', 'H3,3', 'V3,3'] } },
   { id: 'turn2', tab: 'twos', words: 'When a fence bends around a 2’s corner, fence the 2’s opposite corner.',
-    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 2]], preL: ['V1,2', 'H2,1'], expL: ['H3,2', 'V2,3'], expX: ['H2,2', 'V2,2'] } },
+    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 2]], preL: ['V1,2', 'H2,1'], expL: ['H3,2', 'V2,3'] } },
   { id: 'past2', tab: 'twos', words: 'When a fence runs straight along one side of a 2, fence the opposite side.',
-    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 2]], preL: ['H2,1', 'H2,2', 'H2,3'], expL: ['H3,2'], expX: ['V2,2', 'V2,3'] } },
+    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 2]], preL: ['H2,1', 'H2,2', 'H2,3'], expL: ['H3,2'] } },
   { id: 'opp2', tab: 'twos', words: 'When fences touch two opposite corners of a 2, both must turn onto the 2.',
     pic: { view: [1, 1, 3, 3], clues: [[2, 2, 2]], preL: ['V1,2', 'V3,3'], expX: ['H2,1', 'H3,3'] } },
   { id: 'e11', tab: 'ones', words: 'Two 1s side by side on the edge get an X between them.',
     edge: ['top'], pic: { view: [0, 1, 1, 3], clues: [[0, 1, 1], [0, 2, 1]], expX: ['V0,2'] } },
   { id: 'c11', tab: 'ones', words: 'With two 1s in a corner, X their edge sides and the side between them.',
-    edge: ['top', 'left'], pic: { view: [0, 0, 1, 2], clues: [[0, 0, 1], [0, 1, 1]], expL: ['H1,0'], expX: ['H0,0', 'H0,1', 'V0,0', 'V0,1'] } },
+    edge: ['top', 'left'], pic: { view: [0, 0, 1, 2], clues: [[0, 0, 1], [0, 1, 1]], expX: ['H0,0', 'H0,1', 'V0,0', 'V0,1'] } },
   { id: 'd021', tab: 'ones', words: 'On a 0-2-1 diagonal, X the 1’s two sides facing the 2.',
     pic: { view: [1, 1, 3, 3], clues: [[1, 1, 0], [2, 2, 2], [3, 3, 1]], expX: ['H3,3', 'V3,3'] } },
   { id: 'e1in', tab: 'ones', words: 'When a fence along the edge reaches a 1’s corner, X the 1’s opposite corner.',
@@ -80,17 +91,16 @@ function gapAt(g, r0, c0, r1, c1) {
 }
 
 /**
- * The pattern pages that mark `v` (Edge.LINE or Edge.CROSS) on gap e is part of, on a plain square board: the page's
- * numbers sit around it (turned or mirrored any way), its marks from before are on the board, and e is one of the
- * marks the page gives. `skip`: page ids not to look for (already found).
+ * The pattern pages that mark `v` (Edge.LINE or Edge.CROSS), on gap e now, has just finished on a plain square board:
+ * the page's numbers sit around it (turned or mirrored any way), every mark of its after picture is on the board, and e
+ * is one of the marks the page gives.
  */
-export function patternsOfMark(game, e, v, skip = []) {
+export function patternsOfMark(game, e, v) {
   const g = game.grid, out = [];
   if (g.shape !== Shape.SQUARE) return out;
   const W = g.width, H = g.height, clues = game.puzzle.clues, marks = game.marks;
   const h = e < g.hCount, k = h ? e : e - g.hCount, er = h ? Math.floor(k / W) : Math.floor(k / (W + 1)), ec = h ? k % W : k % (W + 1);
   for (const t of READY) {
-    if (skip.includes(t.id)) continue;
     let hit = false;
     for (const [a, b, c, d] of SYMS) {
       if (hit) break;
@@ -104,7 +114,7 @@ export function patternsOfMark(game, e, v, skip = []) {
         const gap = ([m, n]) => gapAt(g, a * m[0] + b * m[1] + ty, c * m[0] + d * m[1] + tx, a * n[0] + b * n[1] + ty, c * n[0] + d * n[1] + tx);
         if (t.clues.every(([y, x, n]) => { const i = cell(y, x); return i >= 0 && clues[i] === n; })
           && t.off.every(([y, x]) => cell(y, x) < 0)
-          && t.pre.every(([m, pv]) => { const x = gap(m); return x >= 0 && x !== e && marks[x] === pv; })) { hit = true; break; }
+          && [...t.pre, ...t.exp].every(([m, mark]) => { const x = gap(m); return x >= 0 && marks[x] === mark; })) { hit = true; break; }
       }
     }
     if (hit) out.push(t.id);

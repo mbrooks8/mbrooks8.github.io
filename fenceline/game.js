@@ -49,7 +49,7 @@ import { stampClean, clearClean } from './clean.js';
 import * as winShow from './win-show.js';
 import { streakWords, giftWords, daysWords } from './streak.js';
 import { tintText, readTint } from './tint.js';
-import { trickWatcher, hintTricks } from './tricks.js';
+import { trickWatcher } from './tricks.js';
 import { setPlayingSource, describePlaying, setWatchRoom } from './playing-now.js';
 import { watchingText } from './room-watch.js';
 import { setSoloSource, soloWatching } from './solo-watch.js';
@@ -144,15 +144,16 @@ export function showGame(opts) {
     if (float) placeFloat(); else placeNote();
     if (fresh && float) dropIn();
   };
-  /** Lessons: the words sit just above the board, where the eyes already are. */
+  /** Lessons: the words sit just above the board, where the eyes already are (under it when they don't fit above: big text
+   *  on a small phone must never cover the side to press). */
   const placeNote = () => requestAnimationFrame(() => requestAnimationFrame(() => {
     const g = game && game.grid;
     if (disposed || mode !== 'tutorial' || !g || note.hidden) return;
-    let top = Infinity;
-    for (let v = 0; v < g.vertexCount; v++) top = Math.min(top, board.sy(g, v));
+    let top = Infinity, bottom = -Infinity;
+    for (let v = 0; v < g.vertexCount; v++) { top = Math.min(top, board.sy(g, v)); bottom = Math.max(bottom, board.sy(g, v)); }
     const c = canvas.getBoundingClientRect(), r = root.getBoundingClientRect();
-    const y = c.top - r.top + top - note.offsetHeight - 26;
-    note.style.top = Math.max(c.top - r.top, y) + 'px';
+    const y = c.top - r.top + top - note.offsetHeight;
+    note.style.top = (y - 14 < c.top - r.top ? c.top - r.top + bottom + 26 : Math.max(c.top - r.top, y - 26)) + 'px';
   }));
   const canvas = el('canvas', { class: 'board', 'aria-label': 'Puzzle board' });
   const loading = el('div', { class: 'loading' }, ...sharpening());
@@ -293,19 +294,26 @@ export function showGame(opts) {
   board.onPingLimited = () => { board.pingLimited = true; setNote('Easy on the pings, give it a moment.'); };
   if (window.__fenceline) window.__fenceline.board = board;
   board.onDrawn = drawSpeed.add;
-  // The tricks notebook (Learn): a right move of the player's own that is one of its tricks adds the page. Solo only.
+  // The tricks notebook (Learn): a move of the player's own that finishes one of its tricks adds the page. Solo only.
   const trickWatch = trickWatcher();
   const newTricks = () => {
-    if (mode === 'tutorial' || mode === 'mp' || mode === 'doodle' || !game || board.stroking) return;
+    if (mode === 'tutorial' || mode === 'mp' || mode === 'doodle' || !game || board.stroking || game.isSolved()) return;
     const found = trickWatch.moved(game);
-    if (!found.length || game.isSolved()) return;
-    // Its page, for a moment, at the top; at most one every 20 s, the rest wait and come together (trick-pop.js).
+    // Its page, at the top until the player closes it; at most one every 20 s, the rest wait and come together (trick-pop.js).
     for (const id of found) trickPop(id, (game.puzzle.shape.tiling || game.puzzle.shape).name, { bar: top, note });
   };
   board.onChanged = () => { if (mode !== 'tutorial' && !board.stroking) setNote(''); advanceGuide(); refresh(); save(); newTricks(); if (game && !board.stroking) place.moved(game, save, () => openGame({ mode: 'continue', slot: 'free' })); };
-  board.onOffGuide = () => { const s = guide[guideAt]; if (s) setNote('Try the glowing gap. ' + s.text); };
+  board.onOffGuide = () => { const s = guide[guideAt]; if (s) say(`${s.value === Edge.CROSS ? 'Press and hold' : 'Tap'} where the hand is.`); };
+  // A lesson: a dot or a number was pressed (Michael, 2026-12-26: players tried to cross out the dots).
+  board.onGuideThing = thing => {
+    if (mode !== 'tutorial') return false;
+    const s = guide[guideAt], hold = s && !s.free && s.value === Edge.CROSS;
+    board.buzz(8);
+    say(`${thing === 'dot' ? 'Dots' : 'Numbers'} can't be pressed. ${hold ? 'Hold' : 'Tap'} between two dots.`);
+    return true;
+  };
   board.onGuessFull = () => { board.buzz(25); setNote(`That's ${board.guessMax} guesses. Draw them or clear them to guess more.`); };
-  board.onGuideHold = () => { board.buzz(8); setNote('Keep your finger on it a little longer to make an X.'); };
+  board.onGuideHold = () => { board.buzz(8); say('Keep your finger on it a little longer to make an X.'); };
 
   /** The board's look and settings (board-setup.js), and what only the game screen sets. */
   const setup = boardSetup(board, () => {
@@ -509,7 +517,9 @@ export function showGame(opts) {
     guideAt = 0;
     advanceGuide();
   };
-  let nudge = 0, guideShown = -1;
+  let nudge = 0, guideShown = -1, aside = false;
+  /** Words that answer one press in a lesson: the step's own line comes back with the next right move. */
+  const say = s => { setNote(s); aside = true; };
   const stepDone = (s, g) => (s.wait ? s.waitDone : s.free ? g.isSolved() : s.edges.every(e => g.marks[e] === s.value));
   const advanceGuide = () => {
     const g = game;
@@ -527,29 +537,29 @@ export function showGame(opts) {
     const s = guide[guideAt];
     glowTool(s.wait || (!s.glowDone && s.glow) || '');
     if (s.free) {
-      // Their turn: nothing glows and every gap works. Help comes back only after a quiet while.
+      // Their turn: nothing is pointed at and every gap works. Help comes back only after a quiet while.
       board.setGuide([], false);
-      if (guideShown !== guideAt) setNote(s.text);
+      if (guideShown !== guideAt || aside) setNote(s.text);
       nudge = setTimeout(nudgeFree, (window.__fenceline && window.__fenceline.nudgeMs) || pause(NUDGE_MS)); // (quicker in fast tests)
     } else {
       board.setGuide(s.edges.filter(e => g.marks[e] !== s.value), true, s.value === Edge.CROSS, s);
       setNote(s.text);
     }
-    guideShown = guideAt;
+    guideShown = guideAt; aside = false;
   };
-  /** Stuck on the free part of a lesson: circle a wrong mark, else glow one next piece (the last lesson points at ⋯ Hint instead). */
+  /** Stuck on the free part of a lesson: circle a wrong mark, else the hand shows one next piece (the last lesson points at ⋯ Hint instead). */
   const nudgeFree = () => {
     const g = game, s = guide[guideAt];
     if (disposed || mode !== 'tutorial' || !g || g.isSolved() || !s || !s.free) return;
     const wrong = g.mistakes();
-    if (wrong.length) { board.flashMistakes(wrong); setNote("That one doesn't fit. Tap it away."); return; }
-    if (Tutorial.steps[step].kind === 'SOLO') { glowTool('menu'); setNote('If you get stuck, tap ⋯ for a hint.'); return; }
+    if (wrong.length) { board.flashMistakes(wrong); say("That one doesn't fit. Tap it away."); return; }
+    if (Tutorial.steps[step].kind === 'SOLO') { if (!s.glowDone) glowTool('menu'); setNote(s.text); return; } // a player who has used Hint knows where it is
     const left = s.edges.filter(e => g.marks[e] !== Edge.LINE);
     const touches = e => [0, 1].some(k => Array.from(g.grid.vertexEdges[g.grid.edgeVertices[2 * e + k]]).some(x => g.marks[x] === Edge.LINE));
     const next = left.find(touches) ?? left[0];
     if (next === undefined) return;
     board.setGuide([next], false);
-    setNote('Try this one.');
+    say('Tap here next.');
   };
   /** A lesson step that waits for a button (⋯, Hint) moves on when it is used. */
   const tourEvent = name => {
@@ -642,8 +652,7 @@ export function showGame(opts) {
     tourEvent('hint'); // first, so the lesson's next line doesn't cover the hint's own words
     board.showHint(h.edge, h.focusCell, h.focusVertex, h.shut);
     setNote(mode === 'tutorial' ? lessonReason(h.reason) : h.reason);
-    if (mode !== 'tutorial' && mode !== 'mp') hintTricks(h.reason);
-    trickWatch.look(g);
+    trickWatch.look(g); // the hint's piece is not the player's own: it finds no trick (LRN-13)
     refresh(); save();
   };
 
@@ -804,6 +813,7 @@ export function showGame(opts) {
     const g = game;
     if (!g) return;
     winShown = true;
+    clearTrickPop(); // the finished loop has the screen to itself; the trick is in the notebook
     setNote(''); // the last hint's note (or a lesson's "Close the loop") doesn't stay on the finished board
     if (mode !== 'tutorial') board.clearHighlights(false); // nor its ring
     finish.solved(g, alreadyDone);

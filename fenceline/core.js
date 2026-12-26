@@ -1461,9 +1461,9 @@ export const Tutorial = {
   prepared(i, p) { return Tutorial.steps[i].kind === 'DOTS' ? loopOrder(p).slice(0, 2) : []; },
 
   /**
-   * The steps of lesson i. Each has a few words, the gaps that glow and what they become, and what the words are about:
-   * [cell] (a number) or [vertex] (a dot) gets a ring, so the board shows it even if nobody reads.
-   * A [free] step glows nothing: the player finishes the loop alone (the screen nudges only after a wait).
+   * The steps of lesson i. Each has a few words, the gaps to press and what they become, and what the words are about:
+   * [cell] (a number) gets its square shaded, [vertex] (a dot) a soft glow, so the board shows it even if nobody reads.
+   * A [free] step points at nothing: the player finishes the loop alone (the screen nudges only after a wait).
    * A [wait] step moves on when that button is used; [glow] rings a button (⋯) without holding the board back.
    */
   guide(i, p) {
@@ -1482,30 +1482,30 @@ export const Tutorial = {
         const three = corners.concat(range(g.cellCount)).find((c) => p.clues[c] === 3);
         if (three !== undefined) {
           const fences = Array.from(g.cellEdges[three]).filter((e) => sol[e]).sort((a, b) => g.edgeCells[a].length - g.edgeCells[b].length);
-          line('Tap the glowing side to draw a fence piece.', fences.slice(0, 1), { cell: three });
-          line('A 3 has three fence pieces around it, so draw two more.', fences.slice(1), { cell: three });
+          line('Tap between these two dots to draw a fence piece.', fences.slice(0, 1)); // only the press: the numbers come next
+          line('A 3 has 3 fence pieces around it, so draw 2 more.', fences.slice(1), { cell: three });
         }
         if (zeros.length) {
           const gaps = Array.from(g.cellEdges[zeros[0]]);
-          cross('A 0 has no fences. Hold a side to make an X.', gaps.slice(0, 1), { cell: zeros[0] });
-          cross('Now put an X on its other sides too.', gaps.slice(1), { cell: zeros[0] });
+          cross('A 0 has no fences. Press and hold here to make an X.', gaps.slice(0, 1), { cell: zeros[0] });
+          cross('An X means no fence goes there. Hold the other sides too.', gaps.slice(1), { cell: zeros[0] });
         }
-        finish('Now it is your turn. Close the loop.');
+        finish('Your turn. Keep going until the fence goes all the way around.');
         break;
       }
       case 'DOTS': {
         const order = loopOrder(p);
         const shared = (a, b) => [0, 1].map((k) => g.edgeVertices[2 * a + k]).find((v) => v === g.edgeVertices[2 * b] || v === g.edgeVertices[2 * b + 1]);
-        line("A fence can't stop at a dot, so keep it going.", [order[2]], { vertex: shared(order[1], order[2]) });
+        line("The fence can't stop at this dot. Tap here to keep it going.", [order[2]], { vertex: shared(order[1], order[2]) });
         const full = [1, 2].map((k) => shared(order[k - 1], order[k])).find((v) => Array.from(g.vertexEdges[v]).some((e) => !sol[e]));
-        if (full !== undefined) cross('A dot can have two fence pieces at most, so X the rest.', Array.from(g.vertexEdges[full]), { vertex: full });
-        line('The fence has to keep going here too.', [order[3]], { vertex: shared(order[2], order[3]) });
-        finish('Now it is your turn. Close the loop.');
+        if (full !== undefined) cross('A dot has 2 fence pieces at most. Hold here to make an X.', Array.from(g.vertexEdges[full]), { vertex: full });
+        line("The fence can't stop here either. Tap to keep it going.", [order[3]], { vertex: shared(order[2], order[3]) });
+        finish('Your turn. Keep going until the fence goes all the way around.');
         break;
       }
       case 'SOLO': {
         // The whole board is theirs from the first tap; ⋯ is ringed to show where help lives (audit 3).
-        line('If you get stuck, tap ⋯ for a hint.', allSol, { free: true, glow: 'menu' });
+        line('Make one closed fence. If you get stuck, tap ⋯ for a hint.', allSol, { free: true, glow: 'menu' });
         break;
       }
     }

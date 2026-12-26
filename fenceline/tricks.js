@@ -1,9 +1,9 @@
 // The tricks notebook (Learn > Tricks; retention audit 2026-12-02, idea 13): each kind of reason a hint can give, and a
 // few number patterns from the solver-checked pattern sheets, is a page with a before and after picture. A page is
-// added the first time the player meets its trick: in a hint's note, or by drawing such a piece alone (so playing
-// without hints fills the notebook too). No DOM here: the card is tricks-ui.js. See docs/tricks.md.
-import { Edge, Shape } from './core.js';
-import { pieceReason } from './hints.js';
+// added once the player's own marks make its whole after picture on their board (Michael, 2026-12-26: "they are
+// unlocking tricks when they haven't played the full trick"), never by a hint. No DOM here: the card is tricks-ui.js.
+// See docs/tricks.md.
+import { Edge } from './core.js';
 import { PATTERN_PAGES, patternsOfMark } from './trick-patterns.js';
 import { SHAPE_PAGES, shapePatternsOfMark } from './trick-shapes.js';
 import { store } from './store.js';
@@ -56,18 +56,8 @@ export const TRICKS = [
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[28, 2]], preL: [62, 63, 61, 38, 42], expX: [64] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[35, 2]], preL: [29, 44], expX: [42] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[32, 2]], preL: [43, 47, 48, 49], expX: [50] } } },
-  { id: 'corner3', tab: 'threes', words: 'When a 3 is in a corner, both of its sides along the edge are fences.',
-    pic: { view: [0, 0, 1, 1], clues: [[0, 0, 3]], expL: ['H0,0', 'V0,0'] } },
-  { id: 'n30', tab: 'threes', words: 'A 3 next to a 0 gets fences on its other three sides.',
-    pic: { view: [1, 1, 3, 4], clues: [[2, 2, 0], [2, 3, 3]], expL: ['H2,3', 'H3,3', 'V2,4'], expX: ['H2,2', 'H3,2', 'V2,2', 'V2,3'] } },
-  { id: 'n33', tab: 'threes', words: 'Two 3s side by side get three fences: one each side and one between them.',
-    pic: { view: [1, 1, 3, 4], clues: [[2, 2, 3], [2, 3, 3]], expL: ['V2,2', 'V2,3', 'V2,4'], expX: ['V1,3', 'V3,3'] } },
-  { id: 'd33', tab: 'threes', words: 'When two 3s touch at a corner, fence the far corner of each 3.',
-    pic: { view: [1, 1, 4, 4], clues: [[2, 2, 3], [3, 3, 3]], expL: ['H2,2', 'V2,2', 'H4,3', 'V3,4'] } },
-  { id: 'd30', tab: 'threes', words: 'When a 3 touches a 0 at a corner, fence that corner of the 3.',
-    pic: { view: [1, 1, 4, 4], clues: [[2, 2, 3], [3, 3, 0]], expL: ['H3,2', 'V2,3'], expX: ['H3,3', 'H4,3', 'V3,3', 'V3,4'] } },
   { id: 'without', tab: 'basics', words: 'Stuck? Imagine a gap left empty. If that breaks something, fence it.',
-    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preL: ['V1,2'], expL: ['H3,2', 'V2,3'], expX: ['H2,1'] },
+    pic: { view: [1, 1, 3, 3], clues: [[2, 2, 3]], preL: ['V1,2'], expL: ['H3,2', 'V2,3'] },
     pics: { HEX: { shape: 'HEX', w: 6, h: 6, clues: [[15, 5]], preL: [66], expL: [63, 61, 38, 42] },
       TRIANGLE: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[24, 2]], preL: [25], expL: [44] },
       CAIRO: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 4]], preL: [74], expL: [43, 50, 47] } } },
@@ -88,83 +78,62 @@ export const TRICK_IDS = TRICKS.map((t) => t.id);
 /** A page's picture on a shape (a Shape name): its own for that shape, else its one picture. */
 export const trickPic = (t, shape) => (t.pics && t.pics[shape]) || t.pic;
 
-/** The pages a hint's (or a piece's) reason words are about. */
-export function tricksOfReason(reason) {
-  const r = String(reason || ''), out = [];
-  // What blocks the other gaps is the note's second sentence ("The 0 and a dead end block the other sides.").
-  const by = (/^[^.]*\. (.*) blocks? the other/i.exec(r) || [])[1] || '';
-  if (/^This \d needs /.test(r)) out.push('needs');
-  if (/^A fence can't just stop/.test(r)) out.push('end');
-  if (/^A 3 in a corner /.test(r)) out.push('corner3');
-  if (/^Without this fence piece, /.test(r)) out.push('without');
-  if (/hard to see|a way that gets stuck/i.test(r)) out.push('ahead');
-  if (/\bthe 0\b/i.test(by)) out.push('zero');
-  if (/\bthe finished \d/i.test(by)) out.push('done');
-  if (/\ba dot with 2 fences/i.test(by)) out.push('dot');
-  if (/\ba dead end/i.test(by)) out.push('deadend');
-  if (/\ba loop closing too soon/i.test(by)) out.push('soon');
-  return out;
-}
-
-/** The cells that meet cell c only at dot v (corner to corner). */
-function cornerCells(g, c, v) {
-  const beside = new Set([c]);
-  for (const x of g.cellEdges[c]) for (const d of g.edgeCells[x]) beside.add(d);
-  const out = [];
-  for (const x of g.vertexEdges[v]) for (const d of g.edgeCells[x]) if (!beside.has(d) && !out.includes(d)) out.push(d);
-  return out;
-}
-const touches = (g, e, v) => g.edgeVertices[2 * e] === v || g.edgeVertices[2 * e + 1] === v;
-const meet = (g, a, b) => touches(g, a, g.edgeVertices[2 * b]) || touches(g, a, g.edgeVertices[2 * b + 1]);
+const CLUE_COUNT = new Map([...PATTERN_PAGES, ...SHAPE_PAGES].map((t) => [t.id, t.pic.clues.length]));
 
 /**
- * The number patterns (plain square boards) that right fence piece e belongs to; `marks` are the marks without it.
- * Each is true whatever else is on the board (the pattern sheets' solver runs), so the piece only has to be in place.
+ * The Basics that mark `v` on gap e has just finished: each one's whole after picture is on the board, with e its last
+ * mark. The clearest reason comes first. True on every shape.
  */
-function patternsOfLine(game, e, marks) {
-  const g = game.grid, clues = game.puzzle.clues, out = [];
-  if (g.shape !== Shape.SQUARE) return out;
-  for (const c of g.edgeCells[e]) {
-    if (clues[c] !== 3) continue;
-    for (const x of g.cellEdges[c]) {
-      for (const d of g.edgeCells[x]) {
-        if (d === c) continue;
-        if (clues[d] === 0 && x !== e) out.push('n30');
-        if (clues[d] === 3 && (x === e || !meet(g, e, x))) out.push('n33');
-      }
-    }
-    for (const v of g.cellVertices[c]) {
-      for (const d of cornerCells(g, c, v)) {
-        if (clues[d] === 3 && !touches(g, e, v)) out.push('d33');
-        if (clues[d] === 0 && touches(g, e, v)) out.push('d30');
-      }
-      // A fence already runs into this corner of the 3 from outside: leave a far side empty and three pieces meet here.
-      if (!touches(g, e, v) && g.vertexEdges[v].some((x) => marks[x] === Edge.LINE && !g.cellEdges[c].includes(x))) out.push('without');
-    }
-    if (g.edgeCells[e].length === 1 && game.isCornerCell(c) && g.cellEdges[c].every((x) => x === e || marks[x] === Edge.UNKNOWN)) out.push('corner3');
+function basicsOfMark(game, e, v) {
+  const g = game.grid, clues = game.puzzle.clues, marks = game.marks, out = [];
+  const ends = [g.edgeVertices[2 * e], g.edgeVertices[2 * e + 1]], cells = [...g.edgeCells[e]].filter((c) => clues[c] >= 0);
+  const count = (list, m) => { let n = 0; for (const x of list) if (marks[x] === m) n++; return n; };
+  /** Every gap of `list` is marked, with n fences and at least one X. */
+  const filled = (list, n) => count(list, Edge.LINE) === n && list.length > n && count(list, Edge.CROSS) === list.length - n;
+  if (v === Edge.LINE) {
+    // A fence runs into a corner of a number one short of all its sides, and every side away from that corner is drawn.
+    if (cells.some((c) => { const sides = [...g.cellEdges[c]]; return clues[c] === sides.length - 1 && [...g.cellVertices[c]].some((u) => !ends.includes(u)
+      && g.vertexEdges[u].some((x) => marks[x] === Edge.LINE && !sides.includes(x))
+      && sides.every((x) => marks[x] === Edge.LINE || g.vertexEdges[u].includes(x))); })) out.push('without');
+    if (ends.some((u) => filled(g.vertexEdges[u], 2))) out.push('end');
+    if (cells.some((c) => clues[c] > 0 && filled(g.cellEdges[c], clues[c]))) out.push('needs');
+    return out;
   }
+  if (cells.some((c) => clues[c] === 0 && filled(g.cellEdges[c], 0))) out.push('zero');
+  // A 1 in a corner: a dot whose only two lines are both its sides, and both are X.
+  if (cells.some((c) => clues[c] === 1 && ends.some((u) => g.vertexEdges[u].length === 2 && [...g.vertexEdges[u]].every((x) => g.cellEdges[c].includes(x) && marks[x] === Edge.CROSS)))) out.push('ahead');
+  // An X beside a number that has all its fences is there for the number, not for these two.
+  const forNumber = cells.some((c) => count(g.cellEdges[c], Edge.LINE) >= clues[c]);
+  if (!forNumber && joined(game, ends[0], ends[1])) out.push('soon');
+  if (!forNumber && ends.some((u) => filled(g.vertexEdges[u], 0))) out.push('deadend');
+  if (cells.some((c) => clues[c] > 0 && filled(g.cellEdges[c], clues[c]))) out.push('done');
+  if (ends.some((u) => filled(g.vertexEdges[u], 2))) out.push('dot');
   return out;
 }
 
-/** The pages right fence piece e stands for, on the board as it was before it (e is drawn on `game` now). */
-export function tricksOfLine(game, e) {
-  const marks = game.marks, was = marks[e];
-  let reason = null;
-  marks[e] = Edge.UNKNOWN; // look at the board without the piece, then put it straight back
-  try { reason = pieceReason(game, e); } finally { marks[e] = was; }
-  const out = tricksOfReason(reason);
-  for (const id of patternsOfLine(game, e, marks)) if (!out.includes(id)) out.push(id);
-  out.push(...patternsOfMark(game, e, Edge.LINE, store.tricks()), ...shapePatternsOfMark(game, e, Edge.LINE, store.tricks()));
-  return out;
+/** One fence runs from dot a to dot b, both its loose ends. */
+function joined(game, a, b) {
+  const g = game.grid, lines = (u) => [...g.vertexEdges[u]].filter((x) => game.marks[x] === Edge.LINE);
+  if (lines(a).length !== 1 || lines(b).length !== 1) return false;
+  for (let u = a, from = -1, n = 0; n <= g.edgeCount; n++) {
+    const on = lines(u).filter((x) => x !== from);
+    if (on.length !== 1) return u === b;
+    from = on[0];
+    u = g.edgeVertices[2 * from] === u ? g.edgeVertices[2 * from + 1] : g.edgeVertices[2 * from];
+    if (u === b) return true;
+  }
+  return false;
 }
 
-/** The pages a right X on gap e stands for: a number pattern's X, or a 1 in a square board's corner (a fence there would get stuck). */
-export function tricksOfCross(game, e) {
-  const g = game.grid, out = [...patternsOfMark(game, e, Edge.CROSS, store.tricks()), ...shapePatternsOfMark(game, e, Edge.CROSS, store.tricks())];
-  if (g.edgeCells[e].length !== 1) return out;
-  const c = g.edgeCells[e][0];
-  if (game.puzzle.clues[c] === 1 && game.isCornerCell(c)) out.push('ahead');
-  return out;
+/**
+ * The pages the mark on gap e (on the board now) has just finished, with every mark of their after picture there and e
+ * one of them. The most telling comes first: number patterns with the most numbers, then the Basics.
+ */
+export function tricksOfMark(game, e) {
+  const v = game.marks[e];
+  if (v !== Edge.LINE && v !== Edge.CROSS) return [];
+  const patterns = [...patternsOfMark(game, e, v), ...shapePatternsOfMark(game, e, v)];
+  return [...patterns.sort((a, b) => CLUE_COUNT.get(b) - CLUE_COUNT.get(a)), ...basicsOfMark(game, e, v)];
 }
 
 /** Adds pages to the notebook; gives back the ones that are new. */
@@ -176,16 +145,14 @@ export function foundTricks(ids) {
   return fresh;
 }
 
-/** A hint was shown: its reason's pages. */
-export function hintTricks(reason) { return foundTricks(tricksOfReason(reason)); }
-
 /** How many marks one move may add and still be looked at (a long drag is not one trick). */
 const MOVE_MAX = 4;
 
 /**
- * Watches one screen's games for the player's own right moves. `moved(game)` after every change gives the pages
- * that are new; the first look at a game only remembers its marks. Nothing is worked out once the notebook is full,
- * or while a wrong mark is on the board (then no reason can be trusted).
+ * Watches one screen's games for tricks the player has played in full. `moved(game)` after every change gives the new
+ * page, one a move at most (the others come the next time they are played), as a list; the first look at a game only
+ * remembers its marks. Nothing is worked out once the notebook is full, while a wrong mark is on the board (then
+ * nothing drawn can be trusted), or for the X marks Cross out spare gaps puts in by itself.
  */
 export function trickWatcher() {
   let seen = null, last = null;
@@ -201,13 +168,15 @@ export function trickWatcher() {
         if (marks[e] === Edge.LINE) lines.push(e); else if (marks[e] === Edge.CROSS) crosses.push(e);
         last[e] = marks[e];
       }
-      const n = lines.length + crosses.length;
-      if (!n || n > MOVE_MAX || store.tricks().length >= TRICK_IDS.length) return [];
+      const mine = game.autoCross && lines.length ? lines : [...lines, ...crosses], have = store.tricks();
+      if (!mine.length || mine.length > MOVE_MAX || have.length >= TRICK_IDS.length) return [];
       for (let e = 0; e < marks.length; e++) if ((marks[e] === Edge.LINE) !== !!sol[e] && marks[e] !== Edge.UNKNOWN) return [];
-      const ids = [];
-      for (const e of lines) ids.push(...tricksOfLine(game, e));
-      for (const e of crosses) ids.push(...tricksOfCross(game, e));
-      return foundTricks(ids);
+      const auto = mine === lines ? crosses : []; // looked at without them, then put straight back
+      for (const e of auto) marks[e] = Edge.UNKNOWN;
+      let id;
+      for (const e of mine) if ((id = tricksOfMark(game, e).find((t) => !have.includes(t)))) break;
+      for (const e of auto) marks[e] = Edge.CROSS;
+      return id ? foundTricks([id]) : [];
     },
   };
 }

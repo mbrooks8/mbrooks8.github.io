@@ -79,7 +79,7 @@ export function learnDialog() {
   };
   const anyDone = Tutorial.steps.some((s, i) => store.lessonDone(i));
   const allDone = Tutorial.steps.every((s, i) => store.lessonDone(i));
-  const subs = ['tap for a fence piece, hold for X', 'two fence pieces or none', 'solve one, hint in the ⋯ menu'];
+  const subs = ['tap between two dots, hold for X', 'two fence pieces or none', 'solve one, hint in the ⋯ menu'];
   const lessons = () => [
     lesson(keepPic('learn-goal2|' + look(), () => thumb(once('goal', () => Tutorial.goalPuzzle()), {})), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
     ...Tutorial.steps.map((s, i) => lesson(lessonPic(i), s.title, subs[i] || s.tip, store.lessonDone(i),
@@ -137,7 +137,7 @@ export function showGoal(onSkip) {
   const mini = el('canvas', { class: 'mini' });
   const col = el('div', { class: 'col' },
     text('The goal', { size: 26, bold: true }),
-    text('Draw one closed fence. Each number tells you how many fence pieces go around it.', { size: 17 }),
+    text('Connect the dots into one closed fence. Each number is how many fence pieces go around it.', { size: 17 }),
     mini,
     el('div', { class: 'gap14' }, button('Show me how', () => d.close(), { size: 18, kind: 'primary' })),
     onSkip ? el('div', { class: 'gap8' }, button('Skip Tutorial', () => { d.close(); onSkip(); }, { size: 16, kind: 'link' })) : null,

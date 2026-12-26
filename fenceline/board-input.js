@@ -170,6 +170,8 @@ export class BoardInput {
     if (gm.isSolved()) return; // a finished board: nothing can be drawn, so no sound and no buzz either
     // Sketch: Tint: a tap anywhere in a square shades its patch and leaves the real board alone (a long-press still makes an X).
     if (this.tintPen && !long) { const c = this.cellAt(x, y); if (c >= 0) this.tapTintAt(c); return; }
+    // A lesson: dots and numbers can't be pressed, so say so instead of marking whichever side is nearest (Michael, 2026-12-26).
+    if (this.onGuideThing) { const thing = this.pressedThing(x, y); if (thing && this.onGuideThing(thing)) return; }
     const edge = this.edgeAt(x, y);
     if (edge < 0) return;
     if (this.onlyGuided && !this.guideEdges.has(edge)) { this.onOffGuide && this.onOffGuide(); return; }
@@ -230,7 +232,7 @@ export class BoardInput {
       this.clearHighlights();
       this.onChanged && this.onChanged();
     };
-    const cancelLong = () => { if (longTimer) { clearTimeout(longTimer); longTimer = 0; } };
+    const cancelLong = () => { this.holding = null; if (longTimer) { clearTimeout(longTimer); longTimer = 0; } };
     const mid = () => {
       const ps = [...this.pointers.values()];
       return [(ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2, Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1])];
@@ -248,8 +250,9 @@ export class BoardInput {
         endDraw();
         if (this.drawPen && !this.pingArmed && !this.guessPen && !this.tintPen) { atV = this.vertexNear(x, y, 0.45); drawing = atV >= 0; }
         cancelLong();
+        if (this.onlyGuided && this.guideCross) { const e = this.edgeAt(x, y); if (this.guideEdges.has(e)) this.holding = { edge: e, start: performance.now() }; this.invalidate(); }
         longTimer = setTimeout(() => {
-          longTimer = 0;
+          longTimer = 0; this.holding = null;
           if (!moved && !multi && !this.viewHeld()) { longFired = true; this.tapEdge(downX, downY, true); }
         }, 450);
       } else if (this.pointers.size === 2) {

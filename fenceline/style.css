@@ -465,7 +465,6 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .tricks .trick + .trick { border-top: 1px dashed rgba(128,118,104,.3); }
 .tricks .trickpics { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .tricks .trickto { font-size: 22px; color: var(--inkSoft); }
-.tricks .trickalso { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 2px; opacity: .85; }
 .tricks .trickwords { font-size: 17px; margin-top: 4px; }
 .tricks .tricknew { display: inline-block; font-size: 14px; color: var(--accent); border: 1.6px dashed var(--accent); border-radius: 10px; padding: 0 9px; margin-bottom: 6px; transform: rotate(-2deg); }
 .tricks .newstar { font-size: 11px; color: var(--accent); margin-left: 3px; vertical-align: super; }
@@ -478,7 +477,6 @@ button.rowitem { cursor: pointer; min-height: 60px; }
   .tricks .trickshapes { margin-left: -10px; margin-right: -10px; justify-content: space-between; }
   .tricks .trickshapes .chip { padding: 4px 6px; min-width: 40px; font-size: 13px !important; }
 }
-.tricks .trickshape { display: inline-block; font-size: 13px; color: var(--inkSoft); border: 1.2px dashed rgba(128,118,104,.5); border-radius: 9px; padding: 0 8px; margin-top: 5px; }
 .tricks .metabs { justify-content: space-around; }
 .rowitem .tipspic canvas.trickart { width: 54px; height: 54px; }
 .gestures { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 17px; }
@@ -1315,15 +1313,17 @@ span.ptschip.evwallet { cursor: default; padding-right: 10px; }
 .scribble path { stroke-dasharray: 100; animation: scribble 1.7s ease-in-out infinite; }
 @keyframes scribble { from { stroke-dashoffset: 100; } 55% { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
 @media (prefers-reduced-motion: reduce) { .scribble path { animation: none; } }
-/* A found trick's page, for a moment at the top, with the notes' wiggle (trick-pop.js). */
-.trickpop { position: fixed; left: 50%; z-index: 30; translate: -50% 0; padding: 6px 12px 8px; border: 0; background: var(--card); color: var(--ink); box-shadow: 0 3px 10px var(--shadow); transform: rotate(-2deg); transform-origin: 50% 0; animation: trickpopin .9s ease-out both; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
-.trickpop.fold { transition: transform .26s ease-in, opacity .26s ease-in; transform: rotate(-2deg) scaleY(0); opacity: 0; }
+/* A found trick's page, at the top until it is closed, with the notes' wiggle (trick-pop.js). Under any card. */
+.trickpop { position: fixed; left: 50%; width: max-content; max-width: calc(100vw - 20px); z-index: 6; translate: -50% 0; background: var(--card); color: var(--ink); box-shadow: 0 3px 10px var(--shadow); transform: rotate(-2deg); transform-origin: 50% 0; animation: trickpopin .9s ease-out backwards; }
+.trickpoppage { padding: 10px 36px 8px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+.trickpop .closex { top: 0; right: 0; }
+.trickpop.fold { pointer-events: none; transition: transform .26s ease-in, opacity .26s ease-in; transform: rotate(-2deg) scaleY(0); opacity: 0; }
 .trickpopnew { font-size: 14px; color: var(--accent); }
 .trickpoppics { display: flex; align-items: center; gap: 6px; }
 .trickpoppics .trickto { font-size: 20px; color: var(--inkSoft); }
-.trickpopwords { max-width: min(250px, 78vw); margin-top: 2px; font-size: 14px; line-height: 1.25; text-align: center; }
+.trickpopwords { max-width: 250px; margin-top: 2px; font-size: 14px; line-height: 1.25; text-align: center; }
 @keyframes trickpopin { 0% { opacity: 0; transform: rotate(4deg) scale(.3); } 30% { opacity: 1; transform: rotate(-2deg) scale(1.03); } 42% { transform: rotate(-2deg); } 54% { transform: rotate(1.2deg); } 66% { transform: rotate(-4.6deg); } 78% { transform: rotate(.2deg); } 90% { transform: rotate(-3deg); } 100% { opacity: 1; transform: rotate(-2deg); } }
-@media (prefers-reduced-motion: reduce) { .trickpop { animation: none; } .trickpop.fold { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .trickpop { animation: none; } .trickpop.fold { pointer-events: none; transition: none; } }
 /* A bar that grows from where it was last seen (bar-grow.js). */
 .goalbar i.grows { transition: width var(--barfill, 1.2s) ease-out; }
 @media (prefers-reduced-motion: reduce) { .goalbar i.grows { transition: none; } }

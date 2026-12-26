@@ -8,6 +8,7 @@ import { BoardCelebrate } from './board-celebrate.js';
 import { BoardLayers } from './board-layers.js';
 import { BoardOverview } from './board-overview.js';
 import { BoardFriends } from './board-friends.js';
+import { BoardGuide } from './board-guide.js';
 import { BoardCritters } from './board-critters.js';
 import { BoardWin } from './board-win.js';
 import { winBusy } from './win-pace.js';
@@ -45,6 +46,8 @@ export class BoardView {
     this.onOffGuide = null;
     this.guideCross = false; this.guideCell = -1; this.guideVertex = -1;
     this.onGuideHold = null; // a lesson asked for an X and got a plain tap
+    this.onGuideThing = null; // lessons only: a press on a dot or a number, which does nothing but say so (board-guide.js)
+    this.holding = null; // a finger down on a gap that wants an X: { edge, start }
     /** Co-op: pencil colour per player id; fences are drawn in their owner's colour. */
     this.ownerColors = null;
     this.ownerStyles = null; // solid, dashed or dotted per seat (co-op)
@@ -218,8 +221,9 @@ export class BoardView {
   flashMistakes(edges) { this.flashEdges = edges; this.flashOn = true; this.invalidate(); }
   clearHighlights(redraw = true) { this.hintOn = false; this.flashOn = false; if (redraw) this.invalidate(); }
   /**
-   * [cross]: the lesson wants an X in these gaps (a faint X shows in the glow, and a plain tap doesn't draw a fence there).
-   * [cell] / [vertex]: the number or dot the lesson is talking about gets a ring.
+   * The gaps a lesson wants pressed, drawn by board-guide.js: an empty slot in each and a hand on the first.
+   * [cross]: it wants an X there (the hand presses and holds, and a plain tap doesn't draw a fence).
+   * [cell] / [vertex]: the number or dot the lesson is talking about gets a shaded square or a soft glow.
    */
   setGuide(edges, only, cross = false, { cell = -1, vertex = -1 } = {}) {
     this.guideEdges = new Set(edges); this.onlyGuided = only; this.guideCross = cross; this.guideCell = cell; this.guideVertex = vertex;
@@ -360,7 +364,7 @@ export class BoardView {
 }
 
 // The rest of BoardView lives in other files (and its creatures in board-critters.js), so drawing, input, the win animation and co-op marks can change separately.
-for (const part of [BoardDraw, BoardLayers, BoardOverview, BoardInput, BoardCelebrate, BoardFriends, BoardCritters, BoardWin]) {
+for (const part of [BoardDraw, BoardLayers, BoardOverview, BoardInput, BoardCelebrate, BoardFriends, BoardGuide, BoardCritters, BoardWin]) {
   for (const k of Object.getOwnPropertyNames(part.prototype)) {
     if (k !== 'constructor') Object.defineProperty(BoardView.prototype, k, Object.getOwnPropertyDescriptor(part.prototype, k));
   }

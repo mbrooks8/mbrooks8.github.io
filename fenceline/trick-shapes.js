@@ -22,15 +22,15 @@ export const SHAPE_PAGES = [
   { id: 'cairo44', tab: 'fours', shapes: ['CAIRO'], words: 'Two 4s side by side get fences between them and on the 2 sides facing away.',
     pic: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 4], [22, 4]], expL: [43, 48, 50, 72, 73] } },
   { id: 'hex30', tab: 'threes', shapes: ['HEX'], words: 'A 3 next to a 0 gets fences on the three sides facing away from it.',
-    pic: { shape: 'HEX', w: 6, h: 6, clues: [[14, 3], [20, 0]], expL: [35, 39, 58], expX: [59, 60, 61] } },
+    pic: { shape: 'HEX', w: 6, h: 6, clues: [[14, 3], [20, 0]], expL: [35, 39, 58] } },
   { id: 'cairo30', tab: 'threes', shapes: ['CAIRO'], words: 'A 3 next to a 0 gets three fences, and one carries on past the 0.',
-    pic: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 3], [22, 0]], expL: [43, 47, 50, 51, 71], expX: [48, 49] } },
+    pic: { shape: 'CAIRO', w: 5, h: 5, clues: [[13, 3], [22, 0]], expL: [43, 47, 50, 51] } },
   { id: 'tri2c', tab: 'twos', shapes: ['TRIANGLE'], words: 'A 2 in a corner gets fences on both edge sides and an X inside.',
     pic: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[0, 2]], expL: [0, 2], expX: [1] } },
   { id: 'tri22', tab: 'twos', shapes: ['TRIANGLE'], words: 'Two 2s side by side share a fence piece. X the other lines at its ends.',
     pic: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[23, 2], [24, 2]], expL: [42], expX: [25, 26, 27, 46, 59, 60] } },
   { id: 'tri20', tab: 'twos', shapes: ['TRIANGLE'], words: 'A 2 next to a 0 gets fences on its other two sides.',
-    pic: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[23, 2], [24, 0]], expL: [41, 43], expX: [42] } },
+    pic: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[23, 2], [24, 0]], expL: [41, 43] } },
   { id: 'hex1e', tab: 'ones', shapes: ['HEX'], words: 'When a 1 sits in a corner of the edge, X both sides of that corner.',
     pic: { shape: 'HEX', w: 6, h: 6, clues: [[2, 1]], expX: [13, 14] } },
   { id: 'cairo1e', tab: 'ones', shapes: ['CAIRO'], words: 'When a 1 sits in a corner of the edge, X both sides of that corner.',
@@ -39,64 +39,60 @@ export const SHAPE_PAGES = [
     pic: { shape: 'TRIANGLE', w: 5, h: 5, clues: [[0, 1]], expL: [1], expX: [0, 2] } },
 ];
 
-const ends = (g, e) => [g.edgeVertices[2 * e], g.edgeVertices[2 * e + 1]];
-const touches = (g, e, x) => ends(g, e).some((v) => v === g.edgeVertices[2 * x] || v === g.edgeVertices[2 * x + 1]);
-const side = (g, c, e) => g.cellEdges[c].includes(e);
-/** The cell across gap x from cell c, or -1. */
-const across = (g, c, x) => { for (const d of g.edgeCells[x]) if (d !== c) return d; return -1; };
-/** Gap e meets a dot that has only two lines, both sides of cell c (they are both fence or both empty). */
-const twoWay = (g, c, e) => ends(g, e).some((v) => g.vertexEdges[v].length === 2 && [...g.vertexEdges[v]].every((x) => side(g, c, x)));
+const touches = (g, e, x) => [0, 1].some((i) => { const v = g.edgeVertices[2 * e + i]; return v === g.edgeVertices[2 * x] || v === g.edgeVertices[2 * x + 1]; });
 
 /**
- * The shape pages that mark `v` (Edge.LINE or Edge.CROSS) on gap e is a right use of, on a hexagon, triangle or Cairo
- * board (with an outline too: every rule here only looks at the cells and dots around the mark). `skip`: ids found.
+ * The shape pages whose numbers sit at cell c (alone, or with a neighbour), on a hexagon, triangle or Cairo board (with
+ * an outline too: every rule only looks at the cells and dots right there): [id, fences, X marks], the whole trick.
  */
-export function shapePatternsOfMark(game, e, v, skip = []) {
-  const g = game.grid, t = (g.shape.tiling || g.shape).name, clues = game.puzzle.clues, out = [];
-  if (t === 'SQUARE') return out;
-  const add = (id) => { if (!skip.includes(id) && !out.includes(id)) out.push(id); };
-  const ids = (kind) => ({ HEX: { zero: 'hex0', big: 'hex5e', pair: 'hex55', n30: 'hex30', one: 'hex1e' },
-    CAIRO: { zero: 'cairo0', big: 'cairo4e', pair: 'cairo44', n30: 'cairo30', one: 'cairo1e' },
-    TRIANGLE: { big: 'tri2c', one: 'tri1c', pair: 'tri22', n20: 'tri20' } })[t]?.[kind];
+export function shapePagesAt(g, clues, c) {
+  const t = (g.shape.tiling || g.shape).name, n = clues[c], out = [];
+  if (t === 'SQUARE' || n < 0) return out;
+  const sides = [...g.cellEdges[c]], tri = t === 'TRIANGLE';
+  const ids = { HEX: { zero: 'hex0', big: 'hex5e', pair: 'hex55', by0: 'hex30', one: 'hex1e' },
+    CAIRO: { zero: 'cairo0', big: 'cairo4e', pair: 'cairo44', by0: 'cairo30', one: 'cairo1e' },
+    TRIANGLE: { big: 'tri2c', one: 'tri1c', pair: 'tri22', by0: 'tri20' } }[t];
   // A 0 shuts the third line at its three-line dots (hexagon, Cairo).
-  if (v === Edge.CROSS && ids('zero')) {
-    for (const u of ends(g, e)) {
-      if (g.vertexEdges[u].length !== 3) continue;
-      for (const x of g.vertexEdges[u]) for (const c of g.edgeCells[x]) if (clues[c] === 0 && !side(g, c, e)) add(ids('zero'));
-    }
+  if (n === 0 && ids.zero) {
+    const away = [...g.cellVertices[c]].filter((u) => g.vertexEdges[u].length === 3).flatMap((u) => [...g.vertexEdges[u]].filter((x) => !sides.includes(x)));
+    if (away.length) out.push([ids.zero, [], [...sides, ...away]]);
   }
-  for (const c of g.edgeCells[e]) {
-    const n = clues[c], k = g.cellEdges[c].length;
-    if (n < 0) continue;
-    // A dot with only two lines: a number one short of all its sides uses both, a 1 neither (on triangles the third side follows).
-    const corner = g.cellVertices[c].some((u) => g.vertexEdges[u].length === 2 && [...g.vertexEdges[u]].every((x) => side(g, c, x)));
-    if (n === k - 1 && corner && (twoWay(g, c, e) ? v === Edge.LINE : t === 'TRIANGLE' && v === Edge.CROSS)) add(ids('big'));
-    if (n === 1 && corner && (twoWay(g, c, e) ? v === Edge.CROSS : t === 'TRIANGLE' && v === Edge.LINE)) add(ids('one'));
-    if (v !== Edge.LINE) continue;
-    for (const x of g.cellEdges[c]) {
-      const d = across(g, c, x);
-      if (d < 0) continue;
-      // Two numbers one short of all their sides, side by side: the side between them and each one's far sides.
-      if (t !== 'TRIANGLE' && n === k - 1 && clues[d] === g.cellEdges[d].length - 1 && (e === x || !touches(g, e, x))) add(ids('pair'));
-      if (t === 'TRIANGLE' && n === 2 && clues[d] === 2 && e === x) add(ids('pair'));
-      if (t === 'TRIANGLE' && n === 2 && clues[d] === 0 && e !== x) add(ids('n20'));
-      if (n === 3 && clues[d] === 0 && e !== x) {
-        // A hexagon 3: its three far sides. A Cairo 3: every side but the one at a three-line dot of the shared side.
-        if (t === 'HEX' && !touches(g, e, x)) add(ids('n30'));
-        if (t === 'CAIRO' && !ends(g, x).some((u) => g.vertexEdges[u].length === 3 && g.vertexEdges[u].includes(e))) add(ids('n30'));
-      }
-    }
+  // A dot with only two lines: a number one short of all its sides uses both, a 1 neither (on triangles the third side follows).
+  const corner = [...g.cellVertices[c]].filter((u) => g.vertexEdges[u].length === 2 && [...g.vertexEdges[u]].every((x) => sides.includes(x))).flatMap((u) => [...g.vertexEdges[u]]);
+  if (corner.length) {
+    const rest = tri ? sides.filter((x) => !corner.includes(x)) : [];
+    if (n === sides.length - 1) out.push([ids.big, corner, rest]);
+    if (n === 1) out.push([ids.one, rest, corner]);
   }
-  // The fence runs on past the 0 beside a Cairo 3: out of the four-line dot where the two meet, the last free line.
-  if (v === Edge.LINE && t === 'CAIRO') {
-    for (const u of ends(g, e)) {
-      if (g.vertexEdges[u].length !== 4) continue;
-      for (const y of g.vertexEdges[u]) {
-        const [c, d] = g.edgeCells[y];
-        if (d === undefined || side(g, c, e) || side(g, d, e)) continue;
-        if ((clues[c] === 3 && clues[d] === 0) || (clues[c] === 0 && clues[d] === 3)) add(ids('n30'));
-      }
+  for (const x of sides) for (const d of g.edgeCells[x]) {
+    if (d === c) continue;
+    const theirs = [...g.cellEdges[d]], far = (list) => list.filter((e) => e !== x && !touches(g, e, x));
+    // Two numbers one short of all their sides, side by side: the side between them and each one's far sides. (Triangle
+    // 2s have no far side: every other line at the ends of the shared one is X.)
+    if (n === sides.length - 1 && clues[d] === theirs.length - 1) {
+      if (!tri) out.push([ids.pair, [x, ...far(sides), ...far(theirs)], []]);
+      else out.push([ids.pair, [x], [0, 1].flatMap((i) => [...g.vertexEdges[g.edgeVertices[2 * x + i]]]).filter((e) => !sides.includes(e) && !theirs.includes(e))]);
+    }
+    if (clues[d] !== 0) continue;
+    if (tri && n === 2) out.push([ids.by0, sides.filter((e) => e !== x), []]);
+    if (t === 'HEX' && n === 3) out.push([ids.by0, far(sides), []]);
+    if (t === 'CAIRO' && n === 3) {
+      // The shared side has a three-line dot (the 3's side there is X) and a four-line dot, where the fence runs on past the 0.
+      const dots = [0, 1].map((i) => [...g.vertexEdges[g.edgeVertices[2 * x + i]]]);
+      const shut = dots.find((l) => l.length === 3), open = dots.find((l) => l.length === 4);
+      if (shut && open) out.push([ids.by0, [...sides.filter((e) => e !== x && !shut.includes(e)), ...open.filter((e) => !sides.includes(e) && !theirs.includes(e))], []]);
     }
   }
   return out;
+}
+
+/** The shape pages that mark `v` (Edge.LINE or Edge.CROSS), on gap e now, has just finished: all their marks are on the board, e one of them. */
+export function shapePatternsOfMark(game, e, v) {
+  const g = game.grid, marks = game.marks, out = new Set();
+  if ((g.shape.tiling || g.shape).name === 'SQUARE') return [];
+  const near = new Set([0, 1].flatMap((i) => [...g.vertexEdges[g.edgeVertices[2 * e + i]]].flatMap((x) => [...g.edgeCells[x]])));
+  for (const c of near) for (const [id, fences, xs] of shapePagesAt(g, game.puzzle.clues, c)) {
+    if ((v === Edge.LINE ? fences : xs).includes(e) && fences.every((x) => marks[x] === Edge.LINE) && xs.every((x) => marks[x] === Edge.CROSS)) out.add(id);
+  }
+  return [...out];
 }

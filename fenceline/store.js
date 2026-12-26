@@ -257,7 +257,7 @@ export const store = {
   tricks() { return String(get('tricks', '') || '').split(',').filter(Boolean); },
   addTricks(ids) { set('tricks', [...this.tricks(), ...ids].join(',')); },
   tricksSeen() { return String(get('tricksSeen', '') || '').split(',').filter(Boolean); },
-  markTricksSeen() { const t = this.tricks().join(','); if (t !== get('tricksSeen', '')) set('tricksSeen', t); },
+  markTricksSeen(ids) { const seen = this.tricksSeen(), now = ids.filter(id => !seen.includes(id)); if (now.length) set('tricksSeen', [...seen, ...now].join(',')); },
   /** Said no to Play Games' sign-in when the app offered it: not offered again at start (the Me card still can). */
   get gamesDeclined() { return bool('gamesDeclined', false); }, set gamesDeclined(v) { set('gamesDeclined', v); },
   /** Play's sign-in has been opened by itself at start once already (on this phone): never again, yes or no. */

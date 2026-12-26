@@ -1,5 +1,5 @@
 // The tricks notebook's card (Learn > Tricks): one page per trick found, each a before and after picture drawn in
-// pencil with one line under it. The pages and when they are found: tricks.js.
+// pencil with one line under it, for one board shape at a time. The pages and when they are found: tricks.js.
 import { store } from './store.js';
 import { el, dialog, theme, chip } from './ui.js';
 import { pencilLine } from './sketch.js';
@@ -110,12 +110,8 @@ function shapeArt(pic, after, size) {
   return c;
 }
 
-/** The small tag on a page that says which boards its trick works on. */
-const shapeTag = (t) => t.shapes.length === TRICK_SHAPES.length ? 'Every shape'
-  : t.shapes.map((k) => TRICK_SHAPES.find(([s]) => s === k)[1]).join(', ');
-
-/** The shape picked on the card the last time it was open ('all' or a Shape name), for this visit to the app. */
-let shapePick = 'all';
+/** The shape picked on home now, by Shape name. */
+const homeShape = () => { const s = store.lastShape; return (s.tiling || s).name; };
 
 /** Learn's row for the notebook, made with Learn's own row maker. */
 export function tricksRow(lesson) {
@@ -132,37 +128,43 @@ export function tricksRow(lesson) {
 }
 
 /**
- * The Tricks card: a row of shape words picks the boards (All, Square, Hexagon...; Michael, 2026-12-05), ringed words
- * under it pick a kind of trick (the Shop's tabs), and the found pages for both show under them, each with its shapes.
- * [at]: a shape name ('HEX'...) to open on, for the game's ⋯ Tricks, which opens on the board's own shape.
+ * The Tricks card: ringed words pick a kind of trick (the Shop's tabs), and the found pages of that kind show under
+ * them. It only ever shows one board shape's tricks (Michael, 2026-12-26: "we shouldn't see 5 side options for a square
+ * board"). [at]: a shape name ('HEX'...), from a game: that board's tricks, and no words for other shapes. From Learn it
+ * opens on home's shape (or where the new pages are), and a row of shape words comes in once a page that belongs to
+ * another shape is found.
  */
 export function tricksDialog(at, onClose) {
   const have = store.tricks(), seen = store.tricksSeen();
   const found = TRICKS.filter((t) => have.includes(t.id));
-  // Opened from a game ([at], LRN-24) the card is on the board's shape, so its shape words stay.
-  const onBoard = TRICK_SHAPES.some(([k]) => k === at);
-  const sortShapes = onBoard || TRICK_SHAPES.filter(([k]) => found.some((t) => t.shapes.includes(k))).length > 1;
-  const sortTabs = new Set(found.map((t) => t.tab)).size > 1;
-  let shape = !sortShapes ? 'all' : onBoard ? at : shapePick;
-  const fits = (t) => shape === 'all' || t.shapes.includes(shape);
-  const of = (key) => TRICKS.filter((t) => t.tab === key && fits(t));
   // New: found since the card was last open. They stay marked until this card closes (Michael, 2026-12-03).
   const isNew = (t) => have.includes(t.id) && !seen.includes(t.id);
-  // Only the tabs that have pages for the shape picked; opens where there is something new, else something at all.
+  const onBoard = TRICK_SHAPES.some(([k]) => k === at), home = homeShape();
+  const words = onBoard ? [] : TRICK_SHAPES.filter(([k]) => k === home || found.some((t) => t.shapes.length === 1 && t.shapes[0] === k));
+  const fits = (t) => t.shapes.includes(shape);
+  let shape = onBoard ? at : home;
+  if (!onBoard && !found.some((t) => isNew(t) && fits(t))) shape = (found.find(isNew) || { shapes: [home] }).shapes[0];
+  const of = (key) => TRICKS.filter((t) => t.tab === key && fits(t));
+  // Only the tabs that have pages for the shape; opens where there is something new, else something at all.
   const tabs = () => TRICK_TABS.filter(([key]) => of(key).length);
   const first = (ok) => (tabs().find(([key]) => of(key).some(ok)) || [])[0];
+  const start = () => first(isNew) || first((t) => have.includes(t.id)) || tabs()[0][0];
   let tab = null;
   const shapesRow = el('div', { class: 'subtabs trickshapes' }), tabsRow = el('div', { class: 'tabsrow' }), list = el('div', { class: 'col tricklist', style: 'gap:2px' });
   const pickShape = (key) => {
-    shape = shapePick = key;
-    shapesRow.replaceChildren(...[['all', 'All'], ...TRICK_SHAPES].map(([k, label]) => {
-      const c = chip(label, k === shape, () => { if (k !== shape) { pickShape(k); if (!tabs().some(([t]) => t === tab)) tab = null; open(tab || first(isNew) || first((t) => have.includes(t.id)) || tabs()[0][0]); } }, { size: 14 });
+    shape = key;
+    shapesRow.replaceChildren(...words.map(([k, label]) => {
+      const c = chip(label, k === shape, () => { if (k !== shape) { pickShape(k); open(tabs().some(([t]) => t === tab) ? tab : start()); } }, { size: 14 });
       c.setAttribute('aria-pressed', k === shape ? 'true' : 'false');
       return c;
     }));
   };
   const open = (key) => {
     tab = key;
+    const mine = found.filter(fits);
+    // The words come in once pages of two kinds are found (audit 7 f19: an empty notebook opened with words that all
+    // led to the same empty page).
+    tabsRow.hidden = new Set(mine.map((t) => t.tab)).size < 2;
     tabsRow.replaceChildren(el('div', { class: 'metabs' }, ...tabs().map(([k, label]) => {
       const c = chip(label, k === tab, () => { if (k !== tab) open(k); }, { size: 15 });
       c.setAttribute('aria-pressed', k === tab ? 'true' : 'false');
@@ -170,28 +172,25 @@ export function tricksDialog(at, onClose) {
       if (of(k).some(isNew)) { c.classList.add('hasnew'); c.title = 'A new page'; c.append(el('span', { class: 'newstar', 'aria-hidden': 'true', text: '★' })); }
       return c;
     })));
-    const all = of(tab), found = all.filter((t) => have.includes(t.id)), left = all.length - found.length;
-    const pages = [...found.filter(isNew), ...found.filter((t) => !isNew(t))]; // the new ones first
-    const more = !pages.length ? 'Pages turn up here as you play, one for each trick you meet.'
+    const here = mine.filter((t) => t.tab === tab), left = of(tab).length - here.length;
+    const pages = [...here.filter(isNew), ...here.filter((t) => !isNew(t))]; // the new ones first
+    const more = !pages.length ? 'Pages turn up here as you play, one for each trick you use.'
       : left ? `There ${left === 1 ? 'is 1 more page' : `are ${left} more pages`} to find here as you play.` : '';
     list.replaceChildren(
       ...pages.map((t) => el('div', { class: 'trick' + (isNew(t) ? ' isnew' : ''), 'data-trick': t.id },
         ...(isNew(t) ? [el('div', { class: 'tricknew', text: '★ New' })] : []),
         el('div', { class: 'trickpics' }, trickArt(trickPic(t, shape), false), el('span', { class: 'trickto', 'aria-hidden': 'true', text: '→' }), trickArt(trickPic(t, shape), true)),
-        // Under All, a page for every shape also shows its trick on the other shapes, small (Michael, 2026-12-05).
-        ...(shape === 'all' && t.pics ? [el('div', { class: 'trickalso' }, ...Object.values(t.pics).map((p) => trickArt(p, true, 78)))] : []),
-        el('div', { class: 'trickwords', text: t.words }),
-        el('div', { class: 'trickshape', text: shapeTag(t) }))),
+        el('div', { class: 'trickwords', text: t.words }))),
       ...(more ? [el('div', { class: 'tip', text: more })] : []),
-      ...(have.length ? [] : [el('div', { class: 'trickblanks', 'aria-hidden': 'true' }, el('span'), el('span'), el('span'))]));
+      ...(mine.length ? [] : [el('div', { class: 'trickblanks', 'aria-hidden': 'true' }, el('span'), el('span'), el('span'))]));
+    root.classList.toggle('empty', !mine.length);
     list.scrollTop = 0;
   };
+  const root = el('div', { class: 'col tricks' }, shapesRow, tabsRow, list);
+  shapesRow.hidden = words.length < 2;
   pickShape(shape);
-  open(first(isNew) || first((t) => have.includes(t.id)) || tabs()[0][0]);
-  // The words that sort the pages come in when there is something to sort (audit 7 f19: an empty notebook opened with
-  // eleven words that all led to the same empty page): the shape words once pages for two shapes are found, the kinds
-  // once pages of two kinds are. With nothing found the card is its one line over a few faint blank pages.
-  shapesRow.hidden = !sortShapes; tabsRow.hidden = !sortTabs;
-  store.markTricksSeen();
-  dialog(el('div', { class: 'col tricks' + (have.length ? '' : ' empty') }, shapesRow, tabsRow, list), { onClose });
+  open(start());
+  // In a game only this board's pages can be looked at: a new page for another shape stays new.
+  store.markTricksSeen(found.filter((t) => !onBoard || fits(t)).map((t) => t.id));
+  dialog(root, { onClose });
 }
