@@ -46,6 +46,7 @@ import { watchTaps, creditBoard, playedClean, noteRestart, packTaps, unpackTaps,
 import * as goals from './goals.js';
 import { createWinProgress } from './win-progress.js';
 import { createWinDouble } from './win-double.js';
+import { winInfo } from './win-info.js';
 import { stampClean, clearClean } from './clean.js';
 import * as winShow from './win-show.js';
 import { streakWords, giftWords, daysWords } from './streak.js';
@@ -837,7 +838,10 @@ export function showGame(opts) {
       const ptsText = pointsLine(earned, pts, parts); // counts up, then each extra pops in (win-fx.js)
       // One line of what the win paid (Michael, 2026-12-05): the points, then a star with the month's event points and a
       // snowflake with the season's (events.js), with no words for those.
-      const ptsLine = rows.events ? el('div', { class: 'ptsline' }, ptsText, rows.events) : ptsText;
+      // An (i) at its end opens every part of it, as in Play together (win-info.js).
+      const info = winInfo(g, res, () => ({ video: winDouble.got, events: winProgress.events }));
+      const infoSpot = el('span', { class: 'ptsinfo' }, info);
+      const ptsLine = el('div', { class: 'ptsline' }, ptsText, ...(rows.events ? [rows.events] : []), infoSpot);
       kids.push(ptsLine);
       const own = earned - (streak ? streak.bonus + streak.gift : 0) - (res.way.bonus || 0); // a 2x video doubles the puzzle's points, not the streak's
       // With ads (production app, website), solo: a short video doubles this win's points (every win; win-double.js).
@@ -848,7 +852,7 @@ export function showGame(opts) {
         const plain = [ptsLine, ...(mode === 'daily' || newBest ? [] : [line])]; // what the yellow note stands in for (the daily keeps its flame, a best time its time)
         drawDouble = () => {
           if (disposed || winCard !== d || !ptsText.isConnected) return;
-          const gain = winDouble.got, dbl = winDouble.note(own, earned) || winDouble.button(own), offered = !!dbl && !winDouble.waits(own);
+          const gain = winDouble.got, dbl = winDouble.note(own, earned, info) || winDouble.button(own), offered = !!dbl && !winDouble.waits(own);
           if (gain) { // watched: the line says so, and the event points have the video's points in them
             ptsText.textContent = gain > own ? `${pts(earned + gain)} · ${winDouble.free ? 'bonus' : 'video'} +${gain}` : `${pts(earned + own)} · doubled`;
             const now = winProgress.parts();
@@ -858,6 +862,7 @@ export function showGame(opts) {
             rows = now;
           }
           for (const n of plain) n.hidden = offered;
+          if (!offered) infoSpot.append(info); // (the note had it)
           if (dbl) { holder.replaceChildren(dbl); if (!holder.isConnected) ptsLine.after(holder); } else holder.remove();
           makeRoom();
         };

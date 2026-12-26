@@ -57,7 +57,7 @@ function block(o) {
   return el('div', { class: 'bdp' + (o.me ? ' me' : ''), 'data-player': String(o.player) }, ...kids);
 }
 
-/** The small (i) for the results card. */
+/** The small (i) for the results card, and the solo win card (win-info.js). */
 export function breakdownButton(onClick) {
   const b = el('button', { type: 'button', class: 'bdinfo', 'aria-label': 'Points in detail' }, icon('info', 22));
   b.addEventListener('click', onClick);

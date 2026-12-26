@@ -33,15 +33,15 @@ export function createWinDouble(redraw, onEvents = null) {
     /**
      * The solo win card's yellow note: what the win paid, what it is with the video, and the button right in it
      * ("+11 > +22 points"). [total]: all the win paid, [own]: the part the video doubles. Null when there is no button,
-     * and while a small win's wait runs (the faint button then sits under the points: see waits).
+     * and while a small win's wait runs (the faint button then sits under the points: see waits). [info]: the (i) beside it.
      */
-    note(own, total) {
+    note(own, total, info = null) {
       const b = this.button(own);
       if (!b || this.waits(own)) return null;
       const to = total + ads.doubleGain(own);
       const nums = el('div', { class: 'offernums', role: 'img', 'aria-label': `${plus(total)} points now, ${plus(to)} points with the ${offer.free ? 'bonus' : 'video'}` },
         el('span', { text: plus(total) }), icon('next', 24, 'var(--inkSoft)'), el('span', { class: 'offerto', text: `${plus(to)} points` }));
-      return sk(el('div', { class: 'offernote' }, nums, b), { fill: 'pop', stroke: 'ink', width: 2 });
+      return sk(el('div', { class: 'offernote' }, el('div', { class: 'offertop' }, nums, info || ''), b), { fill: 'pop', stroke: 'ink', width: 2 });
     },
     /** Is the button there but waiting (ADS-39)? */
     waits(own) { return !got && !!offer && ads.doubleWaitLeft(own) > 0; },

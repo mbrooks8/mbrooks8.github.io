@@ -2,7 +2,7 @@
 // multiplayer to get a more detailed point breakdown"): for each player, every part of what the round paid and the
 // numbers behind it, so a bonus that was just missed shows by how much. Pure (tests/score-breakdown.test.mjs); the
 // card is score-breakdown-ui.js. The rules: docs/scoring.md. The numbers are the ones the game paid with
-// (coop-score.js partsOf, points.js), never worked out a second way.
+// (coop-score.js partsOf, points.js), never worked out a second way. The solo win card's (i) is here too (soloDetail).
 import { ordinal } from './race.js';
 
 /** A count that may end in a half ("31.5"); whole numbers stay whole. */
@@ -55,4 +55,23 @@ export function versusDetail({ place = 0, ms = 0, hints = 0, taps = 0, pct = nul
     if (k.part > 0) rows.push(row('clean', 'Clean', cleanPts, noClean ? 'help was used' : pct == null ? '' : `${pct}% right · needs ${k.cutoff}%`));
   }
   return { place, ms, hints, taps, pct, rows, total: rows.reduce((a, r) => a + r.pts, 0) };
+}
+
+/**
+ * A solo win. board: what the board paid with the [daily] extra in it, noHints (the no-hints half inside it), cleanPts,
+ * streak and gift (today's daily), picture (its last piece); the rest as in versusDetail. Returns { ms, hints, taps, pct,
+ * rows, total }: the board has a row, and Clean when the board pays more than 1; the others only when they paid.
+ */
+export function soloDetail({ ms = 0, hints = 0, taps = 0, pct = null, noClean = false, board = 0, daily = 0, noHints = 0, cleanPts = 0, streak = 0, gift = 0, picture = 0, k }) {
+  const rows = [], own = board - daily;
+  const extra = (key, label, pts) => { if (pts > 0) rows.push(row(key, label, pts)); };
+  if (own > 0) {
+    const nh = noHints > 0 && noHints < own ? noHints : 0;
+    rows.push(row('board', 'Board', own - nh));
+    extra('nohints', 'No hints', nh);
+    // (the % right is in the line above the rows; a board that pays 1 never has a clean bonus)
+    if (k.part > 0 && own > 1) rows.push(row('clean', 'Clean', cleanPts, noClean ? 'help was used' : cleanPts > 0 || pct == null ? '' : `needs ${k.cutoff}% right`));
+  }
+  extra('daily', 'Daily', daily); extra('streak', 'Streak', streak); extra('gift', 'Streak gift', gift); extra('picture', 'Picture', picture);
+  return { ms, hints, taps, pct, rows, total: rows.reduce((a, r) => a + r.pts, 0) };
 }
