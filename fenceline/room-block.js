@@ -5,7 +5,7 @@
 // takes them out at once.
 import { friends } from './friends-net.js';
 import { playerCard } from './block-ui.js';
-import { el, dialog, theme } from './ui.js';
+import { el, dialog, theme, button } from './ui.js';
 import { pencilSwatch } from './sketch.js';
 
 /** The name shown for a blocked player. */
@@ -22,14 +22,16 @@ export const isBlockedKey = k => friends.isBlocked(k);
 
 /**
  * Opens the card for seat [p] of room [r]. [onBlocked]() after a block: the host of a lobby takes them out there and
- * then (the game screen redraws its names either way).
+ * then (the game screen redraws its names either way). [remove]() (the host, on the waiting page): Take out of the room.
  */
-export function seatCard(tie, r, p, onBlocked = () => {}) {
+export function seatCard(tie, r, p, onBlocked = () => {}, remove = null) {
   if (!r || p === r.me || r.names[p] == null) return null;
   const id = tie.keyOf(p);
-  return playerCard({ n: seatName(tie, r, p, 'Player'), id, p: r.pencils[p] || 0, where: 'room', room: r.roomId || '' }, {
+  const d = playerCard({ n: seatName(tie, r, p, 'Player'), id, p: r.pencils[p] || 0, where: 'room', room: r.roomId || '' }, {
     onBlocked: () => { if (r.isHost && !r.started) r.remove(p); onBlocked(); },
+    top: remove ? [button('Take out of the room', () => { d.close(); remove(); }, { size: 19, kind: 'outline' })] : [],
   });
+  return d;
 }
 
 /**

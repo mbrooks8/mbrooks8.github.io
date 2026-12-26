@@ -32,11 +32,11 @@ export function coopDetail({ t, credits, parts, k, noHints = 0 }) {
   if (!t.helper || !parts || !parts.total) return out;
   const pc = x => Math.round(100 * x) + '%';
   const nh = noHints > 0 && noHints < parts.board ? noHints : 0;
-  out.rows.push(row('board', 'Board', parts.board - nh));
+  out.rows.push(row('board', 'Puzzle', parts.board - nh));
   if (nh) out.rows.push(row('nohints', 'No hints', nh));
   if (helpers >= 2) out.rows.push(row('share', 'Share', parts.share, `${pc(share)} · fair ${pc(1 / helpers)}`));
   if (k.part > 0) out.rows.push(row('clean', 'Clean', parts.clean, t.noClean ? 'help was used' : t.pct == null ? '' : `${t.pct}% right · needs ${k.cutoff}%`));
-  if (carryOn) out.rows.push(row('carry', 'Carried the team', parts.carry, tied ? 'tied at the top' : top ? `${fmt(t.credit)} · needs ${fmt(bar)}` : 'for the top helper'));
+  if (carryOn) out.rows.push(row('carry', 'Carried the team', parts.carry, tied ? 'tied at the top' : top ? `${fmt(t.credit)} · needs ${fmt(bar)}` : 'top helper'));
   return out;
 }
 
@@ -49,7 +49,7 @@ export function versusDetail({ place = 0, ms = 0, hints = 0, taps = 0, pct = nul
   const rows = [];
   if (board > 0) {
     const nh = noHints > 0 && noHints < board ? noHints : 0;
-    rows.push(row('board', 'Board', board - nh));
+    rows.push(row('board', 'Puzzle', board - nh));
     if (nh) rows.push(row('nohints', 'No hints', nh));
     rows.push(row('first', 'First', first, place > 1 ? ordinal(place) : ''));
     if (k.part > 0) rows.push(row('clean', 'Clean', cleanPts, noClean ? 'help was used' : pct == null ? '' : `${pct}% right · needs ${k.cutoff}%`));

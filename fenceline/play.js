@@ -26,14 +26,17 @@ import { leaveGame } from './app.js';
 import { report, crashKeys, breadcrumb } from './crash.js';
 import * as stats from './stats.js';
 import { lostCard, shareRoom, nextBoardCard, scoreInfoView } from './play-cards.js';
-import { boardPicks, foldedPicks, choice } from './board-picks.js';
+import { boardPicks } from './board-picks.js';
+import { setupPage, setupScrap, lobbyRows, codeLine, puzzleWords, whoMayJoin, raceNeedsTwo } from './lobby-ui.js';
+import { inviteRoomCard } from './invite-friends.js';
 import { createKnocks } from './knock-ui.js';
 import { packLines, lastCallDue, ordinal } from './race.js';
 import { createWatch, versusCard } from './race-ui.js';
 import { createRaceFinish } from './race-finish.js';
 import { createRoomClock } from './room-clock.js';
 import { fitPlayers as fitRow } from './players-row.js';
-import { createScores, others } from './coop-score.js';
+import { createScores, others, linesDrawn, doneWords, teamRows } from './coop-score.js';
+import { penMark } from './list-row.js';
 import { createWinDouble } from './win-double.js';
 import { createRoomAds } from './room-ads.js';
 import { createWinProgress } from './win-progress.js';
@@ -51,7 +54,6 @@ import * as winShow from './win-show.js';
 import { pause } from './testing.js';
 import { createFriendTie } from './friends-room.js';
 import { seatName, seatBlocked, seatCard, peopleCard, isBlockedKey } from './room-block.js';
-import { friendsView } from './friends-ui.js';
 import { friends } from './friends-net.js';
 import { icon } from './icons.js';
 import { keepRace, resumeKept } from './race-keep.js';
@@ -70,7 +72,7 @@ export function createPlay(ctx) {
   let picks = opts.role === 'host' ? { shape: mpShape, size: `${mpW}x${mpH}`, diff: mpDiff, rand: { ...mpRand } } : null;
   const saidBye = new Map(); // seat -> when they said goodbye (BYE: Leave game, not a lost line)
   let lobbyAll = false; // the lobby's names unfolded (a tap on "… and 5 more")
-  let lobbyD = null, lobbyCol = null, lobbyStatus = '', lobbyFriends = null, lobbyInfo = null; // lobbyFriends / lobbyInfo: the Friends or How points work page shown in the lobby card
+  let lobbyD = null, lobbyCol = null, lobbyStatus = '', lobbyPage = null, inviteD = null; // lobbyPage: the Change or How points work page shown in the lobby card ({ el, fill }); inviteD: Invite friends, over it
   let countingDown = false, hostPuzzle = null, startWhenReady = false, lastSentProgress = -1, lastProgAt = 0, progTimer = 0;
   let lastLocalEdit = -Infinity, round = 0, syncTimer = 0, countTimer = 0, soonTimer = 0, soonText = null, roomCode = opts.code || '';
   const nearby = opts.via === 'nearby'; // Android app, same room over Nearby (else online)
@@ -100,6 +102,7 @@ export function createPlay(ctx) {
   const scores = createScores({ room: () => room, onChange: () => fillResults() }); // taps, credit, co-op shares (coop-score.js)
   if (window.__fenceline) window.__fenceline.scores = scores; // the stress run compares every phone's results (tools/stress.mjs)
   const tie = createFriendTie(opts.invite, t => { lobbyStatus = t; fillLobby(); }, opts.ask); // friend keys, Played with, invites, Online now asks (friends-room.js)
+  if (window.__fenceline) window.__fenceline.tie = tie; // tests wait for a friend's key before they open that player's card
 
   // ---- play together (online) ----------------------------------------------
 
@@ -143,7 +146,7 @@ export function createPlay(ctx) {
   const laterNote = t => setNote(performance.now() - hostNoteAt < 6000 ? `${hostNote} ${t}` : t);
   const isHost = () => !!(room && room.isHost);
   const nameOf = p => (room && p === room.me) ? 'You' : (room && seatName(tie, room, p)) || 'Friend'; // a blocked player is "Player" (room-block.js)
-  const mapWord = () => (ctx.piece.now ? 'another piece' : 'a new map'); // what New map asks for on this board
+  const mapWord = () => (ctx.piece.now ? 'another piece' : 'a new puzzle'); // what New map asks for on this board
   const votes = createVotes({ mapWord, root: ctx.root, getRoom: () => room, nameOf, setNote, onPass: (kind) => { if (kind === 'map') newMap(true); },
     // Never how many wrong marks a Hint would erase (Michael, 2026-12-15: it gives away that marks are wrong; MP-14).
     extra: kind => {
@@ -223,20 +226,15 @@ export function createPlay(ctx) {
   });
   /** Someone here was just blocked: their name goes, everywhere on this screen. */
   const afterBlock = () => { updatePlayers(); fillLobby(); };
-  /** Name [line] (seat [p] of room [r]) opens their card when tapped. */
-  const tapName = (line, r, p) => {
-    Object.assign(line, { tabIndex: 0 });
-    line.setAttribute('role', 'button');
-    line.classList.add('pltap');
-    line.setAttribute('aria-label', `${seatName(tie, r, p, 'Player')}: report or block`);
-    line.addEventListener('click', () => seatCard(tie, r, p, afterBlock));
-  };
+  /** The card behind a name on the waiting page; the host can also take them out there (a stranger from the open games, say). */
+  const lobbySeat = p => seatCard(tie, room, p, afterBlock, room.isHost ? () => { if (room && room.remove(p)) { board.dropFriend(p); play('leave'); } } : null);
   /** "Hana, Bo, Cy, Dee, Eli and Fay are playing." with who is away. */
   const allNames = r => {
     const names = shownPlayers(r).map(p => (p === r.me ? 'you' : nameOf(p)) + (r.away[p] ? ' (away)' : ''));
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
     return `${list[0].toUpperCase()}${list.slice(1)} are playing.`;
   };
+  const penOf = p => penMark(room ? room.pencils[p] : 0, styleOf(p));
   const dotLine = (p, label) => el('span', { class: 'pl' }, pencilSwatch(room ? (room.pencils[p] || 0) : 0, theme.night, styleOf(p)), label);
 
   /** Co-op is played on the host's paper (the host's own when we host); versus and solo use your own. */
@@ -633,27 +631,24 @@ export function createPlay(ctx) {
     fillLobby();
   };
 
-  /** Host, before Start: Co-op / Versus and the board picks. Friends in the room see the new board line at once (LOBBY). */
-  const lobbyPicks = () => {
+  /** Host, before Start: the picks behind Change changed. Friends in the room see the new puzzle line at once (LOBBY). */
+  const picksChanged = () => {
+    const [w, h] = picks.size.split('x').map(Number);
+    mpShape = picks.shape; mpW = w; mpH = h; mpDiff = picks.diff; mpRand = { ...picks.rand }; mpCells = cellsOf(mpShape, w, h);
+    if (room && room.isHost) room.setup = setupText();
+    prepareNextPuzzle(); // (the dice roll here)
+    if (nearby && link && link.retitle) link.retitle(mpMode === Mode.COOP, `${mpW}x${mpH} ${diffLabel(mpDiff)}`);
+  };
+  /** Change on the waiting page: open or private, as a team or as a race, the puzzle, how points work (lobby-ui.js). */
+  const showSetup = () => {
     if (!picks) picks = { shape: mpShape, size: `${mpW}x${mpH}`, diff: mpDiff, rand: { ...mpRand } }; // took over hosting
-    const coopOn = mpMode === Mode.COOP;
-    const changed = () => {
-      const [w, h] = picks.size.split('x').map(Number);
-      mpShape = picks.shape; mpW = w; mpH = h; mpDiff = picks.diff; mpRand = { ...picks.rand }; mpCells = cellsOf(mpShape, w, h);
-      if (room && room.isHost) room.setup = setupText();
-      prepareNextPuzzle(); // (the dice roll here)
-      if (nearby && link && link.retitle) link.retitle(mpMode === Mode.COOP, `${mpW}x${mpH} ${diffLabel(mpDiff)}`);
-      fillLobby();
-    };
-    // Versus has no big group sizes: boardPicks puts the size back in range before the board is made.
-    const mode = m => () => { if (mpMode !== m) { mpMode = m; boardPicks(picks, m === Mode.COOP, () => {}); changed(); } };
-    return [
-      el('div', { class: 'choices gap8' },
-        choice('Co-op', 'one shared loop', 'pen', coopOn, mode(Mode.COOP)),
-        choice('Versus', 'first loop wins', 'arrow', !coopOn, mode(Mode.VERSUS))),
-      // Folded into one line ("Square · 5×5 · Easy ▾") so Start stays in view on small phones; a tap opens them.
-      ...foldedPicks(picks, coopOn, changed, fillLobby),
-    ];
+    const page = setupPage({ room: () => room, nearby, picks: () => picks, coop: () => mpMode === Mode.COOP, changed: picksChanged,
+      setOpen: v => { const ok = setRoomOpen(v); if (ok) store.mpOpen = v; return ok; }, // (the next room starts the same way)
+      // A race has no big group sizes: boardPicks puts the size back in range before the puzzle is made.
+      setCoop: on => { const m = on ? Mode.COOP : Mode.VERSUS; if (mpMode !== m) { mpMode = m; boardPicks(picks, on, () => {}); picksChanged(); } },
+      points: () => showScoreInfo(showSetup), back: () => { lobbyPage = null; fillLobby(); } });
+    lobbyPage = { ...page, host: true };
+    fillLobby();
   };
 
   const shareInvite = () => shareRoom(room ? room.roomId : roomCode, t => { lobbyStatus = t; fillLobby(); });
@@ -696,29 +691,29 @@ export function createPlay(ctx) {
     return room.roomId;
   };
 
-  /** Friends opens in the lobby card itself; its back arrow comes back to the lobby. */
-  const showLobbyFriends = () => { lobbyFriends = friendsView(() => { closeLobbyFriends(); fillLobby(); }); fillLobby(); };
-  const closeLobbyFriends = () => { if (lobbyFriends) lobbyFriends.stop(); lobbyFriends = null; lobbyInfo = null; };
-  /** The (i) in the lobby: how points work, the room's mode first (play-cards.js), inside the card. */
-  const showScoreInfo = () => {
+  /** Invite friends: your friends with Invite, then the link (invite-friends.js), over the waiting page. */
+  const inviteToLobby = () => { if (room) inviteD = inviteRoomCard(room.roomId, t => { lobbyStatus = t; fillLobby(); }); };
+  const closeLobbyPages = () => { lobbyPage = null; if (inviteD) inviteD.close(); inviteD = null; };
+  /** How points work, the room's mode first (play-cards.js), inside the card: a guest's (i), or the host's link behind Change ([back]). */
+  const showScoreInfo = (back = null) => {
     const setup = room && !room.isHost ? room.setup.split('|') : null;
     const coopOn = setup && setup.length >= 5 ? setup[0] === Mode.COOP : mpMode === Mode.COOP;
-    lobbyInfo = scoreInfoView(coopOn, () => { lobbyInfo = null; fillLobby(); });
+    lobbyPage = scoreInfoView(coopOn, () => { lobbyPage = null; if (back) back(); else fillLobby(); });
     fillLobby();
   };
 
   const fillLobby = () => {
     const col = lobbyCol;
     if (!col) return;
-    if (lobbyFriends) { if (col.firstChild !== lobbyFriends.el) col.replaceChildren(lobbyFriends.el); return; }
-    if (lobbyInfo) { if (col.firstChild !== lobbyInfo.el) col.replaceChildren(lobbyInfo.el); return; }
+    if (lobbyPage && lobbyPage.host && !isHost()) lobbyPage = null; // hosting moved on: the picks are someone else's now
+    if (lobbyPage) { if (col.firstChild !== lobbyPage.el) col.replaceChildren(lobbyPage.el); return; }
     const r = room;
     const kids = [];
     if (nearby && r && !r.isHost && r.me < 0) {
       // Same room: pick a game from the phones close by.
       kids.push(text('Looking for games…', { size: 24, bold: true }));
       const hosts = link && link.hosts ? [...link.hosts.values()] : [];
-      if (!hosts.length) kids.push(text('Ask a friend to tap Host.', { size: 15, color: 'inkSoft' }));
+      if (!hosts.length) kids.push(text('Ask a friend to tap Start a game.', { size: 15, color: 'inkSoft' }));
       for (const h of hosts) kids.push(button(h.title, () => { lobbyStatus = 'Asking to join…'; fillLobby(); link.join(h.id); }, { size: 16, kind: 'outline' }));
     } else if (!r || (!r.isHost && r.me < 0)) {
       // Joining online goes in three short steps: finding the room, connecting, then "You're in!" (or asking the host first).
@@ -743,55 +738,47 @@ export function createPlay(ctx) {
     } else {
       // Co-op can start with just the host (friends join later, with the host's OK). A race needs two.
       const alone = r.here.length < 2, ready = !alone || mpMode === Mode.COOP;
-      kids.push(el('button', { type: 'button', class: 'cardinfo', 'aria-label': 'How points work', onclick: showScoreInfo }, icon('info', 22)));
-      kids.push(text(r.isHost ? (!alone ? 'Ready when you are!' : 'Waiting for friends…') : "You're in!", { size: 24, bold: true }));
-      let setup = r.isHost ? null : r.setup.split('|');
-      // Friends see the host's board as one line that changes with the host's picks. The host sees the picks
-      // themselves, and the line only when the dice rolled a board.
-      const label = r.isHost ? (randomOn() ? `${mpMode === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(mpShape, mpW, mpH, mpDiff)}` : '')
-        : setup && setup.length >= 5 ? `${setup[0] === Mode.COOP ? 'Co-op' : 'Versus'} · ${boardLabelOf(Shape.fromName(setup[1]), setup[2], setup[3], setup[4])}` : '';
-      if (r.isHost && !nearby) {
-        // Open room / Private sit where the "Room code" label was, so Start stays on a small phone's screen (room-open.js);
-        // the big code says what it is to a screen reader.
-        kids.push(el('div', { class: 'roomcode' }, ...openPicks(r, setRoomOpen, fillLobby, { line: false }),
-          el('div', { class: 'big', text: r.roomId.toUpperCase(), 'aria-label': `Room code ${r.roomId.toUpperCase()}` })));
-        kids.push(el('div', { class: 'row gap14' }, button('Share invite', shareInvite, { size: 16 }), button('Friends', showLobbyFriends, { size: 16 })));
-        if (link && link.unlisted && r.open) kids.push(text(UNLISTED, { size: 15, color: 'inkSoft' }));
-      }
-      if (label) kids.push(text(label, { size: 15, color: 'inkSoft' }));
+      if (!r.isHost) kids.push(el('button', { type: 'button', class: 'cardinfo', 'aria-label': 'How points work', onclick: () => showScoreInfo() }, icon('info', 22)));
+      kids.push(text(r.isHost ? (!alone ? 'Ready when you are!' : 'Waiting for friends…') : "You're in!", { size: 25, bold: true, cls: 'center' }));
       const here = shownPlayers(r);
       if (here.length > 5 && !lobbyAll) {
         // Past five, the list folds into one line ("You, Bo, Cy and 5 more"), so Start stays on a small screen (liveux u6);
-        // a tap shows everyone again (with the host's ×).
+        // a tap shows everyone again.
         const first = [];
         for (const p of here.slice(0, 3)) { // as many of the first three as fit on the line
-          const n = star(p) + (p === r.me ? 'You' : seatName(tie, r, p).slice(0, 10));
+          const n = p === r.me ? 'You' : seatName(tie, r, p).slice(0, 10);
           if (first.length && [...first, n].join(', ').length > 13) break;
           first.push(n);
         }
         kids.push(el('button', { type: 'button', class: 'plfold', 'aria-expanded': 'false', onclick: () => { lobbyAll = true; fillLobby(); } },
           el('span', { class: 'plswatches', 'aria-hidden': 'true' }, ...here.map(p => pencilSwatch(r.pencils[p] || 0, theme.night, styleOf(p)))),
           el('span', { class: 'plfoldline' }, el('span', { class: 'plfoldnames', text: `${first.join(', ')} and ${here.length - first.length} more` }), el('span', { text: ' ▾' }))));
-      } else kids.push(el('div', { class: 'plist' }, ...here.map(p => {
-        const line = dotLine(p, star(p) + (p === r.me ? `${r.names[p]} (you)` : seatName(tie, r, p)) + (r.away[p] ? ' (away)' : ''));
-        // A tap on someone else's name: Report and Block (room-block.js).
-        if (p !== r.me) tapName(line, r, p);
-        // The host can take someone out of the room (a stranger from Open rooms, say): a small × beside the name.
-        if (r.isHost && p !== r.me) line.append(el('button', { type: 'button', class: 'plx', 'aria-label': `Take ${seatName(tie, r, p) || 'this player'} out`, onclick: e => { e.stopPropagation(); if (room && room.remove(p)) { board.dropFriend(p); play('leave'); } } }, '×'));
-        return line;
+      } else kids.push(lobbyRows(here.map(p => {
+        // A tap on someone else's name: Report and Block (room-block.js), and for the host, taking them out.
+        const them = p !== r.me, name = them ? seatName(tie, r, p) : `${r.names[p]} (you)`;
+        return { pencil: r.pencils[p], style: styleOf(p), name, away: !!r.away[p], host: !r.isHost && p === r.hostSeat, aria: `${seatName(tie, r, p, 'Player')}: ${r.isHost ? 'take out, ' : ''}report or block`, run: them ? () => lobbySeat(p) : null };
       })));
-      if (r.isHost) kids.push(el('hr', { class: 'divider' }), ...lobbyPicks()); // (who's here stays near the top)
+      if (r.isHost && !nearby) kids.push(el('div', { class: 'gap8' }, button('Invite friends', inviteToLobby, { size: 20, kind: 'outline', icon: 'invite' })), codeLine(r.roomId));
+      // What will be played: the host changes it, everyone else sees it follow the host's picks.
+      const set = r.isHost ? null : r.setup.split('|'), known = r.isHost || set.length >= 5;
+      if (known) {
+        const words = r.isHost ? puzzleWords(mpShape, mpW, mpH, mpDiff) : puzzleWords(Shape.fromName(set[1]), set[2], set[3], set[4]);
+        kids.push(setupScrap(r.isHost ? mpMode === Mode.COOP : set[0] === Mode.COOP, words + (nearby ? '' : ` · ${whoMayJoin(r.open !== false, r.isHost)}`), r.isHost ? showSetup : null));
+      }
+      if (r.isHost && !nearby && link && link.unlisted && r.open) kids.push(text(UNLISTED, { size: 15, color: 'inkSoft' }));
       if (r.isHost) {
-        const b = button('Start', () => { if (r.here.length >= 2 || mpMode === Mode.COOP) launchRound(); }, { size: 20, kind: 'primary' });
+        const b = button('Start', () => { if (r.here.length >= 2 || mpMode === Mode.COOP) launchRound(); }, { size: 23, kind: 'primary' });
         b.classList.toggle('dim', !ready);
-        kids.push(el('div', { class: 'gap8' }, b));
-      } else kids.push(text('The host starts the game.', { size: 15, color: 'inkSoft' }));
+        kids.push(el('div', { class: 'gap8 stayfoot' }, b));
+        if (!ready) kids.push(raceNeedsTwo());
+      } else kids.push(text('The host starts the game.', { size: 17, color: 'inkSoft', cls: 'center' }));
     }
     if (lobbyStatus) kids.push(text(lobbyStatus, { size: 15, color: 'inkSoft' }));
     if (turnedAway && !room) { kids.push(button('Back', () => leaveGame(), { size: 16 })); col.replaceChildren(...kids); return; }
     if (!room && link == null) kids.push(button('Try again', () => openLink(opts.role === 'join' ? 'join' : 'host'), { size: 16, kind: 'outline' }));
-    // A friend already in the room leaves it; still joining (or hosting), it's Cancel.
-    kids.push(button(r && !r.isHost && r.me >= 0 ? 'Leave' : 'Cancel', () => leaveGame(), { size: 16 }));
+    // Alone, the host closes the room; with friends here it goes on without them (hosting moves). Still joining, it's Cancel.
+    const inRoom = r && r.me >= 0;
+    kids.push(el('div', { class: 'center' }, button(!inRoom ? 'Cancel' : r.isHost && r.here.length < 2 ? 'Close the room' : 'Leave the room', () => leaveGame(), { size: 18, kind: 'link' })));
     col.replaceChildren(...kids);
   };
 
@@ -864,7 +851,7 @@ export function createPlay(ctx) {
     if (!r || ctx.disposed) return;
     if (r.isHost) round = r.round;
     if (lobbyD) { lobbyD.close(); lobbyD = null; lobbyCol = null; }
-    closeLobbyFriends();
+    closeLobbyPages();
     ctx.root.classList.remove('inlobby');
     if (bdCard) bdCard.close();
     results.close(); raceNote.set('');
@@ -965,7 +952,7 @@ export function createPlay(ctx) {
     clearTimeout(countTimer); countingDown = false;
     loading.hidden = true; loading.classList.remove('count');
     board.locked = true;
-    setNote("You're in! You'll race the next board.");
+    setNote("You're in! You'll race the next puzzle.");
     updatePlayers();
   };
   /** Versus: back in a race we were in (by link too): the race's own clock, not a new 3-2-1 (p11). */
@@ -1214,23 +1201,24 @@ export function createPlay(ctx) {
     const kids = [], ev = done ? mpProgress.parts().events : null, tl = done ? mpTl : null;
     if (coopCard) {
       kids.push(results.title('Solved together!', theme.accent, tl));
-      kids.push(text(`${formatTime(g.elapsedMs)} · ${g.hintsUsed === 0 ? 'no hints' : `${g.hintsUsed} hint${g.hintsUsed === 1 ? '' : 's'}`}`, { size: 16, color: 'inkSoft', cls: 'center' }));
       if (pieceCard) kids.push(...(shortScreen() || !pieceCard.drop ? [] : [pieceCard.drop]), ...(pieceCard.done ? [ctx.piece.doneLine(pieceCard.bonus)] : []));
-      if (heldStart) kids.push(quiet('Your friends are on the next board.')); // (p5)
+      if (heldStart) kids.push(quiet('Your friends are on the next puzzle.')); // (p5)
       const mine = !mpRepeat && scores.paid != null ? scores.partsOf(me, boardWorth(g)) : null;
       if (mpRepeat) kids.push(quiet(mpWhy));
       else if (scores.paid == null) kids.push(quiet('Adding up points…'));
       else if (mpEarned > 0) kids.push(results.points(mpEarned, [mine && mine.clean ? `clean +${mine.clean}` : ''], ev)); // your points, as on the solo card (w5)
-      kids.push(scores.list(players, boardWorth(g), nameOf, dotLine)); // each friend's points, right / wrong taps, points in parts
-      if (scores.has(me) && !mpRepeat) kids.push(breakdownButton(showBreakdown)); // (i): the points in detail
+      const drew = linesDrawn(g), took = players.filter(p => drew.has(p) || (r && !r.away[p]));
+      kids.push(text(doneWords(took.length, formatTime(g.elapsedMs), g.hintsUsed), { size: 18, color: 'inkSoft', cls: 'center' }));
+      kids.push(teamRows(took, drew, nameOf, penOf)); // what each friend drew
+      if (scores.has(me) && !mpRepeat) kids.push(breakdownButton(showBreakdown)); // the points in detail
     } else {
-      const vs = versusCard({ r, racers, finished, progress, nameOf, colorOf, dotLine, watch, tapsOf: p => (finished.has(p) ? scores.line(p, false) : ''), solved: done, earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat, why: mpWhy,
+      const vs = versusCard({ r, racers, finished, progress, nameOf, colorOf, pen: penOf, watch, solved: done, earned: mpEarned + mpClean, bonus: mpBonus, clean: mpClean, repeat: mpRepeat, why: mpWhy,
         title: (words, color) => results.title(words, color, tl), points: (n, parts) => results.points(n, parts, ev) });
       kids.push(...vs);
       // Your place, stamped on the card's corner once your loop is closed (place-stamp.js).
       const mine = r && me >= 0 ? finished.get(me) : null;
       if (done && mine && mine[2] > 0) stampPlace(mine[2], results.card, ms => board.buzz(ms));
-      if (done && mine && scores.has(me)) kids.push(breakdownButton(showBreakdown)); // (i): the points in detail
+      if (done && mine && scores.has(me)) kids.push(breakdownButton(showBreakdown)); // the points in detail
       if (!done && !sittingOut) kids.push(button('Keep drawing', () => results.close(), { size: 17 }));
     }
     // A video for 2x this round's points, once they are known (co-op: when everyone's counts are in).
@@ -1239,7 +1227,7 @@ export function createPlay(ctx) {
     if (done) kids.push(...mpProgress.rows(!kids.some(k => k.classList.contains('respts')))); // the pass, this board's mark, an achievement, finished tasks (the event points too when no points line has them)
     // The foot (w3, w9): what the button waits for, the button, then the quiet links.
     const above = [], links = [], asked = !!r && wantsRematch.has(me) && !r.isHost;
-    if (r && !r.isHost && hostPicking >= 0) above.push(quiet(`${nameOf(hostPicking)} is picking the next board.`)); // (p8)
+    if (r && !r.isHost && hostPicking >= 0) above.push(quiet(`${nameOf(hostPicking)} is picking the next puzzle.`)); // (p8)
     const asks = r ? [...wantsRematch].filter(p => p !== me).map(nameOf) : [];
     if (asks.length && !asked) above.push(quiet(`${asks.join(', ')} ${asks.length === 1 ? 'wants' : 'want'} another round!`));
     soonText = text(soonTimer ? `Next game in ${Math.ceil(rematch.remaining(performance.now()) / 1000)}…` : rematch.started ? waitWords() : '', { size: 17, bold: true, color: 'accent', cls: 'center' });
@@ -1265,7 +1253,7 @@ export function createPlay(ctx) {
         }
       }, { size: 20, kind: 'primary' });
     }
-    if (r && r.isHost) links.push(quietLink(!ctx.piece.now ? 'Change board' : ctx.piece.finished ? 'Next picture' : 'Change piece', () => { stopSoon(); nextBoardDialog(); }));
+    if (r && r.isHost) links.push(quietLink(!ctx.piece.now ? 'Change puzzle' : ctx.piece.finished ? 'Next picture' : 'Change piece', () => { stopSoon(); nextBoardDialog(); }));
     links.push(quietLink('Leave', () => leaveGame()));
     results.fill(kids, main, links, above);
     if (bdCard) bdCard.refresh();
@@ -1335,7 +1323,7 @@ export function createPlay(ctx) {
       clearTimeout(awayTimer);
       votes.dispose(); roomAds.dispose(); knocks.clear(); stopWaiting(); mapD = null;
       clearTimeout(syncTimer); clearTimeout(countTimer); clearTimeout(progTimer); clearTimeout(soonTimer); clearInterval(quietTimer); clearTimeout(heldTimer);
-      scores.clear(); tie.dispose(); closeLobbyFriends(); if (bdCard) bdCard.close();
+      scores.clear(); tie.dispose(); closeLobbyPages(); if (bdCard) bdCard.close();
       if (coop) coop.detach();
       if (link) link.close();
       link = null; room = null; applyPaper();

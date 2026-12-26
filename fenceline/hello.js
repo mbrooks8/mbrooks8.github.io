@@ -4,7 +4,7 @@
 //    not asked, and closing the card any way keeps the name they had ("Player" in the app).
 // 2. Android app only: what the game's notifications are (the three kinds in CLAUDE.md, nothing else), and whether to
 //    turn them on. Yes asks the phone and turns the daily reminder on if it agrees (daily-remind.js); friends' invites
-//    and news follow the phone's permission by themselves (invite-push.js). Not now, × or Back leave everything off.
+//    and news follow the phone's permission by themselves (invite-push.js). No thanks or Back leaves everything off.
 //    Either answer counts as the daily reminder's one-time ask, so home doesn't ask again after the first daily.
 // Each card shows once, on the first launch only, on plain paper: nothing else is on show yet (the home page under it is
 // covered, and so are home's bar and buttons: a Play button under the card closed it, audit 7 f1), and the first lesson
@@ -15,6 +15,7 @@ import { rude, RULES } from './words.js';
 import { shouldAsk, answerAsk } from './daily-remind.js';
 import { syncPush } from './invite-push.js';
 import { el, text, button, dialog, sk } from './ui.js';
+import { icon } from './icons.js';
 
 /** The card's backdrop becomes plain paper, so nothing shows behind it. */
 const cover = box => { box.closest('.overlay').classList.add('firstpage'); document.body.classList.add('firstcards'); };
@@ -61,14 +62,15 @@ export function askNotify(then) {
     answerAsk(yes).then(() => syncPush()); // the phone's own question shows over the next card
     d.close();
   };
+  const row = (pic, words) => el('div', { class: 'hellorow' }, icon(pic, 30, 'var(--accent)'), el('span', { text: words }));
   const box = el('div', { class: 'col hello' },
-    text('Fenceline can send you a few notifications.', { size: 20 }),
-    text('You get a reminder for the daily puzzle, a note when a friend asks you to play, and a little news now and then.', { size: 16, color: 'inkSoft' }),
-    text('Would you like to turn them on?', { size: 18 }),
-    el('div', { class: 'gap14' }, button('Yes, turn them on', () => answer(true), { size: 18, kind: 'primary' })),
-    el('div', { class: 'gap8' }, button('Not now', () => answer(false), { size: 16, kind: 'link' })),
+    text('Can we send you a note now and then?', { size: 24 }),
+    el('div', { class: 'gap8 hellorows' }, row('sun', 'When the daily puzzle is ready'), row('people', 'When a friend asks you to play'), row('letter', 'A little news sometimes')),
+    el('div', { class: 'gap14' }, button('Yes please', () => answer(true), { size: 21, kind: 'primary' })),
+    el('div', { class: 'gap8' }, button('No thanks', () => answer(false), { size: 21, kind: 'outline' })),
   );
-  d = dialog(box, { onClose: () => { uncover(); answer(false); then(); } });
+  // No ×: No thanks is the way out, as large as Yes (Michael's pick, 2026-12-26).
+  d = dialog(box, { closeX: false, onClose: () => { uncover(); answer(false); then(); } });
   cover(box);
 }
 

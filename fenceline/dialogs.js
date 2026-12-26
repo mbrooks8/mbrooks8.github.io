@@ -12,6 +12,7 @@ import { el, onThemeChange, dialog, theme, text, button, pick, applyTheme, sk, v
 import { pencilLine, drawBox } from './sketch.js';
 import { icon } from './icons.js';
 import { applyVolumes, unlockSound } from './sound.js';
+import { listRow } from './list-row.js';
 import { cleanCode, Link, warmUp } from './net.js';
 import { defaultName, privacyUrl, termsUrl } from './common.js';
 import { sizePicks } from './board-picks.js';
@@ -210,20 +211,21 @@ export function codeDialog(prefill = '', { rooms: withRooms = false, sheet = fal
 export function roomList(onJoin, signal) {
   const list = el('div', { class: 'col roomlist' });
   let scanning = false;
-  const roomButton = r => button(`${r.coop ? 'Co-op' : 'Versus'} · ${r.board} · ${r.host} (${r.players}${r.playing ? ', playing' : ''})`, () => onJoin(r), { size: 16, kind: 'outline' });
+  const roomRow = r => listRow(null, `${r.host}’s game`, [r.coop ? 'As a team' : 'As a race', r.board, `${r.players} player${r.players === 1 ? '' : 's'}`, r.playing ? 'playing now' : ''].filter(Boolean).join(' · '),
+    button('Join', () => onJoin(r), { size: 19, kind: 'outline', aria: `Join ${r.host}’s game` }), { cls: 'roomrow' });
   const look = () => {
     if (scanning) return;
     scanning = true;
     const found = [];
-    const note = text('Looking for open rooms…', { size: 15, color: 'inkSoft', cls: 'center' });
-    const draw = () => list.replaceChildren(...found.map(roomButton), note);
+    const note = text('Looking for games…', { size: 17, color: 'inkSoft', cls: 'center' });
+    const draw = () => list.replaceChildren(...found.map(roomRow), note);
     draw();
     Link.findOpen({ signal, onRoom: r => { if (!signal.aborted) { found.push(r); draw(); } } }).then(() => {
-      note.textContent = found.length ? '' : 'No open rooms right now.';
-    }, e => { note.textContent = (e && e.message) || "Couldn't look for rooms."; }).finally(() => {
+      note.textContent = found.length ? '' : 'There are no open games right now.';
+    }, e => { note.textContent = (e && e.message) || "Couldn't look for games."; }).finally(() => {
       scanning = false;
       if (signal.aborted) return;
-      note.after(button('Look again', look, { size: 15, kind: 'outline' }));
+      note.after(el('div', { class: 'center gap8' }, button('Look again', look, { size: 18, kind: 'link' })));
     });
   };
   look();

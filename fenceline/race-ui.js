@@ -2,6 +2,7 @@
 // still racing. The rules are race.js.
 import { el, text, button, dialog, theme } from './ui.js';
 import { formatTime } from './store.js';
+import { listRow } from './list-row.js';
 import { thumb } from './thumb.js';
 import { unpackLines, ordinal, quickerWords } from './race.js';
 
@@ -10,10 +11,9 @@ import { unpackLines, ordinal, quickerWords } from './race.js';
  * audit 5 w4), your points as big as on a solo win, the winner in one quiet line ("Hana was 2 seconds quicker."),
  * the places and times so far, and (once you are done) the friends still racing to watch. Someone still drawing
  * reads who won ("Hana wins!"). o: r (room), racers (who races this board; optional), finished (seat -> [ms, hints,
- * place]), progress, nameOf, colorOf, dotLine, watch, solved (this phone is done), title(words, color) and
+ * place]), progress, nameOf, colorOf, pen(p) (their pencil), watch, solved (this phone is done), title(words, color) and
  * points(total, parts) (the card's heading and big points line: results-card.js), earned / bonus / clean / repeat
- * (bonus = the winner's share of earned, clean = the clean bonus), tapsOf(p) (the line under a finisher: taps and
- * % right; '' until their taps are in).
+ * (bonus = the winner's share of earned, clean = the clean bonus). Taps and % right are behind How the points add up.
  */
 export function versusCard(o) {
   const { r, finished, progress, nameOf } = o;
@@ -31,12 +31,12 @@ export function versusCard(o) {
   const pct = p => Math.floor((progress.get(p) || 0) * 100);
   const rank = p => { const f = finished.get(p); return f ? (f[2] > 0 ? f[2] : 99) : 100; };
   const order = players.slice().sort((a, b) => rank(a) - rank(b) || (progress.get(b) || 0) - (progress.get(a) || 0));
-  kids.push(el('div', { class: 'plist' }, ...order.map(p => {
+  kids.push(el('div', { class: 'plist resrows' + (order.length > 4 ? ' short' : '') }, ...order.map(p => {
     const f = finished.get(p);
-    const line = f ? `${f[2] > 0 ? ordinal(f[2]) + ' ' : ''}${nameOf(p)}: ${formatTime(f[0])} · ` + (f[1] === 0 ? 'no hints' : `${f[1]} hint${f[1] === 1 ? '' : 's'}`)
-      : r.away[p] ? `${nameOf(p)}: left` : `${nameOf(p)}: still drawing (${pct(p)}%)`;
-    return [o.dotLine(p, line), o.tapsOf ? o.tapsOf(p) : ''];
-  }).flat()));
+    const num = t => el('span', { class: 'lrnum', text: t });
+    if (!f) return listRow(o.pen(p), nameOf(p), r.away[p] ? '' : 'still drawing', num(r.away[p] ? 'left' : `${pct(p)}%`));
+    return listRow(o.pen(p), `${f[2] > 0 ? ordinal(f[2]) + ' ' : ''}${nameOf(p)}`, f[1] ? `${f[1]} hint${f[1] === 1 ? '' : 's'}` : '', num(formatTime(f[0])));
+  })));
   // Done: watch the friends still racing (tap one for a bigger look). Racers don't get to peek.
   const racing = order.filter(p => !finished.has(p) && !r.away[p]);
   if (o.solved && racing.length) kids.push(el('div', { class: 'racers' }, ...racing.map(p => o.watch.card(p))));

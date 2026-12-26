@@ -56,12 +56,13 @@ export function safetyFoot(who, { onBlocked = null } = {}) {
 
 /**
  * A small card for one player: their name in their pencil, then Report and Block ([who] as safetyFoot, with p: their
- * pencil). Returns the dialog.
+ * pencil). opts.top: nodes above them. Returns the dialog.
  */
 export function playerCard(who, opts = {}) {
   const col = el('div', { class: 'col playercard', 'aria-label': `${who.n}` },
     el('div', { class: 'pcname' }, pencilSwatch(who.p || 0, theme.night), el('span', { text: who.n })),
     ...(who.sub ? [text(who.sub, { size: 14, color: 'inkSoft', cls: 'center' })] : []),
+    ...(opts.top || []),
     safetyFoot(who, opts));
   return dialog(col);
 }

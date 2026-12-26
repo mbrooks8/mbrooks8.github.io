@@ -4,6 +4,7 @@ import { keepSame } from './keep-dom.js';
 import { store } from './store.js';
 import { el, dialog, text, button, pick, nameField, needsName } from './ui.js';
 import { icon } from './icons.js';
+import { codeLine } from './lobby-ui.js';
 import { scoreGuide } from './score-info.js';
 import { JOIN_BASE, shareText, defaultName } from './common.js';
 import { passFor } from './room-pass.js';
@@ -37,7 +38,7 @@ export const shareRoom = (code, note) => {
  * [go(open)] makes the room and resolves to its code, or throws with a message to show.
  * [friendRows(code)]: your friends with Invite for the new room ({ el, stop } or null; invite-friends.js), shown above Share invite.
  */
-export function inviteSoloCard(go, friendRows, what = 'board', onNoRoom = null) {
+export function inviteSoloCard(go, friendRows, what = 'puzzle', onNoRoom = null) {
   let d, open = false, busy = false, made = false, status = '', rows = null;
   const col = el('div', { class: 'col' });
   // The name lives on the Me tab; asked here only until one is set.
@@ -65,7 +66,7 @@ export function inviteSoloCard(go, friendRows, what = 'board', onNoRoom = null) 
     const note = t => { status = t; shown(); };
     rows = friendRows ? friendRows(code) : null;
     const shown = () => col.replaceChildren(
-      el('div', { class: 'roomcode' }, el('div', { class: 'lbl2', text: 'Room code' }), el('div', { class: 'big', text: code.toUpperCase() })),
+      codeLine(code),
       ...(rows ? [rows.el] : []),
       button('Share invite', () => shareRoom(code, note), { size: 18, kind: 'primary' }),
       text("You'll be asked before anyone joins.", { size: 14, color: 'inkSoft', cls: 'center' }),
@@ -102,7 +103,7 @@ export function nextBoardCard(now, onStart, { must = false, onLeave, onBack = nu
 }
 
 /**
- * The page inside the lobby card: Co-op / Versus as ringed words (the room's mode first), then what pays and the ways
+ * The page inside the lobby card: As a team / As a race as ringed words (the room's mode first), then what pays and the ways
  * to earn extra (score-info.js). [coopFirst] the room's mode; [onBack] the back arrow.
  */
 export function scoreInfoView(coopFirst, onBack) {
@@ -114,8 +115,8 @@ export function scoreInfoView(coopFirst, onBack) {
     const g = scoreGuide()[coop ? 'coop' : 'versus'];
     col.replaceChildren(back,
       el('div', { class: 'row gap8 scoretabs' },
-        pick('Co-op', coop, () => { coop = true; fill(); }, { size: 18 }),
-        pick('Versus', !coop, () => { coop = false; fill(); }, { size: 18 })),
+        pick('As a team', coop, () => { coop = true; fill(); }, { size: 18 }),
+        pick('As a race', !coop, () => { coop = false; fill(); }, { size: 18 })),
       ...g.main.map(t => text(t, { size: 16 })),
       text('Extra points for:', { size: 15, color: 'inkSoft' }),
       el('ul', { class: 'scorelist' }, ...g.extras.map(t => el('li', {}, text(t, { size: 16 })))));

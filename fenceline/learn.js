@@ -119,8 +119,8 @@ export const TIPS = [
   ['guess', 'Not sure? Tap Sketch for Guess, try a path, then Draw or Clear.'],
   ['tint', 'Tap Sketch until it says Tint. Tap a square to shade inside and outside.'],
   ['restart', 'Don’t like a task? You can swap one each day in Goals.'],
-  ['pinch', 'Pinch out whenever you want to see the whole board.'],
-  ['invite', 'Tap ⋯, then Invite friends, and your board becomes co-op, lines and all.'],
+  ['pinch', 'Pinch out whenever you want to see the whole puzzle.'],
+  ['invite', 'Tap ⋯, then Invite friends: your puzzle becomes a team game, lines and all.'],
 ];
 
 export function goodToKnow() {

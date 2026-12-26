@@ -149,7 +149,7 @@ export function showMenu() {
     };
   };
   // The Events page: the event's own page, with the open events' names as picks on top when there is more than one.
-  const eventsPage = (id = '', t = 'things') => {
+  const eventsPage = (id = '', t = 'things', { levels = false } = {}) => {
     const list = homeEvents();
     if (!list.length) return noticeboardDialog(build); // news with no event on: the Noticeboard itself
     const ev = list.find(e => e.id === id) || list.find(e => e.kind === 'month' && events.isRunning(e)) || list[0];
@@ -163,10 +163,10 @@ export function showMenu() {
       if (n) { b.setAttribute('aria-description', `${n} to collect`); b.append(bubble(n)); }
       return b;
     }), ...[letterButton(top.redraw)].filter(Boolean)))();
-    return eventDialog(ev.id, build, t, { top });
+    return eventDialog(ev.id, build, t, { top, levels });
   };
-  const openEvent = (id, t) => page('events', () => eventsPage(id, t))();
-  setPassOpener(id => openEvent(id, 'pass')); // the Shop's pass offer opens the Pass page on Events (shop-offer.js)
+  const openEvent = (id, t, o) => page('events', () => eventsPage(id, t, o))();
+  setPassOpener(id => openEvent(id, 'pass', { levels: true })); // the Shop's pass offer opens the whole pass on Events, with its paid row (shop-offer.js)
   const allClosed = () => {
     if (swapping) return;
     const was = openTab; openTab = null;

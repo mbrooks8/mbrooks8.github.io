@@ -68,6 +68,9 @@ export function showMake() {
   doneBtn.hidden = true;
   const bar = el('div', { class: 'bottombar tools' }, undoBtn, redoBtn, penBtn, doneBtn);
   const root = el('div', { class: 'game making' }, top, el('div', { class: 'boardframe' }, canvas, loading), bar);
+  // The first puzzle ever: what to do, until its first line (Michael's pick, 2026-12-26).
+  const tip = sk(el('div', { class: 'note float maketip', role: 'status', hidden: true }, el('span', { text: 'Slide your finger from dot to dot to draw one closed loop. The game puts the numbers in for you.' }), el('span', { class: 'tape', 'aria-hidden': 'true' })), { fill: 'pop', stroke: 'ink', width: 2 });
+  root.append(tip);
 
   const game = new LoopGame(new Puzzle(w, h, new Int32Array(Grid.create(shape, w, h).cellCount).fill(Puzzle.NO_CLUE), null, null, null, shape));
   // The loop left here last time, on this same board.
@@ -88,11 +91,16 @@ export function showMake() {
     doneBtn.hidden = finished || !isLoop(game) || !!card;
     board.invalidate();
   };
+  const tipNow = () => {
+    if (game.lineCount()) store.makeTipSeen = true;
+    tip.hidden = store.makeTipSeen;
+  };
   const saveDraft = () => { if (!finished) store.makeDraft = game.lineCount() ? boardKey + '|' + Array.from(linesOf(game), b => (b ? '1' : '0')).join('') : ''; };
   let wasLoop = isLoop(game);
   const changed = () => {
     if (finished || board.stroking) { refresh(); return; }
     saveDraft();
+    tipNow();
     const now = isLoop(game);
     if (now && !wasLoop) askLevel(); // the loop just closed
     else if (!now && card) { const c = card; card = null; c.close(); }
@@ -164,6 +172,7 @@ export function showMake() {
     if (disposed) return;
     board.setGame(game);
     refresh();
+    tipNow();
     if (wasLoop) askLevel();
   }));
 }

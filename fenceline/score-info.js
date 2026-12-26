@@ -11,11 +11,11 @@ export function scoreGuide() {
   const clean = k.part > 0 ? ['Getting almost all your lines right'] : [];
   return {
     coop: {
-      main: ['Everyone who helps draw the loop gets the board’s points.', 'Bigger and harder boards pay more.'],
+      main: ['Everyone who helps draw the loop gets the puzzle’s points.', 'Bigger and harder puzzles pay more.'],
       extras: ['Doing more than your share', ...(k.carry > 0 ? ['Carrying the team'] : []), ...clean, 'No hints'],
     },
     versus: {
-      main: ['Everyone who closes their loop gets the board’s points.', 'Bigger and harder boards pay more.'],
+      main: ['Everyone who closes their loop gets the puzzle’s points.', 'Bigger and harder puzzles pay more.'],
       extras: ['Finishing first', ...clean, 'No hints'],
     },
   };

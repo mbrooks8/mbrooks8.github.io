@@ -7,8 +7,9 @@
 // Numbers that come after that (a friend who was cut off at the finish) fill in only that friend's own line: nobody
 // else's line or points change (audit 5 n7).
 import { coopPoints, cleanBonus, carryBonus } from './points.js';
-import { counts, isClean, helped, knobs, tapsLine } from './taps.js';
+import { counts, isClean, helped, knobs } from './taps.js';
 import { el } from './ui.js';
+import { listRow } from './list-row.js';
 import { coopDetail } from './score-breakdown.js';
 
 export const WAIT_MS = 2500;
@@ -129,35 +130,28 @@ export function createScores({ room, onChange }) {
     countsOf: p => of(p) || null,
     cleanOf(player) { const t = of(player); return !!t && !t.noClean && isClean(t.pct, knobs().cutoff); },
     has: p => got.has(p),
-    /**
-     * The small lines under a player. Co-op ([coop]): "22 right · 2 wrong" and the points in parts,
-     * "+6 board · +2 share · +2 clean · +2 carried the team" (Michael, 2026-11-30, 2026-12-01). Versus: "34 taps · 88% right · clean". '' before their numbers.
-     */
-    line(player, coop, board = 0) {
-      const t = of(player);
-      if (!t) return '';
-      if (!coop) return el('span', { class: 'plsub', text: tapsLine({ taps: t.taps, pct: t.pct }) + (s.cleanOf(player) ? ' · clean' : '') });
-      const rw = `${t.right} right · ${t.wrong} wrong`;
-      const p = s.partsOf(player, board);
-      const parts = !p || !p.total ? '' : [`+${p.board} board`, p.share ? `+${p.share} share` : '', p.clean ? `+${p.clean} clean` : '', p.carry ? `+${p.carry} carried the team` : ''].filter(Boolean).join(' · ');
-      return el('span', { class: 'plsub' }, el('span', { text: rw }), ...(parts ? [el('br'), el('span', { class: 'plparts', text: parts })] : []));
-    },
-    /**
-     * Co-op results: each player's name and points ("Bo: +7"), then their line (above). dotLine(p, text) draws a name.
-     * Past four players, one line each ("Bo +7 · 22 right"), so Play again stays near (liveux u10); the parts are in the (i) card.
-     */
-    list(players, board, nameOf, dotLine) {
-      if (players.length > 4) {
-        return el('div', { class: 'plist center short' }, ...players.map(p => {
-          const n = s.pointsOf(p, board), t = of(p);
-          return dotLine(p, [nameOf(p), n == null ? '' : `+${n}`].filter(Boolean).join(' ') + (t ? ` · ${t.right} right` : ''));
-        }));
-      }
-      return el('div', { class: 'plist center' }, ...players.flatMap(p => {
-        const n = s.pointsOf(p, board);
-        return [dotLine(p, n == null ? nameOf(p) : `${nameOf(p)}: +${n}`), s.line(p, true, board)];
-      }));
-    },
   };
   return s;
+}
+
+/** How many of the finished loop's lines each seat drew on [game]: seat -> lines. */
+export function linesDrawn(game) {
+  const n = new Map();
+  for (let e = 0; e < game.marks.length; e++) if (game.marks[e] === 1 && game.owner[e] >= 0) n.set(game.owner[e], (n.get(game.owner[e]) || 0) + 1);
+  return n;
+}
+
+/** "You did it in 2:14.", "You both did it in 2:14 with 1 hint.", "You all did it in 2:14.": [n] players. */
+export const doneWords = (n, time, hints) => `You ${n > 2 ? 'all ' : n === 2 ? 'both ' : ''}did it in ${time}${hints ? ` with ${hints} hint${hints === 1 ? '' : 's'}` : ''}.`;
+
+/**
+ * Co-op results: one row a player, the one who drew the most first ("Hana, helped the most, 31 lines"; Michael,
+ * 2026-12-26: what each did, in words anyone knows; the points of each are behind How the points add up).
+ * pen(p) draws their pencil. Past four players the rows are tighter, so Play again stays near (liveux u10).
+ */
+export function teamRows(players, drew, nameOf, pen) {
+  const n = p => drew.get(p) || 0, order = players.slice().sort((a, b) => n(b) - n(a));
+  const best = order.length > 1 && n(order[0]) > n(order[1]) ? order[0] : -1;
+  return el('div', { class: 'plist resrows' + (players.length > 4 ? ' short' : '') }, ...order.map(p =>
+    listRow(pen(p), nameOf(p), p === best ? 'helped the most' : '', el('span', { class: 'lrnum', text: `${n(p)} line${n(p) === 1 ? '' : 's'}` }))));
 }

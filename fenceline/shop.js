@@ -39,7 +39,7 @@ import { tune } from './config.js';
 import { isOpen } from './unlocks.js';
 import { paperFxOnCard } from './paperfx.js';
 import { play } from './sound.js';
-import { friendsView } from './friends-ui.js';
+import { puzzlesView } from './made-ui.js';
 import { myStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
 import { goalsSection } from './goals-ui.js';
@@ -63,7 +63,7 @@ export const FIRST = 16, FIRST_PINGS = 5;
 // Goals is one of Me's words (Michael, 2026-12-19, "W1 + W3": the bar has no Goals of its own any more).
 /** What waits in Goals for a tap: the number on the bar's Me and on Me's Goals word (none before Goals opens). */
 export const goalsWaiting = () => (isOpen('goals') ? goals.readyCount() : 0);
-const ME_TABS = [['me', 'Me'], ['goals', 'Goals'], ['history', 'History'], ['friends', 'Friends']];
+const ME_TABS = [['me', 'Me'], ['goals', 'Goals'], ['history', 'History'], ['puzzles', 'Puzzles']];
 const shopTabs = () => [['pencils', 'Pencils'], ['paper', 'Paper'], ...(shopOn() ? [['wins', 'Wins']] : []), ['pings', 'Pings']];
 /** The Wins tab's shelves: the win's three parts, then the sticker for your win card and friend card (stickers.js). */
 const WIN_SHELVES = [...WIN_SLOTS, ['sticker', 'Sticker', STICKERS]];
@@ -73,7 +73,7 @@ const SHOP_TABS = ['pencils', 'paper', 'wins', 'pings', ...WIN_SHELVES.map(w => 
 export const shopDialog = (onDone, tab = 'pencils') => meDialog(onDone, SHOP_TABS.includes(tab) ? tab : 'pencils');
 
 /**
- * [tab]: 'me' (default), 'history', 'friends' or 'buy' (Play Store app only) open the Me card; 'pencils', 'paper',
+ * [tab]: 'me' (default), 'goals', 'history', 'puzzles' or 'buy' (Play Store app only) open the Me card; 'pencils', 'paper',
  * 'wins' or 'pings' the Shop card, and 'trace', 'fill' or 'show' Wins on that shelf (store only: the web has just the
  * free ones, so no Wins tab).
  * Shelves hold still pictures. Tapping something you don't own tries it on: paper covers the whole screen (this card
@@ -94,7 +94,7 @@ export function meDialog(onDone, tab = 'me', { early = false, pack = '' } = {}) 
   // The Shop kept from its last opening (or built ahead on home), when nothing it shows has changed: back on the page at once.
   const keptCard = cardKind === 'shop' && !early ? takeShop() : null;
   if (keptCard) return keptCard.show(onDone, tab, sub);
-  let fv = null; // the Friends page while it is on show
+  let fv = null; // the Puzzles page while it is on show
   const tabsRow = el('div', { class: 'tabsrow' });
   const stageBox = el('div', { class: 'stagebox' });
   const shadeBox = el('div', { class: 'shadebox', hidden: true }); // Pencils: the dots of the pencil on show (shop-shades.js)
@@ -454,7 +454,7 @@ export function meDialog(onDone, tab = 'me', { early = false, pack = '' } = {}) 
       it.node.classList.toggle('sel', use);
       it.node.classList.toggle('trying', trying);
       it.node.setAttribute('aria-pressed', use || trying ? 'true' : 'false');
-      if (it.die) { it.node.setAttribute('aria-label', `${it.name}, a different one of yours each board${use ? ', in use' : ''}`); it.price.textContent = tab === 'pings' ? 'a different set each board' : 'each board'; continue; }
+      if (it.die) { it.node.setAttribute('aria-label', `${it.name}, a different one of yours each puzzle${use ? ', in use' : ''}`); it.price.textContent = tab === 'pings' ? 'a different set each puzzle' : 'each puzzle'; continue; }
       if (it.heart) {
         const on = it.fav.values().some(v => store.isFav(it.fav.kind, v));
         it.heart.hidden = !(owned && canRoll(it.fav.kind, store.owned)); // hearts are for the die, so only where there is one
@@ -524,7 +524,7 @@ export function meDialog(onDone, tab = 'me', { early = false, pack = '' } = {}) 
     if (tab === 'me') shelfBox.replaceChildren(...meTab());
     else if (tab === 'goals') shelfBox.replaceChildren(el('div', { class: 'col metab' }, goalsSection(() => { drawTabs(); if (done) done(); })));
     else if (tab === 'history') shelfBox.replaceChildren(...historyRows(() => d.close()));
-    else if (tab === 'friends') { fv = friendsView(null); shelfBox.replaceChildren(fv.el); }
+    else if (tab === 'puzzles') { fv = puzzlesView(); shelfBox.replaceChildren(fv.el); }
     else if (tab === 'buy') { const pg = build(loose); ({ items, looks } = pg); shelfBox.replaceChildren(...pg.nodes); } // built each time: its cards change
     else {
       const pg = pages.get(pageKey(), build);
@@ -561,8 +561,8 @@ export function meDialog(onDone, tab = 'me', { early = false, pack = '' } = {}) 
   // Ringed words; the Buy page counts as Me (you get there from Me).
   const drawTabs = () => {
     const on = tab === 'buy' ? 'me' : tab;
-    // Friends comes with Play together on a new player's path, Goals with the 8th solve (unlocks.js).
-    const tabs = cardKind === 'me' ? ME_TABS.filter(([k]) => (k !== 'friends' || tab === 'friends' || isOpen('together')) && (k !== 'goals' || tab === 'goals' || isOpen('goals'))) : shopTabs();
+    // Puzzles (sent between friends) comes with Play together on a new player's path, Goals with the 8th solve (unlocks.js).
+    const tabs = cardKind === 'me' ? ME_TABS.filter(([k]) => (k !== 'puzzles' || tab === 'puzzles' || isOpen('together')) && (k !== 'goals' || tab === 'goals' || isOpen('goals'))) : shopTabs();
     tabsRow.replaceChildren(el('div', { class: 'metabs' + (tabs.length > 3 ? ' four' : '') }, ...tabs.map(([key, label]) => {
       const c = chip(label, on === key, () => { if (tab !== key) openTab(key); }, { size: 15 });
       c.setAttribute('aria-pressed', on === key ? 'true' : 'false');

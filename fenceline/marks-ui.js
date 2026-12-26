@@ -74,10 +74,10 @@ export function marksDialog(shape = store.lastShape && !store.lastShape.outline 
   if (!Shape.entries.includes(shape)) shape = shape.tiling || Shape.SQUARE;
   const gifts = sum.gifts.map(g => {
     const good = goodById(g.good), got = store.owned.includes(g.good);
-    return el('div', { class: 'markgift' + (got ? ' got' : ''), 'aria-label': `${good.name}: ${g.n} of ${g.of} boards with ${g.star} star${g.star === 1 ? '' : 's'}${got ? ', yours' : ''}` },
+    return el('div', { class: 'markgift' + (got ? ' got' : ''), 'aria-label': `${good.name}: ${g.n} of ${g.of} puzzles with ${g.star} star${g.star === 1 ? '' : 's'}${got ? ', yours' : ''}` },
       el('span', { class: 'giftbox', 'aria-hidden': 'true' }, giftPicture(g.good)), stars(g.star, 13),
       el('div', { class: 'goalbar', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.round(100 * g.n / g.of)}%` })),
-      el('span', { class: 'marknum', 'aria-hidden': 'true', text: `${g.n} / ${g.of} boards` }));
+      el('span', { class: 'marknum', 'aria-hidden': 'true', text: `${g.n} / ${g.of} puzzles` }));
   });
   const top = el('div', { class: 'scrap wide marktop' }, el('div', { class: 'tape', 'aria-hidden': 'true' }),
     el('div', { class: 'marktotal', 'aria-label': `${sum.stars} of ${sum.of} stars` }, total(sum, 22)),

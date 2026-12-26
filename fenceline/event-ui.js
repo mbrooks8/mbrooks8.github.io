@@ -33,7 +33,8 @@ import { goodById } from './cosmetics.js';
 import { WIN_SLOTS } from './wins.js';
 import { stickerNode } from './stickers.js';
 import { picture, pencilOf } from './event-pics.js';
-import { passTab } from './pass-ui.js';
+import { passTab, passShort } from './pass-ui.js';
+import { rowScrap } from './list-row.js';
 import { tryOn, kindWord } from './event-tryon.js';
 import { tradeCard } from './event-trade.js';
 import { collectButton } from './goals-ui.js';
@@ -123,6 +124,8 @@ function taskRow(ev, r, redraw) {
   } else right = el('span', { class: 'goalpts', 'aria-label': `${r.reward} ${ev.name} points` }, markPoints(ev.mark, r.reward, { size: 15, sign: true }));
   return el('div', { class: 'goalrow' }, left, right);
 }
+/** How many tasks still to do the Tasks word shows before See all. */
+const NEXT_TASKS = 3;
 /** Tasks in the order a player wants them: ready to collect, then nearest done, then collected, then those not open yet (soonest first). */
 const byNeed = rows => rows.slice().sort((a, b) => (b.open - a.open) || (a.opens < b.opens ? -1 : a.opens > b.opens ? 1 : 0) || (a.got - b.got) || (b.done - a.done) || (b.n / b.target - a.n / a.target));
 
@@ -155,15 +158,16 @@ function giftBar(ev, redraw) {
 
 /**
  * The event's page. [tab]: 'things' | 'tasks' | 'pass'. [onDone] runs when it closes. Returns the dialog (null when the event
- * is not open any more).
+ * is not open any more). [levels]: the Pass word opens on the whole pass (the Shop's strip, which sells its paid row).
  */
-export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
+export function eventDialog(id, onDone, tab = 'things', { top = null, levels = false } = {}) {
   const ev = events.eventById(id);
   if (!ev || !events.eventsOn() || !events.isOpen(ev)) return null;
   if (tab === 'pass' && !ev.pass) tab = 'things';
   if (tab === 'things' && !ev.things.length) tab = 'tasks'; else if (tab === 'tasks' && !ev.tasks.length) tab = 'things';
   let selected = '', tried = null; // tried: the try-on on show, { id, node, stop }; selected: a good id picked on Things or Pass
   let passFirst = true, passHow = ''; // the Pass word: bring its first row to collect into view once; 'unlock' just after the pass is bought
+  let allLevels = levels, allTasks = false; // See all levels / See all tasks was tapped
   const drawIn = firstLook('sceneSeen', ev.id); // the first time this event's page opens, its scene draws itself in
   const sceneBox = el('div', {});
   const head = el('div', { class: 'evhead' });
@@ -220,7 +224,7 @@ export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
     const ready = events.readyParts(ev);
     tabs.hidden = list.length < 2;
     tabs.replaceChildren(...list.map(([k, word]) => {
-      const c = chip(word, tab === k, () => { if (tab === k) return; tab = k; selected = ''; passFirst = true; fill(); }, { size: 18 });
+      const c = chip(word, tab === k, () => { if (tab === k) return; tab = k; selected = ''; passFirst = true; allLevels = allTasks = false; fill(); }, { size: 18 });
       c.setAttribute('aria-pressed', tab === k ? 'true' : 'false');
       const n = k === 'tasks' ? ready.tasks : k === 'pass' ? ready.pass : 0;
       if (n) { c.setAttribute('aria-label', `${word}, ${n} to collect`); c.append(el('span', { class: 'mecount', 'aria-hidden': 'true', text: n > 9 ? '9+' : String(n) })); }
@@ -271,19 +275,33 @@ export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
     if (events.thingsOf(ev).some(x => x.pay === 'points' && !x.owned)) kids.push(text(`You have ${num(store.balance)} points`, { size: 14, color: 'inkSoft', cls: 'center havepts' }));
     foot.replaceChildren(...kids);
   };
+  // Tasks and Pass open short: what to do or win next, and one button for the rest (Michael, 2026-12-26).
   const fillTasks = () => {
-    const rows = byNeed(events.tasksOf(ev));
-    shelfBox.replaceChildren(el('div', { class: 'col evtasks' }, ...(ev.gifts.length ? [giftBar(ev, fill)] : []), ...rows.map(r => taskRow(ev, r, fill))));
+    const rows = byNeed(events.tasksOf(ev)), n = rows.length;
+    const short = rows.filter(r => r.done && !r.got).concat(rows.filter(r => r.open && !r.done).slice(0, NEXT_TASKS));
     foot.replaceChildren();
+    const all = allTasks || n <= NEXT_TASKS || !short.length;
+    if (all) {
+      shelfBox.replaceChildren(el('div', { class: 'col evtasks' }, ...(allTasks ? [el('div', { class: 'center' }, button('Show less', () => { allTasks = false; fill(); }, { size: 17, kind: 'link' }))] : []),
+        ...(ev.gifts.length ? [giftBar(ev, fill)] : []), ...rows.map(r => taskRow(ev, r, fill))));
+      return;
+    }
+    const gifts = events.giftsOf(ev, events.progressOf(ev.id)), next = gifts.find(g => !g.got);
+    shelfBox.replaceChildren(el('div', { class: 'col evtasks' }, ...(gifts.some(g => g.ready) ? [giftBar(ev, fill)] : []),
+      rowScrap([el('div', { class: 'evnext', text: 'Do these next' }), ...short.map(r => taskRow(ev, r, fill))]),
+      el('div', { class: 'gap12' }, button(`See all ${n} tasks`, () => { allTasks = true; fill(); }, { size: 20, kind: 'outline' })),
+      ...(next && !next.ready ? [text(next.at >= n ? `Finish all ${n} for a gift.` : `Finish ${next.at} tasks for a gift.`, { size: 18, color: 'inkSoft', cls: 'center gap8' })] : [])));
   };
   const fillPass = () => {
     const scroller = col.closest('.card');
     const keep = scroller ? scroller.scrollTop : 0;
     const how = passHow; passHow = '';
-    const page = passTab(ev, { trying: selected, onTry: id => { selected = id; fill(); }, redraw: w => { passHow = w || ''; fill(); }, unlocking: how === 'unlock' });
+    const onTry = g => { selected = g; fill(); };
+    const page = allLevels ? passTab(ev, { trying: selected, onTry, redraw: w => { passHow = w || ''; fill(); }, unlocking: how === 'unlock', showLess: () => { allLevels = false; selected = ''; fill(); } })
+      : passShort(ev, { trying: selected, onTry, redraw: fill, showAll: () => { allLevels = true; passFirst = true; selected = ''; fill(); } });
     shelfBox.replaceChildren(page);
     foot.replaceChildren();
-    // Opening the word: its first row with something to collect comes into view, a little above the middle (Michael, 2026-12-09).
+    // The whole pass opens with its first row to collect in view, a little above the middle (Michael, 2026-12-09).
     if (passFirst && page.focusRow) { passFirst = false; requestAnimationFrame(() => { if (page.isConnected && page.focusRow) page.focusRow.scrollIntoView({ block: 'center' }); }); } else if (scroller) scroller.scrollTop = keep;
   };
   // The event's points at the card's top left, where the Shop and Me cards have the regular points (Michael, 2026-12-20).

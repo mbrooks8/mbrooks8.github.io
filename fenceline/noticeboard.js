@@ -18,7 +18,7 @@ import { friends } from './friends-net.js';
 import { shownName } from './friends.js';
 import { markIcon } from './event-bits.js';
 import { eventDialog } from './event-ui.js';
-import { meDialog } from './shop.js';
+import { playTogetherDialog } from './together-page.js';
 import { signal } from './testing.js';
 
 const SEEN = 'fenceline.noticeSeen';
@@ -39,7 +39,7 @@ function forYou(day = today()) {
   }
   let asks = [];
   try { asks = friends.lists().asks; } catch (e) { asks = []; }
-  if (asks.length) rows.push({ key: 'asks', pic: () => icon('people', 24), words: asks.length === 1 ? shownName(asks[0].name) : `${asks.length} friend requests`, sub: asks.length === 1 ? 'Friend request' : '', act: 'Open', open: redraw => meDialog(redraw, 'friends') });
+  if (asks.length) rows.push({ key: 'asks', pic: () => icon('people', 24), words: asks.length === 1 ? shownName(asks[0].name) : `${asks.length} friend requests`, sub: asks.length === 1 ? 'Friend request' : '', act: 'Open', open: redraw => playTogetherDialog({ open: 'friends', onDone: redraw }) });
   return rows;
 }
 

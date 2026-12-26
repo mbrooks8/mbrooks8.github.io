@@ -1,10 +1,10 @@
 // A picture as one panel (docs/pictures.md): the picture, a tap on a piece picks it, a tap on a solved one shows it
-// large with its fence; under it one row: how far, ‹ all pictures ›, invite. The panel sits right on home in
+// large with its fence; under it how far, then All pictures and Invite. The panel sits right on home in
 // Picture mode (app.js; Michael, 2026-12-25: "there's wasted space when selecting the picture puzzle mode that we can
 // probably reduce the number of screens"), and in a room it is the card the host picks the next piece on. When the
 // last piece is solved (picture-finale.js) it shows as the real image with a slider back to the boards, and its name takes
 // the count's place.
-import { el, button, dialog, iconButton, sk } from './ui.js';
+import { el, button, dialog, sk } from './ui.js';
 import { store } from './store.js';
 import { report } from './crash.js';
 import { pause } from './testing.js';
@@ -67,22 +67,20 @@ export function picturePanel({ changed, invite = null, busy = null }) {
   const box = el('div', { class: 'picbox' }), count = el('div', { class: 'piccount' });
   let pic = null, pick = -1, look = -1, c = null, ask = 0, tall = Infinity, wave = null;
   const solved = i => pictures.has(pic.id, i), taken = i => !!busy && busy.id === pic.id && busy.piece === i;
-  const step = async by => { let list; try { list = await loadList(); } catch (e) { fail(e); return; } const at = list.findIndex(p => p.id === (pic ? pic.id : store.pictureNow)); play('flick'); show(list[(at + by + list.length) % list.length].id); };
   /** Nothing to show: no piece is picked, and the start button tries again. */
   const fail = e => { pic = c = null; pick = look = -1; count.replaceChildren(); trouble(box, e); changed(); };
-  const inviteB = invite ? iconButton('invite', '', () => invite(), { aria: 'Invite friends', size: 24, cls: 'picbtn' }) : null;
-  // The arrows sit round All pictures, not round the count: "< 14 / 40 >" read as going from piece to piece.
   let tiles = null;
-  const row = el('div', { class: 'picrow' }, count, el('div', { class: 'picturn' },
-    iconButton('back', '', () => step(-1), { aria: 'Picture before', size: 24, cls: 'picbtn' }),
-    iconButton('tiles', '', () => { tiles = picturesDialog(id => show(id), pic ? pic.id : ''); }, { aria: 'All pictures', size: 24, cls: 'picbtn' }),
-    iconButton('next', '', () => step(1), { aria: 'Picture after', size: 24, cls: 'picbtn' })), el('div', { class: 'picside' }, ...(inviteB ? [inviteB] : [])));
+  // Two buttons with their names under the count (Michael, 2026-12-26; the arrows went: All pictures has every one).
+  const row = el('div', { class: 'picrow' }, count, el('div', { class: 'picbtns' },
+    button('All pictures', () => { tiles = picturesDialog(id => show(id), pic ? pic.id : ''); }, { size: 19, icon: 'picture', kind: 'outline' }),
+    ...(invite ? [button('Invite', () => invite(), { size: 19, icon: 'invite', kind: 'outline', aria: 'Invite friends' })] : [])));
   const node = el('div', { class: 'picpanel', 'data-tour': 'picture' }, box, row);
 
+  const least = () => (innerHeight <= 500 ? 84 : 110);
   /** As wide as its place, but never so tall that it pushes what is under it off the screen. */
-  const width = () => { const w = box.clientWidth, h = Math.min(w / FRAME, Math.max(110, tall)); return Math.floor(Math.min(w, h * pic.w / pic.h)); };
+  const width = () => { const w = box.clientWidth, h = Math.min(w / FRAME, Math.max(least(), tall)); return Math.floor(Math.min(w, h * pic.w / pic.h)); };
   const draw = () => {
-    box.style.height = Math.round(Math.min(box.clientWidth / FRAME, Math.max(110, tall))) + 'px';
+    box.style.height = Math.round(Math.min(box.clientWidth / FRAME, Math.max(least(), tall))) + 'px';
     if (!c || !box.clientWidth) return;
     if (wave) { wave.stop(); wave = null; }
     paintPicture(c, pic, width(), solved, { pick, look });
@@ -125,7 +123,7 @@ export function picturePanel({ changed, invite = null, busy = null }) {
     row.classList.toggle('done', !left);
     if (!left) finish(frame, mine);
     else {
-      count.replaceChildren(`${pictures.count(id)} / ${pic.pieces.length}`);
+      count.replaceChildren(`${pictures.count(id)} of ${pic.pieces.length} pieces done`);
       c.addEventListener('click', ev => {
         const r = c.getBoundingClientRect(), k = pic.w / r.width, x = (ev.clientX - r.left) * k, y = (ev.clientY - r.top) * k;
         if (look >= 0) { look = -1; draw(); return; } // the large piece goes back to its place
@@ -188,8 +186,8 @@ export function pieceDialog(now, { go, other, must = false, leave }) {
   const p = picturePanel({ busy: now, changed() {
     const s = p.state() || { piece: -1 };
     foot.replaceChildren(
-      ...(s.piece >= 0 ? [button('Draw piece', () => { d.close(); go(s.id, s.piece, s.pic); }, { size: 21, kind: 'primary' })] : []),
-      el('div', { class: 'links' }, button('Ordinary board', () => { d.close(); other(); }, { size: 17, kind: 'link' }),
+      ...(s.piece >= 0 ? [button('Draw this piece', () => { d.close(); go(s.id, s.piece, s.pic); }, { size: 21, kind: 'primary' })] : []),
+      el('div', { class: 'links' }, button('Ordinary puzzle', () => { d.close(); other(); }, { size: 17, kind: 'link' }),
         ...(must ? [button('Leave', () => leave(), { size: 17, kind: 'link' })] : [])));
   } });
   d = dialog(el('div', { class: 'picpage one' }, p.node, foot), { cancelable: !must, onClose: () => p.closeTiles() });

@@ -70,13 +70,11 @@ export function createWinProgress({ buzz = null } = {}) {
       const t = p.parts(), up = pass && levelAt(pass.now).reached > levelAt(pass.was).reached;
       return [up ? t.pass : null, starred ? t.mark : null, finished && t.ach ? t.ach.node : null].filter(Boolean);
     },
-    /** The rows as one stack for the results card, in the win card's order; [] when nothing moved. [events] false: the card has the event points on its points line already. */
+    /** The rows as one stack for the results card, in the win card's order, and like there only what this win finished (landed) and Collect; [] when there is none. [events] false: the card has the event points on its points line already. */
     rows(events = true) {
       const t = p.parts(), out = [];
       if (t.events && events) out.push(evRow || (evRow = el('div', { class: 'ptsline mpevents' }, t.events)));
-      if (t.pass) out.push(t.pass);
-      if (t.mark) out.push(t.mark);
-      if (t.ach) out.push(t.ach.node);
+      out.push(...p.landed());
       if (t.collect) out.push(t.collect);
       return out.length ? [el('div', { class: 'col mpprogress' }, ...out)] : [];
     },

@@ -1,12 +1,12 @@
 // The Together page (a page of the home bar; Michael, 2026-12-24, his pick "B. Three words"): three tab words across the
-// top, Friends · Rooms · Everyone, turned by a tap or a sideways swipe (swipe.js) like Me and Shop, and Host and Join at
-// the bottom by the thumb, with Online / Same room just above them in the Android app.
+// top, Friends · Rooms · Everyone, turned by a tap or a sideways swipe (swipe.js) like Me and Shop, and Start a game and Enter a
+// code at the bottom by the thumb, with Online / Phones side by side just above them in the Android app.
 // - Friends: your friends first, each with Invite (friends-ui.js), then Invite with a link (a private co-op room on the
 //   home picks whose invite link goes out at once), then Played with. It opens first once you have a friend or an ask.
-// - Rooms: Open room / Private, and with Open room the open rooms to join (Michael, 2026-12-19).
+// - Rooms: the open games to join, one row each (Michael, 2026-12-19, 2026-12-26). Open or private is picked on the
+//   waiting page, behind Change (lobby-ui.js), and kept for the next room.
 // - Everyone: who else has the game open (online-ui.js), friends and people you played with first.
-// Same room has no words: only nearby phones, so just Host and Join. Chat may come later as a fourth word.
-import { OPEN_TEXT, PRIVATE_TEXT } from './room-open.js';
+// Phones side by side has no words: only nearby phones, so just Start a game and Find a game. Chat may come later as a fourth word.
 import { store } from './store.js';
 import { el, dialog, text, button, pick, chip, nameField, needsName } from './ui.js';
 import { isApp } from './native.js';
@@ -29,15 +29,15 @@ const shown = () => WORDS.filter(([k]) => k !== 'everyone' || onlineOn());
 /** Which word the page opens on: Friends once there is a friend or an ask, else Rooms. */
 export const firstWord = (ls = friends.lists()) => (ls.friends.length || ls.asks.length ? 'friends' : 'rooms');
 
-export function playTogetherDialog() {
+/** Opens the page, on word [open] when one is given (the Noticeboard's friend requests); [onDone] runs when it closes. */
+export function playTogetherDialog({ open = '', onDone = null } = {}) {
   let d;
   const col = el('div', { class: 'col togetherpage' });
-  let open = store.mpOpen;
-  let word = firstWord();
+  let word = open || firstWord();
   let looking = null; // stops the open rooms' looking when the word or pick changes or the page closes
   let ov = null; // Everyone (online-ui.js)
   let fv = null; // Friends (friends-ui.js)
-  // In the Android app, also offer same-room play over Nearby (no internet).
+  // In the Android app, also offer play with phones side by side over Nearby (no internet).
   let via = isApp ? store.mpVia : 'online';
   // The name lives on the Me tab; asked here only until one is set (what's shown at first is kept on close).
   const nameRow = needsName() ? nameField(defaultName()) : null;
@@ -45,9 +45,9 @@ export function playTogetherDialog() {
   const stopAll = () => { if (looking) looking.abort(); looking = null; if (ov) ov.stop(); ov = null; if (fv) fv.stop(); fv = null; };
   const host = (more = {}) => {
     saveName(); stopAll(); d.close();
-    // The room starts as co-op on your last home picks; the host changes them on the waiting page.
+    // The room starts as a team on your last home picks; the host changes them on the waiting page.
     const [w, h] = store.lastSize.split('x').map(Number);
-    openGame({ mode: 'mp', role: 'host', mpMode: Mode.COOP, w, h, d: store.lastDifficulty, shape: store.lastShape, rand: { tiling: store.randomTiling, outline: store.randomOutline }, via, open: via === 'online' && open, ...more });
+    openGame({ mode: 'mp', role: 'host', mpMode: Mode.COOP, w, h, d: store.lastDifficulty, shape: store.lastShape, rand: { tiling: store.randomTiling, outline: store.randomOutline }, via, open: via === 'online' && store.mpOpen, ...more });
   };
   // Invite with a link: a private co-op room whose invite link is shared as soon as it has one (play.js opts.share).
   const linkButton = () => el('div', { class: 'center tglink' }, button('Invite with a link', () => { stats.track('friend_link', {}); host({ via: 'online', open: false, share: true }); }, { size: 16, kind: 'outline', icon: 'invite' }));
@@ -61,19 +61,12 @@ export function playTogetherDialog() {
     }));
   };
   const body = () => {
-    if (word === 'friends') { fv = friendsView(null, { bare: true, foot: linkButton }); return [fv.el]; }
+    if (word === 'friends') { fv = friendsView({ foot: linkButton }); return [fv.el]; }
     if (word === 'everyone' && (ov = onlineView())) return [ov.el];
-    const kids = [el('div', { class: 'picks around gap12' },
-      pick('Open room', open, () => { open = true; store.mpOpen = true; fill(); }),
-      pick('Private', !open, () => { open = false; store.mpOpen = false; fill(); })),
-    // What the pick does, always shown (audit 2026-11-30).
-    text(open ? OPEN_TEXT : PRIVATE_TEXT, { size: 14, color: 'inkSoft', cls: 'center roomwhat' })];
-    if (open) {
-      warmUp();
-      looking = new AbortController();
-      kids.push(roomList(r => { saveName(); stopAll(); d.close(); openGame({ mode: 'mp', role: 'join', code: r.code, fromList: true, term: r.term }); }, looking.signal));
-    }
-    return kids;
+    warmUp();
+    looking = new AbortController();
+    return [text('Games you can join now', { size: 20, cls: 'center roomhead' }),
+      roomList(r => { saveName(); stopAll(); d.close(); openGame({ mode: 'mp', role: 'join', code: r.code, fromList: true, term: r.term }); }, looking.signal)];
   };
   const fill = () => {
     stopAll();
@@ -87,19 +80,19 @@ export function playTogetherDialog() {
       stopAll(); d.close();
       openGame({ mode: 'mp', role: 'join', via });
     };
-    // Online / Same room, then Host and Join, at the bottom of the page, by the thumb (Michael, 2026-12-19, 2026-12-24).
+    // Online / Phones side by side, then Start a game and Enter a code, at the bottom of the page, by the thumb (Michael, 2026-12-19, 2026-12-24).
     kids.push(el('div', { class: 'togetherfoot' },
       ...(isApp ? [el('div', { class: 'picks around gap12 tgvia' },
         pick('Online', via === 'online', () => { via = 'online'; store.mpVia = via; fill(); }, { size: 17 }),
-        pick('Same room', via === 'nearby', () => { via = 'nearby'; store.mpVia = via; fill(); }, { size: 17 }))] : []),
+        pick('Phones side by side', via === 'nearby', () => { via = 'nearby'; store.mpVia = via; fill(); }, { size: 17 }))] : []),
       el('div', { class: 'row gap16' },
-        button('Host', () => go('host'), { size: 22, kind: 'primary' }),
-        button('Join', () => go('join'), { size: 22, kind: 'outline' }))));
+        button('Start a game', () => go('host'), { size: 21, kind: 'primary' }),
+        button(via === 'nearby' ? 'Find a game' : 'Enter a code', () => go('join'), { size: 21, kind: 'outline' }))));
     col.replaceChildren(...kids);
   };
   // A friend's ask comes in while the page shows: the Friends word gets its bubble (the Friends page redraws itself).
   const off = onFriendsChange(() => { if (!col.isConnected) return; const w = col.querySelector('.tgwords'); if (w) w.replaceWith(words()); });
   fill();
-  d = dialog(col, { onClose: () => { saveName(); stopAll(); off(); } });
+  d = dialog(col, { onClose: () => { saveName(); stopAll(); off(); if (onDone) onDone(); } });
   return d;
 }

@@ -1,70 +1,59 @@
-// The team vote (co-op: Hint, which erases any wrong marks; any room: New map): a small taped note at the top left of every player's screen (it floats, so the board never moves).
+// The team vote (co-op: Hint, which erases any wrong marks; any room: New map): a note across the top of every player's screen (it floats, so the board never moves), with one
+// question and two big buttons (Michael, 2026-12-26: easy to read and to hit).
 // Rules are in votes.js. Whoever asked runs the count and tells the others; if they drop out, the card just closes by itself.
 // A New map vote is also counted by the host itself (audit 4 x6): the host opens the picker only on its own count, so
 // a phone that says "passed" too soon (before the vote was decided or its time was up) changes nothing.
-// The card shows the seconds left; taps on the board never close it. Its × hides it (the vote still runs).
-// It holds still while it shows (same place, same size, the same pencil lines; only the numbers change), and it
+// The bar shows the time left; taps on the board never close it. Its × hides it (the vote still runs).
+// It holds still while it shows (same place, same size, the same pencil lines), and it
 // leaves the moment the vote is over: what happened is said by the note under the timer (Michael, 2026-12-04).
 import { VoteBox, VOTE_MS, LATE_MS } from './votes.js';
-import { el, chip, sk } from './ui.js';
+import { el, button, sk } from './ui.js';
 import { tune } from './config.js';
 
 /** ctx: { root, getRoom(), nameOf(p), setNote(s), onPass(kind, asker): someone else's vote passed, extra(kind): one more line for the card, or '' }. Returns { ask(kind, go), onMessage(msg), dispose() }. */
-export function createVotes({ root, getRoom, nameOf, setNote, onPass, extra = null, mapWord = () => 'a new map' }) {
+export function createVotes({ root, getRoom, nameOf, setNote, onPass, extra = null, mapWord = () => 'a new puzzle' }) {
   const opts = globalThis.FENCELINE_VOTES || {}; // (tests shorten the pauses)
   const box = new VoteBox(opts);
   const voteMs = () => opts.ms ?? (tune('vote_s') * 1000 || VOTE_MS);
-  let card = null, numsEl = null, secsEl = null, endTimer = 0, tick = 0, mine = false, go = null, myVote = null;
+  let card = null, endTimer = 0, mine = false, go = null, myVote = null;
   const now = () => performance.now();
   // A Hint on a board with wrong marks is a 'clear' vote: it is still the team's Hint, and the line under says it erases them (audit 6 a4).
   const WANTS = { hint: 'a hint', clear: 'a hint', get map() { return mapWord(); } };
   const ASKED = { hint: 'for a hint', clear: 'for a hint', get map() { return 'for ' + mapWord(); } };
-  const STAYS = { hint: 'no hint', clear: 'the mistakes stay', get map() { return mapWord() === 'a new map' ? 'this map stays' : 'this piece stays'; } };
+  const STAYS = { hint: 'no hint', clear: 'the mistakes stay', get map() { return mapWord() === 'a new puzzle' ? 'this puzzle stays' : 'this piece stays'; } };
   const noNote = kind => `Not enough yes votes, so ${STAYS[kind]} this time.`;
 
-  const hide = () => { clearInterval(tick); tick = 0; if (card) card.remove(); card = null; root.classList.remove('voting'); };
-  const secsLeft = () => (box.cur ? Math.max(0, Math.ceil((box.cur.at + box.cur.ms - now()) / 1000)) : 0);
-  const tally = () => {
-    if (!card || !box.cur) return;
-    numsEl.textContent = `${box.yes} yes · ${box.no} no`;
-    secsEl.textContent = secsLeft(); // in a space of its own width (below), so the words after it never move
-  };
+  const hide = () => { if (card) card.remove(); card = null; root.classList.remove('voting'); };
 
   const show = () => {
     hide();
     const v = box.cur, room = getRoom();
     mine = v.player === room.me;
-    const titleEl = el('div', { class: 'votetitle', text: mine ? `You asked ${ASKED[v.kind]}.` : `${nameOf(v.player)} wants ${WANTS[v.kind]}.` });
-    numsEl = el('span');
-    // The handwriting's digits are not all one width: the seconds get a fixed space, wide enough for the first number.
-    secsEl = el('span', { class: 'votesecs', style: `width:${String(Math.ceil(v.ms / 1000)).length * 0.66}em` });
-    const countEl = el('div', { class: 'votecount' }, numsEl, ' · ', secsEl, ' s left');
+    const titleEl = el('div', { class: 'votetitle', text: mine ? `You asked ${ASKED[v.kind]}.` : `${nameOf(v.player)} wants ${WANTS[v.kind]}. Is that OK?` });
     const bar = el('div', { class: 'votebar' }, el('span', { style: `animation-duration:${v.ms}ms` }));
     const vote = yes => {
       if (myVote !== null || !box.cur) return;
       myVote = yes;
       box.cast(box.cur.player, room.me, yes);
       room.broadcast({ t: 'BALLOT', player: room.me, for: box.cur.player, yes });
-      // The picked word is ringed in place: the same two buttons with the same pencil lines, so nothing jumps.
+      // The other word goes faint in place (style.css .voted): the same two buttons with the same pencil lines, so nothing jumps.
+      btns.classList.add('voted');
       for (const [b, on] of [[yesBtn, yes], [noBtn, !yes]]) {
         b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on);
-        sk(b, { seed: b._sk.seed, fill: on ? 'accentTint' : 'card', stroke: on ? 'accent' : 'inkSoft', width: on ? 2.4 : 1.6 });
       }
-      tally(); maybeFinish();
+      maybeFinish();
     };
     const btns = el('div', { class: 'row gap6 voterow' });
-    const yesBtn = chip('Yes', false, () => vote(true), { size: 15 }), noBtn = chip('No', false, () => vote(false), { size: 15 });
+    const yesBtn = button('Yes', () => vote(true), { size: 22, kind: 'primary' }), noBtn = button('No', () => vote(false), { size: 22, kind: 'outline' });
     if (mine) btns.append(el('span', { class: 'votemsg', text: 'Your vote counts as yes.' }));
     else btns.append(yesBtn, noBtn);
     const x = el('button', { type: 'button', class: 'votex', 'aria-label': 'Hide the vote' }, '×');
     x.addEventListener('click', e => { e.stopPropagation(); hide(); });
     const more = extra ? extra(v.kind) : ''; // (co-op past the team's free hints: this phone will watch a video, ADS-22)
-    card = sk(el('div', { class: 'votecard', role: 'status' }, x, titleEl, ...(more ? [el('div', { class: 'votemsg votemore', text: more })] : []), bar, btns, countEl), { stroke: 'inkSoft', width: 1.6 });
+    card = sk(el('div', { class: 'votecard', role: 'status' }, x, titleEl, ...(more ? [el('div', { class: 'votemsg votemore', text: more })] : []), bar, btns), { stroke: 'inkSoft', width: 1.6 });
     root.append(card);
-    tick = setInterval(tally, 1000);
     root.classList.add('voting');
     setNote('');
-    tally();
   };
 
   /** The vote is over (yes, no or time up): the card leaves at once, and a note says what happened. */
@@ -123,7 +112,7 @@ export function createVotes({ root, getRoom, nameOf, setNote, onPass, extra = nu
         if (!silent) show();
         startTimers();
       } else if (msg.t === 'BALLOT') {
-        if (msg.player !== room.me && box.cast(msg.for, msg.player, msg.yes)) { tally(); maybeFinish(); }
+        if (msg.player !== room.me && box.cast(msg.for, msg.player, msg.yes)) maybeFinish();
       } else if (msg.t === 'VOTEEND') {
         if (box.cur && box.cur.player === msg.player && !mine) {
           const kind = box.cur.kind;

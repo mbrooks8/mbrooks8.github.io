@@ -50,9 +50,9 @@ export function tourSteps(root, { long = false } = {}) {
     return steps;
   }
   add('picture', 'Every piece of the picture is a puzzle. Tap one to pick it.');
-  add('board', 'This is the kind of board you play next.');
+  add('board', 'This is the kind of puzzle you play next.');
   add('change', q('picture').length ? 'Change picks another kind of puzzle, or a level.' : 'Change picks the shape, the size and the level. The harder it is, the fewer numbers you get.');
-  add('start', q('picture').length ? 'This button opens the piece you picked.' : 'Start drawing opens a new puzzle on a board like that.');
+  add('start', q('picture').length ? 'This button opens the piece you picked.' : 'Start drawing opens a new puzzle like that.');
   add('daily', 'There is a new daily puzzle every day.');
   add('together', 'Play together with friends, as a team or in a race.');
   const bar = q('bar')[0];

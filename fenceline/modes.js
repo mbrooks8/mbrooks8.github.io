@@ -10,7 +10,7 @@ import { store } from './store.js';
 export const MODES = [
   { id: 'puzzle', game: 'free', name: 'Puzzle', start: 'Start drawing', pic: s => icon('hash', s, 'var(--accent)', 1.8) },
   { id: 'doodle', game: 'doodle', name: 'Doodle', start: 'Start doodle', pic: s => icon('moon', s, 'var(--hint)', 1.8) },
-  { id: 'picture', game: 'picture', name: 'Picture', start: 'Draw piece', pic: s => icon('picture', s, 'var(--accent)', 1.8) },
+  { id: 'picture', game: 'picture', name: 'Picture', start: 'Draw the next piece', pic: s => icon('picture', s, 'var(--accent)', 1.8) },
 ];
 
 /** The mode in use (store.mode; an unknown one is Puzzle). */

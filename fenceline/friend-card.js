@@ -5,7 +5,6 @@
 // The numbers come with each hi from that friend's phone (friends.js `st`), so they are as of the last time both
 // phones were on; a friend who turned off Settings' Show my numbers to friends shows only their paper and pencil.
 import { el, text, button, dialog, theme } from './ui.js';
-import { icon } from './icons.js';
 import { paperColors, pencilColor } from './sketch.js';
 import { backgroundById } from './cosmetics.js';
 import { motifTile, motifCorner, motifEdge, tileSize } from './stationery.js';
@@ -16,8 +15,7 @@ import { playingText } from './playing-now.js';
 import { safetyFoot } from './block-ui.js';
 
 const num = n => (n || 0).toLocaleString('en-US');
-const cell = (n, k, s = '') => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }), el('div', { class: 's', text: s || ' ' }));
-const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
+const cell = (n, k) => el('div', {}, el('div', { class: 'n' }, n), el('div', { class: 'k', text: k }));
 
 /** Puts friend paper [bgId] on card [card]: its colours, ruled lines and doodles (an unknown id is plain paper). */
 export function wearPaper(card, bgId, night = theme.night) {
@@ -43,38 +41,44 @@ export function friendCardContent(f, now = Date.now()) {
   const kids = [
     el('div', { class: 'fcname', text: f.n }),
     stroke,
-    text([f.here ? 'here now' : f.at ? `played ${whenText(f.at, now)}` : '', f.g ? `${plural(f.g, 'game', 'games')} together` : ''].filter(Boolean).join(' · '), { size: 14, color: 'inkSoft', cls: 'center' }),
+    text(f.here ? 'here now' : f.at ? `played ${whenText(f.at, now)}` : '', { size: 16, color: 'inkSoft', cls: 'center' }),
   ];
   // What they are playing right now, when their phone says (Michael, 2026-12-04).
   const pl = f.here ? playingText(f.now) : null;
   if (pl) kids.push(el('div', { class: 'fcnow' }, el('div', { text: `${f.n} is ${pl.head}.` }), pl.sub ? el('div', { class: 'fcnowsub', text: pl.sub }) : null));
   const st = f.st;
+  let all = null; // the All numbers link; it sits with the card's other quiet link, at the foot
   if (st) {
+    // Three numbers in big words; everything else behind All numbers (Michael, 2026-12-26).
     const [e, m, h] = st.s;
-    kids.push(el('div', { class: 'stat3 fcnums' },
-      cell(num(e + m + h), 'solved', [[e, 'easy'], [m, 'medium'], [h, 'hard']].filter(([n]) => n).map(([n, w]) => `${num(n)} ${w}`).join('\n')),
-      cell(el('span', { style: 'display:inline-flex;align-items:center' }, icon('flame', 22, 'var(--hint)'), num(st.d)), st.d === 1 ? 'day in a row' : 'days in a row', `best ${num(st.b)}`),
-      cell(num(st.pt), st.pt === 1 ? 'point' : 'points')));
-    kids.push(el('div', { class: 'stat3 statmore fcnums' }, cell(num(st.a), 'achievements'), cell(num(st.dl), 'dailies'), cell(num(st.cl), 'clean')));
+    kids.push(el('div', { class: 'stat3 fcnums' }, cell(num(e + m + h), 'solved'), cell(num(st.d), st.d === 1 ? 'day in a row' : 'days in a row'), cell(num(f.g), f.g === 1 ? 'game together' : 'games together')));
     const when = st.at ? whenText(st.at, now) : '';
-    if (when && when !== 'today') kids.push(text(`as of ${when}`, { size: 13, color: 'inkSoft', cls: 'center' }));
+    const more = el('div', { class: 'col fcmore' });
+    all = button('All numbers', () => { all.remove(); more.replaceChildren(
+      el('div', { class: 'stat3 statmore fcnums' }, cell(num(e), 'easy'), cell(num(m), 'medium'), cell(num(h), 'hard')),
+      el('div', { class: 'stat3 statmore fcnums' }, cell(num(st.b), 'best days in a row'), cell(num(st.pt), st.pt === 1 ? 'point' : 'points'), cell(num(st.a), 'achievements')),
+      el('div', { class: 'stat3 statmore fcnums' }, cell(num(st.dl), 'dailies'), cell(num(st.cl), 'clean')),
+      ...(when && when !== 'today' ? [text(`as of ${when}`, { size: 14, color: 'inkSoft', cls: 'center' })] : [])); }, { size: 18, kind: 'link' });
+    kids.push(more);
   } else {
     kids.push(text(f.hide ? `${f.n} keeps their numbers to themselves.` : 'Their numbers will show up the next time you are both on.', { size: 15, color: 'inkSoft', cls: 'center fcnone' }));
   }
   const box = el('div', { class: 'col friendcol', 'aria-label': `${f.n}’s card` }, ...kids);
   box.style.setProperty('--fpen', col);
   box.stroke = stroke;
+  box.links = el('div', { class: 'row fclinks' }, all);
+  box.append(box.links);
   return box;
 }
 
 /**
  * Opens friend [f]'s card on top of the Friends page, with Invite to play at the bottom (Michael, 2026-12-01: "you can't
  * invite your friends"). [invite](f, show) is friends-ui.js inviteToPlay: it says how it went, and offers the room's link
- * when they can't be reached. [remove](): takes them off your friends; the card's quiet Remove friend asks first, and it
+ * when they can't be reached. [remove](): takes them off your friends; Remove friend, behind the card's quiet Remove or report, asks first, and it
  * is the only place a friend is removed (Michael, 2026-12-04: "friend removal should be from their player card"). Returns { close }.
  */
 export function friendCard(f, invite, remove) {
-  const box = friendCardContent(f);
+  const box = friendCardContent(f), { links } = box;
   let d = null;
   if (invite) {
     const foot = el('div', { class: 'col fcinvite' });
@@ -82,21 +86,27 @@ export function friendCard(f, invite, remove) {
       ...(room ? [button('Send link', () => sendLink(room, n => show(n, '')), { size: 17 })] : []));
     // In a room that can be watched: Watch is the main button, Invite to play the outlined one under it.
     const watch = canWatch(f);
-    if (watch) foot.append(button('Watch', () => watchFriend(f), { size: 19, kind: 'primary', icon: 'eye' }));
-    foot.append(button('Invite to play', () => invite(f, show), { size: 19, kind: watch ? 'outline' : 'primary' }));
-    box.append(foot);
+    if (watch) foot.append(button('Watch', () => watchFriend(f), { size: 22, kind: 'primary', icon: 'eye' }));
+    foot.append(button('Invite to play', () => invite(f, show), { size: 22, kind: watch ? 'outline' : 'primary' }));
+    links.before(foot);
   }
   if (remove) {
+    // One quiet link for what is rarely needed: Remove friend, and Report and Block with their line of rules (block-ui.js;
+    // Michael, 2026-12-14 and 2026-12-26). Blocking also ends the friendship.
     const foot = el('div', { class: 'col fcremove' });
-    const quiet = () => foot.replaceChildren(button('Remove friend', ask, { size: 15, kind: 'link' }));
-    const ask = () => foot.replaceChildren(text(`Remove ${f.n} from your friends?`, { size: 16, cls: 'center' }),
-      el('div', { class: 'row gap14' },
-        button('Keep', quiet, { size: 16 }),
-        button('Remove', () => { remove(); if (d) d.close(); }, { size: 16 })));
-    quiet();
+    const open = button('Remove or report', () => {
+      open.remove();
+      const top = el('div', { class: 'col fcremove' });
+      const quiet = () => top.replaceChildren(button('Remove friend', ask, { size: 18 }));
+      const ask = () => top.replaceChildren(text(`Remove ${f.n} from your friends?`, { size: 17, cls: 'center' }),
+        el('div', { class: 'row gap14' },
+          button('Keep', quiet, { size: 17 }),
+          button('Remove', () => { remove(); if (d) d.close(); }, { size: 17 })));
+      quiet();
+      foot.replaceChildren(top, safetyFoot({ n: f.n, id: f.k, where: 'friend' }, { onBlocked: () => { top.replaceChildren(); const inv = box.querySelector('.fcinvite'); if (inv) inv.remove(); } }));
+    }, { size: 18, kind: 'link' });
+    links.append(open);
     box.append(foot);
-    // Report and Block, with the one line of rules (block-ui.js; Michael, 2026-12-14). Blocking also ends the friendship.
-    box.append(safetyFoot({ n: f.n, id: f.k, where: 'friend' }, { onBlocked: () => { foot.replaceChildren(); const inv = box.querySelector('.fcinvite'); if (inv) inv.remove(); } }));
   }
   d = dialog(box, { onClose: () => box.stroke.live(false) });
   const card = box.closest('.card');

@@ -44,7 +44,7 @@ function boardName() {
 
 /** The picture, the words and Change. [size]: the picture's side in px; [picture]: Picture mode's own panel, in the sample's place. */
 export function homeBoard({ size, picture = null, change }) {
-  const btn = button('Change', change, { size: 20, kind: 'outline', cls: 'changebtn', aria: picture ? 'Change mode or level' : 'Change board' });
+  const btn = button('Change', change, { size: 20, kind: 'outline', cls: 'changebtn', aria: picture ? 'Change mode or level' : 'Change puzzle' });
   btn.dataset.tour = 'change';
   if (picture) return [picture, el('div', { class: 'changerow' }, btn)];
   const dice = store.randomTiling || store.randomOutline, [w, h] = store.lastSize.split('x').map(Number);

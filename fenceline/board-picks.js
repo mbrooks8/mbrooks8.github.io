@@ -1,6 +1,6 @@
-// The board picks shared by the host's waiting page and Next board card (and the size row on home),
-// plus the big choice buttons (Online / Same room, Co-op / Versus):
-// tile shape doodles (+ die), outline doodles (+ die), sizes, difficulty, and the same folded into one line (foldedPicks). One piece so the cards stay the same.
+// The board picks shared by the page behind the waiting page's Change (lobby-ui.js) and the next puzzle card (and the size row on home),
+// plus the big choice buttons (As a team / As a race):
+// tile shape doodles (+ die), outline doodles (+ die), sizes, difficulty. One piece so the cards stay the same.
 import { Shape, Boards } from './core.js';
 import { el, pick, sk } from './ui.js';
 import { icon } from './icons.js';
@@ -43,30 +43,7 @@ export function boardPicks(board, coop, refill) {
   ];
 }
 
-/** The folded picks' line: "Square · 5×5 · Easy", with the outline's name and the dice ("Any shape") when picked. */
-export function picksLine(board) {
-  const sh = board.shape, rand = board.rand || {};
-  const parts = [rand.tiling ? 'Any shape' : (sh.tiling || sh).label];
-  if (rand.outline) parts.push('any outline');
-  else if (sh.outline) parts.push(sh.outline.label);
-  parts.push(String(board.size).replace('x', '×'), cap(board.diff));
-  return parts.join(' · ');
-}
-
-/**
- * The board picks folded into one line that opens them on a tap (the host's waiting page, so Start and Cancel stay
- * on small screens; audit 2026-11-30). board.open keeps it open; [redraw] redraws the card without a new board.
- */
-export function foldedPicks(board, coop, refill, redraw) {
-  const toggle = () => { board.open = !board.open; redraw(); };
-  const line = pick(picksLine(board) + (board.open ? ' ▴' : ' ▾'), false, toggle, { size: 17 });
-  line.removeAttribute('aria-pressed');
-  line.setAttribute('aria-expanded', board.open ? 'true' : 'false');
-  const row = el('div', { class: 'picks foldpicks' }, line);
-  return board.open ? [row, ...boardPicks(board, coop, refill)] : [row];
-}
-
-/** A big choice button (Online / Same room, Co-op / Versus): shaded in when picked, with a short line under it. */
+/** A big choice button (As a team / As a race): shaded in when picked, with a short line under it. */
 export function choice(label, sub, ic, selected, onClick) {
   const b = el('button', { type: 'button', class: 'choice' + (selected ? ' sel' : ''), 'aria-label': label, 'aria-pressed': selected ? 'true' : 'false' });
   if (ic) b.append(icon(ic, 22));
@@ -75,4 +52,3 @@ export function choice(label, sub, ic, selected, onClick) {
   return selected ? sk(b, { kind: 'shaded', fill: 'accent', stroke: 'accent' }) : sk(b, { stroke: 'inkSoft', width: 1.6 });
 }
 
-/** Pick how to connect, co-op or versus and a board, then host or join. The board starts as your last solo picks. */

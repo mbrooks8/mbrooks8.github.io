@@ -93,7 +93,7 @@ export function sortEntries(list, book = friends, now = Date.now(), me = sid) {
 export function doingText(e) {
   const o = e.o ? ` with ${e.o === 1 ? '1 other' : `${e.o} others`}` : '';
   return e.m === 'daily' ? 'doing today’s daily' : e.m === 'solo' ? 'solving a puzzle'
-    : e.m === 'coop' ? `in a co-op game${o}` : e.m === 'versus' ? `in a race${o}` : e.m === 'lobby' ? 'setting up a game' : 'looking around';
+    : e.m === 'coop' ? `in a team game${o}` : e.m === 'versus' ? `in a race${o}` : e.m === 'lobby' ? 'setting up a game' : 'looking around';
 }
 
 /** What the lobby (or the row) says about an ask to [n]: on its way, or how it went (askToPlay's answer [res]). */

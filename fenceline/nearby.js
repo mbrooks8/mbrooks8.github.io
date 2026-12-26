@@ -34,7 +34,7 @@ export function hostName(coop, board, device, room = '', term = 0) {
 export function hostTitle(name) {
   const f = String(name).split('|');
   if (f.length < 3) return name;
-  return `${f[0] === 'C' ? 'Co-op' : 'Versus'} · ${f[1].replace('x', '×')} · ${kind(f[2], 'Someone')}`;
+  return `${f[0] === 'C' ? 'As a team' : 'As a race'} · ${f[1].replace('x', '×')} · ${kind(f[2], 'Someone')}`;
 }
 
 /**

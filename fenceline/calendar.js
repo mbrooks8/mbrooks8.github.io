@@ -3,14 +3,15 @@
 // it opens as an ordinary puzzle (free play), pays like one and never mends the streak; afterwards the day shows a
 // softer tick. Today's square opens today's daily. Free everywhere: no video in front of an old day.
 // A tapped day is picked (Michael, 2026-12-04): History's list below then shows only that day's puzzles (history.js),
-// and a short row under the month names the day, with Play for a missed day or today and Show all to go back.
+// and a row under the month has its time, or a wide Play for a missed day or today (bigger days and a small key since
+// 2026-12-26, for older players).
 // History opens with today picked (Michael, 2026-12-08: "looking at history should default to today's history").
 // A picked day whose daily was solved shows its time there, and Clean (Michael, 2026-12-05: every past daily keeps its
 // time; store.dailyTimes, which outlasts History's rows).
 // The days come from store.dailyDays (daily-days.js); past dailies are made from their date, so they never change.
 import { Shape } from './core.js';
 import { store, today, formatTime } from './store.js';
-import { el, text, button } from './ui.js';
+import { el, button } from './ui.js';
 import { icon } from './icons.js';
 import { openGame } from './app.js';
 import * as stats from './stats.js';
@@ -30,7 +31,7 @@ function playMissed(day) {
 
 /**
  * The calendar, opening on this month. [close] closes the Me card (Play leaves it for the board).
- * [onPick] hears the picked day ('YYYY-MM-DD'), or null when all days show again; it first hears today, picked from the start.
+ * [onPick] hears the picked day ('YYYY-MM-DD'); it first hears today, picked from the start.
  */
 export function calendar(close, onPick = () => {}) {
   const now = today(), first = FIRST_DAY.slice(0, 7), last = now.slice(0, 7);
@@ -46,7 +47,7 @@ export function calendar(close, onPick = () => {}) {
     b.addEventListener('click', () => { month = to; draw(); });
     return b;
   };
-  const pick = day => { picked = picked === day ? null : day; draw(); onPick(picked); };
+  const pick = day => { picked = day; draw(); onPick(picked); };
   const cell = c => {
     if (c.state === 'ahead' || c.state === 'before') return el('div', { class: 'calday off', 'aria-hidden': 'true' }, el('span', { class: 'caln', text: String(c.n) }));
     const name = c.state === 'today' ? 'Today' : dayName(c.day);
@@ -58,23 +59,21 @@ export function calendar(close, onPick = () => {}) {
     b.addEventListener('click', () => pick(c.day));
     return b;
   };
-  /** Under the month, for the picked day: its name, Play when its daily is still open, and the way back to every day. */
+  /** Under the month: the picked day with its time once solved, or a wide Play while its daily is still open. */
   const pickedRow = () => {
     const mark = days.get(picked), isToday = picked === now;
-    const kids = [el('span', { class: 'calpickday', text: isToday ? 'Today' : dayName(picked) })];
-    if (timeOf(picked)) kids.push(el('span', { class: 'calpicktime' }, timeOf(picked), ...(mark === 'c' || mark === 'k' ? [el('span', { class: 'cleanmini', role: 'img', 'aria-label': 'Played clean', text: 'Clean' })] : [])));
-    if (!mark) kids.push(button(isToday ? "Play today's daily" : 'Play this daily', () => { close(); if (isToday) openGame({ mode: 'daily' }); else playMissed(picked); }, { size: 15, cls: 'calplay' }));
-    kids.push(button('Show all', () => pick(picked), { size: 15, kind: 'link', cls: 'calall' }));
-    return el('div', { class: 'calpick' }, ...kids);
+    if (!mark) return el('div', { class: 'calpick' }, button(isToday ? 'Play today’s daily' : `Play ${dayName(picked)}`, () => { close(); if (isToday) openGame({ mode: 'daily' }); else playMissed(picked); }, { size: 21, kind: 'primary', cls: 'calplay' }));
+    return el('div', { class: 'calpick' }, el('span', { class: 'calpickday', text: isToday ? 'Today' : dayName(picked) }),
+      ...(timeOf(picked) ? [el('span', { class: 'calpicktime' }, timeOf(picked), ...(mark === 'c' || mark === 'k' ? [el('span', { class: 'cleanmini', role: 'img', 'aria-label': 'Played clean', text: 'Clean' })] : []))] : []));
   };
   const draw = () => {
-    const page = monthPage(month, days, now);
-    const kids = [el('div', { class: 'calhead' }, arrow(-1, 'The month before'), el('span', { class: 'calmonth', text: monthName(month) }), arrow(1, 'The month after')),
+    const page = monthPage(month, days, now), has = (...st) => page.cells.some(c => st.includes(c.state));
+    // What the marks mean, for the ones on this month's page.
+    const key = [has('done', 'late') ? el('span', {}, icon('check', 16, 'var(--done)', 2.6), 'solved') : null, has('missed') ? el('span', {}, el('i', { class: 'calring' }), 'tap to play a missed day') : null].filter(Boolean);
+    box.replaceChildren(el('div', { class: 'calhead' }, arrow(-1, 'The month before'), el('span', { class: 'calmonth', text: monthName(month) }), arrow(1, 'The month after')),
       el('div', { class: 'calgrid', 'aria-hidden': 'true' }, ...WEEK.map(w => el('span', { class: 'calwd', text: w }))),
-      el('div', { class: 'calgrid' }, ...Array.from({ length: page.lead }, () => el('span')), ...page.cells.map(cell))];
-    if (picked) kids.push(pickedRow());
-    else if (page.cells.some(c => c.state === 'missed')) kids.push(text('Missed a day? Tap it and you can still play it. Your streak stays as it is.', { size: 14, color: 'inkSoft', cls: 'center calnote' }));
-    box.replaceChildren(...kids);
+      el('div', { class: 'calgrid' }, ...Array.from({ length: page.lead }, () => el('span')), ...page.cells.map(cell)),
+      pickedRow(), ...(key.length ? [el('div', { class: 'calkey' }, ...key)] : []));
   };
   draw();
   onPick(picked);

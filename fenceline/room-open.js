@@ -1,10 +1,10 @@
 // Open or Private while a room runs (Michael, 2026-12-24: "there's also no way to make sure the room is public or
-// private"). The host sees the same two ringed words as on Together's page, with its line under them, on the waiting
-// page and in the game's ⋯ menu, and can switch at any time (net.js setOpen: everyone hears it, the next host keeps
+// private"). The host sees two ringed words, with a line under them, on the waiting
+// page (behind Change) and in the game's ⋯ menu, and can switch at any time (net.js setOpen: everyone hears it, the next host keeps
 // it, an Open room goes on the open-rooms list and a Private one leaves it). Everyone else sees one quiet line.
 import { el, pick, text } from './ui.js';
 
-/** What each pick does, under the picks (here and on Together's page, dialogs.js). */
+/** What each pick does, under the picks (on the waiting page and in the ⋯ menu). */
 export const OPEN_TEXT = 'Anyone can find and join it.';
 export const PRIVATE_TEXT = 'Your link lets friends in. A typed code asks you first.';
 

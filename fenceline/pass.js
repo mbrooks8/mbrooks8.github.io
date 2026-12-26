@@ -26,6 +26,14 @@ export function levelAt(points) {
   return { reached, level: Math.min(reached + 1, last), into: full ? left % need : left, need, full, extra: full ? Math.floor(left / need) : 0 };
 }
 
+/** How many points someone with [points] still needs to reach level [level] (0 once there). */
+export function pointsTo(points, level) {
+  const { reached, into } = levelAt(points);
+  let n = -into;
+  for (let k = reached + 1; k <= level; k++) n += needFor(k);
+  return Math.max(0, n);
+}
+
 /** The pass's rows for its page: every level with a reward, [{ at, free, paid, got }] (free / paid: a reward or null). */
 export function rowsOf(ev, points) {
   if (!ev || !ev.pass) return [];

@@ -48,7 +48,7 @@ export function moreStats(month = null) {
     // No easy / medium / hard counts (Michael, 2026-12-19: "not a good stat"; the Marks count solves by board).
     scrap('Solving', [pair('clean', num(c.clean || 0)), pair('no hints', num(store.noHintWins))]),
     scrap('Daily', [pair('dailies', num(c.dailies || 0)), pair('streak', num(store.dailyStreak)), pair('best', num(store.bestStreak)), ...(words ? [el('div', { class: 'scrapnote', text: words })] : [])]),
-    scrap('Together', [pair('co-op', num(c.coop || 0)), pair('races won', num(c.raceWins || 0)), pair('played with', num((st.s.friends || []).length))]),
+    scrap('Together', [pair('as a team', num(c.coop || 0)), pair('races won', num(c.raceWins || 0)), pair('played with', num((st.s.friends || []).length))]),
   ];
   // Fastest on the board picked on home.
   const f = fastest();

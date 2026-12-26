@@ -36,7 +36,7 @@ const DAY = /^\d{4}-\d\d-\d\d$/;
 
 // ---- tasks: every counter an event task can use, and its words for a target of n ----
 const s = n => (n === 1 ? '' : 's');
-const boards = (what, an = 'a') => n => (n === 1 ? `Solve ${an} ${what} board` : `Solve ${n} ${what} boards`);
+const boards = (what, an = 'a') => n => (n === 1 ? `Solve ${an} ${what} puzzle` : `Solve ${n} ${what} puzzles`);
 export const TASK_WORDS = {
   solve: n => (n === 1 ? 'Solve a puzzle' : `Solve ${n} puzzles`),
   EASY: boards('Easy', 'an'), MEDIUM: boards('Medium'), HARD: boards('Hard'),
@@ -44,9 +44,9 @@ export const TASK_WORDS = {
   noHints: n => (n === 1 ? 'Solve a puzzle without hints' : `Solve ${n} puzzles without hints`),
   dailies: n => (n === 1 ? 'Solve a daily puzzle' : `Solve ${n} daily puzzles`),
   t_SQUARE: boards('square'), t_HEX: boards('hexagon'), t_TRIANGLE: boards('triangle'), t_CAIRO: boards('Cairo'),
-  outline: n => (n === 1 ? 'Solve a board with an outline' : `Solve ${n} boards with an outline`),
+  outline: n => (n === 1 ? 'Solve a puzzle with an outline' : `Solve ${n} puzzles with an outline`),
   o_ROUND: boards('round'), o_DIAMOND: boards('diamond'), o_PLUS: boards('plus'), o_HEART: boards('heart'), o_RING: boards('ring'), o_STAR: boards('star'),
-  big: n => (n === 1 ? 'Solve one of the two biggest sizes' : `Solve ${n} boards of the two biggest sizes`),
+  big: n => (n === 1 ? 'Solve one of the two biggest sizes' : `Solve ${n} puzzles of the two biggest sizes`),
   friends: n => (n === 1 ? 'Finish a game with friends' : `Finish ${n} games with friends`),
   '#shapes': n => `Solve on ${n} different shape${s(n)}`,
 };

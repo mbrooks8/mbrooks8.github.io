@@ -1,9 +1,9 @@
-// The card behind the (i) on Play together's results: each player's points in parts, with small rows and one bar,
+// The card behind How the points add up on Play together's results: each player's points in parts, with small rows and one bar,
 // no sentences (score-breakdown.js has the numbers). Co-op: right and wrong taps and the credit they make, a bar of
 // that credit with a dotted mark at a fair share and a solid one where Carried the team starts, then a row for each
 // way to earn. Versus: place, time, taps and % right, then the rows. Your own block comes first and also has the 2x
 // video and the event points. The card can be drawn again while it is open (a friend's numbers came in).
-import { el, dialog } from './ui.js';
+import { el, dialog, button } from './ui.js';
 import { icon } from './icons.js';
 import { formatTime } from './store.js';
 import { eventPoints } from './event-bits.js';
@@ -57,12 +57,15 @@ function block(o) {
   return el('div', { class: 'bdp' + (o.me ? ' me' : ''), 'data-player': String(o.player) }, ...kids);
 }
 
-/** The small (i) for the results card, and the solo win card (win-info.js). */
-export function breakdownButton(onClick) {
+/** The small (i) for the solo win card (win-info.js). */
+export function infoButton(onClick) {
   const b = el('button', { type: 'button', class: 'bdinfo', 'aria-label': 'Points in detail' }, icon('info', 22));
   b.addEventListener('click', onClick);
   return b;
 }
+
+/** The quiet link under the players on the results card. */
+export const breakdownButton = onClick => el('div', { class: 'center' }, button('How the points add up', onClick, { size: 17, kind: 'link', cls: 'bdlink' }));
 
 /**
  * Opens the card. blocks(): [{ player, head, d, coop, me, extra, wait }] as they are now. Returns { close(),

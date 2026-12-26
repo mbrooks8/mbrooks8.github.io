@@ -221,15 +221,8 @@ canvas.board {
 .plfoldnames { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .plswatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
 .plswatches .swatch { margin-right: 0; }
-.roomcode { text-align: center; margin: 4px 0 2px; }
-.roomcode .roomopen { margin-bottom: 0; }
-.roomcode .lbl2 { font-size: max(var(--mw), 15px); color: var(--inkSoft); }
-.roomcode .big {
-  font-size: 54px; letter-spacing: 8px; color: var(--accent); line-height: 1.15;
-  -webkit-text-stroke: .9px currentColor; -webkit-user-select: all; user-select: all;
-}
-/* Short phones (320x568): a smaller code, so the waiting page keeps Start and Cancel on screen. */
-@media (max-height: 600px) { .roomcode .big { font-size: 36px; } }
+.roomcode { text-align: center; font-size: 18px; margin: 2px 0; }
+.roomcode .big { font-size: 26px; letter-spacing: 3px; color: var(--accent); -webkit-text-stroke: .5px currentColor; -webkit-user-select: all; user-select: all; }
 .loading.count { font-size: 72px; color: var(--accent); -webkit-text-stroke: 1px currentColor; }
 .roomin { font-size: 28px; letter-spacing: 6px; text-transform: uppercase; }
 .namein { font-size: 18px; }
@@ -590,19 +583,21 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .openapp-go { color: inherit; font-weight:bold; text-decoration:underline; }
 .openapp-x { background:none; border:0; font-size:22px; color:inherit; }
 
-/* Co-op hint vote: a note floating at the top left (nothing moves). A ping or hint note drops below it. */
-.votecard { position: absolute; left: 10px; top: calc(60px + var(--sat)); z-index: 5; width: min(230px, calc(100% - 20px)); padding: 10px 12px; background: var(--note); box-shadow: 0 2px 8px var(--shadow); font-size: max(var(--mw), 15px); }
-.votetitle { margin-bottom: 6px; padding-right: 28px; }
+/* The team's vote: a note across the top (nothing moves). A ping or hint note drops below it. */
+.votecard { position: absolute; left: 0; right: 0; margin: 0 auto; top: calc(60px + var(--sat)); z-index: 5; width: min(440px, calc(100% - 20px)); padding: 14px 16px; background: var(--note); box-shadow: 0 2px 8px var(--shadow); font-size: 21px; text-align: center; }
+.votetitle { margin: 0 26px 8px; line-height: 1.25; }
 .votex { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--inkSoft); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
 .votebar { height: 5px; margin-bottom: 8px; border-radius: 3px; background: var(--line, rgba(0,0,0,.12)); overflow: hidden; }
 .votebar > span { display: block; height: 100%; background: var(--hint); animation: votebar linear forwards; transform-origin: left; }
 @keyframes votebar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .voterow { align-items: center; }
 .voterow .chip { flex: 1; min-width: 0; }
+.votecard .voterow { gap: 14px; margin-top: 12px; justify-content: center; }
+.votecard .voterow .btn { flex: 1; min-height: 54px; }
+.voterow.voted .btn:not(.sel) { opacity: .4; }
+@media (max-height: 520px) { .votecard { padding: 8px 14px; font-size: 18px; } .votecard .voterow { margin-top: 6px; } .votecard .voterow .btn { min-height: 44px; } }
 .votemsg { font-size: max(var(--mw), 14px); color: var(--inkSoft); }
 .votemore { margin-bottom: 6px; }
-.votecount { margin-top: 6px; font-size: max(var(--ms), 13px); color: var(--inkSoft); white-space: nowrap; }
-.votesecs { display: inline-block; text-align: right; }
 /* Someone wants into the game: notes floating at the top right, out of the board's way (knock-ui.js). */
 .knocks { position: absolute; right: 10px; top: calc(60px + var(--sat)); z-index: 5; width: min(210px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px; }
 .frnotes, .cloudnote { position: fixed; z-index: 20; }
@@ -615,12 +610,10 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .scorelist { margin: -4px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
 /* Puzzles players make (made-ui.js, make.js). */
 .gtitle.under { order: 2; }
-.frwords { margin: -14px 0 2px; }
 .madecol { padding-top: 4px; }
-.madehead { margin-top: 10px; }
+.madehead { font-size: 20px; padding-top: 4px; }
 .madename { font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .maderow .frbtns { min-height: 44px; display: flex; align-items: center; }
-.madedel { min-width: 40px; min-height: 44px; color: var(--inkSoft); }
 .makecard, .madesend { min-width: min(300px, calc(100vw - 72px)); gap: 8px; }
 .makecard .picks { margin: 4px 0 2px; }
 .madesend .madename { white-space: normal; }
@@ -850,11 +843,11 @@ button.rowitem { cursor: pointer; min-height: 60px; }
 .calgo.next .ic { transform: scaleX(-1); }
 .calgo:disabled { opacity: .22; cursor: default; }
 .calgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
-.calwd { font-size: max(var(--ms), 12px); color: var(--inkSoft); opacity: .75; padding-bottom: 2px; }
-.calday { position: relative; width: 100%; max-width: 48px; height: 46px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.caln { font-size: max(var(--ms), 16px); line-height: 1; }
+.calwd { font-size: max(var(--ms), 14px); color: var(--inkSoft); opacity: .75; padding-bottom: 2px; }
+.calday { position: relative; width: 100%; max-width: 52px; height: 50px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.caln { font-size: 19px; line-height: 1; }
 .calday.off .caln { opacity: .32; }
-.calday.done .caln, .calday.late .caln { font-size: max(var(--ms), 11px); color: var(--inkSoft); margin-bottom: 1px; }
+.calday.done .caln, .calday.late .caln { font-size: 15px; color: var(--inkSoft); margin-bottom: 1px; }
 .calmark { display: flex; align-items: center; justify-content: center; width: 24px; height: 22px; color: var(--done); }
 .calday.late .calmark { color: var(--inkSoft); opacity: .8; }
 .calday.clean .calmark { transform: rotate(-8deg); border: 1.5px solid currentColor; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--card), inset 0 0 0 2px currentColor; }
@@ -864,15 +857,21 @@ button.calday.missed::before, button.calday.today::before { content: ''; positio
 button.calday.today::before { border: 2px solid var(--accent); opacity: 1; }
 button.calday.today .caln { color: var(--accent); }
 button.calday:focus-visible { outline: 2px dashed var(--hint); outline-offset: -2px; }
-.calnote { margin-top: 6px; text-wrap: balance; }
 /* A picked day: a pencil box around its square (a shape, not only a colour), and a short row under the month. */
 button.calday.sel::after { content: ''; position: absolute; inset: 1px 2px; border: 1.8px solid var(--ink); border-radius: 9px 11px 8px 12px / 11px 8px 12px 9px; background: rgba(128,118,104,.13); transform: rotate(-1.5deg); pointer-events: none; }
 button.calday.sel.missed::before { display: none; } /* the box takes the dashed ring's place: both don't fit a small phone's square */
 .calpick { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; min-height: 44px; }
 .calpickday { font-size: 17px; }
 .calpicktime { font-size: 17px; color: var(--inkSoft); white-space: nowrap; }
-.calpick .btn { width: auto; min-height: 40px; padding: 6px 14px; }
-.calpick .btn.calall { padding: 6px 4px; color: var(--inkSoft); }
+.calpick .btn { flex: 1; }
+.calkey { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin-top: 10px; font-size: max(var(--mw), 15px); color: var(--inkSoft); }
+.calkey > span { display: inline-flex; align-items: center; gap: 6px; }
+.calring { width: 15px; height: 15px; border-radius: 50%; border: 1.6px dashed var(--inkSoft); }
+.histwords { margin: 0 0 8px; }
+.histthumb, .histthumb canvas.thumb { width: 54px; height: 54px; }
+.histcard { gap: 12px; min-width: min(290px, calc(100vw - 72px)); padding-top: 14px; }
+.histsub { font-size: 18px; color: var(--inkSoft); text-align: center; margin-top: -8px; }
+.histpic { display: flex; justify-content: center; min-height: 130px; }
 .histnone { padding: 14px 0; }
 
 /* Wider than tall (a phone on its side, a tablet, a foldable): Undo, Redo, Ping and Pen go down the right side so the
@@ -1686,25 +1685,16 @@ body.withbar .overlay.barpage { background: none; padding: calc(8px + var(--sat)
 .picbox { min-height: 110px; display: flex; align-items: center; justify-content: center; }
 .picpanel { width: 100%; }
 .home .picpanel { margin: auto 0; padding: 8px 0 2px; } /* the free room is shared above and below it; the level sits by the button */
-.picrow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px; max-width: 430px; margin: 6px auto 0; }
-.picturn { display: flex; }
-.picside { display: flex; justify-content: flex-end; }
-.picpanel.only .picturn, .picpanel.only .picside { display: none; }
-.picpanel.only .picrow { grid-template-columns: 1fr; }
-.picpanel.only .picrow .piccount { position: static; text-align: center; }
-.picrow .picbtn { flex: none; width: 48px; min-width: 44px; height: 44px; padding: 0; justify-content: center; }
+.picrow { max-width: 430px; margin: 8px auto 0; }
+.picbtns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; margin-top: 10px; }
+.picbtns .btn { width: 100%; padding-left: 8px; padding-right: 8px; }
+.picpanel.only .picbtns { display: none; }
 .picpage .links { display: flex; justify-content: center; gap: 28px; }
 .picwait { grid-column: 1 / -1; text-align: center; font-size: 18px; color: var(--inkSoft); padding: 30px 6px; }
 .picframe { position: relative; width: fit-content; margin: 0 auto; }
 .picframe .piccanvas { touch-action: manipulation; }
 /* A finished picture: the arrows stay where they were (a second tap on one goes on), and the name is written under them, where the level rests. */
-.picrow.done { position: relative; }
-.picrow.done .picturn { grid-column: 2; }
-.picrow.done .picside { visibility: hidden; }
-.piccount { white-space: normal; } /* the finished picture's name has the room */
-.picrow.done .piccount { position: absolute; top: 100%; left: 0; right: 0; text-align: center; }
-.picrow.done .picside { display: none; }
-.piccount { white-space: nowrap; text-align: left; font-size: 19px; color: var(--inkSoft); line-height: 1.1; }
+.piccount { text-align: center; font-size: 22px; color: var(--ink); line-height: 1.2; }
 .picname { font-size: 23px; color: var(--ink); opacity: 0; }
 .picname.slow { transition: opacity 1s 1.4s; }
 .picname.in { opacity: 1; }
@@ -1810,10 +1800,68 @@ body.withbar .overlay.barpage { background: none; padding: calc(8px + var(--sat)
   .home > .titlerow { grid-column: 1 / -1; }
   .home > .homeboard { grid-column: 1; grid-row: 2 / span 3; margin: 0; padding: 4px 0; justify-content: center; }
   .home:not(:has(.daily)) > .homeboard { grid-column: 1 / -1; } /* no Daily yet: the board has the row to itself */
-  .picrow.done .piccount { position: static; white-space: normal; text-align: left; }
   .picrow.done .picname { font-size: 18px; }
   .home.inpicture > .picpanel { grid-column: 1; grid-row: 2 / span 2; margin: 0; padding-top: 4px; }
 }
 @media (orientation: landscape) and (max-height: 500px) { .homebtns:has(.continue) .startrow .btn { font-size: 18px !important; } .homebtns:has(.continue) { max-width: 640px; } }
 /* A tablet has room for a larger picture. */
 @media (min-width: 700px) and (min-height: 700px) { .home .picpanel { align-self: center; flex: none; width: min(660px, 92vw); } }
+
+/* ---- one plain row (list-row.js; Michael, 2026-12-26, for older players): a picture, big words with smaller ones under them, and a button, a number or an arrow ---- */
+.lrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 2px; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; border-bottom: 1.5px dashed color-mix(in srgb, var(--inkSoft) 35%, transparent); }
+.lrow:last-child { border-bottom: 0; }
+.lrtap { cursor: pointer; }
+.lrtap:active { opacity: .6; }
+.lrtap:focus-visible { outline: 2px dashed var(--hint); outline-offset: 2px; }
+.lrpic { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 26px; }
+.lrpic .swatch { width: 28px; height: 12px; margin: 0; }
+.lrwords { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lrtitle { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.lrsub { font-size: max(var(--mw), 15px); line-height: 1.25; color: var(--inkSoft); }
+.lrright { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.lrgo, .lrnote { color: var(--inkSoft); }
+.lrnote { font-size: max(var(--mw), 15px); }
+.lrnum { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lrow .btn { width: auto; padding-left: 16px; padding-right: 16px; }
+.scrap.rowscrap { padding: 12px 12px 6px; transform: none; }
+.plist.lobbyrows, .plist.resrows { gap: 0; }
+.resrows.short .lrow { min-height: 36px; padding: 3px 2px; }
+.resrows.short .lrsub { display: none; }
+@media (max-height: 620px) { .lrow { min-height: 44px; padding: 5px 2px; } .lrtitle, .lrnum { font-size: 18px; } }
+@media (max-width: 350px) { .lrow { gap: 8px; } .lrtitle { font-size: 18px; } .lrow .btn { padding-left: 10px; padding-right: 10px; } }
+.results .respts { font-size: 28px; line-height: 1.15; }
+@media (max-width: 350px), (max-height: 620px) { .results .respts { font-size: 22px; } }
+.stayfoot { position: sticky; bottom: 0; z-index: 2; padding: 4px 0; background: var(--card); } /* Start and Done stay in view while a long card scrolls */
+.madecol .rowscrap { margin-top: 14px; }
+.fcmore { width: 100%; align-items: center; gap: 10px; }
+.fcmore .btn-link, .fcremove .btn-link { width: auto; }
+.fclinks { justify-content: center; gap: 24px; }
+.fclinks > * { width: auto; }
+.fcinvite { align-self: stretch; }
+.lrwords.lrtap { padding: 0; min-height: 44px; justify-content: center; background: none; border: 0; font: inherit; color: inherit; text-align: left; }
+.passshort, .evtasks { width: 100%; }
+.passshort { gap: 16px; padding: 6px 2px 10px; }
+.passon, .evnext { font-size: 21px; line-height: 1.3; }
+.passnow .passbar { margin: 8px 0; }
+.passmore { font-size: max(var(--mw), 17px); color: var(--inkSoft); padding-bottom: 4px; }
+.passcoming .lrpic { width: 58px; }
+.passcoming .passgood { font-size: 0; }
+.evtasks .rowscrap { margin-top: 10px; }
+
+/* The first launch's notifications card: its three kinds, each with a picture (hello.js). */
+.hellorows { text-align: left; }
+.hellorow { display: flex; align-items: center; gap: 14px; min-height: 48px; font-size: 19px; line-height: 1.25; }
+.hellorow svg { flex: none; }
+/* The game's ⋯ menu: bigger rows (Michael, 2026-12-26). */
+.noteitem { min-height: 52px; font-size: 21px; }
+@media (max-height: 700px) { .noteitem { min-height: 44px; font-size: 19px; } }
+.lrwords.lrtap { background: none; border: 0; }
+@media (max-width: 360px) { .picbtns { gap: 8px; } .picbtns .btn { font-size: 17px !important; padding-left: 4px; padding-right: 4px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .piccount { font-size: 18px; } .picbtns { margin-top: 4px; } .picbtns .btn { min-height: 40px; padding-top: 4px; padding-bottom: 4px; font-size: 17px !important; }
+  .home.inpicture > .changerow { align-self: start; }
+  .picbox { min-height: 84px; }
+  /* An event's page scrolls as one: under its scene there was no room left for the list. */
+  .eventcard .card-inner { overflow-y: auto; } .eventpage { height: auto; flex: none; } .eventpage .shelfbox { overflow: visible; flex: none; }
+  .eventpage .evscenebox svg { height: 100px; width: auto; margin: 0 auto; }
+}

@@ -1,9 +1,7 @@
-// The Friends page (a tab of the Me card, and opened inside the Play together card or the room's lobby card with a back
-// arrow) and the small
-// notes when someone asks to be friends or a friend asks you to play (docs/friends.md). The page: asks to you, your
+// The Friends page (the Together page's Friends word) and the small notes when someone asks to be friends or a friend asks you to play (docs/friends.md). The page: asks to you, your
 // friends (here now first, each with Invite, inviteToPlay; tap a name for their card, friend-card.js, which also has Remove friend), your own asks still waiting, and the people you played with, each with Add
 // (not for someone who turned Friend requests off in Settings: their phone said so in the room, FKEY).
-import { el, text, button, chip, pick, popNote, theme, closeAllDialogs } from './ui.js';
+import { el, text, chip, popNote, theme, closeAllDialogs } from './ui.js';
 import { icon } from './icons.js';
 import { pencilSwatch } from './sketch.js';
 import { store, today, formatTime } from './store.js';
@@ -14,11 +12,9 @@ import { currentRoom } from './friends-room.js';
 import { friendCard } from './friend-card.js';
 import { shouldAskPush, answerPushAsk } from './invite-push.js';
 import { shareRoom } from './play-cards.js';
-import { playTogetherDialog } from './dialogs.js';
 import { tune } from './config.js';
 import * as stats from './stats.js';
 import { playingText } from './playing-now.js';
-import { puzzlesView } from './made-ui.js';
 import { onMadeNews } from './made-net.js';
 import { shownName } from './friends.js';
 import { onOnlineAsk, muteAsker, startOnline } from './online.js';
@@ -74,27 +70,17 @@ export function watchFriend(f) { stats.track('friend_watch', {}); closeAllDialog
 export const sendLink = (room, note) => shareRoom(room, note);
 
 /**
- * The Friends page, shown in place of a card's content (Michael, 2026-11-30: one card, not a second one on top).
- * [onBack] goes back to what the card showed (none on the Me card's Friends tab: no back arrow). Returns { el, stop }:
- * call stop when it goes away.
+ * The Friends page: the Together page's Friends word, and only there (Michael, 2026-12-26: one place for friends; Me has
+ * Puzzles instead). [foot]() -> a node shown under the friends (its Invite with a link). Returns { el, stop }: call stop
+ * when it goes away.
  */
-export function friendsView(onBack, { bare = false, foot = null } = {}) {
-  // [bare]: the Together page's Friends word (no Friends / Puzzles words, no back arrow, no Play together button);
-  // [foot]() -> a node shown under the friends (its Invite with a link).
+export function friendsView({ foot = null } = {}) {
   startFriends();
   const col = el('div', { class: 'col frcol' });
-  // On the Me card the page has two words, Friends and Puzzles (made-ui.js: puzzles players make).
-  let page = 'friends', pz = null;
-  const words = () => el('div', { class: 'picks around frwords' }, ...[['friends', 'Friends'], ['puzzles', 'Puzzles']].map(([id, label]) =>
-    pick(label, page === id, () => { if (page !== id) { page = id; fill(); } }, { size: 17 })));
-  const back = el('button', { type: 'button', class: 'cardback', 'aria-label': 'Back' }, icon('back', 22));
-  back.addEventListener('click', () => onBack && onBack());
   const sent = new Map(); // friend key -> { t: 'Asked!' / 'Not on now', room: set when Send link is offered } after Invite
   const fill = () => {
-    if (pz) { pz.stop(); pz = null; }
-    if (!onBack && !bare && page === 'puzzles') { pz = puzzlesView(); col.replaceChildren(words(), pz.el); return; }
     const { friends: fs, asks, asked, met } = friends.lists();
-    const kids = onBack || bare ? [] : [words()];
+    const kids = [];
     // Once, on Android with a friend: may friends' invites ring this phone? (Yes asks Android's own permission.)
     if (shouldAskPush()) kids.push(el('div', { class: 'frrow' }, text('Get friends’ invites with the game closed?', { size: 15 }),
       el('div', { class: 'frbtns' }, chip('Not now', false, () => { answerPushAsk(false); fill(); }, { size: 15 }), chip('Yes', false, () => { answerPushAsk(true); fill(); }, { size: 15 }))));
@@ -122,10 +108,6 @@ export function friendsView(onBack, { bare = false, foot = null } = {}) {
     for (const a of asked) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(a), text('asked', { size: 14, color: 'inkSoft' })),
       el('div', { class: 'frbtns' }, el('button', { type: 'button', class: 'plx', 'aria-label': `Take back the ask to ${a.n}`, onclick: () => friends.cancel(a.k) }, '×'))));
     if (!fs.length && !asks.length && !asked.length) kids.push(text(met.length ? 'Add the people you have played with. They will be asked the next time you are both on.' : 'Play a game together, and then you can add your friends here.', { size: 15, color: 'inkSoft', cls: 'center' }));
-    // No one yet, on the Me card: a way to go and play together (audit 3, finding 9). The Play together card has its own.
-    if (!fs.length && !asks.length && !asked.length && !met.length && !onBack && !bare) {
-      kids.push(el('div', { class: 'gap14 frplay' }, button('Play together', () => { closeAllDialogs(); playTogetherDialog(); }, { size: 19, kind: 'outline', icon: 'people' })));
-    }
     if (foot) kids.push(foot());
     if (met.length) {
       kids.push(el('hr', { class: 'divider' }), text('Played with', { size: 14, color: 'inkSoft' }));
@@ -133,14 +115,14 @@ export function friendsView(onBack, { bare = false, foot = null } = {}) {
       for (const m of met.slice(0, 20)) kids.push(el('div', { class: 'frrow' }, el('div', { class: 'frwho' }, who(m), text(`${games(m.g)} · ${whenText(m.at)}`, { size: 14, color: 'inkSoft' })),
         el('div', { class: 'frbtns' }, full || m.shy ? null : chip('Add', false, () => { if (askFriend(m.k)) stats.track('friend_asked', {}); }, { size: 15 }))));
     }
-    col.replaceChildren(...(onBack && !bare ? [back] : []), ...kids);
+    col.replaceChildren(...kids);
   };
   const invite = f => inviteToPlay(f, (t, room) => { sent.set(f.k, { t, room }); fill(); });
   const off = onFriendsChange(fill);
   const stopLooking = lookForFriends();
   fill();
   let stopped = false;
-  return { el: col, stop() { if (stopped) return; stopped = true; off(); stopLooking(); if (pz) pz.stop(); } };
+  return { el: col, stop() { if (stopped) return; stopped = true; off(); stopLooking(); } };
 }
 
 // ---- notes: someone asks to be friends, or a friend asks you to play ----

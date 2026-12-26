@@ -67,7 +67,7 @@ export function playingText(pl) {
   const head = pl.m === 'daily' ? 'doing today’s daily'
     : pl.m === 'solo' ? 'solving a puzzle'
     : pl.m === 'lobby' ? `setting up a game${w ? ` with ${w}` : ''}`
-    : pl.m === 'coop' ? `in a co-op game${w ? ` with ${w}` : ''}`
+    : pl.m === 'coop' ? `in a team game${w ? ` with ${w}` : ''}`
     : w ? `racing ${w}` : 'in a race';
   const sub = pl.m !== 'daily' && pl.m !== 'lobby' && pl.w ? [Boards.label(Shape.fromCode(pl.sh), pl.w, pl.h), (pl.d || '').toLowerCase()].filter(Boolean).join(', ') : '';
   return { head, sub };

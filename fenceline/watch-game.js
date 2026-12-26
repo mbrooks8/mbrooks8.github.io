@@ -93,7 +93,7 @@ export function showWatch(opts) {
     if (mode !== Mode.VERSUS) { playersText.replaceChildren(...ps.map(p => el('span', { class: 'pl' }, dot(p), nameOf(p).slice(0, 12)))); return; }
     playersText.replaceChildren(...ps.map(p => {
       const f = finished.get(p), label = `${nameOf(p).slice(0, 10)} ${f && f > 0 ? ordinal(f) : `${pct(p)}%`}`;
-      const b = el('button', { type: 'button', class: 'pl watchpick' + (p === viewing ? ' sel' : ''), 'aria-pressed': p === viewing ? 'true' : 'false', 'aria-label': `See ${nameOf(p)}’s board` }, dot(p), label);
+      const b = el('button', { type: 'button', class: 'pl watchpick' + (p === viewing ? ' sel' : ''), 'aria-pressed': p === viewing ? 'true' : 'false', 'aria-label': `See ${nameOf(p)}’s puzzle` }, dot(p), label);
       b.addEventListener('click', () => { viewing = p; showRacer(); fillPlayers(); });
       return b;
     }));
@@ -121,10 +121,10 @@ export function showWatch(opts) {
     look();
     board.clearCelebration(); board.setGame(game);
     loading.hidden = true; joinBtn.hidden = false;
-    title.replaceChildren(el('div', { class: 'head', text: `${mode === Mode.COOP ? 'Co-op' : 'Versus'} · ${Boards.label(p.shape, p.width, p.height)} ${diffLabel(p.difficulty)}` }));
+    title.replaceChildren(el('div', { class: 'head', text: `${mode === Mode.COOP ? 'As a team' : 'As a race'} · ${Boards.label(p.shape, p.width, p.height)} ${diffLabel(p.difficulty)}` }));
     showRacer(); fillPlayers();
     if (mode === Mode.COOP) { askIfWaiting(); if (disposed) return; } // the next board is co-op: nothing to wait for
-    setNote(waiting ? 'You will ask to join when this race is over.' : mode === Mode.VERSUS ? `${watchingNote()} Tap a name to see their board.` : watchingNote());
+    setNote(waiting ? 'You will ask to join when this race is over.' : mode === Mode.VERSUS ? `${watchingNote()} Tap a name to see their puzzle.` : watchingNote());
   };
 
   /**

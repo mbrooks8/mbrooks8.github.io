@@ -19,7 +19,7 @@ import { isTodaysDaily, shareText, puzzleShareText, diffLabel, factory, isAndroi
 import { createPlay } from './play.js';
 import { inviteSoloCard } from './play-cards.js';
 import { friendRows, inviteRoomCard } from './invite-friends.js';
-import { passHostCard } from './pass-host.js';
+import { roomSettingsCard } from './pass-host.js';
 import { showGoal } from './learn.js';
 import { nextStep } from './step-up.js';
 import { QUICKER_WORDS } from './usual.js';
@@ -476,6 +476,12 @@ export function showGame(opts) {
   let asked = 0; // newest puzzle asked for
   /** The solo board after puzzle [p] (app.js nextSoloBoard; no p: home's picks). */
   const nextBoard = p => { const n = nextSoloBoard(p); newPuzzle(n.w, n.h, n.d, null, n.shape); };
+  /** The first doodle ever says what to do, until the first move (Michael's pick, 2026-12-26). */
+  const doodleTip = () => {
+    if (store.doodleTipSeen || disposed || mode !== 'doodle') return;
+    store.doodleTipSeen = true;
+    setNote('This loop goes wrong in a few places. Fix it so that every number is right.');
+  };
   /** [kind]: 'free', or 'doodle' for a Doodle board (a puzzle at level [d] opened with a wrong loop drawn: doodle.js). */
   const newPuzzle = (w, h, d, seed, shape, kind = 'free') => {
     mode = kind; staleDaily = false;
@@ -485,9 +491,9 @@ export function showGame(opts) {
     setNote('');
     // Very big boards (from a code) can take a while to draw; say so rather than look stuck.
     const ask = ++asked;
-    setTimeout(() => { if (!disposed && ask === asked && !loading.hidden) loading.replaceChildren(...sharpening('Big board! This one takes a little while to draw…')); }, 3000);
+    setTimeout(() => { if (!disposed && ask === asked && !loading.hidden) loading.replaceChildren(...sharpening('Big puzzle! This one takes a little while to draw…')); }, 3000);
     freshLook(); // a new board: the Shop's dice put on another look of yours (any-look.js)
-    factory.request(w, h, d, seed, shape).then(p => { const g = new Game(p); if (kind === 'doodle') breakLoop(g); start(g); }, err => { // a doodle opens with a wrong loop drawn (doodle.js)
+    factory.request(w, h, d, seed, shape).then(p => { const g = new Game(p); if (kind === 'doodle') breakLoop(g); start(g); if (kind === 'doodle') doodleTip(); }, err => { // a doodle opens with a wrong loop drawn (doodle.js)
       loading.textContent = "Oops, that puzzle wouldn't draw. Go back and try again.";
       console.error(err);
     });
@@ -693,38 +699,47 @@ export function showGame(opts) {
     };
     const multi = mode === 'mp';
     const doodle = mode === 'doodle'; // Doodle's menu: New doodle and the sliders (doodle.js)
-    // The tricks notebook over the board, on the board's own shape; the game under it goes on (Michael, 2026-12-11). Not in a lesson.
-    if (mode !== 'tutorial' && !doodle && game) item('book', 'Tricks', () => tricksDialog((game.puzzle.shape.tiling || game.puzzle.shape).name));
+    const line = () => { if (col.lastElementChild && col.lastElementChild.tagName !== 'HR') col.append(el('hr', { class: 'divider', style: 'margin:6px 0' })); };
+    // First what changes this puzzle, then what goes round it, and in a room the way out by itself (Michael, 2026-12-26).
+    const newPuzzleRow = () => {
+      if (mode === 'free') item('newp', 'New puzzle', () => {
+        const p = game && game.puzzle;
+        if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); nextBoard(p); }
+      });
+      if (doodle) item('newp', 'New doodle', () => { if (game) nextDoodle(game.puzzle); });
+      if (multi && mp.canNewMap()) item('newp', piece.now ? 'Change piece' : 'New puzzle', () => mp.askNewMap()); // a team vote, then the host picks the next board (play.js)
+    };
     // Redo, faint with nothing to put back (Michael, 2026-12-26: Hint has its place on the bar).
     const redoRow = game && !game.isSolved() ? item('redo', 'Redo', redo) : null;
     if (redoRow) redoRow.disabled = !game.canRedo;
     // A finished daily stays finished: no starting it over for another go.
     if (!multi && !doodle && !(game && dailyLocked(game.puzzle))) item('restart', 'Start over', confirmReset, undefined, 'wipes the board');
-    col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }));
+    if (!multi) { newPuzzleRow(); line(); }
+    // The tricks notebook over the board, on the board's own shape; the game under it goes on (Michael, 2026-12-11). Not in a lesson.
+    if (mode !== 'tutorial' && !doodle && game) item('book', 'Tricks', () => tricksDialog((game.puzzle.shape.tiling || game.puzzle.shape).name));
     if (multi && mp.room && !mp.nearby && mp.room.roomId) item('invite', 'Invite friends', () => inviteRoomCard(mp.room.roomId, setNote)); // your friends with Invite, then the link (invite-friends.js)
-    // Open room / Private, as on the waiting page: the host can switch it mid-game, the others read which it is (room-open.js).
-    if (multi && mp.openRow) { const box = el('div', { class: 'noteopen' }); const draw = () => box.replaceChildren(...mp.openRow(draw)); draw(); if (box.firstChild) col.append(box); }
+    // A solo board (not the daily, not a lesson) can become a co-op room with everything on it. Online only.
+    if ((mode === 'free' || mode === 'code' || mode === 'picture') && game && !game.isSolved()) item('invite', 'Invite friends', () => inviteFriends());
     // Share sends the puzzle to play alone: not in co-op, where Invite friends is what's meant (audit 3).
     if (mode !== 'tutorial' && !doodle && game && PuzzleCode.of(game.puzzle) && !(multi && mp.mpMode === Mode.COOP)) item('share', 'Share', () => sharePuzzle(null));
-    // A solo board (not the daily, not a lesson) can become a co-op room with everything on it. Online only.
     if (mode === 'made' && madeNow) item('share', 'Share', () => { stats.track('share', { content_type: 'made_puzzle' }); shareText(shareWords(madeNow), setNote); });
     // Someone else's puzzle: its maker's Report and Block (block-ui.js). Blocked, the puzzle goes and so do we.
     if (mode === 'made' && madeNow && !madeBook.isMine(madeNow.id)) item('flag', 'Report or block', () => makerCard(madeNow, () => { leaveGame(); store.clearSlot('free'); }));
-    if ((mode === 'free' || mode === 'code' || mode === 'picture') && game && !game.isSolved()) item('invite', 'Invite friends', () => inviteFriends());
-    if (mode === 'free') item('newp', 'New puzzle', () => {
-      const p = game && game.puzzle;
-      if (p) { stats.track('play_again', { from: 'menu', ...stats.boardParams(p) }); nextBoard(p); }
-    });
-    if (doodle) item('newp', 'New doodle', () => { if (game) nextDoodle(game.puzzle); });
-    if (multi && mp.canNewMap()) item('newp', piece.now ? 'Change piece' : 'New map', () => mp.askNewMap()); // a team vote, then the host picks the next board (play.js)
-    // The host hands hosting to a friend in the game and plays on (pass-host.js; Michael, 2026-12-16).
-    if (multi && mp.passTargets().length) item('people', 'Pass host', () => passHostCard(mp));
-    if (multi) item('leave', 'Leave game', () => leaveGame());
+    if (multi) {
+      newPuzzleRow();
+      // The host's: open or private, and handing the hosting on (pass-host.js). The others read which kind of room it is.
+      const kind = mp.openRow(() => {});
+      if (kind.length && mp.room.isHost) item('gear', 'Room settings', () => roomSettingsCard(mp));
+      else if (kind.length) col.append(el('div', { class: 'noteopen' }, ...kind));
+      line();
+      item('leave', 'Leave the game', () => leaveGame());
+    }
     // Friends looking on (room-watch.js): only here, as a quiet line with how many; nothing announces them (Michael, 2026-12-04).
     const lookers = multi ? (mp.room ? mp.room.watching.length : 0) : soloWatching(); // a solo board's watchers: solo-watch.js
     if (lookers) col.append(el('div', { class: 'notewatch' }, icon('eye', 20), el('span', { text: watchingText(lookers) })));
     // Effects and Music, as in Settings (Michael, 2026-12-02). Not with Sound off, and not in a lesson (its note stays short).
-    if (store.sound && mode !== 'tutorial') col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }), el('div', { class: 'notevol' }, volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')));
+    if (store.sound && mode !== 'tutorial') { line(); col.append(el('div', { class: 'notevol' }, volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume'))); }
+    if (col.lastElementChild && col.lastElementChild.tagName === 'HR') col.lastElementChild.remove();
     d = dialog(col, { place: 'note' });
   };
 
