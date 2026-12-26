@@ -79,7 +79,7 @@ export function learnDialog() {
   };
   const anyDone = Tutorial.steps.some((s, i) => store.lessonDone(i));
   const allDone = Tutorial.steps.every((s, i) => store.lessonDone(i));
-  const subs = ['tap between two dots, hold for X', 'two lines or none', 'solve one, hint in the ⋯ menu'];
+  const subs = ['tap between two dots, hold for X', 'two lines or none', 'solve one, with Hint if you need it'];
   const lessons = () => [
     lesson(keepPic('learn-goal2|' + look(), () => thumb(once('goal', () => Tutorial.goalPuzzle()), {})), 'The goal', 'one loop, all the way around', anyDone, () => openGame({ mode: 'tutorial', step: 0 })),
     ...Tutorial.steps.map((s, i) => lesson(lessonPic(i), s.title, subs[i] || s.tip, store.lessonDone(i),

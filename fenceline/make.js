@@ -60,8 +60,8 @@ export function showMake() {
   const top = el('div', { class: 'topbar' }, back, el('div', { class: 'topmid' }), el('span', { class: 'iconbtn', 'aria-hidden': 'true' }));
   const canvas = el('canvas', { class: 'board', 'aria-label': 'Draw a loop' });
   const loading = el('div', { class: 'loading', hidden: true });
-  const undoBtn = tool('undo', '', 'Undo', () => { if (finished) return; if (game.canUndo) play('flick'); game.undo(); changed(); });
-  const redoBtn = tool('redo', '', 'Redo', () => { if (finished) return; if (game.canRedo) play('flick'); game.redo(); changed(); });
+  const undoBtn = tool('undo', 'Undo', 'Undo', () => { if (finished) return; if (game.canUndo) play('flick'); game.undo(); changed(); });
+  const redoBtn = tool('redo', 'Redo', 'Redo', () => { if (finished) return; if (game.canRedo) play('flick'); game.redo(); changed(); });
   const penBtn = tool('draw', 'Draw', 'Pen: Draw', () => { board.drawPen = !board.drawPen; refresh(); }, { kind: 'wash', cls: 'pen' });
   // The loop is closed: Done opens the card again after it was put away.
   const doneBtn = tool('check', 'Done', 'Done', () => askLevel(), { cls: 'makedone' });

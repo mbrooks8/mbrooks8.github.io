@@ -20,7 +20,8 @@
 // - No explaining sentences: marks, numbers and bars say it (Michael, 2026-12-05).
 import { barFill } from './bar-grow.js';
 import { el, text, button, chip, dialog, sk, theme, setPreviewPaper, setPreviewPencil } from './ui.js';
-import { withRarity } from './rarity-mark.js';
+import { rarityOf, tierLine } from './rarity-mark.js';
+import { RARITIES } from './config.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
 import { store } from './store.js';
@@ -228,13 +229,17 @@ export function eventDialog(id, onDone, tab = 'things', { top = null } = {}) {
   };
   const fillThings = () => {
     const shelf = el('div', { class: 'shelf' });
-    events.thingsOf(ev).forEach((t, i) => {
+    // In order of rarity, with a line across where each begins, as on the Shop's shelves (Michael, 2026-12-26).
+    const tier = t => RARITIES.indexOf(rarityOf(t.good));
+    const list = events.thingsOf(ev).map((t, i) => ({ t, i })).sort((a, b) => tier(a.t) - tier(b.t) || a.i - b.i);
+    list.forEach(({ t, i }, n) => {
+      const line = tierLine(t.good, n ? list[n - 1].t.good : null, i);
+      if (line) shelf.append(line);
       const trying = t.id === selected;
       const b = el('button', { type: 'button', class: 'good' + (trying ? ' trying' : ''), 'aria-pressed': trying ? 'true' : 'false',
         'aria-label': `${t.good.name}, ${kindWord(t.good).toLowerCase()}, ${t.owned ? 'yours' : priceWords(ev, t)}${trying ? ', trying on' : ''}` },
         picture(t.good), el('span', { class: 'gname', text: t.good.name }), el('span', { class: 'gprice' }, t.owned ? 'yours' : priceNode(ev, t)));
       sk(b, { kind: trying ? 'wash' : 'none', seed: 3 + i });
-      withRarity(b, t.good, 3 + i);
       b.addEventListener('click', () => { selected = trying ? '' : t.id; fill(); });
       shelf.append(b);
     });

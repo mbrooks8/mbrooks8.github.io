@@ -33,6 +33,9 @@ export const paperInUse = () => backgroundById(previewPaper || roomPaper || stor
 
 const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
+/** Colour [a] with [t] of colour [b] in it (both #rrggbb). */
+const mixed = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+
 export function applyTheme() {
   const t = store.theme;
   const bg = paperInUse();
@@ -45,6 +48,9 @@ export function applyTheme() {
   root.dataset.theme = theme.night ? 'dark' : 'light';
   const p = theme.pal;
   for (const [k, v] of Object.entries(p)) root.style.setProperty('--' + k, v);
+  // Bigger words (Settings): no small print, thicker lines (style.css .bigwords) and a darker soft ink for the words.
+  root.classList.toggle('bigwords', store.bigWords);
+  if (store.bigWords) root.style.setProperty('--inkSoft', mixed(p.inkSoft, theme.night ? '#FFF8EC' : '#2A231B', .38));
   root.style.setProperty('--accent', theme.accent);
   root.style.setProperty('--accentTint', rgba(theme.accent, 0x22 / 255));
   root.style.setProperty('--onAccent', inkOn(theme.accent, '#2E2925', '#FFF8EC'));
@@ -182,9 +188,12 @@ export function el(tag, props = {}, ...kids) {
   return n;
 }
 
+/** A size for words set in code: never under what Bigger words asks for (style.css --mw). */
+const fontPx = size => (size < 17 ? `max(var(--mw), ${size}px)` : size + 'px');
+
 export function text(s, { size = 18, bold = false, color: col, cls = '' } = {}) {
   const n = el('div', { class: 'txt ' + cls, text: s });
-  n.style.fontSize = size + 'px';
+  n.style.fontSize = fontPx(size);
   if (bold) n.classList.add('bold');
   if (col) n.style.color = `var(--${col})`;
   return n;
@@ -201,7 +210,7 @@ export function button(label, onClick, { size = 18, accent = null, cls = '', kin
   if (ic) lbl.append(icon(ic, Math.round(size * 1.15)));
   lbl.append(el('span', { class: 'lbltext', text: label }));
   b.append(lbl);
-  b.style.fontSize = size + 'px';
+  b.style.fontSize = fontPx(size);
   if (accent) b.style.color = `var(--${accent})`;
   b.addEventListener('click', onClick);
   // [fill]: a fixed colour for a shaded button instead of the pencil's (Collect, goals-ui.js); its words are then light.
@@ -217,7 +226,7 @@ export function pick(label, selected, onClick, { size = 19, aria = null } = {}) 
   const b = el('button', { type: 'button', class: 'pick' + (selected ? ' sel' : ''), 'aria-pressed': selected ? 'true' : 'false' });
   if (aria) b.setAttribute('aria-label', aria);
   b.append(el('span', { class: 'lbl', text: label }));
-  b.style.fontSize = size + 'px';
+  b.style.fontSize = fontPx(size);
   b.addEventListener('click', onClick);
   return selected ? sk(b, { kind: 'ring', stroke: 'accent' }) : b;
 }
@@ -234,7 +243,7 @@ export function iconButton(name, label, onClick, { size = 26, aria = null, cls =
 export function chip(label, selected, onClick, { size = 16 } = {}) {
   const b = el('button', { type: 'button', class: 'chip' + (selected ? ' sel' : '') });
   b.append(el('span', { class: 'lbl', text: label }));
-  b.style.fontSize = size + 'px';
+  b.style.fontSize = fontPx(size);
   b.addEventListener('click', onClick);
   return sk(b, { fill: selected ? 'accentTint' : 'card', stroke: selected ? 'accent' : 'inkSoft', width: selected ? 2.4 : 1.6 });
 }
@@ -251,7 +260,7 @@ export function nameField(value, onSave) {
   const save = () => { const v = input.value.trim(); note.textContent = rude(v) ? 'Try another name.' : ''; store.playerName = v; if (onSave) onSave(); };
   input.addEventListener('input', save);
   input.addEventListener('change', save);
-  return el('div', { class: 'gap8' }, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note, rulesLine());
+  return el('div', { class: 'gap8 namebox' }, sk(el('div', { class: 'field' }, input), { kind: 'under', stroke: 'inkSoft' }), note, rulesLine());
 }
 /** The one line of rules under a field where a player types a name others see (SAFE-07). */
 export const rulesLine = () => text(RULES, { size: 14, color: 'inkSoft', cls: 'center namerules' });

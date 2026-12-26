@@ -122,6 +122,8 @@ export const store = {
   get webStats() { return bool('webStats', !(typeof navigator !== 'undefined' && navigator.globalPrivacyControl)); }, set webStats(v) { set('webStats', v); },
   get keepAwake() { return bool('keepAwake', true); }, set keepAwake(v) { set('keepAwake', v); },
   get noHints() { return bool('noHints', false); }, set noHints(v) { set('noHints', v); },
+  /** Bigger, darker words everywhere (Settings; on to start, Michael 2026-12-26; ui.js applyTheme). */
+  get bigWords() { return bool('bigWords', true); }, set bigWords(v) { set('bigWords', v); },
   get plainNumbers() { return bool('plainNumbers', false); }, set plainNumbers(v) { set('plainNumbers', v); },
   /** The pencil in use: a number, a pattern's shade in it (pencils.js). A shade that isn't yours reads as the pattern's own colour. */
   get pencil() { const p = int('pencil', 0), mine = p < 100 ? [] : ownedPencils(this.owned); return p < 100 || mine.includes(p) ? p : mine.includes(pencilBase(p)) ? pencilBase(p) : 0; },

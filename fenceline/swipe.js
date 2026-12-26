@@ -46,9 +46,12 @@ document.addEventListener('touchstart', e => {
   const card = topCard(), top = topDialog(), t = e.changedTouches[0];
   if (!card || !top || !top.cancelable || !card.contains(e.target) || tabsOf(card).at < 0 || taken(e.target, card)) return;
   go = { id: t.identifier, x: t.clientX, y: t.clientY, card, side: null };
+  // A list drawn again under the finger (friends coming on) takes the touched row off the page, and its moves then reach
+  // only that row, so it is listened to as well.
+  e.target.addEventListener('touchmove', e2 => { if (!e.target.isConnected) move(e2); }, { passive: true });
 }, { passive: true, capture: true });
 
-document.addEventListener('touchmove', e => {
+const move = e => {
   const t = finger(e);
   if (!t) return;
   if (e.touches.length !== 1) { go = null; return; }
@@ -60,7 +63,8 @@ document.addEventListener('touchmove', e => {
     go = null;
     if (card === topCard()) turnPage(dx < 0 ? 1 : -1);
   }
-}, { passive: true, capture: true });
+};
+document.addEventListener('touchmove', move, { passive: true, capture: true });
 
 const done = () => { go = null; };
 document.addEventListener('touchend', done, { passive: true, capture: true });

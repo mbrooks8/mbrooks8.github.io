@@ -40,14 +40,14 @@ import { isOpen } from './unlocks.js';
 import { paperFxOnCard } from './paperfx.js';
 import { play } from './sound.js';
 import { friendsView } from './friends-ui.js';
-import { moreStats } from './me-stats.js';
+import { myStats } from './me-stats.js';
 import { monthCard } from './month-card.js';
 import { goalsSection } from './goals-ui.js';
 import { passOffer } from './shop-offer.js';
 import { lazyPics } from './lazy-pic.js';
 import { keepShop, takeShop, shopStamp } from './shop-keep.js';
 import { shelfPages } from './shop-pages.js';
-import { withRarity } from './rarity-mark.js';
+import { tierLine, tierRank } from './rarity-mark.js';
 import { daysWords } from './streak.js';
 import { streakNote } from './streak-note.js';
 import * as goals from './goals.js';
@@ -124,7 +124,6 @@ export function meDialog(onDone, tab = 'me', { early = false, pack = '' } = {}) 
     const price = el('span', { class: 'gprice' });
     const b = el('button', { type: 'button', class: 'good' + (die ? ' anygood' : '') }, picture, ...(showName ? [el('span', { class: 'gname', text: name })] : []), price);
     sk(b, { kind: 'none', seed });
-    withRarity(b, g, seed);
     // The heart on one of yours (update() shows it where the shelf has a die): a favourite, which narrows the die to your favourites.
     const heart = fav ? el('button', { type: 'button', class: 'favheart', hidden: true }, icon('heart', 18)) : null;
     // (A pencil tile's heart is for every colour of it you own: off when any is hearted, else all of them on.)
@@ -147,14 +146,18 @@ export function meDialog(onDone, tab = 'me', { early = false, pack = '' } = {}) 
   /**
    * A shelf's order (Michael, 2026-12-02): yours first (free ones, then cheapest kind first, cosmetics.js shelfRank, whatever is
    * owned or worn: Michael, 2026-12-07; an achievement's gift among them once you have it;
-   * a gift you haven't got yet is not on the shelf at all), then the rest cheapest first, with a
-   * quiet gap where the price changes, after yours too (the things to buy start on a new row). [list]: [good id or '', () => its button]. Worked out when the shelf is opened,
+   * a gift you haven't got yet is not on the shelf at all), then the rest by tier, cheapest first. A dashed line with that
+   * tier's gems runs across where each tier begins (Michael, 2026-12-26; tierLine), and the things to buy start on a new row. [list]: [good id or '', () => its button]. Worked out when the shelf is opened,
    * so nothing jumps when you buy.
    */
   const arrange = list => {
-    const rank = id => { const g = goodById(id); return !g || store.owned.includes(id) ? [0, shelfRank(g)] : g.earned ? [2, 0] : [1, g.price]; };
-    const sorted = list.map(([id, make], k) => ({ make, r: rank(id), k })).filter(x => x.r[0] !== 2).sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.k - b.k);
-    return sorted.flatMap((x, n) => (n && x.r[0] && (x.r[0] !== sorted[n - 1].r[0] || x.r[1] !== sorted[n - 1].r[1]) ? [el('span', { class: 'shelfgap', 'aria-hidden': 'true' }), x.make()] : [x.make()]));
+    const rank = id => { const g = goodById(id); return !g || store.owned.includes(id) ? [0, shelfRank(g)] : g.earned ? [2, 0] : [1, tierRank(g) * 1e6 + g.price]; };
+    const sorted = list.map(([id, make], k) => ({ make, r: rank(id), k, g: goodById(id) })).filter(x => x.r[0] !== 2).sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.k - b.k);
+    return sorted.flatMap((x, n) => {
+      const line = x.r[0] ? tierLine(x.g, n && sorted[n - 1].r[0] ? sorted[n - 1].g : null, n) : null; // (yours have none)
+      const gap = !line && n && x.r[0] && !sorted[n - 1].r[0] ? el('span', { class: 'shelfgap', 'aria-hidden': 'true' }) : null;
+      return [...(line ? [line] : gap ? [gap] : []), x.make()];
+    });
   };
   const usePencil = i => () => { store.pencil = i; refreshTheme(); };
   /**
@@ -541,14 +544,15 @@ export function meDialog(onDone, tab = 'me', { early = false, pack = '' } = {}) 
 
   /**
    * The Me tab (Michael's pick, 2026-12-04, "Taped scraps"): Leaderboards first (Android, signed in to Play Games;
-   * Michael, 2026-12-11), a shaded name tag with solved, streak and points, the rest of the numbers on scraps of paper
-   * (me-stats.js; Your month on the last one), the quiet Play Games sign-in when signed out, and a quiet line that opens Goals.
+   * Michael, 2026-12-11), a shaded name tag with solved, streak and points, three big rows, and behind All my numbers the
+   * rest on scraps of paper (me-stats.js; Michael, 2026-12-26), the quiet Play Games sign-in when signed out, and a quiet line that opens Goals.
    */
+  let allNumbers = false; // All my numbers was tapped: every scrap shows until the card closes
   const meTab = () => {
     const tag = sk(el('div', { class: 'col metag' }, nameField(defaultName()), el('div', { class: 'metabnums' }, numbers())), { fill: 'accentTint', stroke: 'inkSoft', width: 1.6 });
     const month = monthCard(); // from the 1st: the month before, as a picture (month-card.js)
     // Before the first solve, one line instead of a page of zeros (audit 3, finding 8).
-    const more = solvedAny() ? moreStats(month) : text('Solve a puzzle, and your numbers will start to show up here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
+    const more = solvedAny() ? myStats(month, allNumbers, () => { allNumbers = true; fill(); }) : text('Solve a puzzle, and your numbers will start to show up here.', { size: 16, color: 'inkSoft', cls: 'center gap14 menew' });
     const all = goals.achievements(), done = all.filter(r => r.done).length;
     const badges = button(`${done} of ${all.length} achievements`, () => openTab('goals'), { size: 15, kind: 'link' });
     return [el('div', { class: 'col metab' }, ...(leaderboardsOn() ? [lbTop] : []), tag, more, ...(!solvedAny() && month ? [month] : []), ...(leaderboardsOn() ? [lb] : []),

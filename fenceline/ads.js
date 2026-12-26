@@ -13,7 +13,7 @@
 //   after one that paid only the least, ads_double_min, the next small win waits ads_double_gap_min minutes)
 // - an optional video in the Shop for more free points, once today's free ones are collected (shop-free.js)
 // A video that isn't ready never blocks anything: the next puzzle just starts, and past the free hints the Play app's
-// Hint row counts down a short cooldown instead (ADS-32, ADS-38; the website's hints are just given).
+// Hint button counts down a short cooldown instead (ADS-32, ADS-38; the website's hints are just given).
 // "Watch" is only offered once a video is ready, and rewards only come from a video watched to the end.
 import { native, isApp, adsOn as appAds, rewardsOn, onNative, bootMs } from './native.js';
 import { waitLeft, mendAt } from './shop-free.js';
@@ -198,9 +198,9 @@ async function watch(offer, name) {
 
 /**
  * After the free hints: Hint plays a video for one more, with no question first (Michael, 2026-12-14: "get rid of that
- * confirm popup to watch the ad for a hint"; the Hint row's play mark already says a video comes).
+ * confirm popup to watch the ad for a hint"; the Hint button's play mark already says a video comes).
  * Resolves 'earned' (watched to the end), 'waited' (no video could play, and the cooldown was over: ADS-32)
- * or 'no' (closed early, or the cooldown still running: the Hint row shows it, ADS-38).
+ * or 'no' (closed early, or the cooldown still running: the Hint button shows it, ADS-38).
  */
 export async function hintVideo() {
   const p = live();
@@ -213,7 +213,7 @@ export async function hintVideo() {
 /** No video could play: in the Play app the hint comes only once the cooldown is over (ADS-32, ADS-33); the website's hints are just given, as before (ADS-02). */
 const noVideo = () => {
   if (!isApp) return 'none';
-  if (hintWaitLeft() > 0) { signal('hint-wait'); return 'no'; } // the Hint row shows the count (ADS-38)
+  if (hintWaitLeft() > 0) { signal('hint-wait'); return 'no'; } // the Hint button shows the count (ADS-38)
   event('ad_hint_wait', { name: 'extra-hint' });
   return 'waited';
 };
@@ -221,8 +221,8 @@ const noVideo = () => {
 /**
  * The hint cooldown (Michael, 2026-12-15: "if they can't get ads then do the 60 second cooldown"; 2026-12-16: "instead of
  * having the popup let's just put the timer straight there"): past the free hints with no video to be had, a hint comes
- * only ads_hint_wait_s after the last hint this phone took, and until then the ⋯ menu's Hint row counts down in place of
- * its video mark (ADS-38). Nothing a player taps starts it again: it runs from the last hint, on the page's own clock
+ * only ads_hint_wait_s after the last hint this phone took, and until then the game bar's Hint button counts down in place of
+ * its word (ADS-38). Nothing a player taps starts it again: it runs from the last hint, on the page's own clock
  * (not the phone's, which can be set), so hints can't be tapped through a board. 0 seconds: no cooldown.
  */
 let lastHint = -Infinity;
@@ -238,7 +238,7 @@ export function hintWaitLeft() {
 /** Is a video ready to play this moment? The app knows (the bridge's adReady: AdMob loads one ahead); elsewhere only by asking. */
 const hintVideoReady = () => { const p = live(); return !!p && p.ready('reward'); };
 /**
- * Should the Hint row show the cooldown now? [nextFree]: the next hint is a free one. Only in the Play app, where hints
+ * Should the Hint button show the cooldown now? [nextFree]: the next hint is a free one. Only in the Play app, where hints
  * are limited, when no video is loaded and the cooldown is still running.
  */
 export const hintWaitShown = nextFree => isApp && hintsLimited() && !nextFree && !hintVideoReady() && hintWaitLeft() > 0;
@@ -261,10 +261,10 @@ export async function doubleOffer(earned) {
 }
 /** What the 2x video adds to a win that paid [earned]: as much again, and never less than ads_double_min. */
 export const doubleGain = earned => (earned > 0 ? Math.max(Math.round(earned), AD_RULES.doubleMin) : 0);
-/** The button's words: "2x points", or "+10 points" when the win was too small for 2x to be worth a video. */
+/** The button's words: to double it, or "+10 points" when the win was too small for 2x to be worth a video. */
 export const doubleWords = (earned, free = false) => (free
-  ? (doubleGain(earned) > earned ? `Get +${doubleGain(earned)} points` : 'Get 2× points')
-  : (doubleGain(earned) > earned ? `Watch a video for +${doubleGain(earned)} points` : 'Watch a video for 2× points'));
+  ? (doubleGain(earned) > earned ? `Get +${doubleGain(earned)} points` : 'Double your points')
+  : (doubleGain(earned) > earned ? `Watch a video for +${doubleGain(earned)}` : 'Watch a video to double it'));
 /**
  * Remove ads bought (the Play app, ads switch on): the 2x button stays, and a tap pays at once with no video
  * (Michael, 2026-12-15: "I want the 2x button visible to remove ads players they just don't need to watch the ad to get

@@ -114,22 +114,23 @@ function place(spot, scrap) {
   try { r = where ? where() : null; } catch (e) { r = null; }
   if (!r) r = { left: 0, right: innerWidth, top: 0, bottom: innerHeight * 0.55 };
   let w = scrap.offsetWidth, h = scrap.offsetHeight;
+  // (10 under the line: the scrap leans, so its corner stands about 4 above its middle.)
   // A short card low on a short screen: under its line there is less room than the scrap is tall, so the scrap is a
-  // little smaller there (never under 0.8) and may go nearer the screen's edge.
-  const room = r.clear != null ? innerHeight - EDGE_LOW - (r.clear + 6) : h;
-  const z = Math.max(0.8, Math.min(1, room / h));
+  // little smaller there (never under 0.75) and may go nearer the screen's edge.
+  const room = r.clear != null ? innerHeight - EDGE_LOW - (r.clear + 10) : h;
+  const z = Math.max(0.75, Math.min(1, room / h));
   scrap.style.zoom = z < 1 ? z.toFixed(3) : '';
   w *= z; h *= z;
   let y = r.at != null ? r.at : (r.top + r.bottom) / 2;
   if (r.clear != null) y = r.keep != null && r.keep - r.clear >= h + 88 ? (r.clear + r.keep) / 2 : r.clear + h / 2 + 44; // room for the stamp, which stands up off its corner
-  if (r.clear != null) y = Math.max(Math.min(y, innerHeight - h / 2 - 12), r.clear + h / 2 + 6); // a low screen: the stamp's room goes first, the scrap stays under the line
+  if (r.clear != null) y = Math.max(Math.min(y, innerHeight - h / 2 - 12), r.clear + h / 2 + 10); // a low screen: the stamp's room goes first, the scrap stays under the line
   else {
     if (r.keep != null) y = Math.min(y, r.keep - h / 2 - 8);
     y = Math.max(y, r.top + h / 2 + 14);
   }
   const x = Math.min(Math.max((r.left + r.right) / 2, w / 2 + 12), innerWidth - w / 2 - 12);
   y = Math.min(Math.max(y, h / 2 + 30), innerHeight - h / 2 - 12);
-  if (r.clear != null) y = Math.max(y, Math.min(r.clear + h / 2 + 6, innerHeight - h / 2 - EDGE_LOW));
+  if (r.clear != null) y = Math.max(y, Math.min(r.clear + h / 2 + 10, innerHeight - h / 2 - EDGE_LOW));
   spot.style.left = Math.round(x) + 'px';
   spot.style.top = Math.round(y) + 'px';
   // With no room left for the stamp above the scrap (a short card low on the screen), it sits lower on the scrap's

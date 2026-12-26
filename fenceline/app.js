@@ -13,11 +13,10 @@ import { Shape, PuzzleCode, Game, Boards } from './core.js';
 import { store, formatTime, SLOTS, today } from './store.js';
 import { keepSame, lookOf } from './keep-dom.js';
 import { applyTheme, onThemeChange, el, text, button, pick, iconButton, sk, dialog, closeTopDialog, closeAllDialogs, topDialog, onDialogsClosed, redrawBoxes, quickly, dropBoxes, theme } from './ui.js';
-import { shapeRow, outlineRow } from './shapes.js';
 import { rollBoard, cellsOf } from './random-board.js';
 import { cleanCode } from './net.js';
-import { isTodaysDaily, isIOS, standalone, cap, factory } from './common.js';
-import { settingsDialog, playTogetherDialog, sizePicks } from './dialogs.js';
+import { isTodaysDaily, isIOS, standalone, factory } from './common.js';
+import { settingsDialog, playTogetherDialog } from './dialogs.js';
 import { learnDialog, warmLearn } from './learn.js';
 import { meDialog, shopDialog, goalsWaiting } from './shop.js';
 import { warmShop } from './shop-keep.js';
@@ -27,7 +26,8 @@ import { freeCount, watchFree } from './shop-free.js';
 import { bubble } from './shop-free-ui.js';
 import { pointsChip } from './points-chip.js';
 import { buyOn } from './purchases.js';
-import { homeTickets, dailyTicket, homeEvents } from './home-tickets.js';
+import { dailyRow, homeEvents } from './home-daily.js';
+import { homeBoard, changeDialog } from './home-board.js';
 import { eventDialog } from './event-ui.js';
 import { setPassOpener } from './shop-offer.js';
 import { showGame } from './game.js';
@@ -40,7 +40,7 @@ import { startAds } from './ads.js';
 import { pause, signal } from './testing.js';
 import { startReminders, reminderTapped } from './daily-remind.js';
 import { noteVisit } from './visits.js';
-import { letterButton } from './noticeboard.js';
+import { letterButton, hasNotices, boardCount, noticeboardDialog } from './noticeboard.js';
 import { welcomeBack } from './welcome.js';
 import { startRefunds } from './refund-note.js';
 import { newsCardOnHome } from './news-card.js';
@@ -51,7 +51,7 @@ import { streakNote } from './streak-note.js';
 import { startWidget, widgetTapped } from './widget.js';
 import { readToken } from './made.js';
 import { askPutAway, playedEnough } from './put-away.js';
-import { modesDialog, modeNow } from './modes.js';
+import { modeNow } from './modes.js';
 import { picturePanel, picturesDialog, pieceLeft } from './picture-page.js';
 import { rateOnHome, rateOnStart } from './rating.js';
 import './swipe.js';
@@ -87,9 +87,10 @@ function meButton(open) {
 /** What waits on one event's page: its tasks, gifts and pass levels, and today's points. */
 const eventWaiting = ev => events.readyCount(ev) + (events.dailyWaits(ev) ? 1 : 0);
 
-/** Events on the bar: its bubble counts what waits on the open events' pages (tasks, pass levels, today's points). */
+/** Events on the bar: its bubble counts what waits on the open events' pages (tasks, pass levels, today's points) and,
+ *  since the letter moved there (Michael, 2026-12-26), the news not read yet and friend requests. */
 function eventsButton(open) {
-  const n = events.open().reduce((t, ev) => t + eventWaiting(ev), 0);
+  const n = events.open().reduce((t, ev) => t + eventWaiting(ev), 0) + boardCount();
   const b = iconButton('flag', 'Events', open, { aria: n ? `Events, ${n} to collect` : 'Events' });
   if (n) b.prepend(bubble(n));
   return b;
@@ -150,17 +151,18 @@ export function showMenu() {
   // The Events page: the event's own page, with the open events' names as picks on top when there is more than one.
   const eventsPage = (id = '', t = 'things') => {
     const list = homeEvents();
-    if (!list.length) return null;
+    if (!list.length) return noticeboardDialog(build); // news with no event on: the Noticeboard itself
     const ev = list.find(e => e.id === id) || list.find(e => e.kind === 'month' && events.isRunning(e)) || list[0];
     // Each event's name wears what waits on its page, counted as on the bar's Events (eventWaiting), so the bubble says
     // which; the event's page redraws them as things are collected (event-ui.js).
-    const top = list.length > 1 ? el('div', { class: 'picks around evswitch' }) : null;
-    if (top) (top.redraw = () => top.replaceChildren(...list.map(e => {
+    // The letter (the Noticeboard) stands beside them: it left home's top row (Michael, 2026-12-26).
+    const top = el('div', { class: 'picks around evswitch' });
+    (top.redraw = () => top.replaceChildren(...(list.length > 1 ? list : []).map(e => {
       const n = eventWaiting(e);
       const b = pick(e.name, e.id === ev.id, () => { if (e.id !== ev.id) page('events', () => eventsPage(e.id))(); });
       if (n) { b.setAttribute('aria-description', `${n} to collect`); b.append(bubble(n)); }
       return b;
-    })))();
+    }), ...[letterButton(top.redraw)].filter(Boolean)))();
     return eventDialog(ev.id, build, t, { top });
   };
   const openEvent = (id, t) => page('events', () => eventsPage(id, t))();
@@ -176,7 +178,6 @@ export function showMenu() {
   // time the last card closes (a card open on top waits: the Shop is built ahead only with nothing on show over home).
   const warm = () => idle(() => { if (col.isConnected && !topDialog()) { warmLearn(); if (unlocks.isOpen('shop')) warmShop(); if (unlocks.isOpen('events')) warmEventPics(); } });
   onDialogsClosed.add(allClosed);
-  let showAll = false; // "more" sizes open
   let nextRandom = null; // with a die picked: the board Start drawing opens (rolled each time home is drawn, and warmed up)
   // Picture mode's picture, one for as long as home is up; a tap on it changes only what depends on the pick.
   let panel = null;
@@ -188,6 +189,8 @@ export function showMenu() {
     else panel.onward().then(more => { if (!more) picturesDialog(id => panel.show(id), s.id); });
   };
   const newPanel = () => picturePanel({ changed: () => { if (col.isConnected && modeNow().id === 'picture') build(); }, invite: unlocks.isOpen('together') ? () => playPiece(true) : null });
+  /** The sample board's side: what a screen this tall has left for it ([two]: Continue is there too). */
+  const boardSize = two => (innerHeight <= 640 ? 92 : Math.max(120, Math.min(264, Math.round((innerHeight - (two ? 566 : 496)) / 8) * 8)));
   /** The picture is as tall as the room home has left for it, so nothing scrolls. */
   const fitPicture = () => {
     if (!panel || !panel.node.isConnected) return;
@@ -211,7 +214,7 @@ export function showMenu() {
   let opened = new Set();
   const drop = (step, node) => { if (opened.has(step)) node.classList.add('unlocknew'); return node; };
   const barNow = () => {
-    const evs = unlocks.isOpen('events') && homeEvents().length > 0;
+    const evs = unlocks.isOpen('events') && (homeEvents().length > 0 || hasNotices());
     const play = iconButton('hash', 'Play', () => { const top = topDialog(); if (top && !top.cancelable) return; closeAllDialogs(); });
     foot.replaceChildren(
       ...(unlocks.isOpen('shop') ? [drop('shop', ringOpen('shop', shopButton(tab('shop', () => shopDialog(build)))))] : []),
@@ -230,55 +233,24 @@ export function showMenu() {
     builtDay = today();
     opened = unlocks.fresh(step => track('unlock_step', { step, solved: unlocks.solvedCount() })); // (unlocks.js)
     const kids = [];
-    // Settings is a small gear beside the name (the home row keeps room for more).
-    // Beside it, while there is an event, something to collect or news: a letter that opens the Noticeboard (noticeboard.js).
-    // On a new player's path the events come last (unlocks.js).
-    // Your points take the name's place where they can be bought, with the + that opens the Buy page (Michael's W3,
-    // 2026-12-19); Learn is a book beside the letter and the gear.
-    const letter = unlocks.isOpen('events') ? letterButton(build) : null;
+    // The top row: your points where they can be bought, with the + that opens the Buy page (Michael's W3, 2026-12-19),
+    // else the name; then Learn and Settings, each with its word under it (Michael, 2026-12-26).
     const head = unlocks.isOpen('shop') && buyOn() ? pointsChip(store.balance, page('shop', () => meDialog(build, 'buy'))) : el('h1', { class: 'title', text: 'Fenceline' });
     kids.push(el('div', { class: 'titlerow' }, head,
-      el('span', { class: 'titleicons' }, iconButton('book', '', timedCard('learn', () => learnDialog()), { aria: 'Learn', size: 24, cls: 'titlegear' }),
-        ...(letter ? [letter] : []),
-        iconButton('gear', '', timedCard('settings', () => settingsDialog(build)), { aria: 'Settings', size: 24, cls: 'titlegear' }))));
+      el('span', { class: 'titleicons' }, iconButton('book', 'Learn', timedCard('learn', () => learnDialog()), { size: 28, cls: 'titlegear' }),
+        iconButton('gear', 'Settings', timedCard('settings', () => settingsDialog(build)), { size: 28, cls: 'titlegear' }))));
 
-    // The Daily, the month's event and its pass as three tickets of one shape (home-tickets.js; Michael, 2026-12-19).
-    // The Daily comes with the first solve on a new player's path, the events with the 15th (unlocks.js).
-    const daily = unlocks.isOpen('daily') ? drop('daily', tour('daily', dailyTicket(() => openGame({ mode: 'daily' }), () => { if (store.dailyStreak > 0) streakNote(); }))) : null;
-    const tickets = homeTickets(daily, unlocks.isOpen('events'), openEvent);
-    if (tickets) { [...tickets.children].forEach(t => { if (t !== daily) drop('events', t); }); kids.push(tickets); }
+    // The Daily, one wide row (home-daily.js). It comes with the 5th solve on a new player's path (unlocks.js).
+    if (unlocks.isOpen('daily')) kids.push(drop('daily', tour('daily', dailyRow(() => openGame({ mode: 'daily' }), () => { if (store.dailyStreak > 0) streakNote(); }))));
 
-    // New puzzle: shape, size, difficulty. No headings; the picks speak for themselves. Every board is open from the
-    // first launch (Michael, 2026-12-14; unlocks.js).
-    const cur = store.lastShape;
-    // Picture mode: the picture itself takes the room of the shape, outline and size picks (its pieces bring their own);
-    // the level still counts (picture-page.js; Michael, 2026-12-25).
+    // One board: a picture of what comes next, its name, and Change for the mode, shape, size and level (home-board.js;
+    // Michael, 2026-12-26). In Picture mode the picture itself takes the sample's room (picture-page.js; Michael, 2026-12-25).
     const inPicture = modeNow().id === 'picture';
     if (inPicture) { if (!panel) { panel = newPanel(); panel.start(); } else panel.redraw(); }
-    // The dice: a different shape / outline each game (Start drawing and Next puzzle), about the picked size.
-    const shapes = shapeRow(cur, store.randomTiling, sh => { store.lastShape = Shape.with(sh, store.lastShape.outline); store.randomTiling = false; build(); },
-      () => { store.randomTiling = !store.randomTiling; build(); });
-    shapes.dataset.tour = 'shapes'; // what home's walkthrough points at (home-tour.js)
-    kids.push(shapes);
-    // A new outline keeps the board about as big as it was (audit 7 f15: a 3x3 with a heart picked jumped to 10x10):
-    // the nearest of the outline's sizes, unless the player has picked a size for that board before.
-    const toOutline = o => {
-      const was = store.lastShape, [w, h] = store.lastSize.split('x').map(Number), cells = cellsOf(was, w, h);
-      store.lastShape = Shape.with(was.tiling, o);
-      if (store.lastSizeKept) return;
-      const near = Boards.sizes(store.lastShape).map(s => { const [a, b] = s.split('x').map(Number); return [Math.abs(cellsOf(store.lastShape, a, b) - cells), s]; }).sort((x, y) => x[0] - y[0])[0];
-      if (near) store.lastSize = near[1];
-    };
-    kids.push(tour('outlines', outlineRow(cur.outline, o => { toOutline(o); store.randomOutline = false; build(); },
-      store.randomOutline, () => { store.randomOutline = !store.randomOutline; build(); })));
-    kids.push(...sizePicks(Boards.sizes(store.lastShape), store.lastSize, s => { store.lastSize = s; build(); },
-      () => showAll, v => { showAll = v; build(); }).map(n => tour('sizes', n)));
-    kids.push(el('div', { class: 'picks around gap16', 'data-tour': 'levels' }, ...['EASY', 'MEDIUM', 'HARD'].map(d =>
-      pick(cap(d), store.lastDifficulty === d, () => { store.lastDifficulty = d; build(); }))));
-    if (inPicture) kids.splice(0, kids.length, ...kids.filter(n => !['shapes', 'outlines', 'sizes'].includes(n.dataset.tour)));
-    if (inPicture) kids.splice(kids.length - 1, 0, panel.node);
+    const saved = newestSave(), last = inPicture && saved && saved.mode === 'picture' ? null : saved;
+    kids.push(...homeBoard({ size: boardSize(!!last), picture: inPicture ? panel.node : null, change: () => changeDialog(build) }));
     col.classList.toggle('inpicture', inPicture);
-    // A new board in home's shape and size (dice too), in the mode picked on the Modes card (a puzzle, or a doodle).
+    // A new board in home's shape and size (dice too), in the mode picked on the Change card (a puzzle, or a doodle).
     const startNew = () => {
       const [w, h] = store.lastSize.split('x').map(Number);
       const b = nextRandom || { shape: store.lastShape, w, h };
@@ -290,8 +262,7 @@ export function showMenu() {
     // see it): the newest of the saved games (the daily, a free puzzle, a lesson), with what it is and its time in small
     // words. Start drawing then sits right under it as the quieter, outlined button. Nothing saved: Start drawing is the main one.
     const buttons = [];
-    // In Picture mode the piece played last is already picked on the picture, so its button is the one that goes on with it.
-    const saved = newestSave(), last = inPicture && saved && saved.mode === 'picture' ? null : saved;
+    // (In Picture mode the piece played last is already picked on the picture, so its button is the one that goes on with it.)
     if (last) {
       const p = last.game.puzzle;
       const label = last.mode === 'daily' && isTodaysDaily(p) ? 'daily' : last.mode === 'tutorial' ? 'lesson' : last.mode === 'picture' ? 'picture'
@@ -301,24 +272,15 @@ export function showMenu() {
       cont.querySelector('.lbl').append(el('span', { class: 'what', text: `${label} · ${formatTime(last.game.elapsedMs)}` }));
       buttons.push(el('div', {}, cont));
     }
-    // The mode button sits left of Start drawing (Michael, 2026-12-20: Doodle off the level row, "we will eventually have
-    // more different single player modes"; 2026-12-24: "start should be in the right"): it shows the mode in use and opens
-    // the Modes card (modes.js); Start drawing names the mode ("Start doodle").
-    const mode = modeNow();
-    const modeBtn = button(mode.name, () => modesDialog(build), { size: 21, kind: 'outline', cls: 'modesbtn', aria: `Mode: ${mode.name}` });
-    modeBtn.querySelector('.lbl').prepend(el('span', { class: 'modepic', 'aria-hidden': 'true' }, mode.pic(22)));
-    const at = inPicture ? panel.state() : null;
-    // A half drawn piece keeps its own level and a finished picture needs none: the level row leaves its place empty.
-    if (at && (at.done || at.started)) kids.find(n => n.dataset.tour === 'levels').style.visibility = 'hidden';
+    // Start drawing names the mode in use ("Start doodle"; modes.js).
+    const at = inPicture ? panel.state() : null, mode = modeNow();
     const startWord = !at ? mode.start : at.done ? 'Next picture' : at.started ? 'Continue piece' : mode.start;
-    buttons.push(el('div', { class: 'startrow' }, modeBtn,
+    buttons.push(el('div', { class: 'startrow' },
       el('div', { 'data-tour': 'start' }, button(startWord, () => (modeNow().id === 'picture' ? playPiece() : askPutAway(startNew, keepSaved) || startNew()),
         { size: 23, kind: last ? 'outline' : 'primary' }))));
     if (isIOS && !standalone) {
       kids.push(el('p', { class: 'tip' }, 'Tip: tap Share, then “Add to Home Screen” to keep Fenceline on your phone.'));
     }
-    col.classList.toggle('hastickets', !!tickets);
-    wrap.classList.toggle('hastickets', !!tickets);
     barNow();
     col.classList.toggle('resume', !!last); // three big buttons: a very short screen makes them a little lower (style.css)
     // A build that would put the very same home on the page (a card closed and nothing it shows changed) leaves the page

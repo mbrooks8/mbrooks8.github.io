@@ -71,62 +71,70 @@ export function settingsDialog(onDone) {
     t.addEventListener('click', () => { stats.track('setting_changed', { setting: key, on: get() === flip }); put(!get()); if (key === 'sound') { applyVolumes(); unlockSound(); adSound(store.sound); } build(); });
     return t;
   };
-  // Taped scraps as on Me, with no headings (Michael's tick, audit 4 r5): the board, sound, friends, the reminder, the
-  // look; the rest (stats, privacy, codes) as quiet lines at the foot. A scrap with nothing in it is left out.
+  // Taped scraps as on Me, with no headings (Michael's tick, audit 4 r5): the board, sound, the reminder, the look, then
+  // under More settings the rest of the board, friends, and quiet lines (stats, privacy, codes) at the foot. A scrap with nothing in it is left out.
   const scrap = (...kids) => (kids.length ? [el('div', { class: 'scrap setscrap' }, el('div', { class: 'tape', 'aria-hidden': 'true' }), ...kids)] : []);
+  // The few switches people look for come first, in big words; everything else waits behind More settings, which opens
+  // them out under the rest (Michael, 2026-12-26: 20 switches at once were too many for older players).
+  let more = false;
   const build = () => {
     col.replaceChildren(
       ...scrap(
         toggle('Show mistakes', 'showErrors'),
-        toggle('Cross out spare gaps', 'autoCross'),
         toggle('Timer', 'showTimer'),
-        toggle('Fade finished numbers', 'plainNumbers', true),
-        toggle('No hints', 'noHints'),
-        ...(canKeepAwake() ? [toggle('Keep screen on', 'keepAwake')] : [])),
+        toggle('Bigger words', 'bigWords', false, () => store.bigWords, v => { store.bigWords = v; applyTheme(); })),
       ...scrap(
         toggle('Sound', 'sound'),
         ...(store.sound ? [volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')] : []),
         ...(canVibrate() ? [toggle('Vibrate', 'haptics')] : [])),
-      ...scrap(
-        // Off: asks to be friends are quietly not shown, and people you play with get no Add for you (friends.js).
-        toggle('Friend requests', 'friendAsks'),
-        // Off: friends who tap your name see your paper and pencil but no numbers (friend-card.js).
-        toggle('Show my numbers to friends', 'shareStats'),
-        // Off: friends who are on see only that you are here, not what you are playing (playing-now.js).
-        toggle('Show friends what I’m playing', 'sharePlaying'),
-        // Online now (online.js, docs/online.md): off = counted but not listed, and nobody can ask you to play from it.
-        ...(onlineOn() ? [toggle('Show me in Online now', 'showOnline', false, () => store.showOnline, v => { store.showOnline = v; onlineSettingsChanged(); }),
-          toggle('Invites from anyone', 'strangerAsks', false, () => store.strangerAsks, v => { store.strangerAsks = v; onlineSettingsChanged(); })] : []),
-        // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
-        // Holding it shows this phone's Messaging token, for the Firebase console's "Send test message" (Michael, 2026-12-01).
-        ...(canGetPush() ? [onHold(toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites), pushTokenDialog)] : []),
-        // Players blocked from a name, a friend's card or a made puzzle (block-ui.js), only once there are any: Unblock is here.
-        ...(friends.blockedList().length ? [el('div', { class: 'gap8 center' }, button(`Blocked (${friends.blockedList().length})`, () => blockedDialog(build), { size: 16, kind: 'link' }))] : [])),
       // Android app: the opt-in daily reminder and its time (remind-ui.js, daily-remind.js).
       ...scrap(...remindRows(toggle, () => build())),
       ...scrap(el('div', { class: 'picks around' }, ...[['system', 'Auto'], ['day', 'Day'], ['night', 'Night']].map(([k, label]) =>
         pick(label, store.theme === k, () => { stats.track('setting_changed', { setting: 'theme', value: k }); store.theme = k; applyTheme(); onThemeChange.forEach(f => f()); build(); })))),
-      // Android app built with Firebase only: errors and usage stats go to the developer, with nothing personal in them.
-      ...(crashOn() ? [toggle('Send crash reports and stats', 'crash', false, crashEnabled, setCrashEnabled)] : []),
-      // The web build with a Firebase web config (firebase-web.js): the same switch for its stats, page speed and errors.
-      ...(webStatsOn() ? [toggle('Send crash reports and stats', 'webStats', false, webStatsEnabled, setWebStatsEnabled)] : []),
-      // EU/UK players can change their ad consent (wherever there are ads; Google says when it's needed).
-      ...(privacyChoicesNeeded() ? [el('div', { class: 'gap12 center' }, button('Privacy choices', () => { d.close(); privacyChoices(); }, { size: 17, kind: 'link' }))] : []),
-      // Play Store app only, once Play sells it: opens the store's Buy tab.
-      ...(canRemoveAds() ? [el('div', { class: 'gap12 center' }, button('Remove ads', () => meDialog(build, 'buy'), { size: 17, kind: 'link' }))] : []),
-      ...(isApp ? [] : [el('p', { class: 'about gap16' },
-        'Playing on Android? ', el('a', { href: './Fenceline.apk', download: '' }, 'Download the app'), '.')]),
-      // Android app (where the Shop is): the box for Michael's codes and gift codes, in plain sight (Michael, 2026-12-08).
-      ...(shopOn() ? [el('div', { class: 'gap12 center' }, button('Redeem code', () => { d.close(); unlockDialog(); }, { size: 17, kind: 'link' }))] : []),
-      // The privacy policy, always one tap away (Google Play asks for it inside the app too). The app opens it in the browser.
-      // The terms of service sit beside it.
-      el('p', { class: 'about gap12' }, el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy'), ' · ',
-        el('a', { href: termsUrl(isApp), target: '_blank', rel: 'noopener' }, 'Terms')),
-      // A way to reach Michael (his Google Form, Remote Config feedback_url) and which version this is (audit 6 l1).
-      ...(feedbackUrl() ? [el('p', { class: 'about gap8' }, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noopener', onclick: () => stats.track('feedback_opened', {}) }, 'Send feedback'))] : []),
-      ...(isApp ? [el('p', { class: 'about version', text: `Version ${gameVersion()}` })] : []),
+      ...(more ? moreRows() : [el('div', { class: 'gap8' }, button('More settings', () => { more = true; build(); }, { size: 20, kind: 'outline', cls: 'moreset' }))]),
     );
   };
+  const moreRows = () => [
+    ...scrap(
+      toggle('Cross out spare gaps', 'autoCross'),
+      toggle('Fade finished numbers', 'plainNumbers', true),
+      toggle('No hints', 'noHints'),
+      ...(canKeepAwake() ? [toggle('Keep screen on', 'keepAwake')] : [])),
+    ...scrap(
+      // Off: asks to be friends are quietly not shown, and people you play with get no Add for you (friends.js).
+      toggle('Friend requests', 'friendAsks'),
+      // Off: friends who tap your name see your paper and pencil but no numbers (friend-card.js).
+      toggle('Show my numbers to friends', 'shareStats'),
+      // Off: friends who are on see only that you are here, not what you are playing (playing-now.js).
+      toggle('Show friends what I’m playing', 'sharePlaying'),
+      // Online now (online.js, docs/online.md): off = counted but not listed, and nobody can ask you to play from it.
+      ...(onlineOn() ? [toggle('Show me in Online now', 'showOnline', false, () => store.showOnline, v => { store.showOnline = v; onlineSettingsChanged(); }),
+        toggle('Invites from anyone', 'strangerAsks', false, () => store.strangerAsks, v => { store.strangerAsks = v; onlineSettingsChanged(); })] : []),
+      // Android app with a push worker: friends' game invites ring the phone with the game closed (invite-push.js).
+      // Holding it shows this phone's Messaging token, for the Firebase console's "Send test message" (Michael, 2026-12-01).
+      ...(canGetPush() ? [onHold(toggle('Game invites', 'gameInvites', false, () => store.gameInvites, setGameInvites), pushTokenDialog)] : []),
+      // Players blocked from a name, a friend's card or a made puzzle (block-ui.js), only once there are any: Unblock is here.
+      ...(friends.blockedList().length ? [el('div', { class: 'gap8 center' }, button(`Blocked (${friends.blockedList().length})`, () => blockedDialog(build), { size: 16, kind: 'link' }))] : [])),
+    // Android app built with Firebase only: errors and usage stats go to the developer, with nothing personal in them.
+    ...(crashOn() ? [toggle('Send crash reports and stats', 'crash', false, crashEnabled, setCrashEnabled)] : []),
+    // The web build with a Firebase web config (firebase-web.js): the same switch for its stats, page speed and errors.
+    ...(webStatsOn() ? [toggle('Send crash reports and stats', 'webStats', false, webStatsEnabled, setWebStatsEnabled)] : []),
+    // EU/UK players can change their ad consent (wherever there are ads; Google says when it's needed).
+    ...(privacyChoicesNeeded() ? [el('div', { class: 'gap12 center' }, button('Privacy choices', () => { d.close(); privacyChoices(); }, { size: 17, kind: 'link' }))] : []),
+    // Play Store app only, once Play sells it: opens the store's Buy tab.
+    ...(canRemoveAds() ? [el('div', { class: 'gap12 center' }, button('Remove ads', () => meDialog(build, 'buy'), { size: 17, kind: 'link' }))] : []),
+    ...(isApp ? [] : [el('p', { class: 'about gap16' },
+      'Playing on Android? ', el('a', { href: './Fenceline.apk', download: '' }, 'Download the app'), '.')]),
+    // Android app (where the Shop is): the box for Michael's codes and gift codes, in plain sight (Michael, 2026-12-08).
+    ...(shopOn() ? [el('div', { class: 'gap12 center' }, button('Redeem code', () => { d.close(); unlockDialog(); }, { size: 17, kind: 'link' }))] : []),
+    // The privacy policy, always one tap away (Google Play asks for it inside the app too). The app opens it in the browser.
+    // The terms of service sit beside it.
+    el('p', { class: 'about gap12' }, el('a', { href: privacyUrl(isApp), target: '_blank', rel: 'noopener' }, 'Privacy'), ' · ',
+      el('a', { href: termsUrl(isApp), target: '_blank', rel: 'noopener' }, 'Terms')),
+    // A way to reach Michael (his Google Form, Remote Config feedback_url) and which version this is (audit 6 l1).
+    ...(feedbackUrl() ? [el('p', { class: 'about gap8' }, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noopener', onclick: () => stats.track('feedback_opened', {}) }, 'Send feedback'))] : []),
+    ...(isApp ? [el('p', { class: 'about version', text: `Version ${gameVersion()}` })] : []),
+  ];
   build();
   d = dialog(col, { onClose: onDone });
   return d;

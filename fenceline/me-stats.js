@@ -3,11 +3,13 @@
 // Everything here is already counted (goals.js counts, store.js history), so nothing new is saved.
 import { Shape, PuzzleCode, Boards } from './core.js';
 import { store, formatTime, today } from './store.js';
-import { el } from './ui.js';
+import { el, button } from './ui.js';
 import { shapeChip } from './shapes.js';
 import * as goals from './goals.js';
 import { nextDailyWords } from './streak.js';
-import { marksScrap } from './marks-ui.js';
+import { marksScrap, marksDialog } from './marks-ui.js';
+import { summary } from './marks.js';
+import { icon } from './icons.js';
 
 const num = n => n.toLocaleString('en-US');
 /** A scrap of paper taped to the card: a small word saying what it holds, then its numbers. */
@@ -34,7 +36,7 @@ export function dailyWords(streak = store.dailyStreak, rain = store.dailyStreak 
 }
 
 /**
- * The Me tab under the name tag (Michael's pick, 2026-12-04, "Taped scraps"): every number on its own scrap of paper,
+ * All my numbers, under the name tag (Michael's pick, 2026-12-04, "Taped scraps"): every number on its own scrap of paper,
  * grouped by what it is about: Marks (the stars per kind of board, first and full width), Solving, Daily, Together, Fastest on your usual board, Shapes (a bar each, so the
  * favourite shows at a glance), and [month], the Your month card, on the last scrap.
  */
@@ -64,6 +66,29 @@ export function moreStats(month = null) {
   }), el('div', { class: 'statshape', 'aria-label': `Outlines: ${c.outline || 0}` }, pair('outlines', num(c.outline || 0)))], ' wide'));
   if (month) kids.push(scrap('', [month], ' wide'));
   return el('div', { class: 'statsbox' }, ...kids);
+}
+
+/** One of the Me tab's big rows: a doodle, a few words and a number. [onTap]: the row opens something. */
+const bigRow = (ic, words, n, onTap) => {
+  const b = el(onTap ? 'button' : 'div', { class: 'scrap wide merow', ...(onTap ? { type: 'button', 'aria-label': `${words}: ${n}`, onclick: onTap } : {}) },
+    el('div', { class: 'tape', 'aria-hidden': 'true' }), icon(ic, 26), el('span', { class: 'grow', text: words }), el('span', { class: 'n', text: String(n) }));
+  return b;
+};
+
+/**
+ * The Me tab under the name tag (Michael's pick, 2026-12-26, for older players): three big rows, Clean wins, Dailies done
+ * and Marks (a tap opens them all), Your month while it is there, and All my numbers, which puts every scrap (moreStats)
+ * in their place. [all]: it was tapped; [openAll]: the tap.
+ */
+export function myStats(month, all, openAll) {
+  if (all) return moreStats(month);
+  const st = goals.state(), sum = summary(st);
+  return el('div', { class: 'statsbox simple' },
+    bigRow('check', 'Clean wins', num(st.c.clean || 0)),
+    bigRow('sun', 'Dailies done', num(st.c.dailies || 0)),
+    bigRow('star', 'Marks', `${num(sum.stars)} of ${num(sum.of)}`, () => marksDialog()),
+    ...(month ? [scrap('', [month], ' wide')] : []),
+    el('div', { class: 'wide allnumbers' }, button('All my numbers', openAll, { size: 20, kind: 'outline' })));
 }
 
 /**

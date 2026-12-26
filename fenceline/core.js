@@ -1454,7 +1454,7 @@ export const Tutorial = {
   steps: [
     { title: 'Draw and mark', tip: 'Each number tells you how many lines go around it.', kind: 'BASICS', size: 3, seed: 1n, keep: 0.8 },
     { title: 'Follow the dots', tip: 'Every dot has two lines touching it, or none.', kind: 'DOTS', size: 3, seed: 13n, keep: 0.8 },
-    { title: 'Your turn', tip: 'Now solve one yourself. You will find Hint in the ⋯ menu.', kind: 'SOLO', size: 3, seed: 11n, keep: 0.8 },
+    { title: 'Your turn', tip: 'Now solve one yourself. Hint is there if you get stuck.', kind: 'SOLO', size: 3, seed: 11n, keep: 0.8 },
   ],
   puzzle(i) { const s = Tutorial.steps[i]; return PuzzleGenerator.lesson(s.size, s.size, s.seed, s.keep); },
   goalPuzzle() { return PuzzleGenerator.lesson(3, 3, 3n, 0.8); },
@@ -1464,7 +1464,7 @@ export const Tutorial = {
    * The steps of lesson i. Each has a few words, the gaps to press and what they become, and what the words are about:
    * [cell] (a number) gets its square shaded, [vertex] (a dot) a soft glow, so the board shows it even if nobody reads.
    * A [free] step points at nothing: the player finishes the loop alone (the screen nudges only after a wait).
-   * A [wait] step moves on when that button is used; [glow] rings a button (⋯) without holding the board back.
+   * A [wait] step moves on when that button is used; [glow] rings a button (Hint) without holding the board back.
    */
   guide(i, p) {
     const sol = p.solution; if (!sol) return [];
@@ -1504,8 +1504,8 @@ export const Tutorial = {
         break;
       }
       case 'SOLO': {
-        // The whole board is theirs from the first tap; ⋯ is ringed to show where help lives (audit 3).
-        line('Make one closed fence. If you get stuck, tap ⋯ for a hint.', allSol, { free: true, glow: 'menu' });
+        // The whole board is theirs from the first tap; Hint is ringed to show where help lives (audit 3).
+        line('Make one closed fence. If you get stuck, tap Hint.', allSol, { free: true, glow: 'hint' });
         break;
       }
     }

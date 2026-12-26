@@ -1,5 +1,6 @@
-// The rarity mark on a shelf tile (Michael, 2026-12-08: "some kind of indicator that shows the rarity"): a small pencil
-// doodle in the tile's top left corner, with no word. Common to epic are a little pile of 1 to 4 gems in their own colour
+// The rarity mark (Michael, 2026-12-08: "some kind of indicator that shows the rarity"): a small pencil doodle with no
+// word. On a shelf it sits in the middle of a dashed line across the shelf where that rarity begins (Michael, 2026-12-26:
+// "a horizonal separation bar with the symbol on it so you can see where it changed"), on a pass row in the tile's corner. Common to epic are a little pile of 1 to 4 gems in their own colour
 // (grey, green, blue, violet), so the count reads without colour too; legendary is one gold star with two sparkle ticks.
 // Free things (no rarity) have none. Used by the Shop, an event's Things and the pass rows.
 // The colours are CSS (style.css .rmark), one set by day and one by night.
@@ -73,4 +74,18 @@ export function withRarity(node, g, seed = 1) {
   const m = rarityMark(g, seed);
   if (m) { node.append(m); node.classList.add('hasrmark'); }
   return node;
+}
+
+/** Where [g]'s rarity comes on a shelf: 0 for none, then common 1 to legendary 5. */
+export const tierRank = g => RARITIES.indexOf(rarityOf(g)) + 1;
+
+/** The dashed line across a shelf above good [g], with its rarity's mark in the middle, when [g] begins another rarity
+ *  than [before] (the good above it, or null); else null. */
+export function tierLine(g, before = null, seed = 1) {
+  const r = rarityOf(g);
+  if (!r || r === rarityOf(before)) return null;
+  const line = document.createElement('div');
+  line.className = 'tierline';
+  line.append(rarityMark(g, seed + 1));
+  return line;
 }

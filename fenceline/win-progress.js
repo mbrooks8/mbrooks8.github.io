@@ -9,6 +9,7 @@
 import { el } from './ui.js';
 import { isOpen } from './unlocks.js';
 import * as events from './events.js';
+import { levelAt } from './pass.js';
 import { eventPoints } from './event-bits.js';
 import { winPass } from './pass-ui.js';
 import { winMark } from './marks-ui.js';
@@ -18,11 +19,11 @@ import { winCollect } from './win-collect.js';
 /** One per game screen. buzz(ms): the phone's buzz when a show slams. */
 export function createWinProgress({ buzz = null } = {}) {
   let got = [], pass = null, passes = []; // got: [{ id, name, mark, n }] summed over the round; pass: { id, was, now }
-  let evLine = null, evRow = null, passRow = null, passDrawn = '', markRow = null, ach = null, collect = null, started = false;
+  let evLine = null, evRow = null, passRow = null, passDrawn = '', markRow = null, ach = null, collect = null, started = false, starred = false, finished = false;
   let todo = null; // the goals rows are made when the card first asks for them: their bars start to grow at once
   const p = {
     /** A new round: nothing moved yet. */
-    reset() { got = []; pass = null; passes = []; evLine = null; evRow = null; passRow = null; passDrawn = ''; markRow = null; ach = null; collect = null; started = false; todo = null; },
+    reset() { got = []; pass = null; passes = []; evLine = null; evRow = null; passRow = null; passDrawn = ''; markRow = null; ach = null; collect = null; started = false; starred = false; finished = false; todo = null; },
     /** events.earn's answer for points this round just paid (the board, first place, the video): they add up. */
     earned(list) {
       for (const g of list || []) {
@@ -45,7 +46,7 @@ export function createWinProgress({ buzz = null } = {}) {
     parts() {
       if (todo) {
         const { mark = null, paid = [], near = null, tasks = [] } = todo;
-        todo = null;
+        todo = null; starred = !!(mark && mark.star); finished = !!(paid && paid.length);
         try { markRow = mark ? winMark(mark, { buzz }) : null; } catch (e) { markRow = null; }
         try { ach = winAch(paid || [], near, { buzz }); } catch (e) { ach = null; }
         try { collect = tasks && tasks.length ? winCollect(tasks) : null; } catch (e) { collect = null; }
@@ -59,6 +60,15 @@ export function createWinProgress({ buzz = null } = {}) {
       const goalsOpen = isOpen('goals'), mk = isOpen('shop') ? markRow : null, a = goalsOpen ? ach : null, c = goalsOpen ? collect : null;
       if (!isOpen('events')) return { events: null, pass: null, mark: mk, ach: a, collect: c };
       return { events: evLine, pass: ev ? passRow : null, mark: mk, ach: a, collect: c };
+    },
+    /**
+     * Of parts(), only the rows where this win finished something: a pass level reached, a star earned, an achievement
+     * done. The solo win card shows just these (Michael, 2026-12-26: bars that only moved a little came off it, so its
+     * points and its video button are seen); the big shows drop back into them.
+     */
+    landed() {
+      const t = p.parts(), up = pass && levelAt(pass.now).reached > levelAt(pass.was).reached;
+      return [up ? t.pass : null, starred ? t.mark : null, finished && t.ach ? t.ach.node : null].filter(Boolean);
     },
     /** The rows as one stack for the results card, in the win card's order; [] when nothing moved. [events] false: the card has the event points on its points line already. */
     rows(events = true) {

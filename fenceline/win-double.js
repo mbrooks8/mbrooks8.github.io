@@ -8,8 +8,14 @@ import * as ads from './ads.js';
 import { store } from './store.js';
 import { earn as earnEvents } from './events.js';
 import * as stats from './stats.js';
-import { text, button, el } from './ui.js';
+import { text, button, el, sk } from './ui.js';
+import { icon } from './icons.js';
 import { pause, signal } from './testing.js';
+
+/** The video button's yellow, by day and by night: nothing else on the card has it, so it is seen (Michael, 2026-12-26:
+ *  "the button to watch the ads after the end of a game isn't prominent enough"). Its words are dark (style.css .goldbtn). */
+const GOLD = '#EDB548';
+const plus = n => `+${n.toLocaleString('en-US')}`;
 
 /** One per game screen. redraw(): the card draws itself again (a video became ready, or was watched). onEvents(list): what the video's points put into the running events. */
 export function createWinDouble(redraw, onEvents = null) {
@@ -24,6 +30,21 @@ export function createWinDouble(redraw, onEvents = null) {
     get free() { return !!(offer && offer.free); },
     /** The results card's row, given what the round paid this player so far: the button, then what the video paid; null when there is nothing to show. */
     row(own) { return got ? text(`${this.free ? 'Bonus' : 'Video'}: +${got} points`, { size: 16, color: 'inkSoft', cls: 'center' }) : this.button(own); },
+    /**
+     * The solo win card's yellow note: what the win paid, what it is with the video, and the button right in it
+     * ("+11 > +22 points"). [total]: all the win paid, [own]: the part the video doubles. Null when there is no button,
+     * and while a small win's wait runs (the faint button then sits under the points: see waits).
+     */
+    note(own, total) {
+      const b = this.button(own);
+      if (!b || this.waits(own)) return null;
+      const to = total + ads.doubleGain(own);
+      const nums = el('div', { class: 'offernums', role: 'img', 'aria-label': `${plus(total)} points now, ${plus(to)} points with the ${offer.free ? 'bonus' : 'video'}` },
+        el('span', { text: plus(total) }), icon('next', 24, 'var(--inkSoft)'), el('span', { class: 'offerto', text: `${plus(to)} points` }));
+      return sk(el('div', { class: 'offernote' }, nums, b), { fill: 'pop', stroke: 'ink', width: 2 });
+    },
+    /** Is the button there but waiting (ADS-39)? */
+    waits(own) { return !got && !!offer && ads.doubleWaitLeft(own) > 0; },
     /** The button alone, given what the win paid ([own]); null before a video is ready, after it was watched, or with nothing to double. */
     button(own) {
       if (got || !(own > 0)) return null;
@@ -49,7 +70,7 @@ export function createWinDouble(redraw, onEvents = null) {
           try { const ev = earnEvents(gain); if (onEvents) onEvents(ev); } catch (e) { /* an event never stops a result */ }
         } else if (!o.again) offer = null; // a web video can be shown once
         redraw();
-      }, { size: 17, icon: offer.free ? null : 'ad' }); // the video mark (ADS-35), as on the Shop's free points and the Hint row; none with no video
+      }, { size: 20, kind: 'primary', fill: GOLD, cls: 'goldbtn', icon: offer.free ? null : 'ad' }); // the video mark (ADS-35), as on the Shop's free points and the Hint row; none with no video
       b.disabled = busy;
       return b;
     },

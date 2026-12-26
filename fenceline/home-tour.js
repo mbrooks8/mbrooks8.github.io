@@ -1,8 +1,8 @@
 // Home's walkthrough (Michael, 2026-12-14, HOM-41..43): the first time a new player reaches home (after the lessons, or
 // after Skip Tutorial), three short steps show home (audit 7 f8, Michael's pick 2026-12-21, HOM-56): the picks as one
-// ("The lessons were on squares. Pick a shape, a size and a level here."), Start drawing, and the Daily when it is on
-// home. Learn's "Show me around" plays the long one, part by part: the board shapes, the outlines, the sizes, the
-// levels ("the harder it is, the fewer numbers you get"), Start drawing, the Daily, Play together and the bar. Each step rings its part of home in pencil
+// ("The lessons were on squares. Tap Change to pick a shape, a size and a level."), Start drawing, and the Daily when it is on
+// home. Learn's "Show me around" plays the long one, part by part: the board, Change (what it picks, and that a
+// harder level gives fewer numbers), Start drawing, the Daily, Play together and the bar. Each step rings its part of home in pencil
 // (the ring draws itself in, with a pencil sound) and says one short line on a yellow taped note, with Next and Skip.
 // It shows once: due from a first launch with nothing solved (app.js boot), never for players who had the game before
 // or whose progress came back from Play Games. Learn's "Show me around" plays it again. While it is up it is the card
@@ -33,8 +33,8 @@ export function tourNotNeeded() { store.tourDue = false; }
 /**
  * Home's parts the walkthrough can point at, in order, with what each step says. [root]: home's page.
  * A new player's first look is three notes at most (audit 7 f8: six were too many to read before the first tap): the
- * four rows of picks lit together, Start drawing, and the Daily when it is there. [long] (Learn's Show me around):
- * a note for each row of picks, then Play together and the bar's pages too.
+ * board with its Change button, Start drawing, and the Daily when it is there. [long] (Learn's Show me around):
+ * a note each for the board and Change, then Play together and the bar's pages too.
  */
 export function tourSteps(root, { long = false } = {}) {
   const cap = t => t[0].toUpperCase() + t.slice(1);
@@ -44,22 +44,15 @@ export function tourSteps(root, { long = false } = {}) {
   const add = (key, words, keys = [key]) => { if (keys.some(k => q(k).length)) steps.push({ key, words, nodes: () => keys.flatMap(q) }); };
   const lessons = store.lessonDone(0) || store.lessonDone(1) || store.lessonDone(2);
   if (!long) {
-    add('picks', (lessons ? 'The lessons were on squares. ' : '') + 'Pick a shape, a size and a level here.', ['shapes', 'outlines', 'sizes', 'levels']);
+    add('board', (lessons ? 'The lessons were on squares. ' : '') + 'Tap Change to pick a shape, a size and a level.', ['board', 'picture']);
     add('start', 'Start drawing opens a new puzzle with your picks.');
     add('daily', 'There is a new daily puzzle every day.');
     return steps;
   }
-  const shapes = q('shapes')[0];
-  const many = shapes ? shapes.querySelectorAll('.shapechip').length > 1 : false;
-  if (many) add('shapes', lessons ? 'The lessons were on squares. These are all the board shapes you can play.'
-    : 'These are the board shapes you can play. Squares are a good place to start.');
   add('picture', 'Every piece of the picture is a puzzle. Tap one to pick it.');
-  add('outlines', 'You can give the board an outline too, like a heart or a star.');
-  add('sizes', 'This is the board size. Bigger boards take longer to solve.');
-  const levels = q('levels')[0];
-  const n = levels ? levels.querySelectorAll('.pick').length : 0;
-  add('levels', (n >= 3 ? 'Easy, Medium or Hard.' : 'Easy or Medium.') + ' The harder it is, the fewer numbers you get.');
-  add('start', q('picture').length ? 'This button opens the piece you picked.' : 'Start drawing opens a new puzzle with the picks above.');
+  add('board', 'This is the kind of board you play next.');
+  add('change', q('picture').length ? 'Change picks another kind of puzzle, or a level.' : 'Change picks the shape, the size and the level. The harder it is, the fewer numbers you get.');
+  add('start', q('picture').length ? 'This button opens the piece you picked.' : 'Start drawing opens a new puzzle on a board like that.');
   add('daily', 'There is a new daily puzzle every day.');
   add('together', 'Play together with friends, as a team or in a race.');
   const bar = q('bar')[0];

@@ -30,7 +30,7 @@ import { stickerNode } from './stickers.js';
 import { leaveGame, setScreen, showMenu, nextSoloBoard, openGame } from './app.js';
 import { createPlace } from './put-away.js';
 import * as ads from './ads.js';
-import { pause, signal } from './testing.js';
+import { pause } from './testing.js';
 import { createFinish } from './finish.js';
 import { sharpening } from './loading-note.js';
 import { trickPop, clearTrickPop } from './trick-pop.js';
@@ -41,6 +41,7 @@ import { foldRows, shortScreen } from './win-card-short.js';
 import * as stats from './stats.js';
 import * as unlocks from './unlocks.js';
 import { lessonReason } from './hints.js';
+import { createHintButton } from './hint-button.js';
 import { watchTaps, creditBoard, playedClean, noteRestart, packTaps, unpackTaps, tapHooks } from './taps.js';
 import * as goals from './goals.js';
 import { createWinProgress } from './win-progress.js';
@@ -106,7 +107,7 @@ export function showGame(opts) {
   const title = el('div', { class: 'gtitle' });
   const timerText = el('div', { class: 'timer' });
   const menuBtn = el('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Menu' }, icon('dots', 28));
-  menuBtn.addEventListener('click', () => { tourEvent('menu'); menuDialog(); });
+  menuBtn.addEventListener('click', () => menuDialog());
   // Just back, the timer and ⋯ (a small line above the timer only in lessons).
   const top = el('div', { class: 'topbar' }, back, el('div', { class: 'topmid' }, title, timerText), menuBtn);
   const appLink = el('div', { class: 'applink', hidden: true });
@@ -158,10 +159,12 @@ export function showGame(opts) {
   const canvas = el('canvas', { class: 'board', 'aria-label': 'Puzzle board' });
   const loading = el('div', { class: 'loading' }, ...sharpening());
   const boardFrame = el('div', { class: 'boardframe' }, canvas, loading);
-  // Bottom bar: Undo and Redo as ringed icons, the pen (with one word, so you know the mode), and co-op Ping.
+  // Bottom bar: Undo, Hint, Sketch and the pen, each a ringed icon with its word under it, and co-op Ping (Michael,
+  // 2026-12-26, for older players: every button says what it is, Hint is always in view, and Redo sits in the ⋯ menu).
   // A finished puzzle stays finished: undo would un-solve a win that is already counted.
-  const undoBtn = tool('undo', '', 'Undo', () => { if (!game || game.isSolved()) return; if (game.canUndo) play('flick'); track(); game.undo(); track(Kind.UNDO); board.clearHighlights(); refresh(); save(); tourEvent('undo'); });
-  const redoBtn = tool('redo', '', 'Redo', () => { if (!game || game.isSolved()) return; if (game.canRedo) play('flick'); game.redo(); board.clearHighlights(); refresh(); save(); tourEvent('redo'); });
+  const undoBtn = tool('undo', 'Undo', 'Undo', () => { if (!game || game.isSolved()) return; if (game.canUndo) play('flick'); track(); game.undo(); track(Kind.UNDO); board.clearHighlights(); refresh(); save(); tourEvent('undo'); });
+  const redo = () => { if (!game || game.isSolved()) return; if (game.canRedo) play('flick'); game.redo(); board.clearHighlights(); refresh(); save(); };
+  const hintBtn = createHintButton({ off: () => hintsOff(), left: () => freeHintsLeft(), run: () => (hintsOff() ? check() : hint()) });
   // Pen: Line -> X -> Draw (drag from dot to dot) -> Fence. With Sketch on, a tap goes back to the pen as it was.
   const guessOk = () => mode !== 'tutorial';
   const penBtn = tool('pen', 'Line', 'Pen: Line', () => {
@@ -259,7 +262,7 @@ export function showGame(opts) {
     resumeGuess = readGuess(s.g, g);
     resumeTint = s.t ? readTint(s.t, g.grid.cellCount) : null;
   };
-  const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, tintNote, undoBtn, redoBtn, pingBtn, sketchBtn, penBtn);
+  const bar = el('div', { class: 'bottombar tools' }, picker, guessNote, tintNote, undoBtn, hintBtn.node, pingBtn, sketchBtn, penBtn);
   const playersText = el('div', { class: 'players', hidden: true });
   const root = el('div', { class: 'game' }, top, playersText, appLink, note, boardFrame, bar);
   // A note never takes a tap meant for the board under it (audit 5 w7; style.css): the tap goes through, and puts the note away.
@@ -331,7 +334,7 @@ export function showGame(opts) {
     if (game && !game.isSolved() && resumedAt > 0 && !mp.countingDown && !ads.adPlaying() && document.visibilityState === 'visible') game.elapsedMs += Math.max(0, now - resumedAt);
     resumedAt = now;
   };
-  const updateTimer = () => { if (!game) return; bankTime(); timerText.textContent = formatTime(game.elapsedMs); };
+  const updateTimer = () => { if (!game) return; bankTime(); timerText.textContent = formatTime(game.elapsedMs); hintBtn.draw(); };
   const ticker = setInterval(updateTimer, 1000);
   /** Writes down what changed on the board since last time (time = playing time, like the timer). */
   const track = (kind = Kind.MOVE) => { if (rec && game) { bankTime(); rec.sample(game, game.elapsedMs, kind); } };
@@ -368,7 +371,9 @@ export function showGame(opts) {
     track();
     const over = game.isSolved();
     undoBtn.classList.toggle('dim', over || !game.canUndo);
-    redoBtn.classList.toggle('dim', over || !game.canRedo);
+    hintBtn.node.hidden = mode === 'doodle' || (mode === 'tutorial' && step < Tutorial.steps.length - 1); // Doodle has no hints (doodle.js), and the first lessons point at each press; the last one shows where Hint is
+    hintBtn.node.classList.toggle('dim', over);
+    hintBtn.draw();
     if (!guessOk() || over) { board.guessPen = false; if (board.guess.size) board.guess.clear(); } // lessons and finished boards have no sketch
     if (!guessOk() || over) { board.tintPen = false; if (board.tint.size) board.tint.clear(); } // nor a tint
     tintNote.hidden = !(board.tintPen && board.tint.size);
@@ -547,13 +552,13 @@ export function showGame(opts) {
     }
     guideShown = guideAt; aside = false;
   };
-  /** Stuck on the free part of a lesson: circle a wrong mark, else the hand shows one next piece (the last lesson points at ⋯ Hint instead). */
+  /** Stuck on the free part of a lesson: circle a wrong mark, else the hand shows one next piece (the last lesson points at Hint instead). */
   const nudgeFree = () => {
     const g = game, s = guide[guideAt];
     if (disposed || mode !== 'tutorial' || !g || g.isSolved() || !s || !s.free) return;
     const wrong = g.mistakes();
     if (wrong.length) { board.flashMistakes(wrong); say("That one doesn't fit. Tap it away."); return; }
-    if (Tutorial.steps[step].kind === 'SOLO') { if (!s.glowDone) glowTool('menu'); setNote(s.text); return; } // a player who has used Hint knows where it is
+    if (Tutorial.steps[step].kind === 'SOLO') { if (!s.glowDone) glowTool('hint'); setNote(s.text); return; } // a player who has used Hint knows where it is
     const left = s.edges.filter(e => g.marks[e] !== Edge.LINE);
     const touches = e => [0, 1].some(k => Array.from(g.grid.vertexEdges[g.grid.edgeVertices[2 * e + k]]).some(x => g.marks[x] === Edge.LINE));
     const next = left.find(touches) ?? left[0];
@@ -561,17 +566,14 @@ export function showGame(opts) {
     board.setGuide([next], false);
     say('Tap here next.');
   };
-  /** A lesson step that waits for a button (⋯, Hint) moves on when it is used. */
+  /** A lesson step that waits for a button (Hint) moves on when it is used. */
   const tourEvent = name => {
     const s = guide[guideAt];
     if (mode === 'tutorial' && s && s.wait === name) { s.waitDone = true; advanceGuide(); }
-    if (mode === 'tutorial' && s && s.glow === 'menu' && name === 'hint') { s.glowDone = true; glowTool(''); } // found it: ⋯ stops glowing
+    if (mode === 'tutorial' && s && s.glow === 'hint' && name === 'hint') { s.glowDone = true; glowTool(''); } // found it: it stops glowing
   };
-  /** Pulse the button the tour is asking for (undo, redo, pen, menu). */
-  const glowTool = name => {
-    const target = { undo: undoBtn, redo: redoBtn, 'pen-x': penBtn, 'pen-draw': penBtn, 'pen-fence': penBtn, menu: menuBtn }[name];
-    for (const b of [undoBtn, redoBtn, penBtn, menuBtn]) b.classList.toggle('tourglow', b === target);
-  };
+  /** Pulse the button the lesson is asking for. */
+  const glowTool = name => hintBtn.node.classList.toggle('tourglow', name === 'hint');
 
   // Tools.
   /** Co-op: every phone counts the hinted pieces on the shared board plus each Clear mistakes anyone used (same number for all). */
@@ -598,37 +600,6 @@ export function showGame(opts) {
     if (mode === 'tutorial' || !game || !ads.hintsLimited()) return null;
     if (mp.shared()) { sharedHints(); return Math.max(0, ads.AD_RULES.freeHints - game.hintsUsed); }
     return Math.max(0, ads.AD_RULES.freeHints + hintVideos - hintsTaken);
-  };
-  /** The Hint row's free hints: a dot each, going out as they are used, and the small video mark (icons.js ad) once the next asks for a video. */
-  const hintDots = left => {
-    const all = ads.AD_RULES.freeHints;
-    if (!left) return el('span', { class: 'hintdots video', 'aria-hidden': 'true' }, icon('ad', 18, 'var(--inkSoft)'));
-    return el('span', { class: 'hintdots', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(all, left) }, (_, i) => el('i', { class: i < left ? 'on' : '' })));
-  };
-  /**
-   * No free hint left and no video to play: the Hint row counts down the cooldown in place of the video mark, and can't be
-   * tapped until it runs out (Michael, 2026-12-16: no card, "just put the timer straight there"; ADS-38). Opening the menu
-   * again shows the same count: only a hint starts it.
-   */
-  const hintCountdown = row => {
-    if (!ads.hintWaitShown(false)) return;
-    const mark = row.querySelector('.hintdots');
-    const num = el('span', { class: 'hintwait' });
-    const wait = el('span', { class: 'hintdots wait', 'aria-hidden': 'true' }, icon('clock', 18, 'var(--inkSoft)'), num);
-    mark.replaceWith(wait);
-    const show = s => { num.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; row.setAttribute('aria-label', `Hint, ready in ${s} seconds`); };
-    row.disabled = true;
-    show(ads.hintWaitLeft());
-    signal('hint-wait');
-    const tick = setInterval(() => {
-      const s = ads.hintWaitLeft();
-      if (!row.isConnected) { clearInterval(tick); return; } // the menu closed
-      if (s > 0) { show(s); return; }
-      clearInterval(tick);
-      row.disabled = false; row.removeAttribute('aria-label');
-      wait.replaceWith(mark); // the video mark again: the next tap gives the hint (or plays a video, if one has loaded)
-      signal('hint-wait-done');
-    }, pause(250));
   };
   const hint = async (voted = false) => {
     if (!game || game.isSolved() || mp.countingDown) return; // versus: nobody starts before Go
@@ -715,19 +686,17 @@ export function showGame(opts) {
     const col = el('div', { class: 'col', style: 'gap:0' });
     const item = (ic, label, action, color, sub) => {
       const b = el('button', { type: 'button', class: 'noteitem' }, icon(ic, 24, color), el('span', {}, label, sub && mode === 'tutorial' ? el('span', { class: 'sub', 'aria-hidden': 'true', text: sub }) : ''));
-      if (mode === 'tutorial' && label === 'Hint' && guide[guideAt] && (guide[guideAt].wait === 'hint' || menuBtn.classList.contains('tourglow'))) b.classList.add('tourglow');
       b.addEventListener('click', () => { d.close(); action(); });
       col.append(b);
       return b;
     };
     const multi = mode === 'mp';
-    // Hint erases any wrong marks, else draws the next piece; either way it is one hint.
-    // With "No hints" on it is Check, which only circles mistakes (its note has Erase them).
     const doodle = mode === 'doodle'; // Doodle's menu: New doodle and the sliders (doodle.js)
-    const hintRow = doodle ? null : item(hintsOff() ? 'check' : 'bulb', hintsOff() ? 'Check' : 'Hint', () => hintsOff() ? check() : hint(), 'var(--hint)', 'shows the next move');
-    if (hintRow && !hintsOff()) { const left = freeHintsLeft(); if (left != null) { hintRow.append(hintDots(left)); if (!left) hintCountdown(hintRow); } }
     // The tricks notebook over the board, on the board's own shape; the game under it goes on (Michael, 2026-12-11). Not in a lesson.
     if (mode !== 'tutorial' && !doodle && game) item('book', 'Tricks', () => tricksDialog((game.puzzle.shape.tiling || game.puzzle.shape).name));
+    // Redo, faint with nothing to put back (Michael, 2026-12-26: Hint has its place on the bar).
+    const redoRow = game && !game.isSolved() ? item('redo', 'Redo', redo) : null;
+    if (redoRow) redoRow.disabled = !game.canRedo;
     // A finished daily stays finished: no starting it over for another go.
     if (!multi && !doodle && !(game && dailyLocked(game.puzzle))) item('restart', 'Start over', confirmReset, undefined, 'wipes the board');
     col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }));
@@ -755,11 +724,7 @@ export function showGame(opts) {
     if (lookers) col.append(el('div', { class: 'notewatch' }, icon('eye', 20), el('span', { text: watchingText(lookers) })));
     // Effects and Music, as in Settings (Michael, 2026-12-02). Not with Sound off, and not in a lesson (its note stays short).
     if (store.sound && mode !== 'tutorial') col.append(el('hr', { class: 'divider', style: 'margin:6px 0' }), el('div', { class: 'notevol' }, volumeSlider('Effects', 'sfxVolume', 'fence'), volumeSlider('Music', 'musicVolume')));
-    // A lesson that asked for Hint or Clear mistakes: closing the menu without it glows ⋯ again (never a dead end).
-    d = dialog(col, { place: 'note', onClose: () => setTimeout(() => {
-      const s = guide[guideAt], before = guide[guideAt - 1];
-      if (mode === 'tutorial' && s && s.wait === 'hint' && !s.waitDone && before && before.wait === 'menu') { before.waitDone = false; guideAt--; advanceGuide(); }
-    }, 0) });
+    d = dialog(col, { place: 'note' });
   };
 
   const inviteFriends = (fromHome = false) => inviteSoloCard(async open => {
@@ -876,18 +841,23 @@ export function showGame(opts) {
       kids.push(ptsLine);
       const own = earned - (streak ? streak.bonus + streak.gift : 0) - (res.way.bonus || 0); // a 2x video doubles the puzzle's points, not the streak's
       // With ads (production app, website), solo: a short video doubles this win's points (every win; win-double.js).
-      // The button appears only once a video is ready, under the points.
+      // Once a video is ready a yellow note takes the place of the time and the points: what the win paid, what it is
+      // doubled, and the button (Michael's pick, 2026-12-26).
       if (mode !== 'tutorial') {
-        const holder = el('div', { class: 'gap8' });
+        const holder = el('div', { class: 'gap8 dblholder' });
+        const plain = [ptsLine, ...(mode === 'daily' || newBest ? [] : [line])]; // what the yellow note stands in for (the daily keeps its flame, a best time its time)
         drawDouble = () => {
           if (disposed || winCard !== d || !ptsText.isConnected) return;
-          const gain = winDouble.got, dbl = winDouble.button(own);
-          if (gain) { // watched: the line says so, and the event points and the pass row have the video's points in them
+          const gain = winDouble.got, dbl = winDouble.note(own, earned) || winDouble.button(own), offered = !!dbl && !winDouble.waits(own);
+          if (gain) { // watched: the line says so, and the event points have the video's points in them
             ptsText.textContent = gain > own ? `${pts(earned + gain)} · ${winDouble.free ? 'bonus' : 'video'} +${gain}` : `${pts(earned + own)} · doubled`;
             const now = winProgress.parts();
-            for (const k of ['events', 'pass']) if (rows[k] && now[k] && now[k] !== rows[k] && rows[k].isConnected) rows[k].replaceWith(now[k]);
+            if (rows.events && now.events && now.events !== rows.events && rows.events.isConnected) rows.events.replaceWith(now.events);
+            // (A pass level the video's points reached: its row takes the old one's place, or comes in.)
+            if (now.pass !== rows.pass && winProgress.landed().includes(now.pass)) { if (rows.pass && rows.pass.isConnected) rows.pass.replaceWith(now.pass); else ptsLine.after(now.pass); }
             rows = now;
           }
+          for (const n of plain) n.hidden = offered;
           if (dbl) { holder.replaceChildren(dbl); if (!holder.isConnected) ptsLine.after(holder); } else holder.remove();
           makeRoom();
         };
@@ -895,7 +865,7 @@ export function showGame(opts) {
       }
     } else if (capMs) kids.push(text(capWords(capMs), { size: 15, color: 'inkSoft', cls: 'center tinycap' })); // a 3x3 past its wins an hour (tiny-cap.js)
     else if (repeat) kids.push(text('Already solved, so no points', { size: 15, color: 'inkSoft', cls: 'center' }));
-    const moved = [rows.pass, rows.mark, rows.ach && rows.ach.node].filter(Boolean); // the pass, this board's mark, the achievement this win moved or finished
+    const moved = winProgress.landed(); // a pass level, a star or an achievement this win finished
     if (short) kids.push(foldRows(moved, () => makeRoom())); else kids.push(...moved); // (a short phone: one line that opens)
     if (newBest) kids.push(bestStars());
     else if (quicker && store.showTimer) kids.push(text(QUICKER_WORDS, { size: 15, color: 'inkSoft', cls: 'center quicker' }));
@@ -956,7 +926,7 @@ export function showGame(opts) {
       const c = stCard && stCard.isConnected ? stCard.getBoundingClientRect() : null, t = top.getBoundingClientRect().bottom;
       if (!c) return null;
       if (wide()) return { left: 0, right: c.left, top: t, bottom: innerHeight, at: t + (innerHeight - t) * 0.7 };
-      return winShow.showSpot(stCard, () => stCard.querySelector('.ptsline, .ptscount') || cheer); // under the points line, over the rows (audit 5 w11)
+      return winShow.showSpot(stCard, () => [...stCard.querySelectorAll('.offernote, .ptsline, .ptscount')].find(n => n.getClientRects().length) || cheer); // under the points line, over the rows (audit 5 w11)
     });
     winProgress.shown(); // the achievement's bar fills and its show plays
     // A gift day (7, 14, 30 days): the streak gets the big show too, the flame and its days on the scrap (win-show.js).
@@ -1005,7 +975,7 @@ export function showGame(opts) {
     disposed = true;
     stopPlayingNow(); stopWatchRoom(); stopSoloWatch();
     save();
-    clearInterval(ticker);
+    clearInterval(ticker); hintBtn.stop();
     document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('pagehide', save);
     // Everything that still points at this screen from outside it, or the board's pictures (about 9 MB on a
